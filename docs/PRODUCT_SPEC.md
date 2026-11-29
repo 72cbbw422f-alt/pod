@@ -67,3 +67,30 @@ Discovery should be designed as a separate capability from RSS subscription mana
 - Apple Watch app.
 - Social feeds and public user profiles.
 - Complex recommendation algorithms.
+
+
+## Locked visual identity — approved reference (2026-11-29)
+
+The user explicitly approved the supplied Poddy mascot icon and full app-design board. These are the canonical visual references for all future implementation.
+
+### Mascot and app icon
+- A friendly, seated, cream-white rounded character.
+- Oversized vivid-orange over-ear headphones with dark brown / charcoal inner cushions and headband padding.
+- Simple closed, smiling eyes and an open, happy mouth.
+- Orange triangular play symbol on the character's chest.
+- App icon composition: mascot centered, filling most of a saturated orange rounded-square canvas; no wordmark or extra text.
+- Preserve the 3D, soft-touch, subtly textured, softly lit character style. Do not substitute a flat SF Symbol, generic robot, or different mascot silhouette.
+
+### App interface
+- Light-first, warm off-white / ivory canvas.
+- Vivid orange for primary actions, selected tabs, toggles, and small emphasis marks.
+- Near-black typography and warm neutral dividers.
+- Rounded white episode rows and controls, clear podcast cover artwork, generous whitespace.
+- Inbox-first navigation with prominent episode rows and quick swipe actions.
+- Full player: large cover art, title/show hierarchy, progress scrubber, skip controls, play/pause, and compact listening enhancements.
+- Podcast library: clean cover-art grid with simple filters.
+- Settings: plain, readable list rows with orange toggles and concise descriptions.
+- Maintain a consistent visual language on iPhone and iPad; adapt layout rather than stretching phone screens.
+
+### Asset handling
+The uploaded mascot image is the approved source of truth for the icon/character. The uploaded multi-screen design board is the approved source of truth for the interface. Production asset catalog entries should be generated from the original mascot artwork, preserving its appearance; avoid approximating the mascot with SwiftUI shapes when the actual artwork is available.
