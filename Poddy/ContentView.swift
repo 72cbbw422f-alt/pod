@@ -57,14 +57,64 @@ struct ContentView: View {
         .onChange(of: playback.isPlaying) { _, isPlaying in
             if !isPlaying { persistPlaybackPosition(playback.currentTime, force: true) }
         }
+        .onChange(of: playback.playbackFinishedCount) { _, _ in
+            persistPlaybackPosition(playback.currentTime, force: true)
+            playNextQueuedEpisode()
+        }
     }
 
     private func play(_ episode: Episode) {
         selectedEpisode = episode
+        removeFromQueue(episode)
         guard let url = episode.audioURL else { return }
         let startAt = storedEpisode(for: episode)?.playbackPosition ?? 0
         lastSavedPosition = startAt
         playback.load(url: url, title: episode.title, artist: episode.podcast, startAt: startAt)
+    }
+
+    private func removeFromQueue(_ episode: Episode) {
+        guard let persistentID = episode.persistentID else { return }
+        let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == persistentID })
+        if let queued = try? modelContext.fetch(descriptor).first {
+            modelContext.delete(queued)
+            try? modelContext.save()
+        }
+    }
+
+    private func playNextQueuedEpisode() {
+        let descriptor = FetchDescriptor<QueuedEpisode>(
+            sortBy: [SortDescriptor(\\QueuedEpisode.position, order: .forward)]
+        )
+        guard let next = try? modelContext.fetch(descriptor).first else { return }
+        let episodeID = next.episodeID
+        modelContext.delete(next)
+        try? modelContext.save()
+
+        let episodeDescriptor = FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.stableID == episodeID }
+        )
+        guard let stored = try? modelContext.fetch(episodeDescriptor).first else {
+            playNextQueuedEpisode()
+            return
+        }
+        play(makeEpisode(stored))
+    }
+
+    private func makeEpisode(_ stored: StoredEpisode) -> Episode {
+        Episode(
+            persistentID: stored.stableID,
+            podcast: stored.podcastTitle,
+            title: stored.title,
+            subtitle: stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Avsnitt",
+            duration: stored.duration ?? 0,
+            artworkSymbol: "waveform",
+            artworkTint: "orange",
+            audioURL: stored.audioURL.flatMap(URL.init(string:)),
+            isPlayed: stored.isPlayed,
+            isSaved: stored.isSaved,
+            isInInbox: stored.isInInbox,
+            progress: stored.duration.map { $0 > 0 ? stored.playbackPosition / $0 : 0 } ?? 0
+        )
     }
 
     private func storedEpisode(for episode: Episode) -> StoredEpisode? {
