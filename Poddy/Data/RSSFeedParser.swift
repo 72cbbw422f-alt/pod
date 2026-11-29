@@ -50,6 +50,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
     private var feedSummary = ""
     private var artworkURL: URL?
     private var episodes: [ParsedPodcastEpisode] = []
+    private var seenEpisodeIDs: Set<String> = []
     private var currentEpisode: DraftEpisode?
     private var textBuffer = ""
 
@@ -58,6 +59,13 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
     }
 
     func parse(data: Data) throws -> ParsedPodcastFeed {
+        feedTitle = ""
+        feedSummary = ""
+        artworkURL = nil
+        episodes = []
+        seenEpisodeIDs = []
+        currentEpisode = nil
+        textBuffer = ""
         let parser = XMLParser(data: data)
         parser.delegate = self
         parser.shouldResolveExternalEntities = false
@@ -168,6 +176,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         let identifier = draft.identifier.isEmpty
             ? (draft.audioURL?.absoluteString ?? title)
             : draft.identifier
+        guard seenEpisodeIDs.insert(identifier).inserted else { return }
         episodes.append(
             ParsedPodcastEpisode(
                 id: identifier,
