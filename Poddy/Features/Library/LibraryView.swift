@@ -137,9 +137,10 @@ struct LibraryView: View {
             let stableID = "\(feed.id)#\(episode.id)"
             let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == stableID })
             let stored = try modelContext.fetch(episodeDescriptor).first ?? StoredEpisode(
-                stableID: stableID, podcastFeedURL: feed.id, podcastTitle: feed.title, title: episode.title
+                stableID: stableID, podcastFeedURL: feed.id, podcastTitle: feed.title, artworkURL: feed.artworkURL?.absoluteString, title: episode.title
             )
             stored.podcastTitle = feed.title
+            stored.artworkURL = feed.artworkURL?.absoluteString
             stored.title = episode.title
             stored.summary = episode.summary
             stored.audioURL = episode.audioURL?.absoluteString
