@@ -91,11 +91,16 @@ struct LibraryView: View {
         for index in offsets {
             let subscription = subscriptions[index]
             let feedURL = subscription.feedURL
-            modelContext.delete(subscription)
-            let descriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.podcastFeedURL == feedURL })
+
+            // Unsubscribing must not erase a listener's saved episodes,
+            // queue entries, playback positions, or downloaded media.
+            let descriptor = FetchDescriptor<StoredEpisode>(
+                predicate: #Predicate { $0.podcastFeedURL == feedURL }
+            )
             if let episodes = try? modelContext.fetch(descriptor) {
-                episodes.forEach(modelContext.delete)
+                episodes.forEach { $0.isInInbox = false }
             }
+            modelContext.delete(subscription)
         }
         try? modelContext.save()
     }
