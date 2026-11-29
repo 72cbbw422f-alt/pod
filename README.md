@@ -95,7 +95,7 @@ The current SwiftUI prototype includes:
 Important limitations still being addressed:
 - The supplied production mascot image has not yet been added to the asset catalog.
 - Automatic/background refresh scheduling and OPML are not complete. Episode downloads now save media files in the app's Application Support directory and playback prefers the local file when present. Queue playback and downloads still require device/offline validation.
-- Voice Boost and Smart Speed are not yet connected to real audio processing.
+- Voice Boost and Smart Speed are not yet connected to real audio processing. The current technical direction is documented in [Playback audio architecture](docs/PLAYBACK_AUDIO_ARCHITECTURE.md); AVPlayer remains the transport while an MTAudioProcessingTap prototype and OS compatibility are evaluated.
 - The AVPlayer path has not yet been verified in a successful device or simulator build.
 
 ## Building locally
