@@ -3,7 +3,7 @@ import SwiftData
 
 struct QueueView: View {
     @Environment(\.modelContext) private var modelContext
-    @Query(sort: \\QueuedEpisode.position, order: .forward)
+    @Query(sort: \QueuedEpisode.position, order: .forward)
     private var queuedItems: [QueuedEpisode]
     @Query private var storedEpisodes: [StoredEpisode]
 
