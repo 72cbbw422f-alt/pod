@@ -71,7 +71,7 @@ struct NowPlayingView: View {
                         .font(.system(size: 25, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(width: 72, height: 72)
-                        .background(PoddyTheme.ink, in: Circle())
+                        .background(PoddyTheme.accent, in: Circle())
                 }
                 Button { playback.skip(by: 30) } label: {
                     Image(systemName: "goforward.30").font(.system(size: 30))
