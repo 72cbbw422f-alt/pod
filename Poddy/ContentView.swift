@@ -19,17 +19,21 @@ struct ContentView: View {
                 .tabItem { Label("Spelkö", systemImage: "text.line.first.and.arrowtriangle.forward") }
                 .tag(1)
 
-            LibraryView()
-                .tabItem { Label("Podcasts", systemImage: "square.grid.2x2") }
+            SavedEpisodesView(onPlay: play)
+                .tabItem { Label("Sparat", systemImage: "bookmark") }
                 .tag(2)
 
-            DiscoverView()
-                .tabItem { Label("Upptäck", systemImage: "safari") }
+            LibraryView()
+                .tabItem { Label("Podcasts", systemImage: "square.grid.2x2") }
                 .tag(3)
+
+            DiscoverView()
+                .tabItem { Label("Upptäck", systemName: "safari") }
+                .tag(4)
 
             SettingsView()
                 .tabItem { Label("Inställningar", systemImage: "slider.horizontal.3") }
-                .tag(4)
+                .tag(5)
         }
         .tint(PoddyTheme.accent)
         .safeAreaInset(edge: .bottom, spacing: 0) {
