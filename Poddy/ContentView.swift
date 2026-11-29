@@ -1,9 +1,12 @@
 import SwiftUI
+import SwiftData
 
 struct ContentView: View {
+    @Environment(\.modelContext) private var modelContext
     @State private var selectedEpisode: Episode?
     @State private var selectedTab = 0
     @State private var showingPlayer = false
+    @State private var lastSavedPosition: TimeInterval = 0
     @StateObject private var playback = AudioPlaybackController()
 
     var body: some View {
@@ -44,12 +47,34 @@ struct ContentView: View {
                     .presentationDragIndicator(.visible)
             }
         }
+        .onChange(of: playback.currentTime) { _, time in
+            persistPlaybackPosition(time, force: false)
+        }
+        .onChange(of: playback.isPlaying) { _, isPlaying in
+            if !isPlaying { persistPlaybackPosition(playback.currentTime, force: true) }
+        }
     }
 
     private func play(_ episode: Episode) {
         selectedEpisode = episode
         guard let url = episode.audioURL else { return }
-        playback.load(url: url, title: episode.title, artist: episode.podcast)
+        let startAt = storedEpisode(for: episode)?.playbackPosition ?? 0
+        lastSavedPosition = startAt
+        playback.load(url: url, title: episode.title, artist: episode.podcast, startAt: startAt)
+    }
+
+    private func storedEpisode(for episode: Episode) -> StoredEpisode? {
+        guard let persistentID = episode.persistentID else { return nil }
+        let descriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == persistentID })
+        return try? modelContext.fetch(descriptor).first
+    }
+
+    private func persistPlaybackPosition(_ time: TimeInterval, force: Bool) {
+        guard force || abs(time - lastSavedPosition) >= 5 else { return }
+        guard let episode = selectedEpisode, let stored = storedEpisode(for: episode) else { return }
+        stored.playbackPosition = max(0, time)
+        lastSavedPosition = time
+        try? modelContext.save()
     }
 }
 
