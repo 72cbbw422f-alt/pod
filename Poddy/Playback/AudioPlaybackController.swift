@@ -27,17 +27,23 @@ final class AudioPlaybackController: ObservableObject {
         }
     }
 
-    func load(url: URL, title: String, artist: String, artworkURL: URL? = nil) {
+    func load(url: URL, title: String, artist: String, startAt: TimeInterval = 0) {
         errorMessage = nil
+        currentTime = max(0, startAt)
+        duration = 0
         let item = AVPlayerItem(url: url)
         player.replaceCurrentItem(with: item)
         statusObservation = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
             Task { @MainActor in
+                guard let self else { return }
                 if item.status == .failed {
-                    self?.errorMessage = item.error?.localizedDescription ?? "Avsnittet kunde inte spelas."
+                    self.errorMessage = item.error?.localizedDescription ?? "Avsnittet kunde inte spelas."
                 } else if item.status == .readyToPlay {
-                    self?.duration = item.duration.seconds.isFinite ? item.duration.seconds : 0
-                    self?.updateNowPlaying(title: title, artist: artist)
+                    self.duration = item.duration.seconds.isFinite ? item.duration.seconds : 0
+                    if startAt > 0 {
+                        self.player.seek(to: CMTime(seconds: startAt, preferredTimescale: 600))
+                    }
+                    self.updateNowPlaying(title: title, artist: artist)
                 }
             }
         }
