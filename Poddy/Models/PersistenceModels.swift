@@ -1,0 +1,54 @@
+import Foundation
+import SwiftData
+
+@Model
+final class PodcastSubscription {
+    @Attribute(.unique) var feedURL: String
+    var title: String
+    var summary: String
+    var artworkURL: String?
+    var addedAt: Date
+    var lastRefreshedAt: Date?
+
+    init(feedURL: String, title: String, summary: String = "", artworkURL: String? = nil, addedAt: Date = .now, lastRefreshedAt: Date? = nil) {
+        self.feedURL = feedURL
+        self.title = title
+        self.summary = summary
+        self.artworkURL = artworkURL
+        self.addedAt = addedAt
+        self.lastRefreshedAt = lastRefreshedAt
+    }
+}
+
+@Model
+final class StoredEpisode {
+    @Attribute(.unique) var stableID: String
+    var podcastFeedURL: String
+    var podcastTitle: String
+    var title: String
+    var summary: String
+    var audioURL: String?
+    var publishedAt: Date?
+    var duration: Double?
+    var isPlayed: Bool
+    var isSaved: Bool
+    var isInInbox: Bool
+    var playbackPosition: Double
+    var firstSeenAt: Date
+
+    init(stableID: String, podcastFeedURL: String, podcastTitle: String, title: String, summary: String = "", audioURL: String? = nil, publishedAt: Date? = nil, duration: Double? = nil, isPlayed: Bool = false, isSaved: Bool = false, isInInbox: Bool = true, playbackPosition: Double = 0, firstSeenAt: Date = .now) {
+        self.stableID = stableID
+        self.podcastFeedURL = podcastFeedURL
+        self.podcastTitle = podcastTitle
+        self.title = title
+        self.summary = summary
+        self.audioURL = audioURL
+        self.publishedAt = publishedAt
+        self.duration = duration
+        self.isPlayed = isPlayed
+        self.isSaved = isSaved
+        self.isInInbox = isInInbox
+        self.playbackPosition = playbackPosition
+        self.firstSeenAt = firstSeenAt
+    }
+}
