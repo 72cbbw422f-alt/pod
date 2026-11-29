@@ -2,12 +2,12 @@ import SwiftUI
 import SwiftData
 
 struct DownloadsView: View {
-    @Environment(\\.modelContext) private var modelContext
+    @Environment(\.modelContext) private var modelContext
     @State private var showingDeleteAllConfirmation = false
 
     @Query(
         filter: #Predicate<StoredEpisode> { $0.downloadedAudioPath != nil },
-        sort: \\StoredEpisode.downloadedAt,
+        sort: \StoredEpisode.downloadedAt,
         order: .reverse
     )
     private var episodes: [StoredEpisode]
@@ -33,10 +33,10 @@ struct DownloadsView: View {
                                 .font(.title3.weight(.semibold).monospacedDigit())
                         }
                         HStack {
-                            Label("\\(episodes.count) avsnitt", systemImage: "arrow.down.circle")
+                            Label("\(episodes.count) avsnitt", systemImage: "arrow.down.circle")
                             Spacer()
                             if missingCount > 0 {
-                                Text("\\(missingCount) saknas")
+                                Text("\(missingCount) saknas")
                                     .foregroundStyle(.orange)
                             }
                         }
@@ -63,7 +63,7 @@ struct DownloadsView: View {
                                     .foregroundStyle(fileExists(for: episode) ? PoddyTheme.secondaryInk : .orange)
                             }
                             if let date = episode.downloadedAt {
-                                Text("Nedladdad \\(date.formatted(date: .abbreviated, time: .shortened))")
+                                Text("Nedladdad \(date.formatted(date: .abbreviated, time: .shortened))")
                                     .font(.caption)
                                     .foregroundStyle(PoddyTheme.secondaryInk)
                             }
