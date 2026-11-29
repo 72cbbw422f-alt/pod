@@ -3,6 +3,9 @@ import SwiftData
 
 struct InboxView: View {
     @Environment(\.modelContext) private var modelContext
+    @State private var downloadingEpisodeIDs: Set<String> = []
+    @State private var downloadError: String?
+
     @Query(
         filter: #Predicate<StoredEpisode> { $0.isInInbox && !$0.isPlayed },
         sort: \StoredEpisode.firstSeenAt,
@@ -41,8 +44,12 @@ struct InboxView: View {
                                 Button {
                                     download(stored)
                                 } label: {
-                                    Label(stored.downloadedAudioPath == nil ? "Ladda ner" : "Nedladdad", systemImage: "arrow.down.circle")
+                                    Label(
+                                        downloadingEpisodeIDs.contains(stored.stableID) ? "Laddar ner…" : (hasDownload(stored) ? "Nedladdad" : "Ladda ner"),
+                                        systemImage: downloadingEpisodeIDs.contains(stored.stableID) ? "arrow.down.circle.fill" : "arrow.down.circle"
+                                    )
                                 }
+                                .disabled(downloadingEpisodeIDs.contains(stored.stableID) || hasDownload(stored))
                                 .tint(.blue)
 
                                 Button {
@@ -85,13 +92,31 @@ struct InboxView: View {
             }
             .background(PoddyTheme.canvas)
             .navigationTitle("Inkorg")
+            .alert("Nedladdningen misslyckades", isPresented: Binding(
+                get: { downloadError != nil },
+                set: { if !$0 { downloadError = nil } }
+            )) {
+                Button("OK", role: .cancel) { downloadError = nil }
+            } message: {
+                Text(downloadError ?? "Ett okänt fel inträffade.")
+            }
         }
     }
 
+    private func hasDownload(_ stored: StoredEpisode) -> Bool {
+        guard let path = stored.downloadedAudioPath else { return false }
+        return FileManager.default.fileExists(atPath: path)
+    }
+
     private func download(_ stored: StoredEpisode) {
-        guard let rawURL = stored.audioURL, let url = URL(string: rawURL), stored.downloadedAudioPath == nil else { return }
+        guard !downloadingEpisodeIDs.contains(stored.stableID),
+              !hasDownload(stored),
+              let rawURL = stored.audioURL,
+              let url = URL(string: rawURL) else { return }
         let episodeID = stored.stableID
+        downloadingEpisodeIDs.insert(episodeID)
         Task {
+            defer { downloadingEpisodeIDs.remove(episodeID) }
             do {
                 let localURL = try await EpisodeDownloadService.download(from: url)
                 let descriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == episodeID })
@@ -99,9 +124,11 @@ struct InboxView: View {
                     refreshed.downloadedAudioPath = localURL.path
                     refreshed.downloadedAt = .now
                     try? modelContext.save()
+                } else {
+                    try? FileManager.default.removeItem(at: localURL)
                 }
             } catch {
-                print("Poddy download failed: \(error.localizedDescription)")
+                downloadError = error.localizedDescription
             }
         }
     }
@@ -116,6 +143,12 @@ struct InboxView: View {
         try? modelContext.save()
     }
 
+    private func localAudioURL(for stored: StoredEpisode) -> URL? {
+        guard let path = stored.downloadedAudioPath,
+              FileManager.default.fileExists(atPath: path) else { return nil }
+        return URL(fileURLWithPath: path)
+    }
+
     private func makeEpisode(_ stored: StoredEpisode) -> Episode {
         Episode(
             persistentID: stored.stableID,
@@ -125,7 +158,7 @@ struct InboxView: View {
             duration: stored.duration ?? 0,
             artworkSymbol: "waveform",
             artworkTint: "orange",
-            audioURL: stored.downloadedAudioPath.map { URL(fileURLWithPath: $0) } ?? stored.audioURL.flatMap(URL.init(string:)),
+            audioURL: localAudioURL(for: stored) ?? stored.audioURL.flatMap(URL.init(string:)),
             isPlayed: stored.isPlayed,
             isSaved: stored.isSaved,
             isInInbox: stored.isInInbox,
