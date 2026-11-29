@@ -83,15 +83,6 @@ struct ContentView: View {
     }
 }
 
-private struct LibraryView: View {
-    var body: some View {
-        NavigationStack {
-            ContentUnavailableView("Ditt bibliotek", systemImage: "square.grid.2x2", description: Text("Dina podcastprenumerationer samlas här."))
-                .navigationTitle("Podcasts")
-        }
-    }
-}
-
 private struct DiscoverView: View {
     var body: some View {
         NavigationStack {
