@@ -69,28 +69,20 @@ Discovery should be designed as a separate capability from RSS subscription mana
 - Complex recommendation algorithms.
 
 
-## Locked visual identity — approved reference (2026-11-29)
+## Definitive mascot reference — exact approved image (2026-11-29)
 
-The user explicitly approved the supplied Poddy mascot icon and full app-design board. These are the canonical visual references for all future implementation.
+The latest single-square mascot image uploaded by the user on 2026-11-29 is the **one definitive and exact Poddy mascot / app icon reference**. This supersedes any earlier generated mascot variations, sketches, SwiftUI approximations, or alternate character concepts. Do not reinterpret, redesign, simplify, or substitute it.
 
-### Mascot and app icon
-- A friendly, seated, cream-white rounded character.
-- Oversized vivid-orange over-ear headphones with dark brown / charcoal inner cushions and headband padding.
-- Simple closed, smiling eyes and an open, happy mouth.
-- Orange triangular play symbol on the character's chest.
-- App icon composition: mascot centered, filling most of a saturated orange rounded-square canvas; no wordmark or extra text.
-- Preserve the 3D, soft-touch, subtly textured, softly lit character style. Do not substitute a flat SF Symbol, generic robot, or different mascot silhouette.
+Match the reference exactly:
+- One seated, plump, soft-touch cream-white character.
+- Large vivid orange over-ear headphones, with dark brown padded inner ear cushions and dark padded headband.
+- Smooth rounded head and body, short rounded arms and feet.
+- Two closed upward-curving black smiling eyes and a small open happy mouth.
+- A raised orange triangular play symbol centered on the chest.
+- Saturated vivid orange background, composed as a rounded-square app icon.
+- Soft 3D sculpted material, gentle highlights, realistic soft shadows and subtle texture.
+- No text, wordmark, extra symbols, added limbs, alternate facial expression, or different body silhouette.
 
-### App interface
-- Light-first, warm off-white / ivory canvas.
-- Vivid orange for primary actions, selected tabs, toggles, and small emphasis marks.
-- Near-black typography and warm neutral dividers.
-- Rounded white episode rows and controls, clear podcast cover artwork, generous whitespace.
-- Inbox-first navigation with prominent episode rows and quick swipe actions.
-- Full player: large cover art, title/show hierarchy, progress scrubber, skip controls, play/pause, and compact listening enhancements.
-- Podcast library: clean cover-art grid with simple filters.
-- Settings: plain, readable list rows with orange toggles and concise descriptions.
-- Maintain a consistent visual language on iPhone and iPad; adapt layout rather than stretching phone screens.
+The exact uploaded image is the source of truth. Do not use the wider app-screen presentation board as a substitute for this icon. The wider board remains a separate reference for the app's interface layout and visual language.
 
-### Asset handling
-The uploaded mascot image is the approved source of truth for the icon/character. The uploaded multi-screen design board is the approved source of truth for the interface. Production asset catalog entries should be generated from the original mascot artwork, preserving its appearance; avoid approximating the mascot with SwiftUI shapes when the actual artwork is available.
+Implementation requirement: use the original supplied image as the production app icon and mascot artwork. Do not draw a substitute mascot in SwiftUI. If the original binary asset is not present in the repository or asset catalog, keep that task explicitly pending until the exact image can be added; never fill the gap with a lookalike.
