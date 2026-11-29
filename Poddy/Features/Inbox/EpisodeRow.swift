@@ -2,40 +2,94 @@ import SwiftUI
 
 struct EpisodeRow: View {
     let episode: Episode
+    let isExpanded: Bool
+    let isSaved: Bool
+    let isDownloaded: Bool
+    let isDownloading: Bool
+    let onToggle: () -> Void
     let onPlay: () -> Void
+    let onQueue: () -> Void
+    let onDownload: () -> Void
+    let onMarkPlayed: () -> Void
+    let onSave: () -> Void
+    let onRemove: () -> Void
 
     var body: some View {
-        HStack(spacing: 13) {
-            PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, size: 62)
+        VStack(spacing: 0) {
+            HStack(spacing: 13) {
+                PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, size: 62)
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(episode.podcast)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(PoddyTheme.ink)
-                Text(episode.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PoddyTheme.ink)
-                    .lineLimit(2)
-                Text("\(episode.subtitle) · \(episode.durationLabel)")
-                    .font(.caption)
-                    .foregroundStyle(PoddyTheme.secondaryInk)
-                    .lineLimit(1)
+                Button(action: onToggle) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(episode.podcast)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(PoddyTheme.ink)
+                        Text(episode.title)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(PoddyTheme.ink)
+                            .lineLimit(2)
+                        Text("\(episode.subtitle) · \(episode.durationLabel)")
+                            .font(.caption)
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                Button(action: onPlay) {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 40, height: 40)
+                        .background(PoddyTheme.accent, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Spela \(episode.title)")
             }
+            .padding(10)
 
-            Spacer(minLength: 4)
-
-            Button(action: onPlay) {
-                Image(systemName: "play.fill")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 36, height: 36)
-                    .background(PoddyTheme.accent, in: Circle())
+            if isExpanded {
+                HStack(spacing: 0) {
+                    actionButton("text.line.first.and.arrowtriangle.forward", title: "Köa", action: onQueue)
+                    actionButton(isDownloading ? "arrow.down.circle" : "arrow.down.to.line", title: isDownloading ? "Laddar" : (isDownloaded ? "Nere" : "Ladda ner"), action: onDownload)
+                        .disabled(isDownloading || isDownloaded)
+                    actionButton("play.fill", title: "Spela", action: onPlay)
+                    actionButton(isSaved ? "bookmark.fill" : "bookmark", title: isSaved ? "Sparat" : "Spara", action: onSave)
+                    actionButton("checkmark.circle", title: "Lyssnat", action: onMarkPlayed)
+                    actionButton("trash", title: "Ta bort", action: onRemove, tint: .red)
+                }
+                .padding(.horizontal, 4)
+                .padding(.vertical, 10)
+                .background(PoddyTheme.accent.opacity(0.09))
+                .transition(.move(edge: .top).combined(with: .opacity))
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Spela \(episode.title)")
         }
-        .padding(10)
         .poddyCard()
+        .overlay {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(isExpanded ? PoddyTheme.accent.opacity(0.28) : .clear, lineWidth: 1)
+        }
+        .animation(.snappy(duration: 0.22), value: isExpanded)
+    }
+
+    private func actionButton(_ symbol: String, title: String, action: @escaping () -> Void, tint: Color = PoddyTheme.ink) -> some View {
+        Button(action: action) {
+            VStack(spacing: 5) {
+                Image(systemName: symbol)
+                    .font(.system(size: 17, weight: .medium))
+                    .frame(height: 22)
+                Text(title)
+                    .font(.system(size: 9, weight: .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .foregroundStyle(tint)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
