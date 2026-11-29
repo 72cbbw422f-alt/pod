@@ -1,0 +1,106 @@
+import SwiftUI
+
+struct NowPlayingView: View {
+    let episode: Episode
+    @Binding var isPlaying: Bool
+    @Environment(\.dismiss) private var dismiss
+    @State private var progress = 0.28
+    @State private var speed = 1.0
+    @State private var voiceBoost = true
+    @State private var smartSpeed = true
+
+    var body: some View {
+        VStack(spacing: 22) {
+            HStack {
+                Button { dismiss() } label: {
+                    Image(systemName: "chevron.down")
+                        .font(.headline)
+                        .foregroundStyle(PoddyTheme.ink)
+                }
+                Spacer()
+                Text("NU SPELAS")
+                    .font(.caption.weight(.bold))
+                    .tracking(1.5)
+                    .foregroundStyle(PoddyTheme.secondaryInk)
+                Spacer()
+                Image(systemName: "ellipsis")
+                    .foregroundStyle(PoddyTheme.ink)
+            }
+            .padding(.top, 14)
+
+            Spacer(minLength: 4)
+
+            PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, size: 270)
+                .shadow(color: .black.opacity(0.10), radius: 24, y: 12)
+
+            VStack(spacing: 7) {
+                Text(episode.title)
+                    .font(.title2.weight(.bold))
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(PoddyTheme.ink)
+                Text(episode.podcast)
+                    .font(.headline)
+                    .foregroundStyle(PoddyTheme.secondaryInk)
+            }
+
+            VStack(spacing: 8) {
+                Slider(value: $progress)
+                    .tint(PoddyTheme.accent)
+                HStack {
+                    Text("18:24")
+                    Spacer()
+                    Text("-37:36")
+                }
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(PoddyTheme.secondaryInk)
+            }
+
+            HStack(spacing: 34) {
+                Button {} label: { Image(systemName: "gobackward.15").font(.system(size: 30)) }
+                Button { isPlaying.toggle() } label: {
+                    Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 25, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 72, height: 72)
+                        .background(PoddyTheme.ink, in: Circle())
+                }
+                Button {} label: { Image(systemName: "goforward.30").font(.system(size: 30)) }
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(PoddyTheme.ink)
+
+            HStack(spacing: 10) {
+                controlTile(title: "Hastighet", value: String(format: "%.1fx", speed), symbol: "speedometer") {
+                    speed = speed >= 2.0 ? 0.8 : speed + 0.2
+                }
+                controlTile(title: "Voice Boost", value: voiceBoost ? "På" : "Av", symbol: "waveform") {
+                    voiceBoost.toggle()
+                }
+                controlTile(title: "Smart Speed", value: smartSpeed ? "På" : "Av", symbol: "forward.end") {
+                    smartSpeed.toggle()
+                }
+            }
+
+            Spacer(minLength: 8)
+        }
+        .padding(.horizontal, 24)
+        .background(PoddyTheme.canvas.ignoresSafeArea())
+        .foregroundStyle(PoddyTheme.ink)
+    }
+
+    private func controlTile(title: String, value: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 7) {
+                Image(systemName: symbol)
+                    .font(.title3)
+                    .foregroundStyle(PoddyTheme.accent)
+                Text(value).font(.subheadline.weight(.bold))
+                Text(title).font(.caption2).foregroundStyle(PoddyTheme.secondaryInk)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 13)
+            .background(.white, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+}
