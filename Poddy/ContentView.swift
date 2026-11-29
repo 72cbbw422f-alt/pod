@@ -23,7 +23,7 @@ struct ContentView: View {
             LibraryView()
                 .tabItem { Label("Podcasts", systemImage: "square.grid.2x2") }
                 .tag(3)
-            DiscoverView()
+            DiscoverView(onAddPodcast: addPodcastFromDirectory)
                 .tabItem { Label("Upptäck", systemImage: "safari") }
                 .tag(4)
             SettingsView()
@@ -53,6 +53,46 @@ struct ContentView: View {
             markCurrentEpisodePlayed()
             playNextQueuedEpisode()
         }
+    }
+
+    @MainActor private func addPodcastFromDirectory(_ feedURL: String) async throws {
+        guard let url = URL(string: feedURL),
+              let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
+            throw RSSFeedError.invalidURL
+        }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 20
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
+            throw RSSFeedError.invalidResponse
+        }
+        let feed = try RSSFeedParser(feedURL: url).parse(data: data)
+        let feedID = feed.id
+        let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedID })
+        let subscription = try modelContext.fetch(subscriptionDescriptor).first ?? PodcastSubscription(feedURL: feedID, title: feed.title)
+        subscription.title = feed.title
+        subscription.summary = feed.summary
+        subscription.artworkURL = feed.artworkURL?.absoluteString
+        subscription.lastRefreshedAt = .now
+        if subscription.modelContext == nil { modelContext.insert(subscription) }
+        for item in feed.episodes {
+            let stableID = "\\(feed.id)#\\(item.id)"
+            let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == stableID })
+            let stored = try modelContext.fetch(episodeDescriptor).first ?? StoredEpisode(
+                stableID: stableID, podcastFeedURL: feed.id, podcastTitle: feed.title,
+                artworkURL: feed.artworkURL?.absoluteString, title: item.title
+            )
+            stored.podcastTitle = feed.title
+            stored.artworkURL = feed.artworkURL?.absoluteString
+            stored.title = item.title
+            stored.summary = item.summary
+            stored.audioURL = item.audioURL?.absoluteString
+            stored.chapterURL = item.chapterURL?.absoluteString
+            stored.publishedAt = item.publishedAt
+            stored.duration = item.duration
+            if stored.modelContext == nil { modelContext.insert(stored) }
+        }
+        try modelContext.save()
     }
 
     private func play(_ episode: Episode) {
@@ -129,65 +169,99 @@ struct ContentView: View {
 }
 
 private struct DiscoverView: View {
+    let onAddPodcast: (String) async throws -> Void
+    @State private var query = ""
+    @State private var results: [PodcastDirectoryResult] = []
+    @State private var isSearching = false
+    @State private var addingID: Int?
+    @State private var message: String?
+
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Hitta något\nnytt att lyssna på.")
+                VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 7) {
+                        Text("Hitta något\\nnytt att lyssna på.")
                             .font(PoddyTheme.titleFont(32))
                             .foregroundStyle(PoddyTheme.ink)
-                        Text("Nya röster, nya perspektiv och gamla favoriter.")
+                        Text("Sök bland poddar från Apple Podcasts-katalogen.")
                             .font(.subheadline)
                             .foregroundStyle(PoddyTheme.secondaryInk)
                     }
                     .padding(.top, 14)
 
-                    VStack(alignment: .leading, spacing: 16) {
-                        ZStack(alignment: .topTrailing) {
-                            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                .fill(PoddyTheme.accent)
-                            Circle()
-                                .fill(.white.opacity(0.13))
-                                .frame(width: 170, height: 170)
-                                .offset(x: 35, y: -48)
-                            Image(systemName: "headphones")
-                                .font(.system(size: 66, weight: .light))
-                                .foregroundStyle(.white)
-                                .rotationEffect(.degrees(-12))
-                                .padding(24)
+                    HStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(PoddyTheme.secondaryInk)
+                        TextField("Sök podd eller ämne", text: $query)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .submitLabel(.search)
+                            .onSubmit { Task { await search() } }
+                        if !query.isEmpty {
+                            Button { query = ""; results = []; message = nil } label: {
+                                Image(systemName: "xmark.circle.fill").foregroundStyle(PoddyTheme.secondaryInk)
+                            }
                         }
-                        .frame(height: 154)
-                        VStack(alignment: .leading, spacing: 7) {
-                            Text("Ditt nästa favoritavsnitt börjar här")
-                                .font(.title3.weight(.bold))
-                                .foregroundStyle(PoddyTheme.ink)
-                            Text("Poddkatalog och sök är nästa steg. Under tiden kan du lägga till en podd via dess RSS-adress i fliken Podcasts.")
-                                .font(.subheadline)
-                                .foregroundStyle(PoddyTheme.secondaryInk)
-                                .fixedSize(horizontal: false, vertical: true)
+                        Button { Task { await search() } } label: {
+                            if isSearching { ProgressView() }
+                            else { Text("Sök").fontWeight(.semibold) }
                         }
+                        .disabled(isSearching || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .tint(PoddyTheme.accent)
                     }
                     .padding(14)
-                    .poddyCard()
+                    .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 
-                    HStack(spacing: 12) {
-                        Image(systemName: "sparkles")
-                            .font(.title2)
-                            .foregroundStyle(PoddyTheme.accent)
-                            .frame(width: 44, height: 44)
-                            .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 13))
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Upptäck är under uppbyggnad")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(PoddyTheme.ink)
-                            Text("Vi bygger en riktig sökbar poddkatalog – inte en lista med påhittade tips.")
-                                .font(.caption)
-                                .foregroundStyle(PoddyTheme.secondaryInk)
+                    if let message {
+                        Text(message).font(.footnote).foregroundStyle(PoddyTheme.secondaryInk)
+                    }
+
+                    if results.isEmpty && !isSearching && message == nil {
+                        VStack(spacing: 12) {
+                            Image(systemName: "headphones").font(.system(size: 42, weight: .light)).foregroundStyle(PoddyTheme.accent)
+                            Text("Din nästa favoritpodd väntar").font(.headline).foregroundStyle(PoddyTheme.ink)
+                            Text("Sök på titel, person eller ämne. Välj sedan Lägg till för att prenumerera.")
+                                .font(.subheadline).multilineTextAlignment(.center).foregroundStyle(PoddyTheme.secondaryInk)
+                        }
+                        .frame(maxWidth: .infinity).padding(.vertical, 38).padding(.horizontal, 22)
+                        .poddyCard()
+                    }
+
+                    LazyVStack(spacing: 12) {
+                        ForEach(results) { result in
+                            HStack(spacing: 12) {
+                                AsyncImage(url: result.artworkURL) { phase in
+                                    if let image = phase.image { image.resizable().scaledToFill() }
+                                    else { artworkFallback }
+                                }
+                                .frame(width: 76, height: 76)
+                                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(result.title).font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(PoddyTheme.ink).lineLimit(2)
+                                    Text(result.artist).font(.caption).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
+                                    if let genre = result.genre {
+                                        Text(genre).font(.caption2).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
+                                    }
+                                    Button {
+                                        Task { await add(result) }
+                                    } label: {
+                                        HStack(spacing: 5) {
+                                            if addingID == result.id { ProgressView().scaleEffect(0.75) }
+                                            else { Image(systemName: "plus.circle.fill") }
+                                            Text(addingID == result.id ? "Lägger till…" : "Lägg till")
+                                        }
+                                        .font(.caption.weight(.semibold))
+                                    }
+                                    .disabled(addingID != nil || result.feedURL == nil)
+                                    .tint(PoddyTheme.accent)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(10)
+                            .poddyCard()
                         }
                     }
-                    .padding(14)
-                    .poddyCard()
                 }
                 .padding(.horizontal, 18)
                 .padding(.bottom, 28)
@@ -196,6 +270,80 @@ private struct DiscoverView: View {
             .toolbar(.hidden, for: .navigationBar)
         }
     }
+
+    private var artworkFallback: some View {
+        RoundedRectangle(cornerRadius: 13).fill(PoddyTheme.accentSoft)
+            .overlay(Image(systemName: "waveform").foregroundStyle(PoddyTheme.accent))
+    }
+
+    @MainActor private func search() async {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return }
+        isSearching = true
+        message = nil
+        results = []
+        defer { isSearching = false }
+        do {
+            var components = URLComponents(string: "https://itunes.apple.com/search")!
+            components.queryItems = [
+                URLQueryItem(name: "term", value: term),
+                URLQueryItem(name: "media", value: "podcast"),
+                URLQueryItem(name: "entity", value: "podcast"),
+                URLQueryItem(name: "limit", value: "30"),
+                URLQueryItem(name: "country", value: "se")
+            ]
+            let (data, response) = try await URLSession.shared.data(from: components.url!)
+            guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
+                throw PodcastDirectoryError.requestFailed
+            }
+            let decoded = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data)
+            results = decoded.results
+            if results.isEmpty { message = "Inga poddar hittades. Prova ett annat sökord." }
+        } catch {
+            message = "Sökningen kunde inte genomföras. Kontrollera anslutningen och försök igen."
+        }
+    }
+
+    @MainActor private func add(_ result: PodcastDirectoryResult) async {
+        guard let feedURL = result.feedURL else {
+            message = "Den här podden saknar en tillgänglig RSS-adress."
+            return
+        }
+        addingID = result.id
+        defer { addingID = nil }
+        do {
+            try await onAddPodcast(feedURL)
+            message = "「\\(result.title)」 har lagts till i ditt bibliotek."
+        } catch {
+            message = "Kunde inte lägga till podden: \\(error.localizedDescription)"
+        }
+    }
+}
+
+private struct PodcastDirectoryResponse: Decodable {
+    let results: [PodcastDirectoryResult]
+}
+
+private struct PodcastDirectoryResult: Decodable, Identifiable {
+    let id: Int
+    let title: String
+    let artist: String
+    let feedURL: String?
+    let artworkURL: URL?
+    let genre: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id = "collectionId"
+        case title = "collectionName"
+        case artist = "artistName"
+        case feedURL = "feedUrl"
+        case artworkURL = "artworkUrl600"
+        case genre = "primaryGenreName"
+    }
+}
+
+private enum PodcastDirectoryError: Error {
+    case requestFailed
 }
 
 private struct SettingsView: View {
