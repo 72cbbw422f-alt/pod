@@ -73,7 +73,7 @@ The immediate goal is a stable, genuinely usable podcast app. New advanced ideas
 4. Validate automatic queue playback on device and implement configurable skip intervals.
 5. Validate downloads and dependable offline playback, including cleanup and storage management.
 6. Implement and validate Voice Boost and Smart Speed as real audio processing features.
-7. Add OPML import/export and improve podcast management.
+7. Add OPML import/export for subscription lists, including Overcast-compatible OPML files.
 8. Complete the iPad layout, accessibility, and regression testing.
 
 **Deferred until after the core app is stable:** Smart Skip / ad-segment detection, automatic ad skipping, advanced recommendation systems, and Apple Watch support.
@@ -85,6 +85,7 @@ Work in dependency order. Do not start a new advanced feature while a core miles
 ## Current prototype status
 
 The current SwiftUI prototype includes:
+- OPML import for nested podcast subscription lists (including Overcast exports), URL validation and duplicate-feed handling; OPML export and share sheet.
 - Inbox-first tab navigation and the approved light visual direction.
 - AVPlayer-backed playback controller, mini-player, and full player controls.
 - RSS 2.0 and Atom feed parsing, including common audio enclosure/link forms.
@@ -103,7 +104,7 @@ The current SwiftUI prototype includes:
 
 Important limitations still being addressed:
 - The supplied production mascot image has not yet been added to the asset catalog.
-- Automatic/background refresh scheduling and OPML are not complete. Episode downloads now save media files in the app's Application Support directory and playback prefers the local file when present. Queue playback and downloads still require device/offline validation.
+- Automatic/background refresh scheduling is not complete. OPML subscription import/export is implemented and requires CI and device validation. Episode downloads now save media files in the app's Application Support directory and playback prefers the local file when present. Queue playback and downloads still require device/offline validation.
 - Voice Boost and Smart Speed are not yet connected to real audio processing. The current technical direction is documented in [Playback audio architecture](docs/PLAYBACK_AUDIO_ARCHITECTURE.md); AVPlayer remains the transport while an MTAudioProcessingTap prototype and OS compatibility are evaluated.
 - The latest GitHub Actions run successfully built the iOS Simulator target, ran all unit tests, archived the unsigned iOS app, and packaged an unsigned IPA. This verifies compilation and automated tests, not real-device playback, background audio, AirPlay, or offline behavior.
 
