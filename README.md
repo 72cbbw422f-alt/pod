@@ -59,16 +59,24 @@ The player should be globally accessible from a compact mini-player and expand i
 - Keep the app light by default: warm off-white canvas, crisp near-black text, orange controls and highlights, rounded white cards, generous spacing, and large podcast cover art. Match the user-approved visual reference.
 - Do not add Apple Watch support in the initial scope.
 
-## First milestones
+## Poddy 1.0 — delivery order
 
-1. Repository and Xcode project foundation.
-2. Design system, app shell, and navigation.
-3. RSS/Atom parsing and subscription persistence.
-4. Inbox episode model and swipe actions.
-5. Playback engine and Now Playing experience.
-6. Queue, speed, Voice Boost, and silence trimming.
-7. Downloads, OPML, and discovery.
-8. iPad refinement, accessibility, and test builds.
+The immediate goal is a stable, genuinely usable podcast app. New advanced ideas are deferred until the core experience is reliable.
+
+1. Make RSS subscriptions persistent and robust; support refresh and feed error handling.
+2. Connect real RSS episodes to the inbox and preserve episode states.
+3. Finish reliable streaming playback, background audio, lock-screen controls, seeking, and playback-position restoration.
+4. Implement a persistent listening queue and configurable skip intervals.
+5. Add downloads and dependable offline playback.
+6. Implement and validate Voice Boost and Smart Speed as real audio processing features.
+7. Add OPML import/export and improve podcast management.
+8. Complete the iPad layout, accessibility, and regression testing.
+
+**Deferred until after the core app is stable:** Smart Skip / ad-segment detection, automatic ad skipping, advanced recommendation systems, and Apple Watch support.
+
+## Current development priority
+
+Work in dependency order. Do not start a new advanced feature while a core milestone is incomplete or unstable. Prefer a small, testable increment and verify builds before moving on.
 
 ## Current prototype status
 
