@@ -5,6 +5,7 @@ struct InboxView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var downloadingEpisodeIDs: Set<String> = []
     @State private var downloadError: String?
+    @State private var expandedEpisodeID: String?
 
     @Query(
         filter: #Predicate<StoredEpisode> { $0.isInInbox && !$0.isPlayed },
@@ -35,9 +36,37 @@ struct InboxView: View {
                 } else {
                     List {
                         ForEach(episodes) { stored in
-                            EpisodeRow(episode: makeEpisode(stored), onPlay: {
-                                onPlay(makeEpisode(stored))
-                            })
+                            EpisodeRow(
+                                episode: makeEpisode(stored),
+                                isExpanded: expandedEpisodeID == stored.stableID,
+                                isSaved: stored.isSaved,
+                                isDownloaded: hasDownload(stored),
+                                isDownloading: downloadingEpisodeIDs.contains(stored.stableID),
+                                onToggle: {
+                                    withAnimation(.snappy(duration: 0.22)) {
+                                        expandedEpisodeID = expandedEpisodeID == stored.stableID ? nil : stored.stableID
+                                    }
+                                },
+                                onPlay: { onPlay(makeEpisode(stored)) },
+                                onQueue: { addToQueue(stored) },
+                                onDownload: { download(stored) },
+                                onMarkPlayed: {
+                                    stored.isPlayed = true
+                                    stored.isInInbox = false
+                                    stored.playbackPosition = 0
+                                    expandedEpisodeID = nil
+                                    try? modelContext.save()
+                                },
+                                onSave: {
+                                    stored.isSaved.toggle()
+                                    try? modelContext.save()
+                                },
+                                onRemove: {
+                                    stored.isInInbox = false
+                                    expandedEpisodeID = nil
+                                    try? modelContext.save()
+                                }
+                            )
                             .listRowSeparator(.hidden)
                             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                             .swipeActions(edge: .leading, allowsFullSwipe: true) {
