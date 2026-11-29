@@ -4,6 +4,8 @@ struct NowPlayingView: View {
     let episode: Episode
     @ObservedObject var playback: AudioPlaybackController
     @Environment(\.dismiss) private var dismiss
+    @State private var chapters: [PlayerChapter] = []
+    @State private var chaptersError: String?
 
     private let speeds: [Float] = [0.8, 1.0, 1.2, 1.5, 1.8, 2.0, 2.5, 3.0]
 
@@ -101,6 +103,45 @@ struct NowPlayingView: View {
                     .opacity(0.55)
             }
 
+            if !chapters.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("KAPITEL")
+                            .font(.caption.weight(.bold))
+                            .tracking(1.2)
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                        Spacer()
+                        Text("\(chapters.count) kapitel")
+                            .font(.caption)
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                    }
+                    ForEach(Array(chapters.enumerated()), id: \\.offset) { _, chapter in
+                        Button {
+                            playback.seek(to: chapter.start)
+                        } label: {
+                            HStack(spacing: 12) {
+                                Text(timeLabel(chapter.start))
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(PoddyTheme.accent)
+                                    .frame(width: 48, alignment: .leading)
+                                Text(chapter.title)
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                    .lineLimit(2)
+                                Spacer()
+                                Image(systemName: "play.circle")
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                            }
+                            .padding(.vertical, 5)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(14)
+                .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+
             if let error = playback.errorMessage {
                 Text(error).font(.footnote).foregroundStyle(.red)
             } else if episode.audioURL == nil {
@@ -114,6 +155,29 @@ struct NowPlayingView: View {
         .padding(.horizontal, 24)
         .background(PoddyTheme.canvas.ignoresSafeArea())
         .foregroundStyle(PoddyTheme.ink)
+        .task(id: episode.chapterURL) {
+            await loadChapters()
+        }
+    }
+
+    private func loadChapters() async {
+        guard let url = episode.chapterURL else {
+            chapters = []
+            return
+        }
+        do {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 12
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse,
+                  (200..<300).contains(http.statusCode) else { return }
+            let document = try JSONDecoder().decode(ChapterDocument.self, from: data)
+            chapters = document.chapters
+                .filter { $0.start.isFinite && $0.start >= 0 && !$0.title.isEmpty }
+                .sorted { $0.start < $1.start }
+        } catch {
+            chapters = []
+        }
     }
 
     private func controlTile(title: String, value: String, symbol: String) -> some View {
@@ -134,4 +198,14 @@ struct NowPlayingView: View {
         let total = max(0, Int(time))
         return String(format: "%d:%02d", total / 60, total % 60)
     }
+}
+
+
+private struct ChapterDocument: Decodable {
+    let chapters: [PlayerChapter]
+}
+
+private struct PlayerChapter: Decodable {
+    let start: TimeInterval
+    let title: String
 }
