@@ -1,0 +1,43 @@
+import Foundation
+
+struct Episode: Identifiable, Equatable {
+    let id: UUID
+    let podcast: String
+    let title: String
+    let subtitle: String
+    let duration: TimeInterval
+    let artworkSymbol: String
+    let artworkTint: String
+    var isPlayed: Bool
+    var isSaved: Bool
+    var progress: Double
+
+    init(
+        id: UUID = UUID(),
+        podcast: String,
+        title: String,
+        subtitle: String,
+        duration: TimeInterval,
+        artworkSymbol: String,
+        artworkTint: String,
+        isPlayed: Bool = false,
+        isSaved: Bool = false,
+        progress: Double = 0
+    ) {
+        self.id = id
+        self.podcast = podcast
+        self.title = title
+        self.subtitle = subtitle
+        self.duration = duration
+        self.artworkSymbol = artworkSymbol
+        self.artworkTint = artworkTint
+        self.isPlayed = isPlayed
+        self.isSaved = isSaved
+        self.progress = progress
+    }
+
+    var durationLabel: String {
+        let minutes = Int(duration / 60)
+        return "\(minutes) min"
+    }
+}
