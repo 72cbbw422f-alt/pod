@@ -23,17 +23,21 @@ struct ContentView: View {
                 .tabItem { Label("Sparat", systemImage: "bookmark") }
                 .tag(2)
 
+            PlayedEpisodesView(onPlay: play)
+                .tabItem { Label("Historik", systemImage: "clock.arrow.circlepath") }
+                .tag(3)
+
             LibraryView()
                 .tabItem { Label("Podcasts", systemImage: "square.grid.2x2") }
-                .tag(3)
+                .tag(4)
 
             DiscoverView()
                 .tabItem { Label("Upptäck", systemImage: "safari") }
-                .tag(4)
+                .tag(5)
 
             SettingsView()
                 .tabItem { Label("Inställningar", systemImage: "slider.horizontal.3") }
-                .tag(5)
+                .tag(6)
         }
         .tint(PoddyTheme.accent)
         .safeAreaInset(edge: .bottom, spacing: 0) {
