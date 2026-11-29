@@ -77,13 +77,22 @@ struct NowPlayingView: View {
             .foregroundStyle(PoddyTheme.ink)
 
             HStack(spacing: 10) {
-                Button {
-                    let current = speeds.firstIndex(where: { abs($0 - playback.playbackRate) < 0.01 }) ?? 1
-                    playback.setRate(speeds[(current + 1) % speeds.count])
+                Menu {
+                    ForEach(speeds, id: \\.self) { speed in
+                        Button {
+                            playback.setRate(speed)
+                        } label: {
+                            if abs(speed - playback.playbackRate) < 0.01 {
+                                Label(String(format: "%.1fx", speed), systemImage: "checkmark")
+                            } else {
+                                Text(String(format: "%.1fx", speed))
+                            }
+                        }
+                    }
                 } label: {
                     controlTile(title: "Hastighet", value: String(format: "%.1fx", playback.playbackRate), symbol: "speedometer")
                 }
-                .buttonStyle(.plain)
+                .accessibilityLabel("Välj uppspelningshastighet")
 
                 controlTile(title: "Voice Boost", value: "Kommer", symbol: "waveform")
                     .opacity(0.55)
