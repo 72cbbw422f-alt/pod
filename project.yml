@@ -22,4 +22,15 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: se.poddy.app
     scheme:
-      testTargets: []
+      testTargets:
+        - PoddyTests
+  PoddyTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: PoddyTests
+    dependencies:
+      - target: Poddy
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: se.poddy.tests
