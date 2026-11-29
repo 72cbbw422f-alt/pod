@@ -1,0 +1,86 @@
+import SwiftUI
+import SwiftData
+
+struct PlayedEpisodesView: View {
+    @Environment(\.modelContext) private var modelContext
+
+    @Query(
+        filter: #Predicate<StoredEpisode> { $0.isPlayed },
+        sort: \StoredEpisode.firstSeenAt,
+        order: .reverse
+    )
+    private var episodes: [StoredEpisode]
+
+    let onPlay: (Episode) -> Void
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if episodes.isEmpty {
+                    ContentUnavailableView {
+                        Label("Ingen lyssningshistorik", systemImage: "clock.arrow.circlepath")
+                    } description: {
+                        Text("Avsnitt du lyssnat klart på eller markerat som lyssnade hamnar här.")
+                    }
+                } else {
+                    List {
+                        ForEach(episodes) { stored in
+                            EpisodeRow(episode: makeEpisode(stored), onPlay: {
+                                onPlay(makeEpisode(stored))
+                            })
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                            .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                                Button {
+                                    stored.isPlayed = false
+                                    stored.isInInbox = true
+                                    try? modelContext.save()
+                                } label: {
+                                    Label("Till inkorgen", systemImage: "tray.and.arrow.down")
+                                }
+                                .tint(PoddyTheme.accent)
+                            }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                Button {
+                                    stored.isSaved.toggle()
+                                    try? modelContext.save()
+                                } label: {
+                                    Label(stored.isSaved ? "Sparat" : "Spara", systemImage: "bookmark")
+                                }
+                                .tint(PoddyTheme.accent)
+                            }
+                        }
+                    }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                }
+            }
+            .background(PoddyTheme.canvas)
+            .navigationTitle("Historik")
+        }
+    }
+
+    private func localAudioURL(for stored: StoredEpisode) -> URL? {
+        guard let path = stored.downloadedAudioPath,
+              FileManager.default.fileExists(atPath: path) else { return nil }
+        return URL(fileURLWithPath: path)
+    }
+
+    private func makeEpisode(_ stored: StoredEpisode) -> Episode {
+        Episode(
+            persistentID: stored.stableID,
+            podcast: stored.podcastTitle,
+            title: stored.title,
+            subtitle: stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Lyssnat",
+            duration: stored.duration ?? 0,
+            artworkSymbol: "waveform",
+            artworkTint: "orange",
+            audioURL: localAudioURL(for: stored) ?? stored.audioURL.flatMap(URL.init(string:)),
+            chapterURL: stored.chapterURL.flatMap(URL.init(string:)),
+            isPlayed: stored.isPlayed,
+            isSaved: stored.isSaved,
+            isInInbox: stored.isInInbox,
+            progress: stored.duration.map { $0 > 0 ? stored.playbackPosition / $0 : 0 } ?? 0
+        )
+    }
+}
