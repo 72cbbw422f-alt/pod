@@ -130,6 +130,7 @@ struct PodcastArtwork: View {
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
         .accessibilityHidden(true)
+    }
 
     private var placeholder: some View {
         ZStack {
