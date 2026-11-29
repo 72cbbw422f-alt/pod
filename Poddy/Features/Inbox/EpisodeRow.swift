@@ -12,6 +12,7 @@ struct EpisodeRow: View {
     let onDownload: () -> Void
     let onMarkPlayed: () -> Void
     let onSave: () -> Void
+    let onAddToPlaylist: () -> Void
     let onRemove: () -> Void
 
     var body: some View {
@@ -58,6 +59,7 @@ struct EpisodeRow: View {
                             .disabled(isDownloading || isDownloaded)
                         actionButton("play.fill", title: "Spela", action: onPlay)
                         actionButton(isSaved ? "bookmark.fill" : "bookmark", title: isSaved ? "Sparat" : "Spara", action: onSave)
+                        actionButton("text.badge.plus", title: "Lägg i lista", action: onAddToPlaylist, tint: PoddyTheme.turquoise)
                         actionButton("checkmark.circle", title: "Lyssnat", action: onMarkPlayed)
                         actionButton("trash", title: "Ta bort", action: onRemove, tint: .red)
                     }
