@@ -21,6 +21,7 @@ final class AudioPlaybackController: ObservableObject {
     private var routeChangeObserver: NSObjectProtocol?
     private var shouldResumeAfterInterruption = false
     private var voiceBoostTap: VoiceBoostAudioTap?
+    private var voiceBoostInstallGeneration = 0
 
     init() {
         configureAudioSession()
@@ -103,18 +104,29 @@ final class AudioPlaybackController: ObservableObject {
     }
 
     private func installVoiceBoost(on item: AVPlayerItem) {
+        voiceBoostInstallGeneration += 1
+        let generation = voiceBoostInstallGeneration
         item.audioMix = nil
         voiceBoostTap = nil
+
         Task { [weak self, weak item] in
-            guard let item,
-                  let tap = await VoiceBoostAudioTap.install(on: item, enabled: self?.voiceBoostEnabled ?? false) else {
-                guard let self, self.player.currentItem === item, self.voiceBoostEnabled else { return }
-                self.errorMessage = "Voice Boost kunde inte aktiveras för det här avsnittet."
+            guard let self, let item else { return }
+            let tap = await VoiceBoostAudioTap.install(on: item, enabled: self.voiceBoostEnabled)
+
+            // A newer item or toggle may have started another installation while
+            // the asset tracks were loading. Only the newest request may attach.
+            guard self.voiceBoostInstallGeneration == generation,
+                  self.player.currentItem === item else { return }
+
+            guard let tap else {
+                if self.voiceBoostEnabled {
+                    self.errorMessage = "Voice Boost kunde inte aktiveras för det här avsnittet."
+                }
                 return
             }
-            guard let self,
-                  self.player.currentItem === item else { return }
+
             tap.setEnabled(self.voiceBoostEnabled)
+            tap.attach(to: item)
             self.voiceBoostTap = tap
             self.errorMessage = nil
         }
