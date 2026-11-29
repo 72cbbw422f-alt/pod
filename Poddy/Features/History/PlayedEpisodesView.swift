@@ -25,9 +25,23 @@ struct PlayedEpisodesView: View {
                 } else {
                     List {
                         ForEach(episodes) { stored in
-                            EpisodeRow(episode: makeEpisode(stored), onPlay: {
-                                onPlay(makeEpisode(stored))
-                            })
+                            EpisodeRow(
+                                episode: makeEpisode(stored),
+                                isExpanded: false,
+                                isSaved: stored.isSaved,
+                                isDownloaded: stored.downloadedAudioPath != nil,
+                                isDownloading: false,
+                                onToggle: {},
+                                onPlay: { onPlay(makeEpisode(stored)) },
+                                onQueue: {},
+                                onDownload: {},
+                                onMarkPlayed: {},
+                                onSave: {
+                                    stored.isSaved.toggle()
+                                    try? modelContext.save()
+                                },
+                                onRemove: {}
+                            )
                             .listRowSeparator(.hidden)
                             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                             .swipeActions(edge: .leading, allowsFullSwipe: false) {
