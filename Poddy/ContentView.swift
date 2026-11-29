@@ -28,7 +28,7 @@ struct ContentView: View {
                 .tag(3)
 
             DiscoverView()
-                .tabItem { Label("Upptäck", systemName: "safari") }
+                .tabItem { Label("Upptäck", systemImage: "safari") }
                 .tag(4)
 
             SettingsView()
