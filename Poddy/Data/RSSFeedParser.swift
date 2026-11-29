@@ -5,6 +5,7 @@ struct ParsedPodcastEpisode: Identifiable, Hashable {
     let title: String
     let summary: String
     let audioURL: URL?
+    let chapterURL: URL?
     let publishedAt: Date?
     let duration: TimeInterval?
 }
@@ -39,6 +40,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         var summary = ""
         var identifier = ""
         var audioURL: URL?
+        var chapterURL: URL?
         var publishedAt: Date?
         var duration: TimeInterval?
     }
@@ -83,7 +85,9 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         }
 
         if currentEpisode != nil {
-            if name == "enclosure", let rawURL = attributes["url"] {
+            if name == "chapters", let rawURL = attributes["url"] {
+                currentEpisode?.chapterURL = resolvedURL(rawURL)
+            } else if name == "enclosure", let rawURL = attributes["url"] {
                 currentEpisode?.audioURL = resolvedURL(rawURL)
             } else if name == "link" {
                 let relation = attributes["rel"]?.lowercased() ?? "alternate"
@@ -170,6 +174,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
                 title: title,
                 summary: draft.summary,
                 audioURL: draft.audioURL,
+                chapterURL: draft.chapterURL,
                 publishedAt: draft.publishedAt,
                 duration: draft.duration
             )
