@@ -140,5 +140,4 @@ struct PodcastArtwork: View {
                 .foregroundStyle(.white.opacity(0.95))
         }
     }
-    }
 }
