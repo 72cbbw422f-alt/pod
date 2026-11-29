@@ -104,9 +104,18 @@ final class AudioPlaybackController: ObservableObject {
         item.audioMix = nil
         voiceBoostTap = nil
         guard voiceBoostEnabled else { return }
-        voiceBoostTap = VoiceBoostAudioTap.install(on: item, enabled: true)
-        if voiceBoostTap == nil {
-            errorMessage = "Voice Boost stöds inte för ljudformatet i det här avsnittet."
+        Task { [weak self, weak item] in
+            guard let item,
+                  let tap = await VoiceBoostAudioTap.install(on: item, enabled: true) else {
+                guard let self, self.voiceBoostEnabled else { return }
+                self.errorMessage = "Voice Boost kunde inte aktiveras för det här avsnittet."
+                return
+            }
+            guard let self,
+                  self.voiceBoostEnabled,
+                  self.player.currentItem === item else { return }
+            self.voiceBoostTap = tap
+            self.errorMessage = nil
         }
     }
 
