@@ -7,7 +7,7 @@ struct MiniPlayerView: View {
 
     var body: some View {
         HStack(spacing: 11) {
-            PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, size: 44)
+            PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, artworkURL: episode.artworkURL, size: 44)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             Button(action: onOpen) {
                 VStack(alignment: .leading, spacing: 3) {
