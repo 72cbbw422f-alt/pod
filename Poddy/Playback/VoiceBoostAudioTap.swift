@@ -37,6 +37,10 @@ final class VoiceBoostAudioTap {
         state.setEnabled(enabled)
     }
 
+    func attach(to item: AVPlayerItem) {
+        item.audioMix = audioMix
+    }
+
     static func install(on item: AVPlayerItem, enabled: Bool) async -> VoiceBoostAudioTap? {
         guard let tracks = try? await item.asset.loadTracks(withMediaType: .audio),
               let track = tracks.first else {
@@ -136,8 +140,6 @@ final class VoiceBoostAudioTap {
 
         let mix = AVMutableAudioMix()
         mix.inputParameters = [inputParameters]
-        item.audioMix = mix
-
         return VoiceBoostAudioTap(state: state, audioMix: mix)
     }
 
