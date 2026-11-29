@@ -56,43 +56,7 @@ struct ContentView: View {
     }
 
     @MainActor private func addPodcastFromDirectory(_ feedURL: String) async throws {
-        guard let url = URL(string: feedURL),
-              let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
-            throw RSSFeedError.invalidURL
-        }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 20
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
-            throw RSSFeedError.invalidResponse
-        }
-        let feed = try RSSFeedParser(feedURL: url).parse(data: data)
-        let feedID = feed.id
-        let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedID })
-        let subscription = try modelContext.fetch(subscriptionDescriptor).first ?? PodcastSubscription(feedURL: feedID, title: feed.title)
-        subscription.title = feed.title
-        subscription.summary = feed.summary
-        subscription.artworkURL = feed.artworkURL?.absoluteString
-        subscription.lastRefreshedAt = .now
-        if subscription.modelContext == nil { modelContext.insert(subscription) }
-        for item in feed.episodes {
-            let stableID = "\\(feed.id)#\\(item.id)"
-            let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == stableID })
-            let stored = try modelContext.fetch(episodeDescriptor).first ?? StoredEpisode(
-                stableID: stableID, podcastFeedURL: feed.id, podcastTitle: feed.title,
-                artworkURL: feed.artworkURL?.absoluteString, title: item.title
-            )
-            stored.podcastTitle = feed.title
-            stored.artworkURL = feed.artworkURL?.absoluteString
-            stored.title = item.title
-            stored.summary = item.summary
-            stored.audioURL = item.audioURL?.absoluteString
-            stored.chapterURL = item.chapterURL?.absoluteString
-            stored.publishedAt = item.publishedAt
-            stored.duration = item.duration
-            if stored.modelContext == nil { modelContext.insert(stored) }
-        }
-        try modelContext.save()
+        try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
     }
 
     private func play(_ episode: Episode) {
