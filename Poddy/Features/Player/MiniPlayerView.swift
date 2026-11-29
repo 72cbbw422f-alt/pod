@@ -2,8 +2,7 @@ import SwiftUI
 
 struct MiniPlayerView: View {
     let episode: Episode
-    let isPlaying: Bool
-    let onToggle: () -> Void
+    @ObservedObject var playback: AudioPlaybackController
     let onOpen: () -> Void
 
     var body: some View {
@@ -26,13 +25,13 @@ struct MiniPlayerView: View {
 
             Spacer()
 
-            Button(action: onToggle) {
-                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+            Button { playback.togglePlayback() } label: {
+                Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(PoddyTheme.ink)
                     .frame(width: 42, height: 42)
             }
-            .accessibilityLabel(isPlaying ? "Pausa" : "Spela")
+            .accessibilityLabel(playback.isPlaying ? "Pausa" : "Spela")
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
@@ -41,6 +40,7 @@ struct MiniPlayerView: View {
             Capsule().fill(PoddyTheme.accent).frame(width: 54, height: 2)
                 .padding(.leading, 10)
         }
+        .contentShape(Rectangle())
         .onTapGesture(perform: onOpen)
     }
 }
