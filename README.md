@@ -66,7 +66,7 @@ The immediate goal is a stable, genuinely usable podcast app. New advanced ideas
 1. Make RSS subscriptions persistent and robust; support refresh and feed error handling.
 2. Connect real RSS episodes to the inbox and preserve episode states.
 3. Finish reliable streaming playback, background audio, lock-screen controls, seeking, and playback-position restoration.
-4. Implement a persistent listening queue and configurable skip intervals.
+4. Validate the persistent listening queue and implement configurable skip intervals.
 5. Add downloads and dependable offline playback.
 6. Implement and validate Voice Boost and Smart Speed as real audio processing features.
 7. Add OPML import/export and improve podcast management.
@@ -94,7 +94,7 @@ The current SwiftUI prototype includes:
 
 Important limitations still being addressed:
 - The supplied production mascot image has not yet been added to the asset catalog.
-- Automatic/background refresh scheduling, OPML, downloads, and persistent queue are not complete.
+- Automatic/background refresh scheduling, OPML, and downloads are not complete. The persistent queue is now in its first implementation pass.
 - Voice Boost and Smart Speed are not yet connected to real audio processing.
 - The AVPlayer path has not yet been verified in a successful device or simulator build.
 
