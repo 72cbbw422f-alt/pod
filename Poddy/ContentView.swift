@@ -82,7 +82,7 @@ struct ContentView: View {
     }
 
     private func playNextQueuedEpisode() {
-        let descriptor = FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\QueuedEpisode.position, order: .forward)])
+        let descriptor = FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\QueuedEpisode.position, order: .forward)])
         while let next = (try? modelContext.fetch(descriptor))?.first {
             let episodeID = next.episodeID
             modelContext.delete(next)
