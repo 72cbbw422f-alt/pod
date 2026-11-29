@@ -44,10 +44,11 @@ final class VoiceBoostAudioTap {
         }
 
         let state = State(enabled: enabled)
+        let retainedState = Unmanaged.passRetained(state)
 
         var callbacks = MTAudioProcessingTapCallbacks(
             version: kMTAudioProcessingTapCallbacksVersion_0,
-            clientInfo: UnsafeMutableRawPointer(Unmanaged.passRetained(state).toOpaque()),
+            clientInfo: UnsafeMutableRawPointer(retainedState.toOpaque()),
             init: { _, clientInfo, tapStorageOut in
                 tapStorageOut.pointee = clientInfo
             },
@@ -123,6 +124,9 @@ final class VoiceBoostAudioTap {
             &unmanagedTap
         )
         guard creationStatus == noErr, let unmanagedTap else {
+            // MTAudioProcessingTapCreate did not take ownership: balance the
+            // retain because finalize will not run for a tap that was not made.
+            retainedState.release()
             return nil
         }
 
