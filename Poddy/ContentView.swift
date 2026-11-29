@@ -59,6 +59,7 @@ struct ContentView: View {
         }
         .onChange(of: playback.playbackFinishedCount) { _, _ in
             persistPlaybackPosition(playback.currentTime, force: true)
+            markCurrentEpisodePlayed()
             playNextQueuedEpisode()
         }
     }
@@ -79,6 +80,14 @@ struct ContentView: View {
             modelContext.delete(queued)
             try? modelContext.save()
         }
+    }
+
+    private func markCurrentEpisodePlayed() {
+        guard let episode = selectedEpisode, let stored = storedEpisode(for: episode) else { return }
+        stored.isPlayed = true
+        stored.isInInbox = false
+        stored.playbackPosition = 0
+        try? modelContext.save()
     }
 
     private func playNextQueuedEpisode() {
