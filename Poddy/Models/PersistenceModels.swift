@@ -25,6 +25,7 @@ final class StoredEpisode {
     @Attribute(.unique) var stableID: String
     var podcastFeedURL: String
     var podcastTitle: String
+    var artworkURL: String?
     var title: String
     var summary: String
     var audioURL: String?
@@ -39,10 +40,11 @@ final class StoredEpisode {
     var downloadedAt: Date?
     var firstSeenAt: Date
 
-    init(stableID: String, podcastFeedURL: String, podcastTitle: String, title: String, summary: String = "", audioURL: String? = nil, chapterURL: String? = nil, publishedAt: Date? = nil, duration: Double? = nil, isPlayed: Bool = false, isSaved: Bool = false, isInInbox: Bool = true, playbackPosition: Double = 0, downloadedAudioPath: String? = nil, downloadedAt: Date? = nil, firstSeenAt: Date = .now) {
+    init(stableID: String, podcastFeedURL: String, podcastTitle: String, artworkURL: String? = nil, title: String, summary: String = "", audioURL: String? = nil, chapterURL: String? = nil, publishedAt: Date? = nil, duration: Double? = nil, isPlayed: Bool = false, isSaved: Bool = false, isInInbox: Bool = true, playbackPosition: Double = 0, downloadedAudioPath: String? = nil, downloadedAt: Date? = nil, firstSeenAt: Date = .now) {
         self.stableID = stableID
         self.podcastFeedURL = podcastFeedURL
         self.podcastTitle = podcastTitle
+        self.artworkURL = artworkURL
         self.title = title
         self.summary = summary
         self.audioURL = audioURL
