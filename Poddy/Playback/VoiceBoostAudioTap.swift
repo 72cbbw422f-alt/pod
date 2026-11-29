@@ -24,8 +24,9 @@ final class VoiceBoostAudioTap {
         self.audioMix = audioMix
     }
 
-    static func install(on item: AVPlayerItem, enabled: Bool) -> VoiceBoostAudioTap? {
-        guard let track = item.asset.tracks(withMediaType: .audio).first else {
+    static func install(on item: AVPlayerItem, enabled: Bool) async -> VoiceBoostAudioTap? {
+        guard let tracks = try? await item.asset.loadTracks(withMediaType: .audio),
+              let track = tracks.first else {
             return nil
         }
 
