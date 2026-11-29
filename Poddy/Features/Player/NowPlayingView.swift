@@ -10,7 +10,9 @@ struct NowPlayingView: View {
     private let speeds: [Float] = [0.8, 1.0, 1.2, 1.5, 1.8, 2.0, 2.5, 3.0]
 
     var body: some View {
-        VStack(spacing: 22) {
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(spacing: 22) {
             HStack {
                 Button { dismiss() } label: {
                     Image(systemName: "chevron.down")
@@ -29,7 +31,7 @@ struct NowPlayingView: View {
 
             Spacer(minLength: 4)
 
-            PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, size: 270)
+            PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, size: min(270, max(190, geometry.size.height * 0.34)))
                 .shadow(color: .black.opacity(0.10), radius: 24, y: 12)
 
             VStack(spacing: 7) {
@@ -92,7 +94,14 @@ struct NowPlayingView: View {
 
             Spacer(minLength: 8)
         }
-        .padding(.horizontal, 24)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 12)
+                .frame(maxWidth: 620)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollIndicators(.hidden)
+            .background(PoddyTheme.canvas.ignoresSafeArea())
+        }
         .background(PoddyTheme.canvas.ignoresSafeArea())
         .foregroundStyle(PoddyTheme.ink)
         .task(id: episode.chapterURL) {
