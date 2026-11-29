@@ -2,12 +2,10 @@ import SwiftUI
 
 struct NowPlayingView: View {
     let episode: Episode
-    @Binding var isPlaying: Bool
+    @ObservedObject var playback: AudioPlaybackController
     @Environment(\.dismiss) private var dismiss
-    @State private var progress = 0.28
-    @State private var speed = 1.0
-    @State private var voiceBoost = true
-    @State private var smartSpeed = true
+
+    private let speeds: [Float] = [0.8, 1.0, 1.2, 1.5, 1.8, 2.0, 2.5, 3.0]
 
     var body: some View {
         VStack(spacing: 22) {
@@ -23,8 +21,7 @@ struct NowPlayingView: View {
                     .tracking(1.5)
                     .foregroundStyle(PoddyTheme.secondaryInk)
                 Spacer()
-                Image(systemName: "ellipsis")
-                    .foregroundStyle(PoddyTheme.ink)
+                Image(systemName: "ellipsis").foregroundStyle(PoddyTheme.ink)
             }
             .padding(.top, 14)
 
@@ -44,41 +41,63 @@ struct NowPlayingView: View {
             }
 
             VStack(spacing: 8) {
-                Slider(value: $progress)
-                    .tint(PoddyTheme.accent)
+                Slider(
+                    value: Binding(
+                        get: { playback.currentTime },
+                        set: { playback.seek(to: $0) }
+                    ),
+                    in: 0...max(playback.duration, 1)
+                )
+                .tint(PoddyTheme.accent)
                 HStack {
-                    Text("18:24")
+                    Text(timeLabel(playback.currentTime))
                     Spacer()
-                    Text("-37:36")
+                    Text("-\(timeLabel(max(0, playback.duration - playback.currentTime)))")
                 }
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(PoddyTheme.secondaryInk)
             }
 
             HStack(spacing: 34) {
-                Button {} label: { Image(systemName: "gobackward.15").font(.system(size: 30)) }
-                Button { isPlaying.toggle() } label: {
-                    Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                Button { playback.skip(by: -15) } label: {
+                    Image(systemName: "gobackward.15").font(.system(size: 30))
+                }
+                Button { playback.togglePlayback() } label: {
+                    Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 25, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(width: 72, height: 72)
                         .background(PoddyTheme.ink, in: Circle())
                 }
-                Button {} label: { Image(systemName: "goforward.30").font(.system(size: 30)) }
+                Button { playback.skip(by: 30) } label: {
+                    Image(systemName: "goforward.30").font(.system(size: 30))
+                }
             }
             .buttonStyle(.plain)
             .foregroundStyle(PoddyTheme.ink)
 
             HStack(spacing: 10) {
-                controlTile(title: "Hastighet", value: String(format: "%.1fx", speed), symbol: "speedometer") {
-                    speed = speed >= 2.0 ? 0.8 : speed + 0.2
+                Button {
+                    let current = speeds.firstIndex(where: { abs($0 - playback.playbackRate) < 0.01 }) ?? 1
+                    playback.setRate(speeds[(current + 1) % speeds.count])
+                } label: {
+                    controlTile(title: "Hastighet", value: String(format: "%.1fx", playback.playbackRate), symbol: "speedometer")
                 }
-                controlTile(title: "Voice Boost", value: voiceBoost ? "På" : "Av", symbol: "waveform") {
-                    voiceBoost.toggle()
-                }
-                controlTile(title: "Smart Speed", value: smartSpeed ? "På" : "Av", symbol: "forward.end") {
-                    smartSpeed.toggle()
-                }
+                .buttonStyle(.plain)
+
+                controlTile(title: "Voice Boost", value: "Kommer", symbol: "waveform")
+                    .opacity(0.55)
+
+                controlTile(title: "Smart Speed", value: "Kommer", symbol: "forward.end")
+                    .opacity(0.55)
+            }
+
+            if let error = playback.errorMessage {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            } else if episode.audioURL == nil {
+                Text("Det här demoavsnittet saknar ljudadress.")
+                    .font(.footnote)
+                    .foregroundStyle(PoddyTheme.secondaryInk)
             }
 
             Spacer(minLength: 8)
@@ -88,19 +107,22 @@ struct NowPlayingView: View {
         .foregroundStyle(PoddyTheme.ink)
     }
 
-    private func controlTile(title: String, value: String, symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 7) {
-                Image(systemName: symbol)
-                    .font(.title3)
-                    .foregroundStyle(PoddyTheme.accent)
-                Text(value).font(.subheadline.weight(.bold))
-                Text(title).font(.caption2).foregroundStyle(PoddyTheme.secondaryInk)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 13)
-            .background(.white, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+    private func controlTile(title: String, value: String, symbol: String) -> some View {
+        VStack(spacing: 7) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .foregroundStyle(PoddyTheme.accent)
+            Text(value).font(.subheadline.weight(.bold))
+            Text(title).font(.caption2).foregroundStyle(PoddyTheme.secondaryInk)
         }
-        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 13)
+        .background(.white, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+    }
+
+    private func timeLabel(_ time: TimeInterval) -> String {
+        guard time.isFinite else { return "0:00" }
+        let total = max(0, Int(time))
+        return String(format: "%d:%02d", total / 60, total % 60)
     }
 }
