@@ -6,6 +6,8 @@ struct InboxView: View {
     @State private var downloadingEpisodeIDs: Set<String> = []
     @State private var downloadError: String?
     @State private var expandedEpisodeID: String?
+    @State private var playlistEpisodeID: String?
+    @Query(sort: \\PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
 
     @Query(
         filter: #Predicate<StoredEpisode> { $0.isInInbox && !$0.isPlayed },
@@ -75,6 +77,7 @@ struct InboxView: View {
                                         stored.isSaved.toggle()
                                         try? modelContext.save()
                                     },
+                                    onAddToPlaylist: { playlistEpisodeID = stored.stableID },
                                     onRemove: {
                                         stored.isInInbox = false
                                         expandedEpisodeID = nil
@@ -121,6 +124,15 @@ struct InboxView: View {
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .confirmationDialog("Lägg avsnitt i lista", isPresented: Binding(
+                get: { playlistEpisodeID != nil },
+                set: { if !$0 { playlistEpisodeID = nil } }
+            ), titleVisibility: .visible) {
+                ForEach(playlists) { playlist in
+                    Button(playlist.name) { addToPlaylist(playlist) }
+                }
+                Button("Avbryt", role: .cancel) { playlistEpisodeID = nil }
+            }
             .alert("Nedladdningen misslyckades", isPresented: Binding(
                 get: { downloadError != nil },
                 set: { if !$0 { downloadError = nil } }
@@ -130,6 +142,19 @@ struct InboxView: View {
                 Text(downloadError ?? "Ett okänt fel inträffade.")
             }
         }
+    }
+
+    private func addToPlaylist(_ playlist: PodcastPlaylist) {
+        guard let episodeID = playlistEpisodeID else { return }
+        let playlistID = playlist.id
+        let descriptor = FetchDescriptor<PlaylistEpisode>(predicate: #Predicate {
+            $0.playlistID == playlistID && $0.episodeID == episodeID
+        })
+        if (try? modelContext.fetch(descriptor).isEmpty) == true {
+            modelContext.insert(PlaylistEpisode(playlistID: playlistID, episodeID: episodeID))
+            try? modelContext.save()
+        }
+        playlistEpisodeID = nil
     }
 
     private func hasDownload(_ stored: StoredEpisode) -> Bool {
