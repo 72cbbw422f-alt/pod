@@ -64,6 +64,8 @@ Evaluate a streaming-safe silence-removal strategy after the Voice Boost tap pro
 
 - [ ] Project builds with the configured iOS 17 deployment target.
 - [ ] Tap callbacks are real-time safe: no blocking I/O, locks, or allocations in the render callback.
+- [ ] Clamp each channel buffer to the actual rendered frame count before DSP processing.
+- [ ] Confirm atomic bypass toggles repeatedly while audio is playing without glitches or transport changes.
 - [ ] HLS mix-wide `mixID` path is implemented and availability-gated before claiming HLS support.
 - [ ] Tap storage and callback lifetime remain valid until processing is stopped.
 - [ ] Playback works with Voice Boost off and on.
