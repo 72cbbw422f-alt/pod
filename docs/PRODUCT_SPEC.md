@@ -102,3 +102,28 @@ Match the reference exactly:
 The exact uploaded image is the source of truth. Do not use the wider app-screen presentation board as a substitute for this icon. The wider board remains a separate reference for the app's interface layout and visual language.
 
 Implementation requirement: use the original supplied image as the production app icon and mascot artwork. Do not draw a substitute mascot in SwiftUI. If the original binary asset is not present in the repository or asset catalog, keep that task explicitly pending until the exact image can be added; never fill the gap with a lookalike.
+
+
+## Poddy 1.0 scope and delivery priorities
+
+The immediate objective is a stable, usable podcast client for iPhone and iPad. Prioritize core reliability over feature breadth.
+
+### Required for the first usable release
+1. Persistent podcast subscriptions and reliable RSS refresh.
+2. Real feed episodes flowing into the inbox, with durable new / in-progress / played / saved / removed states.
+3. Reliable audio streaming and background playback.
+4. Lock-screen / Control Center media controls, seeking, skip back/forward, and restored playback position.
+5. Persistent listening queue.
+6. Downloads and offline playback.
+7. Working playback speed controls.
+8. Voice Boost and Smart Speed, only when implemented and validated as actual audio processing.
+9. OPML import/export.
+10. Responsive iPhone and iPad layouts, accessibility, and regression testing.
+
+### Explicitly deferred
+- Smart Skip and ad-segment detection.
+- Automatic advertising identification or skipping.
+- Apple Watch.
+- Advanced recommendation or social features.
+
+Do not let deferred features interrupt the Poddy 1.0 delivery sequence. Each milestone should be built, tested, and documented before dependent work begins.
