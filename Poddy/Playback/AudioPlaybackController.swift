@@ -31,21 +31,6 @@ final class AudioPlaybackController: ObservableObject {
         observeAudioSessionEvents()
     }
 
-    deinit {
-        if let timeObserver {
-            player.removeTimeObserver(timeObserver)
-        }
-        if let completionObserver {
-            NotificationCenter.default.removeObserver(completionObserver)
-        }
-        if let interruptionObserver {
-            NotificationCenter.default.removeObserver(interruptionObserver)
-        }
-        if let routeChangeObserver {
-            NotificationCenter.default.removeObserver(routeChangeObserver)
-        }
-    }
-
     func load(url: URL, title: String, artist: String, startAt: TimeInterval = 0) {
         errorMessage = nil
         currentTime = max(0, startAt)
