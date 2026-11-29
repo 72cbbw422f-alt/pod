@@ -10,6 +10,7 @@ struct Episode: Identifiable, Equatable {
     let artworkTint: String
     var isPlayed: Bool
     var isSaved: Bool
+    var isInInbox: Bool
     var progress: Double
 
     init(
@@ -22,6 +23,7 @@ struct Episode: Identifiable, Equatable {
         artworkTint: String,
         isPlayed: Bool = false,
         isSaved: Bool = false,
+        isInInbox: Bool = true,
         progress: Double = 0
     ) {
         self.id = id
@@ -33,6 +35,7 @@ struct Episode: Identifiable, Equatable {
         self.artworkTint = artworkTint
         self.isPlayed = isPlayed
         self.isSaved = isSaved
+        self.isInInbox = isInInbox
         self.progress = progress
     }
 
