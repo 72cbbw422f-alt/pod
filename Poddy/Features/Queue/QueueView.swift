@@ -68,6 +68,12 @@ struct QueueView: View {
         }
     }
 
+    private func localAudioURL(for stored: StoredEpisode) -> URL? {
+        guard let path = stored.downloadedAudioPath,
+              FileManager.default.fileExists(atPath: path) else { return nil }
+        return URL(fileURLWithPath: path)
+    }
+
     private func makeEpisode(_ stored: StoredEpisode) -> Episode {
         Episode(
             persistentID: stored.stableID,
@@ -77,7 +83,7 @@ struct QueueView: View {
             duration: stored.duration ?? 0,
             artworkSymbol: "waveform",
             artworkTint: "orange",
-            audioURL: stored.downloadedAudioPath.map { URL(fileURLWithPath: $0) } ?? stored.audioURL.flatMap(URL.init(string:)),
+            audioURL: localAudioURL(for: stored) ?? stored.audioURL.flatMap(URL.init(string:)),
             isPlayed: stored.isPlayed,
             isSaved: stored.isSaved,
             isInInbox: stored.isInInbox,
