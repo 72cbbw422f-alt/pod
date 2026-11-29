@@ -70,6 +70,26 @@ The player should be globally accessible from a compact mini-player and expand i
 7. Downloads, OPML, and discovery.
 8. iPad refinement, accessibility, and test builds.
 
+## Current prototype status
+
+The first SwiftUI shell is in place:
+- Inbox-first tab navigation and light visual theme.
+- Sample episode cards with swipe actions to mark as played, save, or remove from inbox.
+- Mini-player and a first full-screen player layout.
+- RSS 2.0 feed parsing and a manual RSS URL subscription screen.
+- XcodeGen project configuration and an unsigned iOS Simulator CI build workflow.
+
+The current player is a UI prototype: sample episodes do not yet contain playable audio, and Voice Boost / Smart Speed controls are not connected to audio processing. RSS subscriptions are currently held in memory; persistent storage, Atom support, OPML, downloads, and real playback are upcoming milestones.
+
+## Building locally
+
+Install Xcode and XcodeGen, then run:
+
+```sh
+xcodegen generate
+xcodebuild -project Poddy.xcodeproj -scheme Poddy -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+```
+
 ## Versioning
 
-Every distributed IPA build must receive a distinct, incremented build/version identifier so test installations can be distinguished reliably.
+The initial project version is **0.1.0 (build 1)**. Every distributed IPA build must receive a distinct, incremented build/version identifier so test installations can be distinguished reliably.
