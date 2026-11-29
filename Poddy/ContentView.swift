@@ -151,7 +151,11 @@ private struct SettingsView: View {
                     Label("Uppspelningshastighet", systemImage: "speedometer")
                 }
                 Section("Bibliotek") {
-                    Label("Nedladdningar", systemImage: "arrow.down.circle")
+                    NavigationLink {
+                        DownloadsView()
+                    } label: {
+                        Label("Nedladdningar", systemImage: "arrow.down.circle")
+                    }
                     Label("Importera OPML", systemImage: "square.and.arrow.down")
                 }
             }
