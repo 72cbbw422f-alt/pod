@@ -87,6 +87,8 @@ The current SwiftUI prototype includes:
 - SwiftData persistence models for podcast subscriptions and episode state.
 - Podcast subscriptions and parsed RSS episodes are saved locally.
 - The inbox reads persisted RSS episodes and stores played, saved, and removed-from-inbox state.
+- Manual refresh and pull-to-refresh update every subscribed RSS feed, merge new episodes without resetting user state, and record refresh timestamps.
+- Playback can resume from the last locally saved position; position is persisted periodically and when playback pauses.
 - XcodeGen project configuration and an unsigned iOS Simulator build workflow.
 
 Important limitations still being addressed:
