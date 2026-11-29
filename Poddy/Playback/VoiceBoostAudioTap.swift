@@ -1,6 +1,7 @@
 import AVFoundation
 import AudioToolbox
 import MediaToolbox
+import Darwin
 
 /// Owns the processing tap for one AVPlayerItem. The tap is intentionally
 /// installed on a concrete audio track; HLS mix-wide installation is a
@@ -8,11 +9,19 @@ import MediaToolbox
 final class VoiceBoostAudioTap {
     private final class State {
         var dsp: VoiceBoostDSP?
-        let enabled: Bool
+        private var enabled: Int32
         var channelCount = 0
 
         init(enabled: Bool) {
-            self.enabled = enabled
+            self.enabled = enabled ? 1 : 0
+        }
+
+        func setEnabled(_ enabled: Bool) {
+            _ = OSAtomicCompareAndSwap32Barrier(enabled ? 0 : 1, enabled ? 1 : 0, &self.enabled)
+        }
+
+        var isEnabled: Bool {
+            OSAtomicAdd32Barrier(0, &enabled) != 0
         }
     }
 
@@ -22,6 +31,10 @@ final class VoiceBoostAudioTap {
     private init(state: State, audioMix: AVMutableAudioMix) {
         self.state = state
         self.audioMix = audioMix
+    }
+
+    func setEnabled(_ enabled: Bool) {
+        state.setEnabled(enabled)
     }
 
     static func install(on item: AVPlayerItem, enabled: Bool) async -> VoiceBoostAudioTap? {
@@ -79,7 +92,7 @@ final class VoiceBoostAudioTap {
 
                 let storage = MTAudioProcessingTapGetStorage(tap)
                 let state = Unmanaged<State>.fromOpaque(storage).takeUnretainedValue()
-                guard state.enabled, let dsp = state.dsp else { return }
+                guard state.isEnabled, let dsp = state.dsp else { return }
 
                 let buffers = UnsafeMutableAudioBufferListPointer(bufferListInOut)
                 guard buffers.count == state.channelCount else { return }
