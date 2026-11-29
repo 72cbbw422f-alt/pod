@@ -77,17 +77,48 @@ private struct PoddyMascotView: View {
     var body: some View {
         ZStack {
             Circle().fill(PoddyTheme.accent.opacity(0.12))
-            Image(systemName: "headphones")
-                .font(.system(size: size * 0.43, weight: .medium))
-                .foregroundStyle(PoddyTheme.accent)
+            RoundedRectangle(cornerRadius: size * 0.30, style: .continuous)
+                .fill(Color(red: 1.0, green: 0.94, blue: 0.83))
+                .frame(width: size * 0.68, height: size * 0.70)
+                .offset(y: size * 0.06)
+            HStack(spacing: size * 0.18) {
+                Circle().fill(PoddyTheme.ink).frame(width: size * 0.055)
+                Circle().fill(PoddyTheme.ink).frame(width: size * 0.055)
+            }
+            .offset(y: -size * 0.02)
+            Arc()
+                .stroke(PoddyTheme.ink, style: StrokeStyle(lineWidth: size * 0.075, lineCap: .round))
+                .frame(width: size * 0.72, height: size * 0.65)
+                .offset(y: -size * 0.10)
+            HStack {
+                RoundedRectangle(cornerRadius: size * 0.07).fill(PoddyTheme.accent)
+                    .frame(width: size * 0.14, height: size * 0.28)
+                Spacer()
+                RoundedRectangle(cornerRadius: size * 0.07).fill(PoddyTheme.accent)
+                    .frame(width: size * 0.14, height: size * 0.28)
+            }
+            .frame(width: size * 0.82)
+            .offset(y: -size * 0.02)
             Image(systemName: "play.fill")
-                .font(.system(size: size * 0.18, weight: .bold))
+                .font(.system(size: size * 0.14, weight: .bold))
                 .foregroundStyle(.white)
-                .padding(size * 0.12)
+                .padding(size * 0.10)
                 .background(PoddyTheme.accent, in: Circle())
-                .offset(y: size * 0.28)
+                .offset(y: size * 0.32)
         }
         .frame(width: size, height: size)
-        .accessibilityLabel("Poddy")
+        .accessibilityLabel("Poddy, din podcastkompis")
+    }
+}
+
+private struct Arc: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.addArc(center: CGPoint(x: rect.midX, y: rect.maxY * 0.58),
+                    radius: rect.width * 0.43,
+                    startAngle: .degrees(180),
+                    endAngle: .degrees(0),
+                    clockwise: false)
+        return path
     }
 }
