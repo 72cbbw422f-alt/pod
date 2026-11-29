@@ -36,7 +36,7 @@ struct NowPlayingView: View {
 
             VStack(spacing: 7) {
                 Text(episode.title)
-                    .font(.title2.weight(.bold))
+                    .font(PoddyTheme.titleFont(25))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(PoddyTheme.ink)
                 Text(episode.podcast)
@@ -182,7 +182,7 @@ struct NowPlayingView: View {
                 }
             }
             .padding(14)
-            .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
     }
 
@@ -216,7 +216,7 @@ struct NowPlayingView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 13)
-        .background(.white, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func timeLabel(_ time: TimeInterval) -> String {
