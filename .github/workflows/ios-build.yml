@@ -34,3 +34,27 @@ jobs:
             -destination 'platform=iOS Simulator,name=iPhone 16' \
             CODE_SIGNING_ALLOWED=NO \
             test
+
+      - name: Archive unsigned iOS app
+        run: |
+          xcodebuild \
+            -project Poddy.xcodeproj \
+            -scheme Poddy \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/Poddy.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            archive
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/Poddy.xcarchive/Products/Applications/Poddy.app build/ipa/Payload/
+          cd build/ipa
+          ditto -c -k --sequesterRsrc --keepParent Payload Poddy-0.1.0-build2-unsigned.ipa
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Poddy-0.1.0-build2-unsigned
+          path: build/ipa/Poddy-0.1.0-build2-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
