@@ -1,11 +1,16 @@
 import SwiftUI
+import SwiftData
 
 struct InboxView: View {
-    let episodes: [Episode]
+    @Environment(\.modelContext) private var modelContext
+    @Query(
+        filter: #Predicate<StoredEpisode> { $0.isInInbox && !$0.isPlayed },
+        sort: \StoredEpisode.firstSeenAt,
+        order: .reverse
+    )
+    private var episodes: [StoredEpisode]
+
     let onPlay: (Episode) -> Void
-    let onMarkPlayed: (Episode) -> Void
-    let onRemove: (Episode) -> Void
-    let onSave: (Episode) -> Void
 
     var body: some View {
         NavigationStack {
@@ -24,32 +29,38 @@ struct InboxView: View {
                     .padding(32)
                 } else {
                     List {
-                        ForEach(episodes) { episode in
-                            EpisodeRow(episode: episode, onPlay: { onPlay(episode) })
-                                .listRowSeparator(.hidden)
-                                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                                .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                                    Button {
-                                        onMarkPlayed(episode)
-                                    } label: {
-                                        Label("Lyssnat", systemImage: "checkmark")
-                                    }
-                                    .tint(.green)
+                        ForEach(episodes) { stored in
+                            EpisodeRow(episode: makeEpisode(stored), onPlay: {
+                                onPlay(makeEpisode(stored))
+                            })
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                                Button {
+                                    stored.isPlayed = true
+                                    try? modelContext.save()
+                                } label: {
+                                    Label("Lyssnat", systemImage: "checkmark")
+                                }
+                                .tint(.green)
 
-                                    Button {
-                                        onSave(episode)
-                                    } label: {
-                                        Label("Spara", systemImage: "bookmark")
-                                    }
-                                    .tint(PoddyTheme.accent)
+                                Button {
+                                    stored.isSaved.toggle()
+                                    try? modelContext.save()
+                                } label: {
+                                    Label(stored.isSaved ? "Sparat" : "Spara", systemImage: "bookmark")
                                 }
-                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                    Button(role: .destructive) {
-                                        onRemove(episode)
-                                    } label: {
-                                        Label("Ta bort", systemImage: "trash")
-                                    }
+                                .tint(PoddyTheme.accent)
+                            }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                Button {
+                                    stored.isInInbox = false
+                                    try? modelContext.save()
+                                } label: {
+                                    Label("Ta bort", systemImage: "tray.and.arrow.down")
                                 }
+                                .tint(.red)
+                            }
                         }
                     }
                     .listStyle(.plain)
@@ -58,16 +69,23 @@ struct InboxView: View {
             }
             .background(PoddyTheme.canvas)
             .navigationTitle("Inkorg")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {} label: {
-                        Image(systemName: "ellipsis.circle")
-                            .font(.title3)
-                            .foregroundStyle(PoddyTheme.ink)
-                    }
-                }
-            }
         }
+    }
+
+    private func makeEpisode(_ stored: StoredEpisode) -> Episode {
+        Episode(
+            podcast: stored.podcastTitle,
+            title: stored.title,
+            subtitle: stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Nytt avsnitt",
+            duration: stored.duration ?? 0,
+            artworkSymbol: "waveform",
+            artworkTint: "orange",
+            audioURL: stored.audioURL.flatMap(URL.init(string:)),
+            isPlayed: stored.isPlayed,
+            isSaved: stored.isSaved,
+            isInInbox: stored.isInInbox,
+            progress: stored.duration.map { $0 > 0 ? stored.playbackPosition / $0 : 0 } ?? 0
+        )
     }
 }
 
@@ -107,7 +125,7 @@ private struct PoddyMascotView: View {
                 .offset(y: size * 0.32)
         }
         .frame(width: size, height: size)
-        .accessibilityLabel("Poddy, din podcastkompis")
+        .accessibilityLabel("Poddy")
     }
 }
 
