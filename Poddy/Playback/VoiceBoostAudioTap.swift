@@ -95,13 +95,17 @@ final class VoiceBoostAudioTap {
                 guard state.isEnabled, let dsp = state.dsp else { return }
 
                 let buffers = UnsafeMutableAudioBufferListPointer(bufferListInOut)
-                guard buffers.count == state.channelCount else { return }
+                let renderedFrames = Int(numberFramesOut.pointee)
+                guard renderedFrames > 0,
+                      buffers.count == state.channelCount else { return }
 
                 for channel in 0..<buffers.count {
                     let audioBuffer = buffers[channel]
                     guard audioBuffer.mNumberChannels == 1,
                           let data = audioBuffer.mData else { return }
-                    let sampleCount = Int(audioBuffer.mDataByteSize) / MemoryLayout<Float>.size
+                    let availableSamples = Int(audioBuffer.mDataByteSize) / MemoryLayout<Float>.size
+                    let sampleCount = min(renderedFrames, availableSamples)
+                    guard sampleCount > 0 else { continue }
                     let samples = UnsafeMutableBufferPointer(
                         start: data.assumingMemoryBound(to: Float.self),
                         count: sampleCount
