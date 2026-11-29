@@ -48,11 +48,9 @@ struct ContentView: View {
                 .background(.regularMaterial)
             }
         }
-        .sheet(isPresented: $showingPlayer) {
+        .fullScreenCover(isPresented: $showingPlayer) {
             if let selectedEpisode {
                 NowPlayingView(episode: selectedEpisode, playback: playback)
-                    .presentationDetents([.large])
-                    .presentationDragIndicator(.visible)
             }
         }
         .onChange(of: playback.currentTime) { _, time in
