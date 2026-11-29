@@ -71,6 +71,16 @@ struct LibraryView: View {
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink {
+                        PlaylistsView()
+                    } label: {
+                        Image(systemName: "music.note.list")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(PoddyTheme.turquoise)
+                    }
+                    .accessibilityLabel("Egna spellistor")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showingAddFeed = true } label: {
                         Image(systemName: "plus").font(.system(size: 16, weight: .semibold))
