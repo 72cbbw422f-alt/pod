@@ -3,9 +3,9 @@ import SwiftUI
 struct ContentView: View {
     @State private var episodes = SampleEpisodes.all
     @State private var selectedEpisode: Episode?
-    @State private var isPlaying = false
     @State private var selectedTab = 0
     @State private var showingPlayer = false
+    @StateObject private var playback = AudioPlaybackController()
 
     private var inboxEpisodes: [Episode] {
         episodes.filter { $0.isInInbox && !$0.isPlayed }
@@ -40,8 +40,7 @@ struct ContentView: View {
             if let selectedEpisode {
                 MiniPlayerView(
                     episode: selectedEpisode,
-                    isPlaying: isPlaying,
-                    onToggle: { isPlaying.toggle() },
+                    playback: playback,
                     onOpen: { showingPlayer = true }
                 )
                 .padding(.horizontal, 12)
@@ -51,7 +50,7 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showingPlayer) {
             if let selectedEpisode {
-                NowPlayingView(episode: selectedEpisode, isPlaying: $isPlaying)
+                NowPlayingView(episode: selectedEpisode, playback: playback)
                     .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
             }
@@ -60,16 +59,16 @@ struct ContentView: View {
 
     private func play(_ episode: Episode) {
         selectedEpisode = episode
-        isPlaying = true
+        guard let url = episode.audioURL else { return }
+        playback.load(url: url, title: episode.title, artist: episode.podcast)
     }
 
     private func markPlayed(_ episode: Episode) {
         update(episode) { $0.isPlayed = true }
-        if selectedEpisode?.id == episode.id { isPlaying = false }
+        if selectedEpisode?.id == episode.id { playback.pause() }
     }
 
     private func removeFromInbox(_ episode: Episode) {
-        // Inbox removal does not delete the subscription or downloaded media.
         update(episode) { $0.isInInbox = false }
     }
 
