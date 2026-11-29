@@ -22,9 +22,20 @@ struct QueueView: View {
                     List {
                         ForEach(queuedItems) { item in
                             if let stored = storedEpisodes.first(where: { $0.stableID == item.episodeID }) {
-                                EpisodeRow(episode: makeEpisode(stored), onPlay: {
-                                    onPlay(makeEpisode(stored))
-                                })
+                                EpisodeRow(
+                                    episode: makeEpisode(stored),
+                                    isExpanded: false,
+                                    isSaved: stored.isSaved,
+                                    isDownloaded: stored.downloadedAudioPath.map { FileManager.default.fileExists(atPath: $0) } ?? false,
+                                    isDownloading: false,
+                                    onToggle: {},
+                                    onPlay: { onPlay(makeEpisode(stored)) },
+                                    onQueue: {},
+                                    onDownload: {},
+                                    onMarkPlayed: {},
+                                    onSave: {},
+                                    onRemove: {}
+                                )
                                 .listRowSeparator(.hidden)
                                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                     Button(role: .destructive) {
