@@ -12,6 +12,7 @@ final class AudioPlaybackController: ObservableObject {
     @Published private(set) var playbackRate: Float = UserDefaults.standard.object(forKey: "poddy.playbackRate") as? Float ?? 1.0
     @Published private(set) var errorMessage: String?
     @Published private(set) var playbackFinishedCount = 0
+    @Published private(set) var voiceBoostEnabled = UserDefaults.standard.bool(forKey: "poddy.voiceBoostEnabled")
 
     private var completionObserver: NSObjectProtocol?
     private var timeObserver: Any?
@@ -19,6 +20,7 @@ final class AudioPlaybackController: ObservableObject {
     private var interruptionObserver: NSObjectProtocol?
     private var routeChangeObserver: NSObjectProtocol?
     private var shouldResumeAfterInterruption = false
+    private var voiceBoostTap: VoiceBoostAudioTap?
 
     init() {
         configureAudioSession()
@@ -49,6 +51,7 @@ final class AudioPlaybackController: ObservableObject {
         duration = 0
         let item = AVPlayerItem(url: url)
         player.replaceCurrentItem(with: item)
+        installVoiceBoost(on: item)
         statusObservation = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
             Task { @MainActor in
                 guard let self else { return }
@@ -87,6 +90,24 @@ final class AudioPlaybackController: ObservableObject {
         player.pause()
         isPlaying = false
         updatePlaybackState()
+    }
+
+    func setVoiceBoostEnabled(_ enabled: Bool) {
+        voiceBoostEnabled = enabled
+        UserDefaults.standard.set(enabled, forKey: "poddy.voiceBoostEnabled")
+        if let item = player.currentItem {
+            installVoiceBoost(on: item)
+        }
+    }
+
+    private func installVoiceBoost(on item: AVPlayerItem) {
+        item.audioMix = nil
+        voiceBoostTap = nil
+        guard voiceBoostEnabled else { return }
+        voiceBoostTap = VoiceBoostAudioTap.install(on: item, enabled: true)
+        if voiceBoostTap == nil {
+            errorMessage = "Voice Boost stöds inte för ljudformatet i det här avsnittet."
+        }
     }
 
     func setRate(_ rate: Float) {
