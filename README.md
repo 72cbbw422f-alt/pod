@@ -8,8 +8,8 @@ Poddy takes inspiration from the clarity of Overcast and the inbox workflow of C
 
 - **Platforms:** iPhone and iPad only for the initial release.
 - **UI:** Light-first, modern, minimal, spacious, and native to Apple platforms.
-- **Identity:** A friendly headphone-wearing mascot, with a play-symbol/headphone motif explored for the app icon.
-- **Accent:** Warm orange against soft white, warm neutral, and graphite surfaces.
+- **Identity (locked):** Use the user-approved Poddy mascot reference: a joyful, seated cream-white rounded character with oversized orange over-ear headphones, dark inner ear cushions, closed smiling eyes, and a raised orange play triangle on its chest. The app icon is the character centered on a saturated warm-orange rounded-square background. Do not replace it with a generic headphone glyph or redraw it as a flat geometric symbol. Use the supplied reference artwork as the source of truth when preparing production assets.
+- **Accent:** Warm vivid orange against warm off-white surfaces, with near-black / graphite typography. Avoid cool grey-heavy or dark-first styling.
 - **Framework:** SwiftUI.
 - **Persistence:** SwiftData, with a future path to iCloud sync.
 - **Playback:** AVFoundation / AVPlayer-based playback layer, subject to validation for streaming and downloaded media.
@@ -56,7 +56,7 @@ The player should be globally accessible from a compact mini-player and expand i
 - Keep inbox actions immediate, reversible where practical, and easy to understand.
 - Prefer native SwiftUI patterns and accessibility support.
 - Design iPhone and iPad layouts intentionally; do not simply stretch the phone UI.
-- Keep the app light by default, with careful contrast and restrained orange accents.
+- Keep the app light by default: warm off-white canvas, crisp near-black text, orange controls and highlights, rounded white cards, generous spacing, and large podcast cover art. Match the user-approved visual reference.
 - Do not add Apple Watch support in the initial scope.
 
 ## First milestones
