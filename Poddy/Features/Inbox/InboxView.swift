@@ -74,6 +74,7 @@ struct InboxView: View {
 
     private func makeEpisode(_ stored: StoredEpisode) -> Episode {
         Episode(
+            persistentID: stored.stableID,
             podcast: stored.podcastTitle,
             title: stored.title,
             subtitle: stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Nytt avsnitt",
