@@ -31,7 +31,7 @@ struct NowPlayingView: View {
 
             Spacer(minLength: 4)
 
-            PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, size: min(270, max(190, geometry.size.height * 0.34)))
+            PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, artworkURL: episode.artworkURL, size: min(270, max(190, geometry.size.height * 0.34)))
                 .shadow(color: .black.opacity(0.10), radius: 24, y: 12)
 
             VStack(spacing: 7) {
