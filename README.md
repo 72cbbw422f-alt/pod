@@ -44,9 +44,11 @@ The inbox is the primary home of Poddy. New episodes arrive here and can be hand
 ## Initial navigation
 
 1. **Inbox** — the default landing screen.
-2. **Library** — subscriptions and saved shows.
-3. **Discover** — search and find podcasts.
-4. **Settings** — playback, downloads, import/export, and app preferences.
+2. **Queue** — the listening order.
+3. **Saved** — episodes bookmarked for later.
+4. **Library** — podcast subscriptions.
+5. **Discover** — search and find podcasts.
+6. **Settings** — playback, downloads, import/export, and app preferences.
 
 The player should be globally accessible from a compact mini-player and expand into a full Now Playing screen.
 
