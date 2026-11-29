@@ -80,14 +80,20 @@ Work in dependency order. Do not start a new advanced feature while a core miles
 
 ## Current prototype status
 
-The first SwiftUI shell is in place:
-- Inbox-first tab navigation and light visual theme.
-- Sample episode cards with swipe actions to mark as played, save, or remove from inbox.
-- Mini-player and a first full-screen player layout.
-- RSS 2.0 feed parsing and a manual RSS URL subscription screen.
-- XcodeGen project configuration and an unsigned iOS Simulator CI build workflow.
+The current SwiftUI prototype includes:
+- Inbox-first tab navigation and the approved light visual direction.
+- AVPlayer-backed playback controller, mini-player, and full player controls.
+- RSS feed parsing and manual feed URL subscription.
+- SwiftData persistence models for podcast subscriptions and episode state.
+- Podcast subscriptions and parsed RSS episodes are saved locally.
+- The inbox reads persisted RSS episodes and stores played, saved, and removed-from-inbox state.
+- XcodeGen project configuration and an unsigned iOS Simulator build workflow.
 
-The current player is a UI prototype: sample episodes do not yet contain playable audio, and Voice Boost / Smart Speed controls are not connected to audio processing. RSS subscriptions are currently held in memory; persistent storage, Atom support, OPML, downloads, and real playback are upcoming milestones.
+Important limitations still being addressed:
+- The supplied production mascot image has not yet been added to the asset catalog.
+- Atom feed support, refresh scheduling, OPML, downloads, queue persistence, and playback-position restoration are not complete.
+- Voice Boost and Smart Speed are not yet connected to real audio processing.
+- The AVPlayer path has not yet been verified in a successful device or simulator build.
 
 ## Building locally
 
