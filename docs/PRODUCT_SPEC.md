@@ -127,3 +127,13 @@ The immediate objective is a stable, usable podcast client for iPhone and iPad. 
 - Advanced recommendation or social features.
 
 Do not let deferred features interrupt the Poddy 1.0 delivery sequence. Each milestone should be built, tested, and documented before dependent work begins.
+
+
+## Feed compatibility milestone — Atom support
+
+The feed parser now handles both RSS item elements and Atom entry elements. It recognizes Atom entry IDs, published/updated timestamps, summary/content text, enclosure links, audio-typed links, and common feed artwork elements (image/logo/icon). RSS enclosure URLs and iTunes-style image hrefs continue to be handled.
+
+Known limitations to validate in later testing:
+- Some publishers use nonstandard XML layouts or unusual media namespaces.
+- Rich XHTML Atom content may require a dedicated text collector to preserve nested markup text.
+- Feed refresh is currently user-triggered; background refresh scheduling is not implemented.
