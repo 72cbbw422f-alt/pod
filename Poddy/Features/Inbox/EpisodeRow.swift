@@ -51,18 +51,20 @@ struct EpisodeRow: View {
             .padding(10)
 
             if isExpanded {
-                HStack(spacing: 0) {
-                    actionButton("text.line.first.and.arrowtriangle.forward", title: "Köa", action: onQueue)
-                    actionButton(isDownloading ? "arrow.down.circle" : "arrow.down.to.line", title: isDownloading ? "Laddar" : (isDownloaded ? "Nere" : "Ladda ner"), action: onDownload)
-                        .disabled(isDownloading || isDownloaded)
-                    actionButton("play.fill", title: "Spela", action: onPlay)
-                    actionButton(isSaved ? "bookmark.fill" : "bookmark", title: isSaved ? "Sparat" : "Spara", action: onSave)
-                    actionButton("checkmark.circle", title: "Lyssnat", action: onMarkPlayed)
-                    actionButton("trash", title: "Ta bort", action: onRemove, tint: .red)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 9) {
+                        actionButton("text.line.first.and.arrowtriangle.forward", title: "Lägg i kö", action: onQueue)
+                        actionButton(isDownloading ? "arrow.down.circle" : "arrow.down.to.line", title: isDownloading ? "Laddar…" : (isDownloaded ? "Nedladdad" : "Ladda ner"), action: onDownload)
+                            .disabled(isDownloading || isDownloaded)
+                        actionButton("play.fill", title: "Spela", action: onPlay)
+                        actionButton(isSaved ? "bookmark.fill" : "bookmark", title: isSaved ? "Sparat" : "Spara", action: onSave)
+                        actionButton("checkmark.circle", title: "Lyssnat", action: onMarkPlayed)
+                        actionButton("trash", title: "Ta bort", action: onRemove, tint: .red)
+                    }
+                    .padding(.horizontal, 12)
                 }
-                .padding(.horizontal, 4)
-                .padding(.vertical, 10)
-                .background(PoddyTheme.accent.opacity(0.09))
+                .padding(.vertical, 11)
+                .background(PoddyTheme.subtleSurface.opacity(0.8))
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
@@ -78,16 +80,18 @@ struct EpisodeRow: View {
         Button(action: action) {
             VStack(spacing: 5) {
                 Image(systemName: symbol)
-                    .font(.system(size: 17, weight: .medium))
-                    .frame(height: 22)
+                    .font(.system(size: 16, weight: .semibold))
+                    .frame(height: 20)
                 Text(title)
-                    .font(.system(size: 9, weight: .medium))
+                    .font(.system(size: 11, weight: .semibold))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                    .fixedSize(horizontal: true, vertical: false)
             }
             .foregroundStyle(tint)
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
+            .padding(.horizontal, 13)
+            .padding(.vertical, 8)
+            .background(.white, in: Capsule())
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
     }
