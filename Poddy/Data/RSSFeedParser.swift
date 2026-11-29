@@ -25,7 +25,7 @@ enum RSSFeedError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidURL: return "Ange en giltig webbadress till ett RSS-flöde."
+        case .invalidURL: return "Ange en giltig webbadress till ett podcastflöde."
         case .invalidResponse: return "Podcastflödet kunde inte hämtas."
         case .emptyFeed: return "Flödet verkar sakna podcastinformation."
         case .parsingFailed: return "Podcastflödet kunde inte läsas."
@@ -37,19 +37,18 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
     private struct DraftEpisode {
         var title = ""
         var summary = ""
-        var guid = ""
+        var identifier = ""
         var audioURL: URL?
         var publishedAt: Date?
         var duration: TimeInterval?
     }
 
-    private var feedURL: URL
+    private let feedURL: URL
     private var feedTitle = ""
     private var feedSummary = ""
     private var artworkURL: URL?
     private var episodes: [ParsedPodcastEpisode] = []
     private var currentEpisode: DraftEpisode?
-    private var currentElement = ""
     private var textBuffer = ""
 
     init(feedURL: URL) {
@@ -59,6 +58,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
     func parse(data: Data) throws -> ParsedPodcastFeed {
         let parser = XMLParser(data: data)
         parser.delegate = self
+        parser.shouldResolveExternalEntities = false
         guard parser.parse() else {
             throw parser.parserError ?? RSSFeedError.parsingFailed
         }
@@ -74,21 +74,37 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         )
     }
 
-    func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
+    func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributes: [String: String] = [:]) {
         let name = localName(elementName)
-        currentElement = name
         textBuffer = ""
 
-        if name == "item" {
+        if name == "item" || name == "entry" {
             currentEpisode = DraftEpisode()
         }
 
-        if name == "enclosure", currentEpisode != nil, let rawURL = attributeDict["url"] {
-            currentEpisode?.audioURL = URL(string: rawURL, relativeTo: feedURL)?.absoluteURL
-        }
-
-        if name == "image", currentEpisode == nil, let rawURL = attributeDict["href"] {
-            artworkURL = URL(string: rawURL, relativeTo: feedURL)?.absoluteURL
+        if currentEpisode != nil {
+            if name == "enclosure", let rawURL = attributes["url"] {
+                currentEpisode?.audioURL = resolvedURL(rawURL)
+            } else if name == "link" {
+                let relation = attributes["rel"]?.lowercased() ?? "alternate"
+                let type = attributes["type"]?.lowercased() ?? ""
+                if relation == "enclosure" || type.hasPrefix("audio/") {
+                    if let href = attributes["href"] {
+                        currentEpisode?.audioURL = resolvedURL(href)
+                    }
+                }
+            } else if name == "content",
+                      let rawURL = attributes["url"],
+                      (attributes["type"]?.lowercased().hasPrefix("audio/") ?? false) {
+                currentEpisode?.audioURL = resolvedURL(rawURL)
+            }
+        } else {
+            if name == "image", let href = attributes["href"] {
+                artworkURL = resolvedURL(href)
+            }
+            if name == "logo", let href = attributes["href"] {
+                artworkURL = resolvedURL(href)
+            }
         }
     }
 
@@ -96,24 +112,33 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         textBuffer += string
     }
 
+    func parser(_ parser: XMLParser, foundCDATA CDATABlock: Data) {
+        if let value = String(data: CDATABlock, encoding: .utf8) {
+            textBuffer += value
+        }
+    }
+
     func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
         let name = localName(elementName)
         let value = textBuffer.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        if var draft = currentEpisode {
+        if currentEpisode != nil {
             switch name {
-            case "title": draft.title = value
-            case "description", "encoded", "summary": draft.summary = value
-            case "guid", "id": draft.guid = value
-            case "pubdate", "published", "updated": draft.publishedAt = Self.parseDate(value)
-            case "duration": draft.duration = Self.parseDuration(value)
-            default: break
-            }
-            currentEpisode = draft
-
-            if name == "item" {
-                appendEpisode(draft)
+            case "title":
+                if currentEpisode?.title.isEmpty == true { currentEpisode?.title = value }
+            case "description", "encoded", "summary", "content":
+                if !value.isEmpty { currentEpisode?.summary = value }
+            case "guid", "id":
+                currentEpisode?.identifier = value
+            case "pubdate", "published", "updated", "date":
+                currentEpisode?.publishedAt = Self.parseDate(value)
+            case "duration":
+                currentEpisode?.duration = Self.parseDuration(value)
+            case "item", "entry":
+                if let draft = currentEpisode { appendEpisode(draft) }
                 currentEpisode = nil
+            default:
+                break
             }
         } else {
             switch name {
@@ -121,20 +146,24 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
                 if feedTitle.isEmpty { feedTitle = value }
             case "description", "subtitle":
                 if feedSummary.isEmpty { feedSummary = value }
-            case "url":
-                if artworkURL == nil { artworkURL = URL(string: value, relativeTo: feedURL)?.absoluteURL }
-            default: break
+            case "url", "logo":
+                if artworkURL == nil, !value.isEmpty { artworkURL = resolvedURL(value) }
+            case "icon":
+                if artworkURL == nil, !value.isEmpty { artworkURL = resolvedURL(value) }
+            default:
+                break
             }
         }
 
-        currentElement = ""
         textBuffer = ""
     }
 
     private func appendEpisode(_ draft: DraftEpisode) {
         let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return }
-        let identifier = draft.guid.isEmpty ? (draft.audioURL?.absoluteString ?? title) : draft.guid
+        let identifier = draft.identifier.isEmpty
+            ? (draft.audioURL?.absoluteString ?? title)
+            : draft.identifier
         episodes.append(
             ParsedPodcastEpisode(
                 id: identifier,
@@ -151,6 +180,10 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         element.split(separator: ":").last.map(String.init)?.lowercased() ?? element.lowercased()
     }
 
+    private func resolvedURL(_ value: String) -> URL? {
+        URL(string: value.trimmingCharacters(in: .whitespacesAndNewlines), relativeTo: feedURL)?.absoluteURL
+    }
+
     private static func parseDuration(_ value: String) -> TimeInterval? {
         let parts = value.split(separator: ":").compactMap { Double($0) }
         guard !parts.isEmpty else { return Double(value) }
@@ -163,7 +196,11 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        for format in ["EEE, dd MMM yyyy HH:mm:ss zzz", "EEE, dd MMM yyyy HH:mm zzz", "yyyy-MM-dd'T'HH:mm:ssZ"] {
+        for format in [
+            "EEE, dd MMM yyyy HH:mm:ss zzz",
+            "EEE, dd MMM yyyy HH:mm zzz",
+            "yyyy-MM-dd'T'HH:mm:ssZ"
+        ] {
             formatter.dateFormat = format
             if let date = formatter.date(from: value) { return date }
         }
