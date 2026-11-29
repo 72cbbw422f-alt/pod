@@ -95,18 +95,15 @@ final class AudioPlaybackController: ObservableObject {
     func setVoiceBoostEnabled(_ enabled: Bool) {
         voiceBoostEnabled = enabled
         UserDefaults.standard.set(enabled, forKey: "poddy.voiceBoostEnabled")
-        if let item = player.currentItem {
-            installVoiceBoost(on: item)
-        }
+        voiceBoostTap?.setEnabled(enabled)
     }
 
     private func installVoiceBoost(on item: AVPlayerItem) {
         item.audioMix = nil
         voiceBoostTap = nil
-        guard voiceBoostEnabled else { return }
         Task { [weak self, weak item] in
             guard let item,
-                  let tap = await VoiceBoostAudioTap.install(on: item, enabled: true) else {
+                  let tap = await VoiceBoostAudioTap.install(on: item, enabled: self?.voiceBoostEnabled ?? false) else {
                 guard let self, self.voiceBoostEnabled else { return }
                 self.errorMessage = "Voice Boost kunde inte aktiveras för det här avsnittet."
                 return
@@ -114,6 +111,7 @@ final class AudioPlaybackController: ObservableObject {
             guard let self,
                   self.voiceBoostEnabled,
                   self.player.currentItem === item else { return }
+            tap.setEnabled(self.voiceBoostEnabled)
             self.voiceBoostTap = tap
             self.errorMessage = nil
         }
