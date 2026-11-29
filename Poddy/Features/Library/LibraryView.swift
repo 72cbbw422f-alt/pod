@@ -80,8 +80,7 @@ struct LibraryView: View {
             }
             .sheet(isPresented: $showingAddFeed) {
                 AddPodcastView { feedURL in
-                    let feed = try await loadFeed(from: feedURL)
-                    try save(feed)
+                    try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
                 }
             }
         }
@@ -102,8 +101,7 @@ struct LibraryView: View {
 
     @MainActor private func refresh(feedURL: String) async {
         do {
-            let feed = try await loadFeed(from: feedURL)
-            try save(feed)
+            try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
             refreshMessage = "Podcasten är uppdaterad"
         } catch { refreshMessage = "Kunde inte uppdatera podcasten" }
     }
@@ -116,55 +114,13 @@ struct LibraryView: View {
         var failed = 0
         for feedURL in subscriptions.map(\.feedURL) {
             do {
-                let feed = try await loadFeed(from: feedURL)
-                try save(feed)
+                try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
                 updated += 1
             } catch { failed += 1 }
         }
         refreshMessage = failed == 0 ? "\(updated) poddar uppdaterade" : "\(updated) uppdaterade · \(failed) misslyckades"
     }
 
-    @MainActor private func save(_ feed: ParsedPodcastFeed) throws {
-        let feedURL = feed.id
-        let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
-        let subscription = try modelContext.fetch(descriptor).first ?? PodcastSubscription(feedURL: feedURL, title: feed.title)
-        subscription.title = feed.title
-        subscription.summary = feed.summary
-        subscription.artworkURL = feed.artworkURL?.absoluteString
-        subscription.lastRefreshedAt = .now
-        if subscription.modelContext == nil { modelContext.insert(subscription) }
-        for episode in feed.episodes {
-            let stableID = "\(feed.id)#\(episode.id)"
-            let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == stableID })
-            let stored = try modelContext.fetch(episodeDescriptor).first ?? StoredEpisode(
-                stableID: stableID, podcastFeedURL: feed.id, podcastTitle: feed.title, artworkURL: feed.artworkURL?.absoluteString, title: episode.title
-            )
-            stored.podcastTitle = feed.title
-            stored.artworkURL = feed.artworkURL?.absoluteString
-            stored.title = episode.title
-            stored.summary = episode.summary
-            stored.audioURL = episode.audioURL?.absoluteString
-            stored.chapterURL = episode.chapterURL?.absoluteString
-            stored.publishedAt = episode.publishedAt
-            stored.duration = episode.duration
-            if stored.modelContext == nil { modelContext.insert(stored) }
-        }
-        try modelContext.save()
-    }
-
-    private func loadFeed(from rawValue: String) async throws -> ParsedPodcastFeed {
-        guard let url = URL(string: rawValue.trimmingCharacters(in: .whitespacesAndNewlines)),
-              let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
-            throw RSSFeedError.invalidURL
-        }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 20
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
-            throw RSSFeedError.invalidResponse
-        }
-        return try RSSFeedParser(feedURL: url).parse(data: data)
-    }
 }
 
 private struct AddPodcastView: View {
