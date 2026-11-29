@@ -126,6 +126,7 @@ struct ContentView: View {
             artworkSymbol: "waveform",
             artworkTint: "orange",
             audioURL: localAudioURL(for: stored) ?? stored.audioURL.flatMap(URL.init(string:)),
+            chapterURL: stored.chapterURL.flatMap(URL.init(string:)),
             isPlayed: stored.isPlayed,
             isSaved: stored.isSaved,
             isInInbox: stored.isInInbox,
