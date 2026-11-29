@@ -64,9 +64,9 @@ struct ContentView: View {
     }
 
     private func play(_ episode: Episode) {
+        guard let url = episode.audioURL else { return }
         selectedEpisode = episode
         removeFromQueue(episode)
-        guard let url = episode.audioURL else { return }
         let startAt = storedEpisode(for: episode)?.playbackPosition ?? 0
         lastSavedPosition = startAt
         playback.load(url: url, title: episode.title, artist: episode.podcast, startAt: startAt)
@@ -83,7 +83,7 @@ struct ContentView: View {
 
     private func playNextQueuedEpisode() {
         let descriptor = FetchDescriptor<QueuedEpisode>(
-            sortBy: [SortDescriptor(\\QueuedEpisode.position, order: .forward)]
+            sortBy: [SortDescriptor(\QueuedEpisode.position, order: .forward)]
         )
         guard let next = try? modelContext.fetch(descriptor).first else { return }
         let episodeID = next.episodeID
