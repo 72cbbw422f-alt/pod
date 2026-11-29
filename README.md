@@ -88,7 +88,11 @@ The current SwiftUI prototype includes:
 - Inbox-first tab navigation and the approved light visual direction.
 - AVPlayer-backed playback controller, mini-player, and full player controls.
 - RSS 2.0 and Atom feed parsing, including common audio enclosure/link forms.
-- Manual feed URL subscription and refresh.
+- Manual RSS/Atom feed URL subscription and refresh.
+- Apple Podcasts directory search with subscription through the published RSS feed URL.
+- A shared podcast import/refresh service used by manual imports, directory subscriptions, and library refreshes.
+- Import updates preserve playback position, played/saved/inbox state, and download references while refreshing episode metadata.
+- Stable episode identifiers prevent duplicate imports; parser and import-service regression tests cover duplicate IDs, parser reuse, state preservation, and repeat imports.
 - SwiftData persistence models for podcast subscriptions and episode state.
 - Podcast subscriptions and parsed RSS episodes are saved locally.
 - The inbox reads persisted RSS episodes and stores played, saved, and removed-from-inbox state.
@@ -101,7 +105,7 @@ Important limitations still being addressed:
 - The supplied production mascot image has not yet been added to the asset catalog.
 - Automatic/background refresh scheduling and OPML are not complete. Episode downloads now save media files in the app's Application Support directory and playback prefers the local file when present. Queue playback and downloads still require device/offline validation.
 - Voice Boost and Smart Speed are not yet connected to real audio processing. The current technical direction is documented in [Playback audio architecture](docs/PLAYBACK_AUDIO_ARCHITECTURE.md); AVPlayer remains the transport while an MTAudioProcessingTap prototype and OS compatibility are evaluated.
-- The AVPlayer path has not yet been verified in a successful device or simulator build.
+- The latest GitHub Actions run successfully built the iOS Simulator target, ran all unit tests, archived the unsigned iOS app, and packaged an unsigned IPA. This verifies compilation and automated tests, not real-device playback, background audio, AirPlay, or offline behavior.
 
 ## Building locally
 
@@ -114,4 +118,4 @@ xcodebuild -project Poddy.xcodeproj -scheme Poddy -sdk iphonesimulator -destinat
 
 ## Versioning
 
-The initial project version is **0.1.0 (build 1)**. Every distributed IPA build must receive a distinct, incremented build/version identifier so test installations can be distinguished reliably.
+The current project version is **0.1.0 (build 2)**. The latest verified unsigned artifact is `Poddy-0.1.0-build2-unsigned` (GitHub Actions run 46306366198). Every distributed IPA build must receive a distinct, incremented build/version identifier so test installations can be distinguished reliably. Every distributed IPA build must receive a distinct, incremented build/version identifier so test installations can be distinguished reliably.
