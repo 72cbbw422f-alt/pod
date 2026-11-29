@@ -208,4 +208,25 @@ private struct ChapterDocument: Decodable {
 private struct PlayerChapter: Decodable {
     let start: TimeInterval
     let title: String
+
+    private enum CodingKeys: String, CodingKey {
+        case startTime
+        case start
+        case title
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        if let value = try? values.decode(Double.self, forKey: .startTime) {
+            start = value
+        } else if let value = try? values.decode(String.self, forKey: .startTime),
+                  let parsed = Double(value) {
+            start = parsed
+        } else if let value = try? values.decode(Double.self, forKey: .start) {
+            start = value
+        } else {
+            start = 0
+        }
+        title = try values.decode(String.self, forKey: .title)
+    }
 }
