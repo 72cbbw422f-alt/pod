@@ -90,7 +90,7 @@ struct EpisodeRow: View {
             .foregroundStyle(tint)
             .padding(.horizontal, 13)
             .padding(.vertical, 8)
-            .background(.white, in: Capsule())
+            .background(PoddyTheme.elevatedSurface, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
