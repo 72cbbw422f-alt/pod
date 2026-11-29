@@ -85,4 +85,20 @@ Match the reference exactly:
 
 The exact uploaded image is the source of truth. Do not use the wider app-screen presentation board as a substitute for this icon. The wider board remains a separate reference for the app's interface layout and visual language.
 
+Implementation requirement: use the original supplied image as the production app icon and mascot artwork. Do not draw a substitute mascot in SwiftUI. If the original binary asset is not present in the repository or asset catalog, keep that task explicitly pending until the exact image can be added; never fill the gap with a lookalike.## Definitive mascot reference — exact approved image (2026-11-29)
+
+The latest single-square mascot image uploaded by the user on 2026-11-29 is the **one definitive and exact Poddy mascot / app icon reference**. This supersedes any earlier generated mascot variations, sketches, SwiftUI approximations, or alternate character concepts. Do not reinterpret, redesign, simplify, or substitute it.
+
+Match the reference exactly:
+- One seated, plump, soft-touch cream-white character.
+- Large vivid orange over-ear headphones, with dark brown padded inner ear cushions and dark padded headband.
+- Smooth rounded head and body, short rounded arms and feet.
+- Two closed upward-curving black smiling eyes and a small open happy mouth.
+- A raised orange triangular play symbol centered on the chest.
+- Saturated vivid orange background, composed as a rounded-square app icon.
+- Soft 3D sculpted material, gentle highlights, realistic soft shadows and subtle texture.
+- No text, wordmark, extra symbols, added limbs, alternate facial expression, or different body silhouette.
+
+The exact uploaded image is the source of truth. Do not use the wider app-screen presentation board as a substitute for this icon. The wider board remains a separate reference for the app's interface layout and visual language.
+
 Implementation requirement: use the original supplied image as the production app icon and mascot artwork. Do not draw a substitute mascot in SwiftUI. If the original binary asset is not present in the repository or asset catalog, keep that task explicitly pending until the exact image can be added; never fill the gap with a lookalike.
