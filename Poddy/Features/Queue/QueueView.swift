@@ -77,7 +77,7 @@ struct QueueView: View {
             duration: stored.duration ?? 0,
             artworkSymbol: "waveform",
             artworkTint: "orange",
-            audioURL: stored.audioURL.flatMap(URL.init(string:)),
+            audioURL: stored.downloadedAudioPath.map { URL(fileURLWithPath: $0) } ?? stored.audioURL.flatMap(URL.init(string:)),
             isPlayed: stored.isPlayed,
             isSaved: stored.isSaved,
             isInInbox: stored.isInInbox,
