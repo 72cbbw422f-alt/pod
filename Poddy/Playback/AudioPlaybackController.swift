@@ -16,12 +16,15 @@ final class AudioPlaybackController: ObservableObject {
     private var completionObserver: NSObjectProtocol?
     private var timeObserver: Any?
     private var statusObservation: NSKeyValueObservation?
+    private var interruptionObserver: NSObjectProtocol?
+    private var routeChangeObserver: NSObjectProtocol?
 
     init() {
         configureAudioSession()
         configureRemoteCommands()
         addPeriodicTimeObserver()
         observePlaybackCompletion()
+        observeAudioSessionEvents()
     }
 
     deinit {
@@ -30,6 +33,12 @@ final class AudioPlaybackController: ObservableObject {
         }
         if let completionObserver {
             NotificationCenter.default.removeObserver(completionObserver)
+        }
+        if let interruptionObserver {
+            NotificationCenter.default.removeObserver(interruptionObserver)
+        }
+        if let routeChangeObserver {
+            NotificationCenter.default.removeObserver(routeChangeObserver)
         }
     }
 
@@ -102,6 +111,45 @@ final class AudioPlaybackController: ObservableObject {
                 self.currentTime = self.duration
                 self.updatePlaybackState()
                 self.playbackFinishedCount += 1
+            }
+        }
+    }
+
+    private func observeAudioSessionEvents() {
+        let center = NotificationCenter.default
+        interruptionObserver = center.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: AVAudioSession.sharedInstance(),
+            queue: .main
+        ) { [weak self] notification in
+            guard let rawValue = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  let type = AVAudioSession.InterruptionType(rawValue: rawValue) else { return }
+            Task { @MainActor in
+                guard let self else { return }
+                if type == .began {
+                    self.pause()
+                } else if type == .ended {
+                    let optionsRaw = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+                    let options = AVAudioSession.InterruptionOptions(rawValue: optionsRaw)
+                    if options.contains(.shouldResume) {
+                        self.play()
+                    }
+                }
+            }
+        }
+
+        routeChangeObserver = center.addObserver(
+            forName: AVAudioSession.routeChangeNotification,
+            object: AVAudioSession.sharedInstance(),
+            queue: .main
+        ) { [weak self] notification in
+            guard let rawValue = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                  let reason = AVAudioSession.RouteChangeReason(rawValue: rawValue) else { return }
+            Task { @MainActor in
+                guard let self else { return }
+                if reason == .oldDeviceUnavailable {
+                    self.pause()
+                }
             }
         }
     }
