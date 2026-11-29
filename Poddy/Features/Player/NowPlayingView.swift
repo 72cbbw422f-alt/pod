@@ -96,8 +96,18 @@ struct NowPlayingView: View {
                 }
                 .accessibilityLabel("Välj uppspelningshastighet")
 
-                controlTile(title: "Voice Boost", value: "Kommer", symbol: "waveform")
-                    .opacity(0.55)
+                Button {
+                    playback.setVoiceBoostEnabled(!playback.voiceBoostEnabled)
+                } label: {
+                    controlTile(
+                        title: "Voice Boost",
+                        value: playback.voiceBoostEnabled ? "På" : "Av",
+                        symbol: "waveform"
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Voice Boost")
+                .accessibilityValue(playback.voiceBoostEnabled ? "På" : "Av")
 
                 controlTile(title: "Smart Speed", value: "Kommer", symbol: "forward.end")
                     .opacity(0.55)
