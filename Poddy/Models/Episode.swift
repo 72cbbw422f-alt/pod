@@ -9,6 +9,7 @@ struct Episode: Identifiable, Equatable {
     let duration: TimeInterval
     let artworkSymbol: String
     let artworkTint: String
+    let artworkURL: String?
     let audioURL: URL?
     let chapterURL: URL?
     var isPlayed: Bool
@@ -25,6 +26,7 @@ struct Episode: Identifiable, Equatable {
         duration: TimeInterval,
         artworkSymbol: String,
         artworkTint: String,
+        artworkURL: String? = nil,
         audioURL: URL? = nil,
         chapterURL: URL? = nil,
         isPlayed: Bool = false,
@@ -40,6 +42,7 @@ struct Episode: Identifiable, Equatable {
         self.duration = duration
         self.artworkSymbol = artworkSymbol
         self.artworkTint = artworkTint
+        self.artworkURL = artworkURL
         self.audioURL = audioURL
         self.chapterURL = chapterURL
         self.isPlayed = isPlayed
