@@ -78,79 +78,9 @@ struct NowPlayingView: View {
             .buttonStyle(.plain)
             .foregroundStyle(PoddyTheme.ink)
 
-            HStack(spacing: 10) {
-                Menu {
-                    ForEach(speeds, id: \\.self) { speed in
-                        Button {
-                            playback.setRate(speed)
-                        } label: {
-                            if abs(speed - playback.playbackRate) < 0.01 {
-                                Label(String(format: "%.1fx", speed), systemImage: "checkmark")
-                            } else {
-                                Text(String(format: "%.1fx", speed))
-                            }
-                        }
-                    }
-                } label: {
-                    controlTile(title: "Hastighet", value: String(format: "%.1fx", playback.playbackRate), symbol: "speedometer")
-                }
-                .accessibilityLabel("Välj uppspelningshastighet")
+            playbackOptions
 
-                Button {
-                    playback.setVoiceBoostEnabled(!playback.voiceBoostEnabled)
-                } label: {
-                    controlTile(
-                        title: "Voice Boost",
-                        value: playback.voiceBoostEnabled ? "På" : "Av",
-                        symbol: "waveform"
-                    )
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Voice Boost")
-                .accessibilityValue(playback.voiceBoostEnabled ? "På" : "Av")
-
-                controlTile(title: "Smart Speed", value: "Kommer", symbol: "forward.end")
-                    .opacity(0.55)
-            }
-
-            if !chapters.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Text("KAPITEL")
-                            .font(.caption.weight(.bold))
-                            .tracking(1.2)
-                            .foregroundStyle(PoddyTheme.secondaryInk)
-                        Spacer()
-                        Text("\(chapters.count) kapitel")
-                            .font(.caption)
-                            .foregroundStyle(PoddyTheme.secondaryInk)
-                    }
-                    ForEach(Array(chapters.enumerated()), id: \\.offset) { _, chapter in
-                        Button {
-                            playback.seek(to: chapter.start)
-                        } label: {
-                            HStack(spacing: 12) {
-                                Text(timeLabel(chapter.start))
-                                    .font(.caption.monospacedDigit())
-                                    .foregroundStyle(PoddyTheme.accent)
-                                    .frame(width: 48, alignment: .leading)
-                                Text(chapter.title)
-                                    .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(PoddyTheme.ink)
-                                    .lineLimit(2)
-                                Spacer()
-                                Image(systemName: "play.circle")
-                                    .foregroundStyle(PoddyTheme.secondaryInk)
-                            }
-                            .padding(.vertical, 5)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(14)
-                .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            }
+            chapterSection
 
             if let error = playback.errorMessage {
                 Text(error).font(.footnote).foregroundStyle(.red)
@@ -167,6 +97,83 @@ struct NowPlayingView: View {
         .foregroundStyle(PoddyTheme.ink)
         .task(id: episode.chapterURL) {
             await loadChapters()
+        }
+    }
+
+
+    @ViewBuilder
+    private var playbackOptions: some View {
+        HStack(spacing: 10) {
+            Menu {
+                ForEach(speeds, id: \.self) { speed in
+                    Button {
+                        playback.setRate(speed)
+                    } label: {
+                        if abs(speed - playback.playbackRate) < 0.01 {
+                            Label(String(format: "%.1fx", speed), systemImage: "checkmark")
+                        } else {
+                            Text(String(format: "%.1fx", speed))
+                        }
+                    }
+                }
+            } label: {
+                controlTile(title: "Hastighet", value: String(format: "%.1fx", playback.playbackRate), symbol: "speedometer")
+            }
+            .accessibilityLabel("Välj uppspelningshastighet")
+
+            Button {
+                playback.setVoiceBoostEnabled(!playback.voiceBoostEnabled)
+            } label: {
+                controlTile(title: "Voice Boost", value: playback.voiceBoostEnabled ? "På" : "Av", symbol: "waveform")
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Voice Boost")
+            .accessibilityValue(playback.voiceBoostEnabled ? "På" : "Av")
+
+            controlTile(title: "Smart Speed", value: "Kommer", symbol: "forward.end")
+                .opacity(0.55)
+        }
+    }
+
+    @ViewBuilder
+    private var chapterSection: some View {
+        if !chapters.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("KAPITEL")
+                        .font(.caption.weight(.bold))
+                        .tracking(1.2)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                    Spacer()
+                    Text("\(chapters.count) kapitel")
+                        .font(.caption)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                }
+                ForEach(Array(chapters.enumerated()), id: \.offset) { _, chapter in
+                    Button {
+                        playback.seek(to: chapter.start)
+                    } label: {
+                        HStack(spacing: 12) {
+                            Text(timeLabel(chapter.start))
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(PoddyTheme.accent)
+                                .frame(width: 48, alignment: .leading)
+                            Text(chapter.title)
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(PoddyTheme.ink)
+                                .lineLimit(2)
+                            Spacer()
+                            Image(systemName: "play.circle")
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                        }
+                        .padding(.vertical, 5)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(14)
+            .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
     }
 
