@@ -75,7 +75,7 @@ final class RSSFeedParserTests: XCTestCase {
         let feed = try RSSFeedParser(feedURL: feedURL).parse(data: Data(xml.utf8))
 
         XCTAssertEqual(feed.episodes.count, 2)
-        XCTAssertEqual(feed.episodes.map(\\.id), ["same-id", "other-id"])
+        XCTAssertEqual(feed.episodes.map(\.id), ["same-id", "other-id"])
         XCTAssertEqual(feed.episodes.first?.title, "Första versionen")
     }
 
@@ -91,9 +91,9 @@ final class RSSFeedParserTests: XCTestCase {
         let firstFeed = try parser.parse(data: Data(first.utf8))
         let secondFeed = try parser.parse(data: Data(second.utf8))
 
-        XCTAssertEqual(firstFeed.episodes.map(\\.id), ["one"])
+        XCTAssertEqual(firstFeed.episodes.map(\.id), ["one"])
         XCTAssertEqual(secondFeed.title, "Andra")
-        XCTAssertEqual(secondFeed.episodes.map(\\.id), ["two"])
+        XCTAssertEqual(secondFeed.episodes.map(\.id), ["two"])
     }
 
     func testRejectsFeedWithoutTitle() {
