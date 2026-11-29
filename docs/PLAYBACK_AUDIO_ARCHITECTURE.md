@@ -38,10 +38,10 @@ Poddy currently targets iOS 17. Do not assume the June 2026 HLS tap behavior is 
 
 ### DSP core prototype (2026-11-29)
 
-`Poddy/Playback/VoiceBoostDSP.swift` now contains an isolated, stateful Float32 DSP core. It applies a gentle 85 Hz high-pass filter, a +2 dB speech-presence peak around 2.6 kHz, conservative makeup gain, and a simple peak-envelope limiter. It processes one non-interleaved Float32 channel buffer in place, avoiding array creation in the per-buffer processing method, and preserves filter/limiter state between calls. It is not connected to AVPlayer or an audio tap yet, and is not exposed as an active user feature. Its audio quality, channel layout assumptions, real-time allocation behavior, and clipping characteristics still require measurement and tests.
+`Poddy/Playback/VoiceBoostDSP.swift` now contains an isolated, stateful Float32 DSP core. It applies a gentle 85 Hz high-pass filter, a +2 dB speech-presence peak around 2.6 kHz, conservative makeup gain, and a simple peak-envelope limiter. It processes one non-interleaved Float32 channel buffer in place, avoiding array creation in the per-buffer processing method, and preserves filter/limiter state between calls. The AVPlayer integration now lives in `Poddy/Playback/VoiceBoostAudioTap.swift`. It loads an audio track asynchronously, attaches an `MTAudioProcessingTap` through `AVMutableAudioMixInputParameters`, and processes Float32 non-interleaved buffers in place. The Now Playing screen has an on/off control and the preference is persisted. This is a prototype path for media exposing a loadable audio track; it does not yet implement the newer HLS mix-wide `mixID` path. Unsupported sample formats are passed through unchanged. Audio quality, channel layout assumptions, callback lifetime, real-time behavior, and clipping characteristics still require build and device validation.
 
 
-1. Add an isolated audio-processing component that owns tap creation, callback lifetime, and DSP state. Do not put C callback code in SwiftUI views.
+1. Keep tap creation, callback lifetime, and DSP state isolated from SwiftUI. The first implementation is in place but needs compile and device validation.
 2. Start with a conservative speech-oriented DSP profile: gentle presence lift, restrained low-frequency cleanup, and output limiting to avoid clipping. Avoid aggressive automatic gain.
 3. Keep the feature opt-in and bypassable. Switching it off must return the original signal without changing transport state or playback position.
 4. Measure peak level and verify no clipping or audible pumping across quiet speech, loud speech, music intros, and mixed audio.
@@ -55,7 +55,7 @@ Evaluate a streaming-safe silence-removal strategy after the Voice Boost tap pro
 
 ## Explicit non-goals for this increment
 
-- No placeholder Voice Boost toggle.
+- No claim of full media-format or HLS coverage until the mix-wide tap path is validated.
 - No claim that Smart Speed is implemented.
 - No AVAudioEngine migration without a demonstrated requirement.
 - No change to the minimum iOS version until compatibility testing justifies it.
@@ -64,6 +64,7 @@ Evaluate a streaming-safe silence-removal strategy after the Voice Boost tap pro
 
 - [ ] Project builds with the configured iOS 17 deployment target.
 - [ ] Tap callbacks are real-time safe: no blocking I/O, locks, or allocations in the render callback.
+- [ ] HLS mix-wide `mixID` path is implemented and availability-gated before claiming HLS support.
 - [ ] Tap storage and callback lifetime remain valid until processing is stopped.
 - [ ] Playback works with Voice Boost off and on.
 - [ ] Unsupported HLS / OS combinations fall back cleanly.
