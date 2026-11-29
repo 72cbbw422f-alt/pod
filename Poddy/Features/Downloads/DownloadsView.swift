@@ -5,7 +5,7 @@ struct DownloadsView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(
         filter: #Predicate<StoredEpisode> { $0.downloadedAudioPath != nil },
-        sort: \\StoredEpisode.downloadedAt,
+        sort: \StoredEpisode.downloadedAt,
         order: .reverse
     )
     private var episodes: [StoredEpisode]
