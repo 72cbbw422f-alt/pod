@@ -1,0 +1,102 @@
+import SwiftUI
+import SwiftData
+
+struct SavedEpisodesView: View {
+    @Environment(\.modelContext) private var modelContext
+
+    @Query(
+        filter: #Predicate<StoredEpisode> { $0.isSaved },
+        sort: \StoredEpisode.firstSeenAt,
+        order: .reverse
+    )
+    private var episodes: [StoredEpisode]
+
+    let onPlay: (Episode) -> Void
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if episodes.isEmpty {
+                    ContentUnavailableView {
+                        Label("Inget sparat ännu", systemImage: "bookmark")
+                    } description: {
+                        Text("Spara avsnitt från inkorgen så hittar du dem enkelt här.")
+                    }
+                } else {
+                    List {
+                        ForEach(episodes) { stored in
+                            EpisodeRow(episode: makeEpisode(stored), onPlay: {
+                                onPlay(makeEpisode(stored))
+                            })
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                            .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                                Button {
+                                    addToQueue(stored)
+                                } label: {
+                                    Label("Lägg i kön", systemImage: "text.line.first.and.arrowtriangle.forward")
+                                }
+                                .tint(PoddyTheme.accent)
+
+                                Button {
+                                    stored.isPlayed = true
+                                    stored.isInInbox = false
+                                    try? modelContext.save()
+                                } label: {
+                                    Label("Lyssnat", systemImage: "checkmark")
+                                }
+                                .tint(.green)
+                            }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                Button(role: .destructive) {
+                                    stored.isSaved = false
+                                    try? modelContext.save()
+                                } label: {
+                                    Label("Ta bort från sparat", systemImage: "bookmark.slash")
+                                }
+                            }
+                        }
+                    }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                }
+            }
+            .background(PoddyTheme.canvas)
+            .navigationTitle("Sparat")
+        }
+    }
+
+    private func localAudioURL(for stored: StoredEpisode) -> URL? {
+        guard let path = stored.downloadedAudioPath,
+              FileManager.default.fileExists(atPath: path) else { return nil }
+        return URL(fileURLWithPath: path)
+    }
+
+    private func makeEpisode(_ stored: StoredEpisode) -> Episode {
+        Episode(
+            persistentID: stored.stableID,
+            podcast: stored.podcastTitle,
+            title: stored.title,
+            subtitle: stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Sparat avsnitt",
+            duration: stored.duration ?? 0,
+            artworkSymbol: "waveform",
+            artworkTint: "orange",
+            audioURL: localAudioURL(for: stored) ?? stored.audioURL.flatMap(URL.init(string:)),
+            chapterURL: stored.chapterURL.flatMap(URL.init(string:)),
+            isPlayed: stored.isPlayed,
+            isSaved: stored.isSaved,
+            isInInbox: stored.isInInbox,
+            progress: stored.duration.map { $0 > 0 ? stored.playbackPosition / $0 : 0 } ?? 0
+        )
+    }
+
+    private func addToQueue(_ stored: StoredEpisode) {
+        let episodeID = stored.stableID
+        let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == episodeID })
+        guard (try? modelContext.fetch(descriptor).isEmpty) == true else { return }
+        let allItems = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
+        let nextPosition = (allItems.map(\.position).max() ?? -1) + 1
+        modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
+        try? modelContext.save()
+    }
+}
