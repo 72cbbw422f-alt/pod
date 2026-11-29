@@ -101,7 +101,7 @@ struct InboxView: View {
                     try? modelContext.save()
                 }
             } catch {
-                print("Poddy download failed: \\(error.localizedDescription)")
+                print("Poddy download failed: \(error.localizedDescription)")
             }
         }
     }
