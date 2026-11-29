@@ -1,27 +1,16 @@
 import SwiftUI
 
 struct ContentView: View {
-    @State private var episodes = SampleEpisodes.all
     @State private var selectedEpisode: Episode?
     @State private var selectedTab = 0
     @State private var showingPlayer = false
     @StateObject private var playback = AudioPlaybackController()
 
-    private var inboxEpisodes: [Episode] {
-        episodes.filter { $0.isInInbox && !$0.isPlayed }
-    }
-
     var body: some View {
         TabView(selection: $selectedTab) {
-            InboxView(
-                episodes: inboxEpisodes,
-                onPlay: play,
-                onMarkPlayed: markPlayed,
-                onRemove: removeFromInbox,
-                onSave: toggleSaved
-            )
-            .tabItem { Label("Inkorg", systemImage: "tray") }
-            .tag(0)
+            InboxView(onPlay: play)
+                .tabItem { Label("Inkorg", systemImage: "tray") }
+                .tag(0)
 
             LibraryView()
                 .tabItem { Label("Podcasts", systemImage: "square.grid.2x2") }
@@ -61,24 +50,6 @@ struct ContentView: View {
         selectedEpisode = episode
         guard let url = episode.audioURL else { return }
         playback.load(url: url, title: episode.title, artist: episode.podcast)
-    }
-
-    private func markPlayed(_ episode: Episode) {
-        update(episode) { $0.isPlayed = true }
-        if selectedEpisode?.id == episode.id { playback.pause() }
-    }
-
-    private func removeFromInbox(_ episode: Episode) {
-        update(episode) { $0.isInInbox = false }
-    }
-
-    private func toggleSaved(_ episode: Episode) {
-        update(episode) { $0.isSaved.toggle() }
-    }
-
-    private func update(_ episode: Episode, change: (inout Episode) -> Void) {
-        guard let index = episodes.firstIndex(where: { $0.id == episode.id }) else { return }
-        change(&episodes[index])
     }
 }
 
