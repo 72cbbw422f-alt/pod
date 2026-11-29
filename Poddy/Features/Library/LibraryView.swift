@@ -5,6 +5,8 @@ struct LibraryView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
     @State private var showingAddFeed = false
+    @State private var isRefreshing = false
+    @State private var refreshMessage: String?
 
     var body: some View {
         NavigationStack {
@@ -23,27 +25,57 @@ struct LibraryView: View {
                     List {
                         ForEach(subscriptions) { subscription in
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(subscription.title).font(.headline)
+                                HStack {
+                                    Text(subscription.title).font(.headline)
+                                    Spacer()
+                                    if isRefreshing {
+                                        ProgressView().controlSize(.small)
+                                    }
+                                }
                                 Text(subscription.feedURL)
                                     .font(.caption2)
                                     .foregroundStyle(PoddyTheme.secondaryInk)
                                     .lineLimit(1)
+                                if let refreshed = subscription.lastRefreshedAt {
+                                    Text("Uppdaterad \(refreshed.formatted(date: .omitted, time: .shortened))")
+                                        .font(.caption2)
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                }
                             }
                             .padding(.vertical, 5)
                         }
                         .onDelete(perform: deleteSubscriptions)
                     }
                     .listStyle(.plain)
+                    .refreshable { await refreshAllFeeds() }
                 }
             }
             .navigationTitle("Podcasts")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button {
+                        Task { await refreshAllFeeds() }
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .disabled(isRefreshing || subscriptions.isEmpty)
+                    .accessibilityLabel("Uppdatera podcasts")
+
                     Button { showingAddFeed = true } label: {
                         Image(systemName: "plus").font(.headline)
                     }
                     .tint(PoddyTheme.accent)
                     .accessibilityLabel("Lägg till podcast")
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if let refreshMessage {
+                    Text(refreshMessage)
+                        .font(.footnote.weight(.medium))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(.regularMaterial, in: Capsule())
+                        .padding(.bottom, 12)
                 }
             }
             .sheet(isPresented: $showingAddFeed) {
@@ -68,6 +100,35 @@ struct LibraryView: View {
         try? modelContext.save()
     }
 
+    @MainActor
+    private func refreshAllFeeds() async {
+        guard !isRefreshing else { return }
+        isRefreshing = true
+        refreshMessage = nil
+        defer { isRefreshing = false }
+
+        var updated = 0
+        var failed = 0
+        let feedURLs = subscriptions.map(\.feedURL)
+
+        for feedURL in feedURLs {
+            do {
+                let feed = try await loadFeed(from: feedURL)
+                try save(feed)
+                updated += 1
+            } catch {
+                failed += 1
+            }
+        }
+
+        if failed == 0 {
+            refreshMessage = updated == 1 ? "Podcasten är uppdaterad" : "\(updated) podcasts uppdaterade"
+        } else {
+            refreshMessage = "\(updated) uppdaterade · \(failed) kunde inte hämtas"
+        }
+    }
+
+    @MainActor
     private func save(_ feed: ParsedPodcastFeed) throws {
         let feedURL = feed.id
         let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
