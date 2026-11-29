@@ -74,3 +74,36 @@ final class QueuedEpisode {
         self.addedAt = addedAt
     }
 }
+
+
+@Model
+final class PodcastPlaylist {
+    @Attribute(.unique) var id: UUID
+    var name: String
+    var createdAt: Date
+    var symbol: String
+    var sortOrder: Int
+
+    init(id: UUID = UUID(), name: String, createdAt: Date = .now, symbol: String = "music.note.list", sortOrder: Int = 0) {
+        self.id = id
+        self.name = name
+        self.createdAt = createdAt
+        self.symbol = symbol
+        self.sortOrder = sortOrder
+    }
+}
+
+@Model
+final class PlaylistEpisode {
+    @Attribute(.unique) var id: UUID
+    var playlistID: UUID
+    var episodeID: String
+    var addedAt: Date
+
+    init(id: UUID = UUID(), playlistID: UUID, episodeID: String, addedAt: Date = .now) {
+        self.id = id
+        self.playlistID = playlistID
+        self.episodeID = episodeID
+        self.addedAt = addedAt
+    }
+}
