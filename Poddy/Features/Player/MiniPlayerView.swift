@@ -5,36 +5,61 @@ struct MiniPlayerView: View {
     @ObservedObject var playback: AudioPlaybackController
     let onOpen: () -> Void
 
+    private var progress: CGFloat {
+        min(max(playback.currentTime / max(playback.duration, 1), 0), 1)
+    }
+
     var body: some View {
-        HStack(spacing: 11) {
-            PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, artworkURL: episode.artworkURL, size: 44)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        HStack(spacing: 12) {
+            Button(action: onOpen) {
+                PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, artworkURL: episode.artworkURL, size: 48)
+                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Öppna spelaren")
+
             Button(action: onOpen) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(episode.title).font(.subheadline.weight(.semibold))
-                        .foregroundStyle(PoddyTheme.ink).lineLimit(1)
-                    Text(episode.podcast).font(.caption).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
-                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-            }.buttonStyle(.plain)
-            Button { playback.skip(by: -15) } label: {
-                Image(systemName: "gobackward.15").font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(PoddyTheme.secondaryInk).frame(width: 34, height: 42)
-            }.accessibilityLabel("Spola tillbaka 15 sekunder")
+                    Text(episode.title)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(PoddyTheme.ink)
+                        .lineLimit(1)
+                    Text(episode.podcast)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
             Button { playback.togglePlayback() } label: {
                 Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 18, weight: .bold)).foregroundStyle(PoddyTheme.ink).frame(width: 38, height: 42)
-            }.accessibilityLabel(playback.isPlaying ? "Pausa" : "Spela")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 42, height: 42)
+                    .background(PoddyTheme.accent, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(playback.isPlaying ? "Pausa" : "Spela")
         }
-        .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
         .overlay(alignment: .bottomLeading) {
             GeometryReader { proxy in
-                Capsule().fill(PoddyTheme.accent)
-                    .frame(width: proxy.size.width * min(max(playback.currentTime / max(playback.duration, 1), 0), 1), height: 2)
+                Capsule()
+                    .fill(PoddyTheme.turquoise)
+                    .frame(width: max(4, proxy.size.width * progress), height: 3)
                     .frame(maxHeight: .infinity, alignment: .bottomLeading)
-            }.padding(.horizontal, 12)
+            }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 1)
         }
-        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .onTapGesture(perform: onOpen)
+        .overlay {
+            RoundedRectangle(cornerRadius: 19, style: .continuous)
+                .stroke(PoddyTheme.separator, lineWidth: 0.8)
+        }
     }
 }
