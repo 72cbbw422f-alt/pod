@@ -17,7 +17,7 @@ struct EpisodeRow: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 13) {
-                PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, size: 62)
+                PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, artworkURL: episode.artworkURL, size: 62)
 
                 Button(action: onToggle) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -100,6 +100,7 @@ struct EpisodeRow: View {
 struct PodcastArtwork: View {
     let symbol: String
     let tint: String
+    var artworkURL: String? = nil
     let size: CGFloat
 
     private var color: Color {
@@ -113,14 +114,30 @@ struct PodcastArtwork: View {
     }
 
     var body: some View {
+        Group {
+            if let artworkURL, let url = URL(string: artworkURL) {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        placeholder
+                    }
+                }
+            } else {
+                placeholder
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .accessibilityHidden(true)
+
+    private var placeholder: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .fill(color.gradient)
+            RoundedRectangle(cornerRadius: 13, style: .continuous).fill(color.gradient)
             Image(systemName: symbol)
                 .font(.system(size: size * 0.38, weight: .medium))
                 .foregroundStyle(.white.opacity(0.95))
         }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
+    }
     }
 }
