@@ -63,6 +63,16 @@ struct SavedEpisodesView: View {
             }
             .background(PoddyTheme.canvas)
             .navigationTitle("Sparat")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        PlayedEpisodesView(onPlay: onPlay)
+                    } label: {
+                        Image(systemName: "clock.arrow.circlepath")
+                    }
+                    .accessibilityLabel("Lyssningshistorik")
+                }
+            }
         }
     }
 
