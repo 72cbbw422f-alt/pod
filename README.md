@@ -83,7 +83,8 @@ Work in dependency order. Do not start a new advanced feature while a core miles
 The current SwiftUI prototype includes:
 - Inbox-first tab navigation and the approved light visual direction.
 - AVPlayer-backed playback controller, mini-player, and full player controls.
-- RSS feed parsing and manual feed URL subscription.
+- RSS 2.0 and Atom feed parsing, including common audio enclosure/link forms.
+- Manual feed URL subscription and refresh.
 - SwiftData persistence models for podcast subscriptions and episode state.
 - Podcast subscriptions and parsed RSS episodes are saved locally.
 - The inbox reads persisted RSS episodes and stores played, saved, and removed-from-inbox state.
@@ -93,7 +94,7 @@ The current SwiftUI prototype includes:
 
 Important limitations still being addressed:
 - The supplied production mascot image has not yet been added to the asset catalog.
-- Atom feed support, refresh scheduling, OPML, downloads, queue persistence, and playback-position restoration are not complete.
+- Automatic/background refresh scheduling, OPML, downloads, and persistent queue are not complete.
 - Voice Boost and Smart Speed are not yet connected to real audio processing.
 - The AVPlayer path has not yet been verified in a successful device or simulator build.
 
