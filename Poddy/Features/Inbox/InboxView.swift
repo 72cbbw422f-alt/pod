@@ -9,7 +9,7 @@ struct InboxView: View {
 
     @Query(
         filter: #Predicate<StoredEpisode> { $0.isInInbox && !$0.isPlayed },
-        sort: \\StoredEpisode.firstSeenAt,
+        sort: \StoredEpisode.firstSeenAt,
         order: .reverse
     )
     private var episodes: [StoredEpisode]
