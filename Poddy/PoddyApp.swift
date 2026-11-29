@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 @main
 struct PoddyApp: App {
@@ -7,5 +8,6 @@ struct PoddyApp: App {
             ContentView()
                 .preferredColorScheme(.light)
         }
+        .modelContainer(for: [PodcastSubscription.self, StoredEpisode.self])
     }
 }
