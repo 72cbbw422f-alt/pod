@@ -8,6 +8,6 @@ struct PoddyApp: App {
             ContentView()
                 .preferredColorScheme(.light)
         }
-        .modelContainer(for: [PodcastSubscription.self, StoredEpisode.self])
+        .modelContainer(for: [PodcastSubscription.self, StoredEpisode.self, QueuedEpisode.self])
     }
 }
