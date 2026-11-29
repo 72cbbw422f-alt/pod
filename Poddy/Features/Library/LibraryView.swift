@@ -152,6 +152,7 @@ struct LibraryView: View {
             stored.title = episode.title
             stored.summary = episode.summary
             stored.audioURL = episode.audioURL?.absoluteString
+            stored.chapterURL = episode.chapterURL?.absoluteString
             stored.publishedAt = episode.publishedAt
             stored.duration = episode.duration
             if stored.modelContext == nil { modelContext.insert(stored) }
