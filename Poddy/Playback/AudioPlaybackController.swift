@@ -18,6 +18,7 @@ final class AudioPlaybackController: ObservableObject {
     private var statusObservation: NSKeyValueObservation?
     private var interruptionObserver: NSObjectProtocol?
     private var routeChangeObserver: NSObjectProtocol?
+    private var shouldResumeAfterInterruption = false
 
     init() {
         configureAudioSession()
@@ -71,6 +72,12 @@ final class AudioPlaybackController: ObservableObject {
     }
 
     func play() {
+        do {
+            try AVAudioSession.sharedInstance().setActive(true)
+        } catch {
+            errorMessage = error.localizedDescription
+            return
+        }
         player.playImmediately(atRate: playbackRate)
         isPlaying = true
         updatePlaybackState()
@@ -127,11 +134,14 @@ final class AudioPlaybackController: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 if type == .began {
+                    self.shouldResumeAfterInterruption = self.isPlaying
                     self.pause()
                 } else if type == .ended {
                     let optionsRaw = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
                     let options = AVAudioSession.InterruptionOptions(rawValue: optionsRaw)
-                    if options.contains(.shouldResume) {
+                    let shouldResume = self.shouldResumeAfterInterruption && options.contains(.shouldResume)
+                    self.shouldResumeAfterInterruption = false
+                    if shouldResume {
                         self.play()
                     }
                 }
