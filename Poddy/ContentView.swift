@@ -8,7 +8,7 @@ struct ContentView: View {
     @State private var showingPlayer = false
 
     private var inboxEpisodes: [Episode] {
-        episodes.filter { !$0.isPlayed }
+        episodes.filter { $0.isInInbox && !$0.isPlayed }
     }
 
     var body: some View {
@@ -69,8 +69,8 @@ struct ContentView: View {
     }
 
     private func removeFromInbox(_ episode: Episode) {
-        // Removing from the inbox is intentionally separate from deleting a subscription or download.
-        update(episode) { $0.isPlayed = true }
+        // Inbox removal does not delete the subscription or downloaded media.
+        update(episode) { $0.isInInbox = false }
     }
 
     private func toggleSaved(_ episode: Episode) {
