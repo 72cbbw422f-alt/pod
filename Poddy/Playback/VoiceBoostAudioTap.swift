@@ -1,0 +1,122 @@
+import AVFoundation
+import AudioToolbox
+import MediaToolbox
+
+/// Owns the processing tap for one AVPlayerItem. The tap is intentionally
+/// installed on a concrete audio track; HLS mix-wide installation is a
+/// separate compatibility path and is not enabled by this iOS 17 prototype.
+final class VoiceBoostAudioTap {
+    private final class State {
+        var dsp: VoiceBoostDSP?
+        var enabled = false
+        var channelCount = 0
+    }
+
+    private let state: State
+    private var audioMix: AVMutableAudioMix?
+
+    private init(state: State, audioMix: AVMutableAudioMix) {
+        self.state = state
+        self.audioMix = audioMix
+    }
+
+    static func install(on item: AVPlayerItem, enabled: Bool) -> VoiceBoostAudioTap? {
+        guard let track = item.asset.tracks(withMediaType: .audio).first else {
+            return nil
+        }
+
+        let state = State()
+        state.enabled = enabled
+
+        var callbacks = MTAudioProcessingTapCallbacks(
+            version: kMTAudioProcessingTapCallbacksVersion_0,
+            clientInfo: UnsafeMutableRawPointer(Unmanaged.passRetained(state).toOpaque()),
+            init: { _, clientInfo, tapStorageOut in
+                tapStorageOut.pointee = clientInfo
+            },
+            finalize: { tap in
+                let storage = MTAudioProcessingTapGetStorage(tap)
+                Unmanaged<State>.fromOpaque(storage).release()
+            },
+            prepare: { tap, _, processingFormat in
+                let storage = MTAudioProcessingTapGetStorage(tap)
+                let state = Unmanaged<State>.fromOpaque(storage).takeUnretainedValue()
+                let format = processingFormat.pointee
+                let channels = Int(format.mChannelsPerFrame)
+                state.channelCount = channels
+                // The first DSP version supports Float32, non-interleaved PCM only.
+                // Unsupported formats are passed through unchanged.
+                let isFloat32 = (format.mFormatFlags & kAudioFormatFlagIsFloat) != 0
+                    && format.mBitsPerChannel == 32
+                    && (format.mFormatFlags & kAudioFormatFlagIsNonInterleaved) != 0
+                if isFloat32 && channels > 0 {
+                    state.dsp = VoiceBoostDSP(sampleRate: format.mSampleRate, channelCount: channels)
+                } else {
+                    state.dsp = nil
+                }
+            },
+            unprepare: { tap in
+                let storage = MTAudioProcessingTapGetStorage(tap)
+                let state = Unmanaged<State>.fromOpaque(storage).takeUnretainedValue()
+                state.dsp?.reset()
+                state.dsp = nil
+                state.channelCount = 0
+            },
+            process: { tap, numberFrames, _, bufferListInOut, numberFramesOut, flagsOut in
+                let status = MTAudioProcessingTapGetSourceAudio(
+                    tap,
+                    numberFrames,
+                    bufferListInOut,
+                    flagsOut,
+                    nil,
+                    numberFramesOut
+                )
+                guard status == noErr else { return }
+
+                let storage = MTAudioProcessingTapGetStorage(tap)
+                let state = Unmanaged<State>.fromOpaque(storage).takeUnretainedValue()
+                guard state.enabled, let dsp = state.dsp else { return }
+
+                let buffers = UnsafeMutableAudioBufferListPointer(bufferListInOut)
+                guard buffers.count == state.channelCount else { return }
+
+                for channel in 0..<buffers.count {
+                    let audioBuffer = buffers[channel]
+                    guard audioBuffer.mNumberChannels == 1,
+                          let data = audioBuffer.mData else { return }
+                    let sampleCount = Int(audioBuffer.mDataByteSize) / MemoryLayout<Float>.size
+                    let samples = UnsafeMutableBufferPointer(
+                        start: data.assumingMemoryBound(to: Float.self),
+                        count: sampleCount
+                    )
+                    dsp.process(channel: channel, samples: samples, enabled: true)
+                }
+            }
+        )
+
+        var unmanagedTap: Unmanaged<MTAudioProcessingTap>?
+        let creationStatus = MTAudioProcessingTapCreate(
+            kCFAllocatorDefault,
+            &callbacks,
+            kMTAudioProcessingTapCreationFlag_PostEffects,
+            &unmanagedTap
+        )
+        guard creationStatus == noErr, let unmanagedTap else {
+            return nil
+        }
+
+        let tap = unmanagedTap.takeRetainedValue()
+        let inputParameters = AVMutableAudioMixInputParameters(track: track)
+        inputParameters.audioTapProcessor = tap
+
+        let mix = AVMutableAudioMix()
+        mix.inputParameters = [inputParameters]
+        item.audioMix = mix
+
+        return VoiceBoostAudioTap(state: state, audioMix: mix)
+    }
+
+    func setEnabled(_ enabled: Bool) {
+        state.enabled = enabled
+    }
+}
