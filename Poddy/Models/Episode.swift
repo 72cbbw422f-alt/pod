@@ -2,6 +2,7 @@ import Foundation
 
 struct Episode: Identifiable, Equatable {
     let id: UUID
+    let persistentID: String?
     let podcast: String
     let title: String
     let subtitle: String
@@ -16,6 +17,7 @@ struct Episode: Identifiable, Equatable {
 
     init(
         id: UUID = UUID(),
+        persistentID: String? = nil,
         podcast: String,
         title: String,
         subtitle: String,
@@ -29,6 +31,7 @@ struct Episode: Identifiable, Equatable {
         progress: Double = 0
     ) {
         self.id = id
+        self.persistentID = persistentID
         self.podcast = podcast
         self.title = title
         self.subtitle = subtitle
