@@ -1,0 +1,87 @@
+import SwiftUI
+import SwiftData
+
+struct QueueView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Query(sort: \\QueuedEpisode.position, order: .forward)
+    private var queuedItems: [QueuedEpisode]
+    @Query private var storedEpisodes: [StoredEpisode]
+
+    let onPlay: (Episode) -> Void
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if queuedItems.isEmpty {
+                    ContentUnavailableView(
+                        "Kön är tom",
+                        systemImage: "text.line.first.and.arrowtriangle.forward",
+                        description: Text("Lägg avsnitt i kön från inkorgen så spelas de i den ordning du väljer.")
+                    )
+                } else {
+                    List {
+                        ForEach(queuedItems) { item in
+                            if let stored = storedEpisodes.first(where: { $0.stableID == item.episodeID }) {
+                                EpisodeRow(episode: makeEpisode(stored), onPlay: {
+                                    onPlay(makeEpisode(stored))
+                                })
+                                .listRowSeparator(.hidden)
+                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                    Button(role: .destructive) {
+                                        modelContext.delete(item)
+                                        normalizePositions()
+                                        try? modelContext.save()
+                                    } label: {
+                                        Label("Ta bort", systemImage: "trash")
+                                    }
+                                }
+                            }
+                        }
+                        .onMove(perform: moveItems)
+                    }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                }
+            }
+            .background(PoddyTheme.canvas)
+            .navigationTitle("Spelkö")
+            .toolbar {
+                if !queuedItems.isEmpty {
+                    EditButton()
+                }
+            }
+        }
+    }
+
+    private func moveItems(from source: IndexSet, to destination: Int) {
+        var reordered = queuedItems
+        reordered.move(fromOffsets: source, toOffset: destination)
+        for (index, item) in reordered.enumerated() {
+            item.position = index
+        }
+        try? modelContext.save()
+    }
+
+    private func normalizePositions() {
+        for (index, item) in queuedItems.enumerated() {
+            item.position = index
+        }
+    }
+
+    private func makeEpisode(_ stored: StoredEpisode) -> Episode {
+        Episode(
+            persistentID: stored.stableID,
+            podcast: stored.podcastTitle,
+            title: stored.title,
+            subtitle: stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Avsnitt",
+            duration: stored.duration ?? 0,
+            artworkSymbol: "waveform",
+            artworkTint: "orange",
+            audioURL: stored.audioURL.flatMap(URL.init(string:)),
+            isPlayed: stored.isPlayed,
+            isSaved: stored.isSaved,
+            isInInbox: stored.isInInbox,
+            progress: stored.duration.map { $0 > 0 ? stored.playbackPosition / $0 : 0 } ?? 0
+        )
+    }
+}
