@@ -175,6 +175,7 @@ private struct DiscoverView: View {
     @State private var isSearching = false
     @State private var addingID: Int?
     @State private var message: String?
+    @State private var activeSearchID = UUID()
 
     var body: some View {
         NavigationStack {
@@ -198,7 +199,13 @@ private struct DiscoverView: View {
                             .submitLabel(.search)
                             .onSubmit { Task { await search() } }
                         if !query.isEmpty {
-                            Button { query = ""; results = []; message = nil } label: {
+                            Button {
+                                activeSearchID = UUID()
+                                isSearching = false
+                                query = ""
+                                results = []
+                                message = nil
+                            } label: {
                                 Image(systemName: "xmark.circle.fill").foregroundStyle(PoddyTheme.secondaryInk)
                             }
                         }
@@ -279,12 +286,18 @@ private struct DiscoverView: View {
     @MainActor private func search() async {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else { return }
+        let searchID = UUID()
+        activeSearchID = searchID
         isSearching = true
         message = nil
         results = []
-        defer { isSearching = false }
+        defer {
+            if activeSearchID == searchID { isSearching = false }
+        }
         do {
-            var components = URLComponents(string: "https://itunes.apple.com/search")!
+            guard var components = URLComponents(string: "https://itunes.apple.com/search") else {
+                throw PodcastDirectoryError.invalidEndpoint
+            }
             components.queryItems = [
                 URLQueryItem(name: "term", value: term),
                 URLQueryItem(name: "media", value: "podcast"),
@@ -292,14 +305,22 @@ private struct DiscoverView: View {
                 URLQueryItem(name: "limit", value: "30"),
                 URLQueryItem(name: "country", value: "se")
             ]
-            let (data, response) = try await URLSession.shared.data(from: components.url!)
+            guard let requestURL = components.url else { throw PodcastDirectoryError.invalidEndpoint }
+            var request = URLRequest(url: requestURL)
+            request.timeoutInterval = 15
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard activeSearchID == searchID else { return }
             guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
                 throw PodcastDirectoryError.requestFailed
             }
             let decoded = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data)
             results = decoded.results
             if results.isEmpty { message = "Inga poddar hittades. Prova ett annat sökord." }
+        } catch is CancellationError {
+            return
         } catch {
+            guard activeSearchID == searchID else { return }
             message = "Sökningen kunde inte genomföras. Kontrollera anslutningen och försök igen."
         }
     }
@@ -343,6 +364,7 @@ private struct PodcastDirectoryResult: Decodable, Identifiable {
 }
 
 private enum PodcastDirectoryError: Error {
+    case invalidEndpoint
     case requestFailed
 }
 
