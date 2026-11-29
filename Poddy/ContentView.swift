@@ -15,17 +15,21 @@ struct ContentView: View {
                 .tabItem { Label("Inkorg", systemImage: "tray") }
                 .tag(0)
 
+            QueueView(onPlay: play)
+                .tabItem { Label("Spelkö", systemImage: "text.line.first.and.arrowtriangle.forward") }
+                .tag(1)
+
             LibraryView()
                 .tabItem { Label("Podcasts", systemImage: "square.grid.2x2") }
-                .tag(1)
+                .tag(2)
 
             DiscoverView()
                 .tabItem { Label("Upptäck", systemImage: "safari") }
-                .tag(2)
+                .tag(3)
 
             SettingsView()
                 .tabItem { Label("Inställningar", systemImage: "slider.horizontal.3") }
-                .tag(3)
+                .tag(4)
         }
         .tint(PoddyTheme.accent)
         .safeAreaInset(edge: .bottom, spacing: 0) {
