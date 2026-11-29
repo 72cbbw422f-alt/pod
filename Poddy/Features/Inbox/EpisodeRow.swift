@@ -12,7 +12,7 @@ struct EpisodeRow: View {
     let onDownload: () -> Void
     let onMarkPlayed: () -> Void
     let onSave: () -> Void
-    let onAddToPlaylist: () -> Void
+    var onAddToPlaylist: () -> Void = {}
     let onRemove: () -> Void
 
     var body: some View {
