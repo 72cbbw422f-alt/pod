@@ -34,9 +34,11 @@ final class StoredEpisode {
     var isSaved: Bool
     var isInInbox: Bool
     var playbackPosition: Double
+    var downloadedAudioPath: String?
+    var downloadedAt: Date?
     var firstSeenAt: Date
 
-    init(stableID: String, podcastFeedURL: String, podcastTitle: String, title: String, summary: String = "", audioURL: String? = nil, publishedAt: Date? = nil, duration: Double? = nil, isPlayed: Bool = false, isSaved: Bool = false, isInInbox: Bool = true, playbackPosition: Double = 0, firstSeenAt: Date = .now) {
+    init(stableID: String, podcastFeedURL: String, podcastTitle: String, title: String, summary: String = "", audioURL: String? = nil, publishedAt: Date? = nil, duration: Double? = nil, isPlayed: Bool = false, isSaved: Bool = false, isInInbox: Bool = true, playbackPosition: Double = 0, downloadedAudioPath: String? = nil, downloadedAt: Date? = nil, firstSeenAt: Date = .now) {
         self.stableID = stableID
         self.podcastFeedURL = podcastFeedURL
         self.podcastTitle = podcastTitle
@@ -49,6 +51,8 @@ final class StoredEpisode {
         self.isSaved = isSaved
         self.isInInbox = isInInbox
         self.playbackPosition = playbackPosition
+        self.downloadedAudioPath = downloadedAudioPath
+        self.downloadedAt = downloadedAt
         self.firstSeenAt = firstSeenAt
     }
 }
