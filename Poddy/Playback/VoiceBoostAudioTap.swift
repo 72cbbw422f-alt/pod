@@ -8,8 +8,12 @@ import MediaToolbox
 final class VoiceBoostAudioTap {
     private final class State {
         var dsp: VoiceBoostDSP?
-        var enabled = false
+        let enabled: Bool
         var channelCount = 0
+
+        init(enabled: Bool) {
+            self.enabled = enabled
+        }
     }
 
     private let state: State
@@ -25,8 +29,7 @@ final class VoiceBoostAudioTap {
             return nil
         }
 
-        let state = State()
-        state.enabled = enabled
+        let state = State(enabled: enabled)
 
         var callbacks = MTAudioProcessingTapCallbacks(
             version: kMTAudioProcessingTapCallbacksVersion_0,
@@ -116,7 +119,4 @@ final class VoiceBoostAudioTap {
         return VoiceBoostAudioTap(state: state, audioMix: mix)
     }
 
-    func setEnabled(_ enabled: Bool) {
-        state.enabled = enabled
-    }
 }
