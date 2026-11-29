@@ -36,6 +36,11 @@ Poddy currently targets iOS 17. Do not assume the June 2026 HLS tap behavior is 
 
 ## Voice Boost implementation plan
 
+### DSP core prototype (2026-11-29)
+
+`Poddy/Playback/VoiceBoostDSP.swift` now contains an isolated, stateful Float32 DSP core. It applies a gentle 85 Hz high-pass filter, a +2 dB speech-presence peak around 2.6 kHz, conservative makeup gain, and a simple peak-envelope limiter. It accepts equal-length non-interleaved channel arrays and preserves filter/limiter state between calls. It is not connected to AVPlayer or an audio tap yet, and is not exposed as an active user feature. Its audio quality, channel layout assumptions, real-time allocation behavior, and clipping characteristics still require measurement and tests.
+
+
 1. Add an isolated audio-processing component that owns tap creation, callback lifetime, and DSP state. Do not put C callback code in SwiftUI views.
 2. Start with a conservative speech-oriented DSP profile: gentle presence lift, restrained low-frequency cleanup, and output limiting to avoid clipping. Avoid aggressive automatic gain.
 3. Keep the feature opt-in and bypassable. Switching it off must return the original signal without changing transport state or playback position.
