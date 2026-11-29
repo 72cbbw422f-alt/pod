@@ -76,7 +76,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         )
     }
 
-    func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributes: [String: String] = [:]) {
+    func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes: [String: String]) {
         let name = localName(elementName)
         textBuffer = ""
 
