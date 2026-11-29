@@ -11,7 +11,9 @@ final class AudioPlaybackController: ObservableObject {
     @Published private(set) var duration: TimeInterval = 0
     @Published private(set) var playbackRate: Float = 1.0
     @Published private(set) var errorMessage: String?
+    @Published private(set) var playbackFinishedCount = 0
 
+    private var completionObserver: NSObjectProtocol?
     private var timeObserver: Any?
     private var statusObservation: NSKeyValueObservation?
 
@@ -19,11 +21,15 @@ final class AudioPlaybackController: ObservableObject {
         configureAudioSession()
         configureRemoteCommands()
         addPeriodicTimeObserver()
+        observePlaybackCompletion()
     }
 
     deinit {
         if let timeObserver {
             player.removeTimeObserver(timeObserver)
+        }
+        if let completionObserver {
+            NotificationCenter.default.removeObserver(completionObserver)
         }
     }
 
@@ -79,6 +85,24 @@ final class AudioPlaybackController: ObservableObject {
 
     func skip(by seconds: TimeInterval) {
         seek(to: currentTime + seconds)
+    }
+
+    private func observePlaybackCompletion() {
+        completionObserver = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemDidPlayToEndTime,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            Task { @MainActor in
+                guard let self,
+                      let finishedItem = notification.object as? AVPlayerItem,
+                      finishedItem === self.player.currentItem else { return }
+                self.isPlaying = false
+                self.currentTime = self.duration
+                self.updatePlaybackState()
+                self.playbackFinishedCount += 1
+            }
+        }
     }
 
     private func configureAudioSession() {
