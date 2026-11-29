@@ -10,6 +10,7 @@ struct Episode: Identifiable, Equatable {
     let artworkSymbol: String
     let artworkTint: String
     let audioURL: URL?
+    let chapterURL: URL?
     var isPlayed: Bool
     var isSaved: Bool
     var isInInbox: Bool
@@ -25,6 +26,7 @@ struct Episode: Identifiable, Equatable {
         artworkSymbol: String,
         artworkTint: String,
         audioURL: URL? = nil,
+        chapterURL: URL? = nil,
         isPlayed: Bool = false,
         isSaved: Bool = false,
         isInInbox: Bool = true,
@@ -39,6 +41,7 @@ struct Episode: Identifiable, Equatable {
         self.artworkSymbol = artworkSymbol
         self.artworkTint = artworkTint
         self.audioURL = audioURL
+        self.chapterURL = chapterURL
         self.isPlayed = isPlayed
         self.isSaved = isSaved
         self.isInInbox = isInInbox
