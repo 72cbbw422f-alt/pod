@@ -61,6 +61,8 @@ struct InboxView: View {
 
                                 Button {
                                     stored.isPlayed = true
+                                    stored.isInInbox = false
+                                    stored.playbackPosition = 0
                                     try? modelContext.save()
                                 } label: {
                                     Label("Lyssnat", systemImage: "checkmark")
