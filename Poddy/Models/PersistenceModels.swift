@@ -52,3 +52,17 @@ final class StoredEpisode {
         self.firstSeenAt = firstSeenAt
     }
 }
+
+
+@Model
+final class QueuedEpisode {
+    @Attribute(.unique) var episodeID: String
+    var position: Int
+    var addedAt: Date
+
+    init(episodeID: String, position: Int, addedAt: Date = .now) {
+        self.episodeID = episodeID
+        self.position = position
+        self.addedAt = addedAt
+    }
+}
