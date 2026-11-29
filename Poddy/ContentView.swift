@@ -94,19 +94,26 @@ struct ContentView: View {
         let descriptor = FetchDescriptor<QueuedEpisode>(
             sortBy: [SortDescriptor(\QueuedEpisode.position, order: .forward)]
         )
-        guard let next = try? modelContext.fetch(descriptor).first else { return }
-        let episodeID = next.episodeID
-        modelContext.delete(next)
-        try? modelContext.save()
+        while let next = (try? modelContext.fetch(descriptor))?.first {
+            let episodeID = next.episodeID
+            modelContext.delete(next)
+            try? modelContext.save()
 
-        let episodeDescriptor = FetchDescriptor<StoredEpisode>(
-            predicate: #Predicate { $0.stableID == episodeID }
-        )
-        guard let stored = try? modelContext.fetch(episodeDescriptor).first else {
-            playNextQueuedEpisode()
+            let episodeDescriptor = FetchDescriptor<StoredEpisode>(
+                predicate: #Predicate { $0.stableID == episodeID }
+            )
+            guard let stored = try? modelContext.fetch(episodeDescriptor).first else { continue }
+            let episode = makeEpisode(stored)
+            guard episode.audioURL != nil else { continue }
+            play(episode)
             return
         }
-        play(makeEpisode(stored))
+    }
+
+    private func localAudioURL(for stored: StoredEpisode) -> URL? {
+        guard let path = stored.downloadedAudioPath,
+              FileManager.default.fileExists(atPath: path) else { return nil }
+        return URL(fileURLWithPath: path)
     }
 
     private func makeEpisode(_ stored: StoredEpisode) -> Episode {
@@ -118,7 +125,7 @@ struct ContentView: View {
             duration: stored.duration ?? 0,
             artworkSymbol: "waveform",
             artworkTint: "orange",
-            audioURL: stored.downloadedAudioPath.map { URL(fileURLWithPath: $0) } ?? stored.audioURL.flatMap(URL.init(string:)),
+            audioURL: localAudioURL(for: stored) ?? stored.audioURL.flatMap(URL.init(string:)),
             isPlayed: stored.isPlayed,
             isSaved: stored.isSaved,
             isInInbox: stored.isInInbox,
