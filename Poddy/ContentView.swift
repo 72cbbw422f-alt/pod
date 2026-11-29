@@ -307,6 +307,13 @@ private struct DiscoverView: View {
 
 
 private struct SettingsView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
+    @State private var showingOPMLImporter = false
+    @State private var isImportingOPML = false
+    @State private var transferMessage: String?
+    @State private var shareURL: URL?
+
     var body: some View {
         NavigationStack {
             List {
@@ -324,18 +331,50 @@ private struct SettingsView: View {
                     } label: {
                         settingsRow("Nedladdningar", detail: "Hantera avsnitt offline", symbol: "arrow.down.circle")
                     }
-                    settingsRow("Importera OPML", detail: "Kommer senare", symbol: "square.and.arrow.down", isComingSoon: true)
+
+                    Button {
+                        showingOPMLImporter = true
+                    } label: {
+                        HStack(spacing: 12) {
+                            settingsRow("Importera OPML", detail: "Flytta poddar från Overcast och andra appar", symbol: "square.and.arrow.down")
+                            if isImportingOPML { ProgressView() }
+                        }
+                    }
+                    .disabled(isImportingOPML)
+
+                    Button(action: exportOPML) {
+                        settingsRow("Exportera OPML", detail: "Spara dina \(subscriptions.count) prenumerationer", symbol: "square.and.arrow.up")
+                    }
+                    .disabled(subscriptions.isEmpty)
+                    .foregroundStyle(PoddyTheme.ink)
+
+                    if let shareURL {
+                        ShareLink(item: shareURL) {
+                            Label("Dela OPML-filen", systemImage: "square.and.arrow.up")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(PoddyTheme.turquoise)
+                        }
+                    }
+
+                    if let transferMessage {
+                        Text(transferMessage)
+                            .font(.footnote)
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 } header: {
                     sectionHeader("BIBLIOTEK")
+                } footer: {
+                    Text("OPML flyttar podcastprenumerationer. Egna spellistor, kö och lyssningshistorik från andra appar följer inte med om de inte finns i exportfilen.")
                 }
 
                 Section {
                     HStack(spacing: 12) {
                         Image(systemName: "headphones")
                             .font(.title2.weight(.semibold))
-                            .foregroundStyle(PoddyTheme.accent)
+                            .foregroundStyle(PoddyTheme.turquoise)
                             .frame(width: 42, height: 42)
-                            .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 13))
+                            .background(PoddyTheme.turquoiseSoft, in: RoundedRectangle(cornerRadius: 13))
                         VStack(alignment: .leading, spacing: 3) {
                             Text("Poddy").font(.headline).foregroundStyle(PoddyTheme.ink)
                             Text("En bättre plats för dina poddar").font(.caption).foregroundStyle(PoddyTheme.secondaryInk)
@@ -353,6 +392,70 @@ private struct SettingsView: View {
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .navigationTitle("Inställningar")
             .navigationBarTitleDisplayMode(.large)
+            .fileImporter(
+                isPresented: $showingOPMLImporter,
+                allowedContentTypes: [.xml],
+                allowsMultipleSelection: false,
+                onCompletion: handleOPMLSelection
+            )
+            .alert("OPML", isPresented: Binding(
+                get: { transferMessage != nil && !isImportingOPML },
+                set: { if !$0 { transferMessage = nil } }
+            )) {
+                Button("OK", role: .cancel) { transferMessage = nil }
+            } message: {
+                Text(transferMessage ?? "")
+            }
+        }
+    }
+
+    private func handleOPMLSelection(_ result: Result<[URL], Error>) {
+        switch result {
+        case .failure(let error):
+            transferMessage = "Kunde inte öppna filen: \(error.localizedDescription)"
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            Task { await importOPML(from: url) }
+        }
+    }
+
+    @MainActor private func importOPML(from url: URL) async {
+        isImportingOPML = true
+        defer { isImportingOPML = false }
+        let didAccess = url.startAccessingSecurityScopedResource()
+        defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
+
+        do {
+            let data = try Data(contentsOf: url)
+            let entries = try OPMLParser.parse(data: data)
+            var imported = 0
+            var failed = 0
+            for entry in entries {
+                do {
+                    try await PodcastLibraryService.addOrRefresh(from: entry.feedURL.absoluteString, in: modelContext)
+                    imported += 1
+                } catch {
+                    failed += 1
+                }
+            }
+            transferMessage = failed == 0
+                ? "Import klar. \(imported) poddar har lagts till eller uppdaterats."
+                : "Importen är klar: \(imported) poddar tillagda eller uppdaterade, \(failed) kunde inte hämtas."
+        } catch {
+            transferMessage = error.localizedDescription
+        }
+    }
+
+    private func exportOPML() {
+        do {
+            let data = try OPMLExporter.data(from: subscriptions)
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("Poddy-prenumerationer.opml")
+            try data.write(to: url, options: .atomic)
+            shareURL = url
+            transferMessage = "OPML-filen är skapad. Tryck på Dela OPML-filen för att spara eller skicka den."
+        } catch {
+            transferMessage = error.localizedDescription
         }
     }
 
@@ -364,9 +467,9 @@ private struct SettingsView: View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(PoddyTheme.accent)
+                .foregroundStyle(PoddyTheme.turquoise)
                 .frame(width: 34, height: 34)
-                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 10))
+                .background(PoddyTheme.turquoiseSoft, in: RoundedRectangle(cornerRadius: 10))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.medium)).foregroundStyle(PoddyTheme.ink)
                 Text(detail).font(.caption).foregroundStyle(PoddyTheme.secondaryInk)
