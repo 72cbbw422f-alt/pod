@@ -39,6 +39,13 @@ struct InboxView: View {
                             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                             .swipeActions(edge: .leading, allowsFullSwipe: true) {
                                 Button {
+                                    download(stored)
+                                } label: {
+                                    Label(stored.downloadedAudioPath == nil ? "Ladda ner" : "Nedladdad", systemImage: "arrow.down.circle")
+                                }
+                                .tint(.blue)
+
+                                Button {
                                     addToQueue(stored)
                                 } label: {
                                     Label("Lägg i kön", systemImage: "text.line.first.and.arrowtriangle.forward")
@@ -81,6 +88,24 @@ struct InboxView: View {
         }
     }
 
+    private func download(_ stored: StoredEpisode) {
+        guard let rawURL = stored.audioURL, let url = URL(string: rawURL), stored.downloadedAudioPath == nil else { return }
+        let episodeID = stored.stableID
+        Task {
+            do {
+                let localURL = try await EpisodeDownloadService.download(from: url)
+                let descriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == episodeID })
+                if let refreshed = try? modelContext.fetch(descriptor).first {
+                    refreshed.downloadedAudioPath = localURL.path
+                    refreshed.downloadedAt = .now
+                    try? modelContext.save()
+                }
+            } catch {
+                print("Poddy download failed: \\(error.localizedDescription)")
+            }
+        }
+    }
+
     private func addToQueue(_ stored: StoredEpisode) {
         let episodeID = stored.stableID
         let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == episodeID })
@@ -100,7 +125,7 @@ struct InboxView: View {
             duration: stored.duration ?? 0,
             artworkSymbol: "waveform",
             artworkTint: "orange",
-            audioURL: stored.audioURL.flatMap(URL.init(string:)),
+            audioURL: stored.downloadedAudioPath.map { URL(fileURLWithPath: $0) } ?? stored.audioURL.flatMap(URL.init(string:)),
             isPlayed: stored.isPlayed,
             isSaved: stored.isSaved,
             isInInbox: stored.isInInbox,
