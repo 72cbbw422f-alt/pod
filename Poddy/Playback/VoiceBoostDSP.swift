@@ -26,14 +26,12 @@ final class VoiceBoostDSP {
     private var highPass: [Biquad]
     private var presence: [Biquad]
     private var envelope: [Double]
-    private let sampleRate: Double
     private let channelCount: Int
     private let limiterRelease: Double
     private let limiterThreshold = 0.89
     private let maximumMakeupGain = 1.18
 
     init(sampleRate: Double, channelCount: Int) {
-        self.sampleRate = max(8_000, sampleRate)
         self.channelCount = max(1, channelCount)
         self.highPass = Array(
             repeating: Self.highPassFilter(sampleRate: max(8_000, sampleRate), cutoff: 85),
@@ -47,39 +45,28 @@ final class VoiceBoostDSP {
         self.limiterRelease = exp(-1.0 / (max(8_000, sampleRate) * 0.12))
     }
 
-    /// Processes one non-interleaved Float32 channel buffer per channel.
-    /// Buffer lengths must match. The caller owns all buffers and their lifetime.
-    func process(channels: [[Float]], enabled: Bool) -> [[Float]] {
-        guard enabled, channels.count == channelCount,
-              let frameCount = channels.first?.count,
-              channels.allSatisfy({ $0.count == frameCount }) else {
-            return channels
-        }
-
-        var output = channels
-        for channel in 0..<channelCount {
-            for frame in 0..<frameCount {
-                let input = Double(channels[channel][frame])
-                var sample = highPass[channel].process(input)
-                sample = presence[channel].process(sample)
-                sample *= maximumMakeupGain
-
-                let magnitude = abs(sample)
-                if magnitude > envelope[channel] {
-                    envelope[channel] = magnitude
-                } else {
-                    envelope[channel] = limiterRelease * envelope[channel]
-                        + (1 - limiterRelease) * magnitude
-                }
-
-                let gain = envelope[channel] > limiterThreshold
-                    ? limiterThreshold / max(envelope[channel], 0.000_001)
-                    : 1.0
-                let limited = sample * gain
-                output[channel][frame] = Float(min(max(limited, -0.98), 0.98))
+    /// Processes one non-interleaved Float32 channel buffer in place.
+    /// The caller must provide a valid channel index and retain buffer ownership
+    /// for the duration of this call. No arrays or heap objects are created here.
+    func process(channel: Int, samples: UnsafeMutableBufferPointer<Float>, enabled: Bool) {
+        guard enabled, highPass.indices.contains(channel) else { return }
+        for frame in samples.indices {
+            let input = Double(samples[frame])
+            var sample = highPass[channel].process(input)
+            sample = presence[channel].process(sample)
+            sample *= maximumMakeupGain
+            let magnitude = abs(sample)
+            if magnitude > envelope[channel] {
+                envelope[channel] = magnitude
+            } else {
+                envelope[channel] = limiterRelease * envelope[channel]
+                    + (1 - limiterRelease) * magnitude
             }
+            let gain = envelope[channel] > limiterThreshold
+                ? limiterThreshold / max(envelope[channel], 0.000_001)
+                : 1.0
+            samples[frame] = Float(min(max(sample * gain, -0.98), 0.98))
         }
-        return output
     }
 
     func reset() {
