@@ -1,15 +1,18 @@
 import SwiftUI
 
 enum PoddyTheme {
-    // Poddy's visual language: warm paper, graphite, and a confident orange.
-    static let accent = Color(red: 0.96, green: 0.31, blue: 0.10)
-    static let accentSoft = Color(red: 1.00, green: 0.94, blue: 0.90)
-    static let ink = Color(red: 0.10, green: 0.11, blue: 0.13)
-    static let secondaryInk = Color(red: 0.43, green: 0.45, blue: 0.48)
-    static let canvas = Color(red: 0.975, green: 0.973, blue: 0.963)
-    static let surface = Color.white
-    static let separator = Color(red: 0.90, green: 0.90, blue: 0.88)
-    static let subtleSurface = Color(red: 0.95, green: 0.95, blue: 0.93)
+    // Poddy: soft graphite, vivid red and Regnvakt-inspired cyan.
+    static let accent = Color(red: 0.91, green: 0.25, blue: 0.28)
+    static let accentSoft = Color(red: 0.91, green: 0.25, blue: 0.28).opacity(0.16)
+    static let turquoise = Color(red: 0.26, green: 0.76, blue: 0.83)
+    static let turquoiseSoft = Color(red: 0.26, green: 0.76, blue: 0.83).opacity(0.15)
+    static let ink = Color(red: 0.95, green: 0.96, blue: 0.97)
+    static let secondaryInk = Color(red: 0.66, green: 0.69, blue: 0.73)
+    static let canvas = Color(red: 0.105, green: 0.115, blue: 0.135)
+    static let surface = Color(red: 0.16, green: 0.175, blue: 0.20)
+    static let elevatedSurface = Color(red: 0.205, green: 0.22, blue: 0.25)
+    static let separator = Color.white.opacity(0.09)
+    static let subtleSurface = Color(red: 0.135, green: 0.15, blue: 0.17)
 
     static func titleFont(_ size: CGFloat = 32) -> Font {
         .system(size: size, weight: .bold, design: .rounded)
@@ -31,9 +34,9 @@ struct PoddyEmptyState: View {
         VStack(spacing: 0) {
             Image(systemName: symbol)
                 .font(.system(size: 36, weight: .medium))
-                .foregroundStyle(PoddyTheme.accent)
+                .foregroundStyle(PoddyTheme.turquoise)
                 .frame(width: 76, height: 76)
-                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .background(PoddyTheme.turquoiseSoft, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .padding(.bottom, 22)
 
             Text(title)
@@ -69,7 +72,7 @@ struct PoddyEmptyState: View {
         .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .stroke(PoddyTheme.separator.opacity(0.65), lineWidth: 0.8)
+                .stroke(PoddyTheme.separator, lineWidth: 0.8)
         }
     }
 }
@@ -81,7 +84,7 @@ extension View {
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(PoddyTheme.separator.opacity(0.55), lineWidth: 0.7)
+                    .stroke(PoddyTheme.separator, lineWidth: 0.7)
             }
     }
 }
