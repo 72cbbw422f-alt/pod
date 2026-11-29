@@ -59,6 +59,43 @@ final class RSSFeedParserTests: XCTestCase {
         XCTAssertNotNil(feed.episodes[0].publishedAt)
     }
 
+    func testDuplicateEpisodeIdentifiersAreImportedOnlyOnce() throws {
+        let feedURL = URL(string: "https://example.com/duplicate.xml")!
+        let xml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <rss version="2.0">
+          <channel>
+            <title>Dubbelpodden</title>
+            <item><title>Första versionen</title><guid>same-id</guid><enclosure url="https://example.com/one.mp3" /></item>
+            <item><title>Duplicerad version</title><guid>same-id</guid><enclosure url="https://example.com/two.mp3" /></item>
+            <item><title>Annat avsnitt</title><guid>other-id</guid><enclosure url="https://example.com/three.mp3" /></item>
+          </channel>
+        </rss>
+        """
+        let feed = try RSSFeedParser(feedURL: feedURL).parse(data: Data(xml.utf8))
+
+        XCTAssertEqual(feed.episodes.count, 2)
+        XCTAssertEqual(feed.episodes.map(\\.id), ["same-id", "other-id"])
+        XCTAssertEqual(feed.episodes.first?.title, "Första versionen")
+    }
+
+    func testParserCanBeReusedWithoutKeepingPreviousFeedEpisodes() throws {
+        let parser = RSSFeedParser(feedURL: URL(string: "https://example.com/reused.xml")!)
+        let first = """
+        <rss><channel><title>Första</title><item><title>Avsnitt 1</title><guid>one</guid></item></channel></rss>
+        """
+        let second = """
+        <rss><channel><title>Andra</title><item><title>Avsnitt 2</title><guid>two</guid></item></channel></rss>
+        """
+
+        let firstFeed = try parser.parse(data: Data(first.utf8))
+        let secondFeed = try parser.parse(data: Data(second.utf8))
+
+        XCTAssertEqual(firstFeed.episodes.map(\\.id), ["one"])
+        XCTAssertEqual(secondFeed.title, "Andra")
+        XCTAssertEqual(secondFeed.episodes.map(\\.id), ["two"])
+    }
+
     func testRejectsFeedWithoutTitle() {
         let feedURL = URL(string: "https://example.com/empty.xml")!
         let xml = """
