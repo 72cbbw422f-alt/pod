@@ -96,30 +96,54 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertEqual(try context.fetch(FetchDescriptor<StoredEpisode>()).count, 1)
     }
 
-    func testNewEpisodeIsAddedToInbox() throws {
+    func testNewEpisodeIsAddedToInboxOnSubsequentRefresh() throws {
         let context = try makeContext()
         let feedURL = "https://example.com/feed.xml"
-        let feed = ParsedPodcastFeed(
+        let oldEpisode = ParsedPodcastEpisode(
+            id: "back-catalogue",
+            title: "Äldre avsnitt",
+            summary: "",
+            audioURL: URL(string: "https://example.com/old.mp3"),
+            chapterURL: nil,
+            publishedAt: Date(timeIntervalSinceNow: -60 * 24 * 60 * 60),
+            duration: nil
+        )
+        let initialFeed = ParsedPodcastFeed(
             id: feedURL,
             title: "Testpodden",
             summary: "",
             artworkURL: nil,
-            episodes: [
-                ParsedPodcastEpisode(
-                    id: "new-episode",
-                    title: "Nytt avsnitt",
-                    summary: "",
-                    audioURL: URL(string: "https://example.com/new.mp3"),
-                    chapterURL: nil,
-                    publishedAt: nil,
-                    duration: nil
-                )
-            ]
+            episodes: [oldEpisode]
         )
 
-        try PodcastLibraryService.save(feed, in: context)
+        // The first subscription establishes a baseline, not a backlog of inbox items.
+        try PodcastLibraryService.save(initialFeed, in: context)
+        let initialEpisode = try XCTUnwrap(
+            context.fetch(FetchDescriptor<StoredEpisode>()).first
+        )
+        XCTAssertFalse(initialEpisode.isInInbox)
 
-        let stored = try XCTUnwrap(context.fetch(FetchDescriptor<StoredEpisode>()).first)
+        let newEpisode = ParsedPodcastEpisode(
+            id: "new-episode",
+            title: "Nytt avsnitt",
+            summary: "",
+            audioURL: URL(string: "https://example.com/new.mp3"),
+            chapterURL: nil,
+            publishedAt: Date(),
+            duration: nil
+        )
+        let refreshedFeed = ParsedPodcastFeed(
+            id: feedURL,
+            title: "Testpodden",
+            summary: "",
+            artworkURL: nil,
+            episodes: [oldEpisode, newEpisode]
+        )
+
+        try PodcastLibraryService.save(refreshedFeed, in: context)
+
+        let episodes = try context.fetch(FetchDescriptor<StoredEpisode>())
+        let stored = try XCTUnwrap(episodes.first { $0.stableID == "\(feedURL)#new-episode" })
         XCTAssertTrue(stored.isInInbox)
         XCTAssertFalse(stored.isPlayed)
         XCTAssertFalse(stored.isSaved)
