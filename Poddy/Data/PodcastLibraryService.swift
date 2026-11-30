@@ -47,6 +47,17 @@ enum PodcastLibraryService {
             }
             if stored.modelContext == nil { context.insert(stored) }
         }
+        // Clear legacy back-catalogue entries that older builds incorrectly put in the inbox.
+        let feedEpisodes = try context.fetch(FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.podcastFeedURL == feedURL }
+        ))
+        let historicalCutoff = subscription.addedAt.addingTimeInterval(-7 * 24 * 60 * 60)
+        for stored in feedEpisodes where stored.isInInbox {
+            if let publishedAt = stored.publishedAt, publishedAt < historicalCutoff {
+                stored.isInInbox = false
+            }
+        }
+
         subscription.lastRefreshedAt = .now
         try context.save()
     }
