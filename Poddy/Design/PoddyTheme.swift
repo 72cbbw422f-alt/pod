@@ -1,18 +1,18 @@
 import SwiftUI
 
+/// Poddy Studio Edition — warm editorial surfaces, crisp graphite typography and coral actions.
 enum PoddyTheme {
-    // Poddy: soft graphite, vivid red and Regnvakt-inspired cyan.
-    static let accent = Color(red: 0.91, green: 0.25, blue: 0.28)
-    static let accentSoft = Color(red: 0.91, green: 0.25, blue: 0.28).opacity(0.16)
-    static let turquoise = Color(red: 0.26, green: 0.76, blue: 0.83)
-    static let turquoiseSoft = Color(red: 0.26, green: 0.76, blue: 0.83).opacity(0.15)
-    static let ink = Color(red: 0.95, green: 0.96, blue: 0.97)
-    static let secondaryInk = Color(red: 0.66, green: 0.69, blue: 0.73)
-    static let canvas = Color(red: 0.105, green: 0.115, blue: 0.135)
-    static let surface = Color(red: 0.16, green: 0.175, blue: 0.20)
-    static let elevatedSurface = Color(red: 0.205, green: 0.22, blue: 0.25)
-    static let separator = Color.white.opacity(0.09)
-    static let subtleSurface = Color(red: 0.135, green: 0.15, blue: 0.17)
+    static let canvas = Color(red: 0.957, green: 0.945, blue: 0.918)       // warm ivory
+    static let surface = Color(red: 0.985, green: 0.978, blue: 0.961)      // porcelain
+    static let elevatedSurface = Color.white
+    static let subtleSurface = Color(red: 0.925, green: 0.910, blue: 0.875)
+    static let ink = Color(red: 0.125, green: 0.145, blue: 0.165)         // graphite
+    static let secondaryInk = Color(red: 0.405, green: 0.425, blue: 0.435)
+    static let accent = Color(red: 0.925, green: 0.345, blue: 0.310)      // coral
+    static let accentSoft = Color(red: 0.925, green: 0.345, blue: 0.310).opacity(0.12)
+    static let turquoise = Color(red: 0.235, green: 0.650, blue: 0.680)
+    static let turquoiseSoft = Color(red: 0.235, green: 0.650, blue: 0.680).opacity(0.12)
+    static let separator = Color(red: 0.16, green: 0.18, blue: 0.19).opacity(0.10)
 
     static func titleFont(_ size: CGFloat = 32) -> Font {
         .system(size: size, weight: .bold, design: .rounded)
@@ -33,27 +33,24 @@ struct PoddyEmptyState: View {
     var body: some View {
         VStack(spacing: 0) {
             Image(systemName: symbol)
-                .font(.system(size: 36, weight: .medium))
-                .foregroundStyle(PoddyTheme.turquoise)
-                .frame(width: 76, height: 76)
-                .background(PoddyTheme.turquoiseSoft, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .padding(.bottom, 22)
-
+                .font(.system(size: 34, weight: .light))
+                .foregroundStyle(PoddyTheme.accent)
+                .frame(width: 68, height: 68)
+                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .padding(.bottom, 20)
             Text(title)
                 .font(.system(size: 22, weight: .bold, design: .rounded))
                 .tracking(-0.45)
                 .foregroundStyle(PoddyTheme.ink)
                 .multilineTextAlignment(.center)
-
             Text(message)
-                .font(.system(size: 16, weight: .regular))
+                .font(.system(size: 16))
                 .foregroundStyle(PoddyTheme.secondaryInk)
                 .multilineTextAlignment(.center)
                 .lineSpacing(4)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 9)
+                .padding(.top, 8)
                 .frame(maxWidth: 330)
-
             if let actionTitle, let action {
                 Button(action: action) {
                     Text(actionTitle)
@@ -68,14 +65,11 @@ struct PoddyEmptyState: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 20)
-        .padding(.vertical, 18)
+        .padding(.vertical, 22)
     }
 }
 
 extension View {
-    // Content-first surface: hierarchy comes from spacing and typography,
-    // not a stack of nested rounded rectangles.
-    func poddyCard() -> some View {
-        self
-    }
+    /// A content-first layout helper. Use typography and dividers for hierarchy.
+    func poddyCard() -> some View { self }
 }
