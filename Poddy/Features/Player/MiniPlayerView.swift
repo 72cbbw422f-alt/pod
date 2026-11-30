@@ -12,8 +12,8 @@ struct MiniPlayerView: View {
     var body: some View {
         HStack(spacing: 12) {
             Button(action: onOpen) {
-                PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, artworkURL: episode.artworkURL, size: 48)
-                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, artworkURL: episode.artworkURL, size: 52)
+                    .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Öppna spelaren")
@@ -38,15 +38,15 @@ struct MiniPlayerView: View {
                 Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
                     .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(.white)
-                    .frame(width: 42, height: 42)
+                    .frame(width: 44, height: 44)
                     .background(PoddyTheme.accent, in: Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(playback.isPlaying ? "Pausa" : "Spela")
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(alignment: .bottomLeading) {
             GeometryReader { proxy in
                 Capsule()
@@ -58,7 +58,7 @@ struct MiniPlayerView: View {
             .padding(.bottom, 1)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 19, style: .continuous)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .stroke(PoddyTheme.separator, lineWidth: 0.8)
         }
     }
