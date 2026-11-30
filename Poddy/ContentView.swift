@@ -257,7 +257,7 @@ private struct HomeView: View {
                                                 }
                                                 .frame(height: 4)
                                                 if let duration = stored.duration, duration > 0 {
-                                                    Text("\\(Int(max(0, duration - stored.playbackPosition) / 60)) min kvar")
+                                                    Text("\(Int(max(0, duration - stored.playbackPosition) / 60)) min kvar")
                                                         .font(.system(size: 10, weight: .medium))
                                                         .foregroundStyle(PoddyTheme.secondaryInk)
                                                         .fixedSize()
@@ -293,7 +293,7 @@ private struct HomeView: View {
                             }
                             Spacer()
                             if !inbox.isEmpty {
-                                Text("\\(inbox.count)")
+                                Text("\(inbox.count)")
                                     .font(.system(size: 13, weight: .bold, design: .rounded))
                                     .foregroundStyle(.white)
                                     .frame(minWidth: 28, minHeight: 28)
