@@ -263,7 +263,13 @@ private struct PlaylistDetailView: View {
         .background(PoddyTheme.canvas)
         .navigationTitle(playlist.name)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if !episodes.isEmpty {
+                    Button { addAllToQueue() } label: {
+                        Image(systemName: "text.badge.plus")
+                    }
+                    .accessibilityLabel("Lägg alla avsnitt i spelkön")
+                }
                 Button { showingAddEpisodes = true } label: { Image(systemName: "plus") }
                     .accessibilityLabel("Lägg till avsnitt")
             }
@@ -332,6 +338,16 @@ private struct PlaylistDetailView: View {
         guard !isQueued(episode) else { return }
         let nextPosition = (queuedItems.map(\.position).max() ?? -1) + 1
         modelContext.insert(QueuedEpisode(episodeID: episode.stableID, position: nextPosition))
+        try? modelContext.save()
+    }
+
+    private func addAllToQueue() {
+        var nextPosition = (queuedItems.map(\.position).max() ?? -1) + 1
+        let queuedIDs = Set(queuedItems.map(\.episodeID))
+        for episode in episodes where !queuedIDs.contains(episode.stableID) {
+            modelContext.insert(QueuedEpisode(episodeID: episode.stableID, position: nextPosition))
+            nextPosition += 1
+        }
         try? modelContext.save()
     }
 
