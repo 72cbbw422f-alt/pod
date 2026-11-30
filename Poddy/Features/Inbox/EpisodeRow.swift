@@ -17,14 +17,18 @@ struct EpisodeRow: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 14) {
-                PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, artworkURL: episode.artworkURL, size: 68)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            HStack(spacing: 13) {
+                PodcastArtwork(
+                    symbol: episode.artworkSymbol,
+                    tint: episode.artworkTint,
+                    artworkURL: episode.artworkURL,
+                    size: 62
+                )
+
                 Button(action: onToggle) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(episode.podcast.uppercased())
-                            .font(.system(size: 10, weight: .bold))
-                            .tracking(1.0)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(episode.podcast)
+                            .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(PoddyTheme.accent)
                             .lineLimit(1)
                         Text(episode.title)
@@ -32,58 +36,68 @@ struct EpisodeRow: View {
                             .foregroundStyle(PoddyTheme.ink)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
-                        Text("\(episode.subtitle)  ·  \(episode.durationLabel)")
-                            .font(.system(size: 12))
-                            .foregroundStyle(PoddyTheme.secondaryInk)
-                            .lineLimit(1)
+                        HStack(spacing: 5) {
+                            Text(episode.subtitle)
+                            if episode.duration > 0 {
+                                Text("·")
+                                Text(episode.durationLabel)
+                            }
+                        }
+                        .font(.system(size: 11))
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                        .lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+
                 Button(action: onPlay) {
                     Image(systemName: "play.fill")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(.white)
-                        .frame(width: 42, height: 42)
+                        .frame(width: 38, height: 38)
                         .background(PoddyTheme.accent, in: Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Spela \(episode.title)")
             }
-            .padding(.vertical, 13)
+            .padding(.vertical, 12)
 
             if isExpanded {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 18) {
-                        actionButton("text.line.first.and.arrowtriangle.forward", title: "Lägg i kö", action: onQueue)
-                        actionButton("arrow.down.to.line", title: isDownloading ? "Laddar…" : (isDownloaded ? "Nedladdad" : "Ladda ner"), action: onDownload)
-                            .disabled(isDownloading || isDownloaded)
-                        actionButton("play.fill", title: "Spela", action: onPlay)
-                        actionButton(isSaved ? "bookmark.fill" : "bookmark", title: isSaved ? "Sparat" : "Spara", action: onSave)
-                        actionButton("text.badge.plus", title: "Lägg i lista", action: onAddToPlaylist)
-                        actionButton("checkmark.circle", title: "Lyssnat", action: onMarkPlayed)
-                        actionButton("tray.and.arrow.down", title: "Ta bort", action: onRemove)
-                    }
-                    .padding(.vertical, 12)
+                HStack(spacing: 0) {
+                    actionButton("text.line.first.and.arrowtriangle.forward", title: "Kö", action: onQueue)
+                    actionButton("arrow.down.to.line", title: isDownloading ? "Hämtar" : (isDownloaded ? "Nedladdad" : "Hämta"), action: onDownload)
+                        .disabled(isDownloading || isDownloaded)
+                    actionButton(isSaved ? "bookmark.fill" : "bookmark", title: isSaved ? "Sparat" : "Spara", action: onSave)
+                    actionButton("text.badge.plus", title: "Spellista", action: onAddToPlaylist)
+                    actionButton("checkmark.circle", title: "Lyssnat", action: onMarkPlayed)
                 }
-                .overlay(alignment: .top) { Rectangle().fill(PoddyTheme.separator).frame(height: 1) }
-                .transition(.opacity)
+                .padding(.vertical, 10)
+                .overlay(alignment: .top) {
+                    Rectangle().fill(PoddyTheme.separator).frame(height: 1)
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .overlay(alignment: .bottom) { Rectangle().fill(PoddyTheme.separator).frame(height: 1) }
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(PoddyTheme.separator).frame(height: 1)
+        }
         .contentShape(Rectangle())
-        .animation(.easeInOut(duration: 0.16), value: isExpanded)
+        .animation(.easeInOut(duration: 0.18), value: isExpanded)
     }
 
     private func actionButton(_ symbol: String, title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 5) {
-                Image(systemName: symbol).font(.system(size: 16, weight: .medium))
-                Text(title).font(.system(size: 11, weight: .medium)).lineLimit(1)
+                Image(systemName: symbol)
+                    .font(.system(size: 15, weight: .medium))
+                Text(title)
+                    .font(.system(size: 10, weight: .medium))
+                    .lineLimit(1)
             }
             .foregroundStyle(PoddyTheme.secondaryInk)
-            .frame(minWidth: 48)
+            .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -113,7 +127,9 @@ struct PodcastArtwork: View {
                     if let image = phase.image { image.resizable().scaledToFill() }
                     else { placeholder }
                 }
-            } else { placeholder }
+            } else {
+                placeholder
+            }
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
