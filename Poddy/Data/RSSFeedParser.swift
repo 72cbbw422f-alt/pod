@@ -78,7 +78,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         return ParsedPodcastFeed(
             id: feedURL.absoluteString,
             title: feedTitle,
-            summary: feedSummary,
+            summary: Self.cleanHTML(feedSummary),
             artworkURL: artworkURL,
             episodes: episodes
         )
@@ -181,7 +181,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
             ParsedPodcastEpisode(
                 id: identifier,
                 title: title,
-                summary: draft.summary,
+                summary: Self.cleanHTML(draft.summary),
                 audioURL: draft.audioURL,
                 chapterURL: draft.chapterURL,
                 publishedAt: draft.publishedAt,
@@ -196,6 +196,25 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
 
     private func resolvedURL(_ value: String) -> URL? {
         URL(string: value.trimmingCharacters(in: .whitespacesAndNewlines), relativeTo: feedURL)?.absoluteURL
+    }
+
+    private static func cleanHTML(_ raw: String) -> String {
+        var value = raw
+        // Preserve readable text while removing markup from RSS descriptions/show notes.
+        value = value.replacingOccurrences(of: "(?is)<(script|style)[^>]*>.*?</\\1>", with: " ", options: .regularExpression)
+        value = value.replacingOccurrences(of: "(?s)<[^>]+>", with: " ", options: .regularExpression)
+        let entities = [
+            "&nbsp;": " ", "&amp;": "&", "&quot;": "\"", "&apos;": "'",
+            "&#39;": "'", "&lt;": "<", "&gt;": ">", "&ndash;": "–",
+            "&mdash;": "—", "&hellip;": "…"
+        ]
+        for (entity, replacement) in entities {
+            value = value.replacingOccurrences(of: entity, with: replacement, options: .caseInsensitive)
+        }
+        value = value.replacingOccurrences(of: "&#(\\d+);", with: "", options: .regularExpression)
+        value = value.replacingOccurrences(of: "&#x([0-9a-fA-F]+);", with: "", options: .regularExpression)
+        value = value.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+        return value.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private static func parseDuration(_ value: String) -> TimeInterval? {
