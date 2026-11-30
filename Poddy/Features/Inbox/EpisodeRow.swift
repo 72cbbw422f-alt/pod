@@ -68,12 +68,12 @@ struct EpisodeRow: View {
                     .padding(.vertical, 12)
                 }
                 .overlay(alignment: .top) { Rectangle().fill(PoddyTheme.separator).frame(height: 1) }
-                .transition(.move(edge: .top).combined(with: .opacity))
+                .transition(.opacity)
             }
         }
         .overlay(alignment: .bottom) { Rectangle().fill(PoddyTheme.separator).frame(height: 1) }
         .contentShape(Rectangle())
-        .animation(.snappy(duration: 0.22), value: isExpanded)
+        .animation(.easeInOut(duration: 0.16), value: isExpanded)
     }
 
     private func actionButton(_ symbol: String, title: String, action: @escaping () -> Void) -> some View {
