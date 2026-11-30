@@ -112,7 +112,7 @@ struct NowPlayingView: View {
 
     @ViewBuilder
     private var playbackOptions: some View {
-        HStack(spacing: 10) {
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
             Menu {
                 ForEach(speeds, id: \.self) { speed in
                     Button {
@@ -138,6 +138,22 @@ struct NowPlayingView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Voice Boost")
             .accessibilityValue(playback.voiceBoostEnabled ? "På" : "Av")
+
+            Menu {
+                Section("Stäng av efter") {
+                    ForEach([5, 10, 15, 20, 30, 45, 60], id: \.self) { minutes in
+                        Button("\(minutes) minuter") { playback.setSleepTimer(minutes: minutes) }
+                    }
+                    Button("När avsnittet är slut") { playback.setSleepTimerForEndOfEpisode() }
+                }
+                if playback.sleepTimerRemaining != nil || playback.sleepTimerEndsWithEpisode {
+                    Button("Avbryt sovtimer", role: .destructive) { playback.cancelSleepTimer() }
+                }
+            } label: {
+                controlTile(title: "Sovtimer", value: playback.sleepTimerLabel, symbol: "moon.zzz")
+            }
+            .accessibilityLabel("Sovtimer")
+            .accessibilityValue(playback.sleepTimerLabel)
 
             controlTile(title: "Smart Speed", value: "Kommer", symbol: "forward.end")
                 .opacity(0.55)
