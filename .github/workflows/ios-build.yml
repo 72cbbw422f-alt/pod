@@ -64,6 +64,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Poddy-0.1.0-build3-unsigned
-          path: build/ipa/Poddy-0.1.0-build2-unsigned.ipa
+          path: build/ipa/Poddy-0.1.0-build3-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
