@@ -3,6 +3,9 @@ import SwiftData
 
 struct SavedEpisodesView: View {
     @Environment(\.modelContext) private var modelContext
+    @State private var expandedEpisodeID: String?
+    @State private var playlistEpisodeID: String?
+    @Query(sort: \PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
 
     @Query(
         filter: #Predicate<StoredEpisode> { $0.isSaved },
@@ -27,11 +30,11 @@ struct SavedEpisodesView: View {
                         ForEach(episodes) { stored in
                             EpisodeRow(
                                 episode: makeEpisode(stored),
-                                isExpanded: false,
+                                isExpanded: expandedEpisodeID == stored.stableID,
                                 isSaved: stored.isSaved,
                                 isDownloaded: stored.downloadedAudioPath.map { FileManager.default.fileExists(atPath: $0) } ?? false,
                                 isDownloading: false,
-                                onToggle: {},
+                                onToggle: { expandedEpisodeID = expandedEpisodeID == stored.stableID ? nil : stored.stableID },
                                 onPlay: { onPlay(makeEpisode(stored)) },
                                 onQueue: { addToQueue(stored) },
                                 onDownload: {},
@@ -44,6 +47,7 @@ struct SavedEpisodesView: View {
                                     stored.isSaved.toggle()
                                     try? modelContext.save()
                                 },
+                                onAddToPlaylist: { playlistEpisodeID = stored.stableID },
                                 onRemove: {
                                     stored.isSaved = false
                                     try? modelContext.save()
@@ -84,6 +88,15 @@ struct SavedEpisodesView: View {
             }
             .background(PoddyTheme.canvas)
             .navigationTitle("Sparat")
+            .confirmationDialog("Lägg avsnitt i lista", isPresented: Binding(
+                get: { playlistEpisodeID != nil },
+                set: { if !$0 { playlistEpisodeID = nil } }
+            ), titleVisibility: .visible) {
+                ForEach(playlists) { playlist in
+                    Button(playlist.name) { addToPlaylist(playlist) }
+                }
+                Button("Avbryt", role: .cancel) { playlistEpisodeID = nil }
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
@@ -95,6 +108,19 @@ struct SavedEpisodesView: View {
                 }
             }
         }
+    }
+
+    private func addToPlaylist(_ playlist: PodcastPlaylist) {
+        guard let episodeID = playlistEpisodeID else { return }
+        let playlistID = playlist.id
+        let descriptor = FetchDescriptor<PlaylistEpisode>(predicate: #Predicate {
+            $0.playlistID == playlistID && $0.episodeID == episodeID
+        })
+        if (try? modelContext.fetch(descriptor).isEmpty) == true {
+            modelContext.insert(PlaylistEpisode(playlistID: playlistID, episodeID: episodeID))
+            try? modelContext.save()
+        }
+        playlistEpisodeID = nil
     }
 
     private func localAudioURL(for stored: StoredEpisode) -> URL? {
