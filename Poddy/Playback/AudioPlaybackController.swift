@@ -13,6 +13,10 @@ final class AudioPlaybackController: ObservableObject {
     @Published private(set) var errorMessage: String?
     @Published private(set) var playbackFinishedCount = 0
     @Published private(set) var voiceBoostEnabled = UserDefaults.standard.bool(forKey: "poddy.voiceBoostEnabled")
+    @Published private(set) var sleepTimerRemaining: TimeInterval?
+    @Published private(set) var sleepTimerEndsWithEpisode = false
+
+    private var sleepTimerTask: Task<Void, Never>?
 
     private var completionObserver: NSObjectProtocol?
     private var timeObserver: Any?
@@ -133,6 +137,48 @@ final class AudioPlaybackController: ObservableObject {
         seek(to: currentTime + seconds)
     }
 
+    func setSleepTimer(minutes: Int) {
+        sleepTimerTask?.cancel()
+        sleepTimerEndsWithEpisode = false
+        let duration = TimeInterval(max(1, minutes) * 60)
+        sleepTimerRemaining = duration
+        sleepTimerTask = Task { [weak self] in
+            do {
+                try await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
+            } catch {
+                return
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.pause()
+            self.clearSleepTimer()
+        }
+    }
+
+    func setSleepTimerForEndOfEpisode() {
+        sleepTimerTask?.cancel()
+        sleepTimerTask = nil
+        sleepTimerRemaining = nil
+        sleepTimerEndsWithEpisode = true
+    }
+
+    func cancelSleepTimer() {
+        clearSleepTimer()
+    }
+
+    var sleepTimerLabel: String {
+        if sleepTimerEndsWithEpisode { return "Avsnittsslut" }
+        guard let remaining = sleepTimerRemaining else { return "Av" }
+        let seconds = max(0, Int(remaining.rounded(.up)))
+        return String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+
+    private func clearSleepTimer() {
+        sleepTimerTask?.cancel()
+        sleepTimerTask = nil
+        sleepTimerRemaining = nil
+        sleepTimerEndsWithEpisode = false
+    }
+
     private func observePlaybackCompletion() {
         completionObserver = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemDidPlayToEndTime,
@@ -147,6 +193,7 @@ final class AudioPlaybackController: ObservableObject {
                 self.currentTime = self.duration
                 self.updatePlaybackState()
                 self.playbackFinishedCount += 1
+                if self.sleepTimerEndsWithEpisode { self.clearSleepTimer() }
             }
         }
     }
@@ -208,6 +255,7 @@ final class AudioPlaybackController: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 self.currentTime = time.seconds.isFinite ? time.seconds : 0
+                if let remaining = self.sleepTimerRemaining { self.sleepTimerRemaining = max(0, remaining - 0.5) }
                 self.updatePlaybackState()
             }
         }
