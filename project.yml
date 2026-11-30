@@ -9,9 +9,6 @@ settings:
     TARGETED_DEVICE_FAMILY: "1,2"
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "7"
-    INFOPLIST_KEY_CFBundleDisplayName: Poddy
-    INFOPLIST_KEY_UIUserInterfaceStyle: Light
-    GENERATE_INFOPLIST_FILE: YES
 targets:
   Poddy:
     type: application
@@ -19,9 +16,7 @@ targets:
     sources:
       - path: Poddy
     info:
-      properties:
-        UIBackgroundModes:
-          - audio
+      path: Poddy/Info.plist
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: se.poddy.app
