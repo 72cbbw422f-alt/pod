@@ -165,10 +165,10 @@ private struct HomeView: View {
                             Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)).capitalized)
                                 .font(.system(size: 11, weight: .bold)).tracking(1.2)
                                 .foregroundStyle(PoddyTheme.accent)
-                            Text("Hej! Vad vill du lyssna på?")
+                            Text("Hej Niklas 👋")
                                 .font(.system(size: 29, weight: .bold, design: .rounded))
                                 .tracking(-0.9).foregroundStyle(PoddyTheme.ink)
-                            Text("Dina poddar. Ditt tempo.")
+                            Text("Redo för nya avsnitt?")
                                 .font(.system(size: 15)).foregroundStyle(PoddyTheme.secondaryInk)
                         }
                         Spacer()
@@ -226,7 +226,7 @@ private struct HomeView: View {
                         }
                         Rectangle().fill(PoddyTheme.separator).frame(width: 1, height: 44)
                         NavigationLink { QueueView(onPlay: onPlay) } label: {
-                            quickAction(symbol: "text.line.first.and.arrowtriangle.forward", title: "Spelkö", value: "\(queue.count) avsnitt")
+                            quickAction(symbol: "text.line.first.and.arrowtriangle.forward", title: "Kö", value: "\(queue.count) avsnitt")
                         }
                         Rectangle().fill(PoddyTheme.separator).frame(width: 1, height: 44)
                         NavigationLink { PlaylistsView(onPlay: onPlay) } label: {
@@ -452,12 +452,12 @@ private struct DiscoverView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 27) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("UTFORSKA VÄRLDEN AV PODDAR")
+                        Text("HITTA NYA FAVORITER INOM DINA INTRESSEN")
                             .font(.system(size: 10, weight: .bold)).tracking(1.35).foregroundStyle(PoddyTheme.accent)
-                        Text("Upptäck något\nnytt.")
+                        Text("Upptäck")
                             .font(.system(size: 34, weight: .bold, design: .rounded)).tracking(-1.1)
                             .foregroundStyle(PoddyTheme.ink)
-                        Text("Röster, berättelser och perspektiv värda din tid.")
+                        Text("Hitta nya favoriter bland poddar och ämnen du tycker om.")
                             .font(.system(size: 15)).foregroundStyle(PoddyTheme.secondaryInk)
                     }
                     .padding(.top, 18)
