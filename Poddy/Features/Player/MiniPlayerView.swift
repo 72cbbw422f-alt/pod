@@ -12,7 +12,7 @@ struct MiniPlayerView: View {
     var body: some View {
         HStack(spacing: 12) {
             Button(action: onOpen) {
-                PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, artworkURL: episode.artworkURL, size: 52)
+                PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, artworkURL: episode.artworkURL, size: 44)
                     .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
             }
             .buttonStyle(.plain)
@@ -38,14 +38,14 @@ struct MiniPlayerView: View {
                 Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
                     .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
+                    .frame(width: 38, height: 38)
                     .background(PoddyTheme.accent, in: Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(playback.isPlaying ? "Pausa" : "Spela")
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 11)
+        .padding(.vertical, 7)
         .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(alignment: .bottomLeading) {
             GeometryReader { proxy in
