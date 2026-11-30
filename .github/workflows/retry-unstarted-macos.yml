@@ -1,0 +1,30 @@
+name: Retry unstarted macOS build
+
+on:
+  workflow_run:
+    workflows: ["iOS Build"]
+    types: [completed]
+    branches: [design/poddy-home-refresh]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  retry-unstarted:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 5
+    runs-on: ubuntu-latest
+    steps:
+      - name: Retry only if the macOS runner never started
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          cancelled_without_steps="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" --jq '[.jobs[] | select(.conclusion == "cancelled" and (.steps | length) == 0)] | length')"
+          if [ "$cancelled_without_steps" -gt 0 ]; then
+            echo "No runner started the macOS job; retrying failed jobs (attempt limit: 5)."
+            gh run rerun "$RUN_ID" --failed
+          else
+            echo "The workflow ran steps or failed for another reason; no automatic retry."
+          fi
