@@ -152,6 +152,9 @@ struct InboxView: View {
         })
         if (try? modelContext.fetch(descriptor).isEmpty) == true {
             modelContext.insert(PlaylistEpisode(playlistID: playlistID, episodeID: episodeID))
+            if let stored = episodes.first(where: { $0.stableID == episodeID }) {
+                stored.isInInbox = false
+            }
             try? modelContext.save()
         }
         playlistEpisodeID = nil
@@ -194,6 +197,7 @@ struct InboxView: View {
         let allItems = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
         let nextPosition = (allItems.map(\.position).max() ?? -1) + 1
         modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
+        stored.isInInbox = false
         try? modelContext.save()
     }
 
