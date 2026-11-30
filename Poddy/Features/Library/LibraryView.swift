@@ -183,7 +183,7 @@ struct LibraryView: View {
 }
 
 private struct PodcastDetailView: View {
-    @Environment(\\.modelContext) private var modelContext
+    @Environment(\.modelContext) private var modelContext
     @Query private var allEpisodes: [StoredEpisode]
     @Query private var queuedItems: [QueuedEpisode]
     let subscription: PodcastSubscription
