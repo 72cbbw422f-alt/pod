@@ -28,6 +28,7 @@ struct ContentView: View {
                 .tag(4)
         }
         .tint(PoddyTheme.accent)
+        .background(PoddyTheme.canvas.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let selectedEpisode {
                 MiniPlayerView(episode: selectedEpisode, playback: playback, onOpen: { showingPlayer = true })
@@ -36,9 +37,13 @@ struct ContentView: View {
                     .background(.regularMaterial)
             }
         }
-        .fullScreenCover(isPresented: $showingPlayer) {
+        .sheet(isPresented: $showingPlayer) {
             if let selectedEpisode {
                 NowPlayingView(episode: selectedEpisode, playback: playback)
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
+                    .presentationCornerRadius(28)
+                    .presentationBackground(PoddyTheme.canvas)
             }
         }
         .onChange(of: playback.currentTime) { _, time in persistPlaybackPosition(time, force: false) }
