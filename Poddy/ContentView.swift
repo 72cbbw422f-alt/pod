@@ -60,6 +60,10 @@ struct ContentView: View {
         guard let url = episode.audioURL else { return }
         selectedEpisode = episode
         removeFromQueue(episode)
+        if let stored = storedEpisode(for: episode) {
+            stored.isInInbox = false
+            try? modelContext.save()
+        }
         let startAt = storedEpisode(for: episode)?.playbackPosition ?? 0
         lastSavedPosition = startAt
         playback.load(url: url, title: episode.title, artist: episode.podcast, startAt: startAt)
