@@ -402,10 +402,10 @@ private struct DiscoverView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(alignment: .leading, spacing: 7) {
-                        Text("Hitta något\\nnytt att lyssna på.")
+                        Text("Upptäck något\\nnytt.")
                             .font(PoddyTheme.titleFont(32))
                             .foregroundStyle(PoddyTheme.ink)
-                        Text("Sök bland poddar från Apple Podcasts-katalogen.")
+                        Text("Hitta röster, berättelser och nya perspektiv.")
                             .font(.subheadline)
                             .foregroundStyle(PoddyTheme.secondaryInk)
                     }
@@ -414,6 +414,8 @@ private struct DiscoverView: View {
                     HStack(spacing: 10) {
                         Image(systemName: "magnifyingglass").foregroundStyle(PoddyTheme.secondaryInk)
                         TextField("Sök podd eller ämne", text: $query)
+                            .foregroundStyle(PoddyTheme.ink)
+                            .tint(PoddyTheme.turquoise)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .submitLabel(.search)
@@ -437,13 +439,42 @@ private struct DiscoverView: View {
                         .tint(PoddyTheme.accent)
                     }
                     .padding(14)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(PoddyTheme.separator, lineWidth: 0.8) }
 
                     if let message {
                         Text(message).font(.footnote).foregroundStyle(PoddyTheme.secondaryInk)
                     }
 
                     if results.isEmpty && !isSearching && message == nil {
+                        VStack(alignment: .leading, spacing: 13) {
+                            Text("UTFORSKA ÄMNEN")
+                                .font(.caption.weight(.bold))
+                                .tracking(1.1)
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                            Text("Vad är du sugen på?")
+                                .font(PoddyTheme.sectionFont())
+                                .foregroundStyle(PoddyTheme.ink)
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 9) {
+                                    ForEach(["Humor", "Historia", "Samhälle", "Teknik", "True crime", "Vetenskap"], id: \.self) { topic in
+                                        Button {
+                                            query = topic
+                                            Task { await search() }
+                                        } label: {
+                                            Text(topic)
+                                                .font(.subheadline.weight(.semibold))
+                                                .foregroundStyle(PoddyTheme.ink)
+                                                .padding(.horizontal, 14)
+                                                .padding(.vertical, 11)
+                                                .background(PoddyTheme.surface, in: Capsule())
+                                                .overlay(Capsule().stroke(PoddyTheme.separator, lineWidth: 0.8))
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                        }
                         VStack(spacing: 12) {
                             Image(systemName: "headphones").font(.system(size: 42, weight: .light)).foregroundStyle(PoddyTheme.accent)
                             Text("Din nästa favoritpodd väntar").font(.headline).foregroundStyle(PoddyTheme.ink)
