@@ -10,7 +10,7 @@ struct LibraryView: View {
     @State private var isRefreshing = false
     @State private var refreshMessage: String?
     @State private var searchText = ""
-    private let columns = [GridItem(.adaptive(minimum: 150), spacing: 14)]
+    private let columns = [GridItem(.adaptive(minimum: 168, maximum: 240), spacing: 20)]
 
     var body: some View {
         NavigationStack {
@@ -56,7 +56,7 @@ struct LibraryView: View {
                             ContentUnavailableView.search(text: searchText)
                                 .frame(maxWidth: .infinity, minHeight: 220)
                         } else {
-                        LazyVGrid(columns: columns, spacing: 14) {
+                        LazyVGrid(columns: columns, alignment: .leading, spacing: 22) {
                             ForEach(filteredSubscriptions) { subscription in
                                 NavigationLink {
                                     PodcastDetailView(subscription: subscription, onPlay: onPlay)
@@ -76,6 +76,7 @@ struct LibraryView: View {
                                                 .background(.black.opacity(0.68), in: Capsule()).padding(9)
                                         }
                                         .aspectRatio(1, contentMode: .fit)
+                                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(PoddyTheme.separator, lineWidth: 0.8))
                                         Text(subscription.title).font(.subheadline.weight(.semibold))
                                             .foregroundStyle(PoddyTheme.ink).lineLimit(2)
                                         if !subscription.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -108,7 +109,9 @@ struct LibraryView: View {
                     if let refreshMessage {
                         Text(refreshMessage).font(.footnote.weight(.medium)).foregroundStyle(PoddyTheme.secondaryInk)
                     }
-                }.padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 28)
+                }.frame(maxWidth: 980, alignment: .leading)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 22).padding(.top, 20).padding(.bottom, 32)
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar {
