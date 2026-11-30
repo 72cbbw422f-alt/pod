@@ -17,31 +17,31 @@ struct NowPlayingView: View {
                 Button { dismiss() } label: {
                     Image(systemName: "chevron.down")
                         .font(.headline)
-                        .foregroundStyle(PoddyTheme.ink)
+                        .foregroundStyle(PoddyTheme.playerInk)
                 }
                 Spacer()
                 Text("NU SPELAS")
                     .font(.caption.weight(.bold))
                     .tracking(1.5)
-                    .foregroundStyle(PoddyTheme.secondaryInk)
+                    .foregroundStyle(PoddyTheme.playerSecondaryInk)
                 Spacer()
-                Image(systemName: "ellipsis").foregroundStyle(PoddyTheme.ink)
+                Image(systemName: "ellipsis").foregroundStyle(PoddyTheme.playerInk)
             }
             .padding(.top, 14)
 
             Spacer(minLength: 4)
 
             PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, artworkURL: episode.artworkURL, size: min(310, max(210, geometry.size.height * 0.38)))
-                .shadow(color: PoddyTheme.ink.opacity(0.12), radius: 28, y: 16)
+                .shadow(color: PoddyTheme.playerInk.opacity(0.12), radius: 28, y: 16)
 
             VStack(spacing: 7) {
                 Text(episode.title)
                     .font(PoddyTheme.titleFont(27))
                     .multilineTextAlignment(.center)
-                    .foregroundStyle(PoddyTheme.ink)
+                    .foregroundStyle(PoddyTheme.playerInk)
                 Text(episode.podcast)
                     .font(.headline)
-                    .foregroundStyle(PoddyTheme.secondaryInk)
+                    .foregroundStyle(PoddyTheme.playerSecondaryInk)
             }
 
             VStack(spacing: 8) {
@@ -59,7 +59,7 @@ struct NowPlayingView: View {
                     Text("-\(timeLabel(max(0, playback.duration - playback.currentTime)))")
                 }
                 .font(.caption.monospacedDigit())
-                .foregroundStyle(PoddyTheme.secondaryInk)
+                .foregroundStyle(PoddyTheme.playerSecondaryInk)
             }
 
             HStack(spacing: 42) {
@@ -78,7 +78,7 @@ struct NowPlayingView: View {
                 }
             }
             .buttonStyle(.plain)
-            .foregroundStyle(PoddyTheme.ink)
+            .foregroundStyle(PoddyTheme.playerInk)
 
             playbackOptions
 
@@ -89,7 +89,7 @@ struct NowPlayingView: View {
             } else if episode.audioURL == nil {
                 Text("Det här demoavsnittet saknar ljudadress.")
                     .font(.footnote)
-                    .foregroundStyle(PoddyTheme.secondaryInk)
+                    .foregroundStyle(PoddyTheme.playerSecondaryInk)
             }
 
             Spacer(minLength: 8)
@@ -100,10 +100,10 @@ struct NowPlayingView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
-            .background(PoddyTheme.canvas.ignoresSafeArea())
+            .background(LinearGradient(colors: [Color(red: 0.20, green: 0.16, blue: 0.19), PoddyTheme.playerCanvas, Color(red: 0.075, green: 0.075, blue: 0.09)], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea())
         }
-        .background(PoddyTheme.canvas.ignoresSafeArea())
-        .foregroundStyle(PoddyTheme.ink)
+        .background(PoddyTheme.playerCanvas.ignoresSafeArea())
+        .foregroundStyle(PoddyTheme.playerInk)
         .task(id: episode.chapterURL) {
             await loadChapters()
         }
@@ -152,11 +152,11 @@ struct NowPlayingView: View {
                     Text("KAPITEL")
                         .font(.caption.weight(.bold))
                         .tracking(1.2)
-                        .foregroundStyle(PoddyTheme.secondaryInk)
+                        .foregroundStyle(PoddyTheme.playerSecondaryInk)
                     Spacer()
                     Text("\(chapters.count) kapitel")
                         .font(.caption)
-                        .foregroundStyle(PoddyTheme.secondaryInk)
+                        .foregroundStyle(PoddyTheme.playerSecondaryInk)
                 }
                 ForEach(Array(chapters.enumerated()), id: \.offset) { _, chapter in
                     Button {
@@ -169,11 +169,11 @@ struct NowPlayingView: View {
                                 .frame(width: 48, alignment: .leading)
                             Text(chapter.title)
                                 .font(.subheadline.weight(.medium))
-                                .foregroundStyle(PoddyTheme.ink)
+                                .foregroundStyle(PoddyTheme.playerInk)
                                 .lineLimit(2)
                             Spacer()
                             Image(systemName: "play.circle")
-                                .foregroundStyle(PoddyTheme.secondaryInk)
+                                .foregroundStyle(PoddyTheme.playerSecondaryInk)
                         }
                         .padding(.vertical, 5)
                         .contentShape(Rectangle())
@@ -182,8 +182,8 @@ struct NowPlayingView: View {
                 }
             }
             .padding(14)
-            .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(PoddyTheme.separator, lineWidth: 1))
+            .background(PoddyTheme.playerSurface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(PoddyTheme.playerSeparator, lineWidth: 1))
         }
     }
 
@@ -213,11 +213,11 @@ struct NowPlayingView: View {
                 .font(.title3)
                 .foregroundStyle(PoddyTheme.accent)
             Text(value).font(.subheadline.weight(.bold))
-            Text(title).font(.caption2).foregroundStyle(PoddyTheme.secondaryInk)
+            Text(title).font(.caption2).foregroundStyle(PoddyTheme.playerSecondaryInk)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 13)
-        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(PoddyTheme.playerSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func timeLabel(_ time: TimeInterval) -> String {
