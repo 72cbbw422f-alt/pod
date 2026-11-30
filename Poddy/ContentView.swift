@@ -21,7 +21,7 @@ struct ContentView: View {
                 .tabItem { Label("Bibliotek", systemImage: "square.grid.2x2") }
                 .tag(2)
             QueueView(onPlay: play)
-                .tabItem { Label("Spelkö", systemImage: "text.line.first.and.arrowtriangle.forward") }
+                .tabItem { Label("Kö", systemImage: "text.line.first.and.arrowtriangle.forward") }
                 .tag(3)
             MoreView(onPlay: play)
                 .tabItem { Label("Mer", systemImage: "ellipsis") }
@@ -43,7 +43,7 @@ struct ContentView: View {
                     .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
                     .presentationCornerRadius(28)
-                    .presentationBackground(PoddyTheme.canvas)
+                    .presentationBackground(PoddyTheme.playerCanvas)
             }
         }
         .onChange(of: playback.currentTime) { _, time in persistPlaybackPosition(time, force: false) }
