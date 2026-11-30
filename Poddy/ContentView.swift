@@ -426,6 +426,11 @@ private struct MoreView: View {
             List {
                 Section {
                     NavigationLink {
+                        QueueView(onPlay: onPlay)
+                    } label: {
+                        moreRow("Spelkö", detail: "\(queuedItems.count) avsnitt i kön", symbol: "text.line.first.and.arrowtriangle.forward")
+                    }
+                    NavigationLink {
                         SavedEpisodesView(onPlay: onPlay)
                     } label: {
                         moreRow("Sparat", detail: "\(savedEpisodes.count) avsnitt", symbol: "bookmark.fill")
