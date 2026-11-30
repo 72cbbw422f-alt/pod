@@ -14,7 +14,12 @@ struct PlaylistsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    HStack {
+                    VStack(alignment: .leading, spacing: 7) {
+                        Text("DITT EGET URVAL")
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(1.3)
+                            .foregroundStyle(PoddyTheme.accent)
+                        HStack {
                         VStack(alignment: .leading, spacing: 5) {
                             Text("Dina listor")
                                 .font(PoddyTheme.titleFont(32))
@@ -33,7 +38,8 @@ struct PlaylistsView: View {
                         }
                         .accessibilityLabel("Skapa spellista")
                     }
-                    .padding(.top, 12)
+                    }
+                    .padding(.top, 14)
 
                     if playlists.isEmpty {
                         PoddyEmptyState(
@@ -44,7 +50,7 @@ struct PlaylistsView: View {
                             action: { showingCreate = true }
                         )
                     } else {
-                        LazyVStack(spacing: 11) {
+                        LazyVStack(spacing: 0) {
                             ForEach(playlists) { playlist in
                                 NavigationLink {
                                     PlaylistDetailView(playlist: playlist, onPlay: onPlay)
@@ -66,8 +72,11 @@ struct PlaylistsView: View {
                                             .font(.system(size: 13, weight: .semibold))
                                             .foregroundStyle(PoddyTheme.secondaryInk)
                                     }
-                                    .padding(13)
-                                    .poddyCard()
+                                    .padding(.vertical, 15)
+                                    .contentShape(Rectangle())
+                                    .overlay(alignment: .bottom) {
+                                        Rectangle().fill(PoddyTheme.separator).frame(height: 1)
+                                    }
                                 }
                                 .buttonStyle(.plain)
                                 .contextMenu {
@@ -101,6 +110,7 @@ struct PlaylistsView: View {
                 .padding(.bottom, 30)
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
+            .tint(PoddyTheme.accent)
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $editingPlaylist) { playlist in
                 NavigationStack {
