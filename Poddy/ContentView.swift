@@ -153,19 +153,22 @@ private struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("God morgon")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(PoddyTheme.turquoise)
+                    VStack(alignment: .leading, spacing: 7) {
+                        HStack(spacing: 7) {
+                            Circle().fill(PoddyTheme.turquoise).frame(width: 7, height: 7)
+                            Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)).capitalized)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                        }
                         Text("Vad vill du lyssna på?")
-                            .font(PoddyTheme.titleFont(30))
-                            .tracking(-0.8)
+                            .font(PoddyTheme.titleFont(34))
+                            .tracking(-1.0)
                             .foregroundStyle(PoddyTheme.ink)
                         Text("Dina poddar. Ditt tempo.")
                             .font(.subheadline)
                             .foregroundStyle(PoddyTheme.secondaryInk)
                     }
-                    .padding(.top, 14)
+                    .padding(.top, 18)
 
                     HStack(spacing: 10) {
                         NavigationLink {
@@ -265,29 +268,63 @@ private struct HomeView: View {
     }
 
     private func overviewCard(title: String, value: String, detail: String, symbol: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: symbol).font(.title3).foregroundStyle(tint)
-            Text(value).font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(PoddyTheme.ink)
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(tint)
+                Spacer()
+                Image(systemName: "arrow.up.right").font(.caption.weight(.semibold)).foregroundStyle(PoddyTheme.secondaryInk.opacity(0.75))
+            }
+            Text(value).font(.system(size: 31, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(PoddyTheme.ink)
             Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(PoddyTheme.ink)
             Text(detail).font(.caption).foregroundStyle(PoddyTheme.secondaryInk)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14).poddyCard()
+        .padding(15)
+        .frame(minHeight: 132, alignment: .leading)
+        .poddyCard()
     }
 
     private func episodeCard(_ stored: StoredEpisode, eyebrow: String) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 13) {
             artwork(for: stored)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(eyebrow.uppercased()).font(.system(size: 9, weight: .bold)).tracking(0.8)
-                    .foregroundStyle(PoddyTheme.turquoise).lineLimit(1)
-                Text(stored.title).font(.subheadline.weight(.semibold)).foregroundStyle(PoddyTheme.ink).lineLimit(2)
-                Text(stored.podcastTitle).font(.caption).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 23, height: 23)
+                        .background(PoddyTheme.accent, in: Circle())
+                        .overlay(Circle().stroke(PoddyTheme.surface, lineWidth: 2))
+                        .offset(x: 5, y: 5)
+                }
+            VStack(alignment: .leading, spacing: 5) {
+                Text(eyebrow.uppercased())
+                    .font(.system(size: 9, weight: .bold))
+                    .tracking(0.85)
+                    .foregroundStyle(PoddyTheme.turquoise)
+                    .lineLimit(1)
+                Text(stored.title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(PoddyTheme.ink)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                Text(stored.podcastTitle)
+                    .font(.caption)
+                    .foregroundStyle(PoddyTheme.secondaryInk)
+                    .lineLimit(1)
+                if let duration = stored.duration, duration > 0 {
+                    ProgressView(value: min(1, max(0, stored.playbackPosition / duration)))
+                        .tint(PoddyTheme.turquoise)
+                        .padding(.top, 2)
+                }
             }
             Spacer(minLength: 0)
-            Image(systemName: "play.fill").foregroundStyle(PoddyTheme.accent)
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(PoddyTheme.secondaryInk.opacity(0.8))
         }
-        .padding(11).poddyCard()
+        .padding(13)
+        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .poddyCard()
     }
 
     private func artwork(for stored: StoredEpisode) -> some View {
