@@ -700,20 +700,32 @@ private struct SettingsView: View {
                 }
 
                 Section {
-                    HStack(spacing: 12) {
-                        Image(systemName: "headphones")
-                            .font(.title2.weight(.semibold))
-                            .foregroundStyle(PoddyTheme.turquoise)
-                            .frame(width: 42, height: 42)
-                            .background(PoddyTheme.turquoiseSoft, in: RoundedRectangle(cornerRadius: 13))
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Poddy").font(.headline).foregroundStyle(PoddyTheme.ink)
-                            Text("En bättre plats för dina poddar").font(.caption).foregroundStyle(PoddyTheme.secondaryInk)
+                    HStack(spacing: 14) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 17, style: .continuous)
+                                .fill(PoddyTheme.accentSoft)
+                                .frame(width: 58, height: 58)
+                            Image(systemName: "waveform")
+                                .font(.system(size: 25, weight: .semibold))
+                                .foregroundStyle(PoddyTheme.accent)
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Poddy")
+                                .font(.system(size: 19, weight: .bold, design: .rounded))
+                                .tracking(-0.4)
+                                .foregroundStyle(PoddyTheme.ink)
+                            Text("Dina poddar. Ditt tempo.")
+                                .font(.system(size: 12))
+                                .foregroundStyle(PoddyTheme.secondaryInk)
                         }
                         Spacer()
-                        Text("0.1.0").font(.caption.monospaced()).foregroundStyle(PoddyTheme.secondaryInk)
+                        Text("VERSION 0.1.0")
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .tracking(0.5)
+                            .foregroundStyle(PoddyTheme.secondaryInk)
                     }
-                    .padding(.vertical, 5)
+                    .padding(.vertical, 8)
+                    .listRowBackground(PoddyTheme.surface)
                 } header: {
                     sectionHeader("OM PODDY")
                 }
@@ -721,6 +733,7 @@ private struct SettingsView: View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background(PoddyTheme.canvas.ignoresSafeArea())
+            .tint(PoddyTheme.accent)
             .navigationTitle("Inställningar")
             .navigationBarTitleDisplayMode(.large)
             .fileImporter(
