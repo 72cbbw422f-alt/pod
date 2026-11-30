@@ -43,7 +43,10 @@ struct DownloadsView: View {
                         .font(.caption)
                         .foregroundStyle(PoddyTheme.secondaryInk)
                     }
-                    .padding(.vertical, 4)
+                    .padding(18)
+                    .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
 
                 Section("Nedladdade avsnitt") {
@@ -68,6 +71,9 @@ struct DownloadsView: View {
                                     .foregroundStyle(PoddyTheme.secondaryInk)
                             }
                         }
+                        .padding(.vertical, 7)
+                        .listRowBackground(PoddyTheme.surface)
+                        .listRowSeparator(.hidden)
                         .swipeActions {
                             Button(role: .destructive) {
                                 deleteDownload(for: episode)
@@ -101,6 +107,9 @@ struct DownloadsView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(PoddyTheme.canvas.ignoresSafeArea())
+        .tint(PoddyTheme.accent)
         .navigationTitle("Nedladdningar")
         .confirmationDialog(
             "Radera alla nedladdningar?",
