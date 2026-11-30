@@ -56,42 +56,43 @@ struct LibraryView: View {
                             ContentUnavailableView.search(text: searchText)
                                 .frame(maxWidth: .infinity, minHeight: 220)
                         } else {
-                        LazyVGrid(columns: columns, alignment: .leading, spacing: 22) {
+                        LazyVStack(spacing: 0) {
                             ForEach(filteredSubscriptions) { subscription in
                                 NavigationLink {
                                     PodcastDetailView(subscription: subscription, onPlay: onPlay)
                                 } label: {
-                                    VStack(alignment: .leading, spacing: 9) {
-                                        ZStack(alignment: .topTrailing) {
-                                            RoundedRectangle(cornerRadius: 16).fill(PoddyTheme.subtleSurface)
+                                    HStack(spacing: 15) {
+                                        ZStack(alignment: .bottomTrailing) {
+                                            RoundedRectangle(cornerRadius: 15).fill(PoddyTheme.subtleSurface)
                                             if let raw = subscription.artworkURL, let url = URL(string: raw) {
                                                 AsyncImage(url: url) { phase in
                                                     if let image = phase.image { image.resizable().scaledToFill() }
                                                     else { artworkPlaceholder }
-                                                }.clipShape(RoundedRectangle(cornerRadius: 16))
+                                                }.clipShape(RoundedRectangle(cornerRadius: 15))
                                             } else { artworkPlaceholder }
-                                            Text("\(episodeCount(for: subscription)) avsnitt")
-                                                .font(.caption2.weight(.bold)).foregroundStyle(.white)
-                                                .padding(.horizontal, 9).padding(.vertical, 6)
-                                                .background(.black.opacity(0.68), in: Capsule()).padding(9)
+                                            Text("\(episodeCount(for: subscription))")
+                                                .font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                                                .padding(.horizontal, 7).padding(.vertical, 4)
+                                                .background(PoddyTheme.accent, in: Capsule()).padding(5)
                                         }
-                                        .aspectRatio(1, contentMode: .fit)
-                                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(PoddyTheme.separator, lineWidth: 0.8))
-                                        Text(subscription.title).font(.subheadline.weight(.semibold))
-                                            .foregroundStyle(PoddyTheme.ink).lineLimit(2)
-                                        if !subscription.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                            Text(subscription.summary).font(.caption)
-                                                .foregroundStyle(PoddyTheme.secondaryInk).lineLimit(2)
+                                        .frame(width: 76, height: 76)
+                                        .clipShape(RoundedRectangle(cornerRadius: 15))
+                                        VStack(alignment: .leading, spacing: 5) {
+                                            Text(subscription.title).font(.system(size: 15, weight: .semibold))
+                                                .foregroundStyle(PoddyTheme.ink).lineLimit(2)
+                                            Text("\(episodeCount(for: subscription)) avsnitt · Uppdaterad \(subscription.lastRefreshedAt?.formatted(date: .omitted, time: .shortened) ?? "aldrig")")
+                                                .font(.system(size: 11)).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
+                                            if !subscription.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                                Text(subscription.summary).font(.system(size: 11))
+                                                    .foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
+                                            }
                                         }
-                                        HStack(spacing: 5) {
-                                            Image(systemName: "arrow.clockwise")
-                                            if let date = subscription.lastRefreshedAt {
-                                                Text(date.formatted(date: .omitted, time: .shortened))
-                                            } else { Text("Inte uppdaterad ännu") }
-                                        }
-                                        .font(.caption2).foregroundStyle(PoddyTheme.secondaryInk)
+                                        Spacer(minLength: 4)
+                                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
+                                            .foregroundStyle(PoddyTheme.secondaryInk)
                                     }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.vertical, 13)
+                                    .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
                                 .contextMenu {
@@ -102,6 +103,7 @@ struct LibraryView: View {
                                         Label("Avsluta prenumeration", systemImage: "trash")
                                     }
                                 }
+                                .overlay(alignment: .bottom) { Rectangle().fill(PoddyTheme.separator).frame(height: 1) }
                             }
                         }
                         }
