@@ -6,6 +6,8 @@ struct PlaylistsView: View {
     @Query(sort: \PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
     @State private var showingCreate = false
     @State private var newName = ""
+    @State private var editingPlaylist: PodcastPlaylist?
+    @State private var editedName = ""
 
     var body: some View {
         NavigationStack {
@@ -68,6 +70,22 @@ struct PlaylistsView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .contextMenu {
+                                    Button {
+                                        editingPlaylist = playlist
+                                        editedName = playlist.name
+                                    } label: {
+                                        Label("Byt namn", systemImage: "pencil")
+                                    }
+                                    if playlist.sortOrder > 0 {
+                                        Button { move(playlist, by: -1) } label: {
+                                            Label("Flytta upp", systemImage: "arrow.up")
+                                        }
+                                    }
+                                    if playlist.sortOrder < playlists.count - 1 {
+                                        Button { move(playlist, by: 1) } label: {
+                                            Label("Flytta ned", systemImage: "arrow.down")
+                                        }
+                                    }
                                     Button(role: .destructive) {
                                         delete(playlist)
                                     } label: {
@@ -83,6 +101,29 @@ struct PlaylistsView: View {
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(item: $editingPlaylist) { playlist in
+                NavigationStack {
+                    Form {
+                        Section("Namn på listan") {
+                            TextField("Spellistans namn", text: $editedName)
+                        }
+                    }
+                    .scrollContentBackground(.hidden)
+                    .background(PoddyTheme.canvas)
+                    .navigationTitle("Byt namn")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Avbryt") { editingPlaylist = nil }
+                        }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Spara") { rename(playlist) }
+                                .disabled(editedName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        }
+                    }
+                }
+                .presentationDetents([.medium])
+            }
             .sheet(isPresented: $showingCreate) {
                 NavigationStack {
                     Form {
@@ -116,6 +157,26 @@ struct PlaylistsView: View {
         try? modelContext.save()
         newName = ""
         showingCreate = false
+    }
+
+    private func rename(_ playlist: PodcastPlaylist) {
+        let name = editedName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        playlist.name = name
+        try? modelContext.save()
+        editingPlaylist = nil
+    }
+
+    private func move(_ playlist: PodcastPlaylist, by offset: Int) {
+        let ordered = playlists.sorted { $0.sortOrder < $1.sortOrder }
+        guard let index = ordered.firstIndex(where: { $0.id == playlist.id }) else { return }
+        let destination = index + offset
+        guard ordered.indices.contains(destination) else { return }
+        let other = ordered[destination]
+        let oldOrder = playlist.sortOrder
+        playlist.sortOrder = other.sortOrder
+        other.sortOrder = oldOrder
+        try? modelContext.save()
     }
 
     private func delete(_ playlist: PodcastPlaylist) {
