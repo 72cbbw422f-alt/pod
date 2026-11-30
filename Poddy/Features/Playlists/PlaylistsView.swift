@@ -204,6 +204,7 @@ private struct PlaylistDetailView: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var allEpisodes: [StoredEpisode]
     @Query private var allMemberships: [PlaylistEpisode]
+    @Query private var queuedItems: [QueuedEpisode]
     let playlist: PodcastPlaylist
     @State private var showingAddEpisodes = false
 
@@ -211,8 +212,8 @@ private struct PlaylistDetailView: View {
         allMemberships.filter { $0.playlistID == playlist.id }
     }
     private var episodes: [StoredEpisode] {
-        let ids = Set(memberships.map(\.episodeID))
-        return allEpisodes.filter { ids.contains($0.stableID) }
+        let orderedIDs = memberships.sorted { $0.addedAt < $1.addedAt }.map(\.episodeID)
+        return orderedIDs.compactMap { id in allEpisodes.first { $0.stableID == id } }
     }
 
     var body: some View {
@@ -232,9 +233,18 @@ private struct PlaylistDetailView: View {
                             Text(episode.podcastTitle).font(.caption).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
                         }
                         Spacer()
+                        Button { addToQueue(episode) } label: {
+                            Image(systemName: isQueued(episode) ? "checkmark.circle.fill" : "text.line.first.and.arrowtriangle.forward")
+                                .foregroundStyle(isQueued(episode) ? PoddyTheme.turquoise : PoddyTheme.accent)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(isQueued(episode) ? "Redan i spelkön" : "Lägg i spelkö")
+                        .disabled(isQueued(episode))
                         Button(role: .destructive) { remove(episode) } label: {
                             Image(systemName: "minus.circle")
                         }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Ta bort från listan")
                     }
                     .listRowBackground(PoddyTheme.surface)
                 }
@@ -279,6 +289,17 @@ private struct PlaylistDetailView: View {
                 }
             }
         }
+    }
+
+    private func isQueued(_ episode: StoredEpisode) -> Bool {
+        queuedItems.contains { $0.episodeID == episode.stableID }
+    }
+
+    private func addToQueue(_ episode: StoredEpisode) {
+        guard !isQueued(episode) else { return }
+        let nextPosition = (queuedItems.map(\.position).max() ?? -1) + 1
+        modelContext.insert(QueuedEpisode(episodeID: episode.stableID, position: nextPosition))
+        try? modelContext.save()
     }
 
     private func toggle(_ episode: StoredEpisode, included: Bool) {
