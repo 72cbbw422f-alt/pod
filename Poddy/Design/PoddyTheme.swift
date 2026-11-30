@@ -14,6 +14,13 @@ enum PoddyTheme {
     static let turquoiseSoft = Color(red: 0.235, green: 0.650, blue: 0.680).opacity(0.12)
     static let separator = Color(red: 0.16, green: 0.18, blue: 0.19).opacity(0.10)
 
+    // Dedicated dark studio palette for the immersive Now Playing experience.
+    static let playerCanvas = Color(red: 0.105, green: 0.090, blue: 0.105)
+    static let playerSurface = Color(red: 0.165, green: 0.145, blue: 0.160)
+    static let playerInk = Color(red: 0.985, green: 0.965, blue: 0.950)
+    static let playerSecondaryInk = Color(red: 0.790, green: 0.755, blue: 0.750)
+    static let playerSeparator = Color.white.opacity(0.13)
+
     static func titleFont(_ size: CGFloat = 32) -> Font {
         .system(size: size, weight: .bold, design: .rounded)
     }
