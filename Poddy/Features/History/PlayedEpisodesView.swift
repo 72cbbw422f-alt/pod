@@ -43,6 +43,7 @@ struct PlayedEpisodesView: View {
                                 onRemove: {}
                             )
                             .listRowSeparator(.hidden)
+                            .listRowBackground(PoddyTheme.canvas)
                             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                             .swipeActions(edge: .leading, allowsFullSwipe: false) {
                                 Button {
@@ -69,7 +70,7 @@ struct PlayedEpisodesView: View {
                     .scrollContentBackground(.hidden)
                 }
             }
-            .background(PoddyTheme.canvas)
+            .background(PoddyTheme.canvas.ignoresSafeArea())
             .navigationTitle("Historik")
         }
     }
