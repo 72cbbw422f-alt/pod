@@ -634,8 +634,10 @@ private struct DiscoverView: View {
                         }
                     }
                 }
+                .frame(maxWidth: 680)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 34)
+                .frame(maxWidth: .infinity)
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
