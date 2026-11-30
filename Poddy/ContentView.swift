@@ -439,7 +439,7 @@ private struct DiscoverView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(alignment: .leading, spacing: 7) {
-                        Text("Upptäck något\\nnytt.")
+                        Text("Upptäck något\nnytt.")
                             .font(PoddyTheme.titleFont(32))
                             .foregroundStyle(PoddyTheme.ink)
                         Text("Hitta röster, berättelser och nya perspektiv.")
