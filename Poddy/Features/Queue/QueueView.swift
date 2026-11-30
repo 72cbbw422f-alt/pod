@@ -37,6 +37,8 @@ struct QueueView: View {
                                     onRemove: {}
                                 )
                                 .listRowSeparator(.hidden)
+                                .listRowBackground(PoddyTheme.canvas)
+                                .listRowInsets(EdgeInsets(top: 5, leading: 18, bottom: 5, trailing: 18))
                                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                     Button(role: .destructive) {
                                         modelContext.delete(item)
@@ -52,6 +54,8 @@ struct QueueView: View {
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
+                    .background(PoddyTheme.canvas)
+                    .environment(\.defaultMinListRowHeight, 82)
                 }
             }
             .background(PoddyTheme.canvas)
