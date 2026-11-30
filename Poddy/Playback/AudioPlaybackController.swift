@@ -17,6 +17,7 @@ final class AudioPlaybackController: ObservableObject {
     @Published private(set) var sleepTimerEndsWithEpisode = false
 
     private var sleepTimerTask: Task<Void, Never>?
+    private var sleepTimerDeadline: Date?
 
     private var completionObserver: NSObjectProtocol?
     private var timeObserver: Any?
@@ -141,22 +142,32 @@ final class AudioPlaybackController: ObservableObject {
         sleepTimerTask?.cancel()
         sleepTimerEndsWithEpisode = false
         let duration = TimeInterval(max(1, minutes) * 60)
+        sleepTimerDeadline = Date().addingTimeInterval(duration)
         sleepTimerRemaining = duration
         sleepTimerTask = Task { [weak self] in
-            do {
-                try await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
-            } catch {
-                return
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(nanoseconds: 1_000_000_000)
+                } catch {
+                    return
+                }
+                guard let self, !Task.isCancelled,
+                      let deadline = self.sleepTimerDeadline else { return }
+                let remaining = deadline.timeIntervalSinceNow
+                self.sleepTimerRemaining = max(0, remaining)
+                if remaining <= 0 {
+                    self.pause()
+                    self.clearSleepTimer()
+                    return
+                }
             }
-            guard let self, !Task.isCancelled else { return }
-            self.pause()
-            self.clearSleepTimer()
         }
     }
 
     func setSleepTimerForEndOfEpisode() {
         sleepTimerTask?.cancel()
         sleepTimerTask = nil
+        sleepTimerDeadline = nil
         sleepTimerRemaining = nil
         sleepTimerEndsWithEpisode = true
     }
@@ -175,6 +186,7 @@ final class AudioPlaybackController: ObservableObject {
     private func clearSleepTimer() {
         sleepTimerTask?.cancel()
         sleepTimerTask = nil
+        sleepTimerDeadline = nil
         sleepTimerRemaining = nil
         sleepTimerEndsWithEpisode = false
     }
@@ -255,7 +267,6 @@ final class AudioPlaybackController: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 self.currentTime = time.seconds.isFinite ? time.seconds : 0
-                if let remaining = self.sleepTimerRemaining { self.sleepTimerRemaining = max(0, remaining - 0.5) }
                 self.updatePlaybackState()
             }
         }
