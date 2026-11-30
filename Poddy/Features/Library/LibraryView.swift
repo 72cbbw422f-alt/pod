@@ -57,7 +57,7 @@ struct LibraryView: View {
                         LazyVGrid(columns: columns, spacing: 14) {
                             ForEach(filteredSubscriptions) { subscription in
                                 VStack(alignment: .leading, spacing: 9) {
-                                    ZStack {
+                                    ZStack(alignment: .topTrailing) {
                                         RoundedRectangle(cornerRadius: 16).fill(PoddyTheme.subtleSurface)
                                         if let raw = subscription.artworkURL, let url = URL(string: raw) {
                                             AsyncImage(url: url) { phase in
@@ -65,13 +65,25 @@ struct LibraryView: View {
                                                 else { artworkPlaceholder }
                                             }.clipShape(RoundedRectangle(cornerRadius: 16))
                                         } else { artworkPlaceholder }
-                                    }.aspectRatio(1, contentMode: .fit)
+                                        Text("\(episodeCount(for: subscription)) avsnitt")
+                                            .font(.caption2.weight(.bold)).foregroundStyle(.white)
+                                            .padding(.horizontal, 9).padding(.vertical, 6)
+                                            .background(.black.opacity(0.68), in: Capsule()).padding(9)
+                                    }
+                                    .aspectRatio(1, contentMode: .fit)
                                     Text(subscription.title).font(.subheadline.weight(.semibold))
                                         .foregroundStyle(PoddyTheme.ink).lineLimit(2)
-                                    if let date = subscription.lastRefreshedAt {
-                                        Text("Uppdaterad \(date.formatted(date: .omitted, time: .shortened))")
-                                            .font(.caption2).foregroundStyle(PoddyTheme.secondaryInk)
+                                    if !subscription.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                        Text(subscription.summary).font(.caption)
+                                            .foregroundStyle(PoddyTheme.secondaryInk).lineLimit(2)
                                     }
+                                    HStack(spacing: 5) {
+                                        Image(systemName: "arrow.clockwise")
+                                        if let date = subscription.lastRefreshedAt {
+                                            Text(date.formatted(date: .omitted, time: .shortened))
+                                        } else { Text("Inte uppdaterad ännu") }
+                                    }
+                                    .font(.caption2).foregroundStyle(PoddyTheme.secondaryInk)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(10).poddyCard()
                                 .contextMenu {
@@ -116,6 +128,10 @@ struct LibraryView: View {
                 }
             }
         }
+    }
+
+    private func episodeCount(for subscription: PodcastSubscription) -> Int {
+        allEpisodes.filter { $0.podcastFeedURL == subscription.feedURL }.count
     }
 
     private var filteredSubscriptions: [PodcastSubscription] {
