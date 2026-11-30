@@ -20,7 +20,7 @@ struct ContentView: View {
             SavedEpisodesView(onPlay: play)
                 .tabItem { Label("Sparat", systemImage: "bookmark") }
                 .tag(2)
-            LibraryView()
+            LibraryView(onPlay: play)
                 .tabItem { Label("Podcasts", systemImage: "square.grid.2x2") }
                 .tag(3)
             DiscoverView(onAddPodcast: addPodcastFromDirectory)
