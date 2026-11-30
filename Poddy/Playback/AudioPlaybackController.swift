@@ -296,6 +296,21 @@ final class AudioPlaybackController: ObservableObject {
             Task { @MainActor in self?.skip(by: -15) }
             return .success
         }
+
+        center.changePlaybackPositionCommand.addTarget { [weak self] event in
+            guard let event = event as? MPChangePlaybackPositionCommandEvent else {
+                return .commandFailed
+            }
+            Task { @MainActor in self?.seek(to: event.positionTime) }
+            return .success
+        }
+
+        center.playCommand.isEnabled = true
+        center.pauseCommand.isEnabled = true
+        center.togglePlayPauseCommand.isEnabled = true
+        center.skipForwardCommand.isEnabled = true
+        center.skipBackwardCommand.isEnabled = true
+        center.changePlaybackPositionCommand.isEnabled = true
     }
 
     private func updatePlaybackState() {
@@ -309,6 +324,7 @@ final class AudioPlaybackController: ObservableObject {
             MPMediaItemPropertyArtist: artist,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: currentTime,
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? playbackRate : 0,
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: playbackRate,
             MPMediaItemPropertyPlaybackDuration: duration
         ]
     }
