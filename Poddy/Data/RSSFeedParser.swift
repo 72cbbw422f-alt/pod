@@ -198,7 +198,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         URL(string: value.trimmingCharacters(in: .whitespacesAndNewlines), relativeTo: feedURL)?.absoluteURL
     }
 
-    private static func cleanHTML(_ raw: String) -> String {
+    static func cleanHTML(_ raw: String) -> String {
         var value = raw
         // Preserve readable text while removing markup from RSS descriptions/show notes.
         value = value.replacingOccurrences(of: "(?is)<(script|style)[^>]*>.*?</\\1>", with: " ", options: .regularExpression)
