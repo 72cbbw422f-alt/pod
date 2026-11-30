@@ -12,7 +12,7 @@ struct NowPlayingView: View {
     var body: some View {
         GeometryReader { geometry in
             ScrollView {
-                VStack(spacing: 22) {
+                VStack(spacing: 26) {
             HStack {
                 Button { dismiss() } label: {
                     Image(systemName: "chevron.down")
@@ -31,12 +31,12 @@ struct NowPlayingView: View {
 
             Spacer(minLength: 4)
 
-            PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, artworkURL: episode.artworkURL, size: min(270, max(190, geometry.size.height * 0.34)))
-                .shadow(color: .black.opacity(0.10), radius: 24, y: 12)
+            PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, artworkURL: episode.artworkURL, size: min(310, max(210, geometry.size.height * 0.38)))
+                .shadow(color: PoddyTheme.ink.opacity(0.12), radius: 28, y: 16)
 
             VStack(spacing: 7) {
                 Text(episode.title)
-                    .font(PoddyTheme.titleFont(25))
+                    .font(PoddyTheme.titleFont(27))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(PoddyTheme.ink)
                 Text(episode.podcast)
@@ -62,7 +62,7 @@ struct NowPlayingView: View {
                 .foregroundStyle(PoddyTheme.secondaryInk)
             }
 
-            HStack(spacing: 34) {
+            HStack(spacing: 42) {
                 Button { playback.skip(by: -15) } label: {
                     Image(systemName: "gobackward.15").font(.system(size: 30))
                 }
@@ -70,7 +70,7 @@ struct NowPlayingView: View {
                     Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 25, weight: .bold))
                         .foregroundStyle(.white)
-                        .frame(width: 72, height: 72)
+                        .frame(width: 78, height: 78)
                         .background(PoddyTheme.accent, in: Circle())
                 }
                 Button { playback.skip(by: 30) } label: {
@@ -182,7 +182,8 @@ struct NowPlayingView: View {
                 }
             }
             .padding(14)
-            .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(PoddyTheme.separator, lineWidth: 1))
         }
     }
 
