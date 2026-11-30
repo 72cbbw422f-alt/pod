@@ -172,10 +172,13 @@ private struct HomeView: View {
                     if let featured {
                         Button { onPlay(makeEpisode(featured)) } label: {
                             ZStack(alignment: .bottomLeading) {
-                                PodcastArtwork(symbol: "waveform", tint: "charcoal", artworkURL: featured.artworkURL, size: 720)
-                                    .frame(maxWidth: .infinity)
-                                    .frame(height: 218)
-                                    .clipped()
+                                GeometryReader { proxy in
+                                    PodcastArtwork(symbol: "waveform", tint: "charcoal", artworkURL: featured.artworkURL, size: proxy.size.width)
+                                        .frame(width: proxy.size.width, height: proxy.size.height)
+                                        .clipped()
+                                }
+                                .frame(height: 218)
+                                .clipped()
                                 LinearGradient(colors: [.clear, .black.opacity(0.78)], startPoint: .center, endPoint: .bottom)
                                 VStack(alignment: .leading, spacing: 7) {
                                     Text("NYTT AVSNITT")
@@ -554,9 +557,17 @@ private struct DiscoverView: View {
                                     Button { query = topic; Task { await search() } } label: {
                                         HStack(spacing: 9) {
                                             Circle().fill(topicColor(topic)).frame(width: 8, height: 8)
-                                            Text(topic).font(.system(size: 14, weight: .semibold)).foregroundStyle(PoddyTheme.ink)
-                                            Spacer()
-                                            Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(PoddyTheme.secondaryInk)
+                                            Text(topic)
+                                                .font(.system(size: 14, weight: .semibold))
+                                                .foregroundStyle(PoddyTheme.ink)
+                                                .lineLimit(1)
+                                                .minimumScaleFactor(0.82)
+                                                .layoutPriority(1)
+                                            Spacer(minLength: 4)
+                                            Image(systemName: "arrow.up.right")
+                                                .font(.system(size: 10, weight: .semibold))
+                                                .foregroundStyle(PoddyTheme.secondaryInk)
+                                                .fixedSize()
                                         }
                                         .padding(.vertical, 13)
                                         .padding(.horizontal, 14)
