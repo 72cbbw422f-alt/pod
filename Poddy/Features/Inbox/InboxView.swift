@@ -78,6 +78,7 @@ struct InboxView: View {
                 .frame(maxWidth: .infinity)
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
+            .onAppear(perform: clearLegacyBackCatalogue)
             .toolbar(.hidden, for: .navigationBar)
             .confirmationDialog("Lägg avsnitt i lista", isPresented: Binding(
                 get: { playlistEpisodeID != nil },
@@ -97,6 +98,25 @@ struct InboxView: View {
                 Text(downloadError ?? "Ett okänt fel inträffade.")
             }
         }
+    }
+
+    // Remove old back-catalogue episodes left in the inbox by earlier app versions.
+    // Keep the seven-day tolerance used when refreshing feeds.
+    private func clearLegacyBackCatalogue() {
+        for subscription in subscriptions {
+            let feedURL = subscription.feedURL
+            let cutoff = subscription.addedAt.addingTimeInterval(-7 * 24 * 60 * 60)
+            let descriptor = FetchDescriptor<StoredEpisode>(
+                predicate: #Predicate { $0.podcastFeedURL == feedURL && $0.isInInbox }
+            )
+            guard let storedEpisodes = try? modelContext.fetch(descriptor) else { continue }
+            for stored in storedEpisodes {
+                if let publishedAt = stored.publishedAt, publishedAt < cutoff {
+                    stored.isInInbox = false
+                }
+            }
+        }
+        try? modelContext.save()
     }
 
     private var header: some View {
