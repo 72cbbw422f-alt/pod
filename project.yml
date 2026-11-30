@@ -10,7 +10,7 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "2"
     INFOPLIST_KEY_CFBundleDisplayName: Poddy
-    INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+    INFOPLIST_KEY_UIUserInterfaceStyle: Light
     GENERATE_INFOPLIST_FILE: YES
 targets:
   Poddy:
