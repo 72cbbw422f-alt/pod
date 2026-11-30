@@ -15,16 +15,16 @@ struct LibraryView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 26) {
                     HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading, spacing: 5) {
                             Text("Ditt bibliotek").font(PoddyTheme.titleFont(30)).foregroundStyle(PoddyTheme.ink)
-                            Text("\(subscriptions.count) poddar").font(.subheadline).foregroundStyle(PoddyTheme.secondaryInk)
+                            Text("\(subscriptions.count) PRENUMERATIONER").font(.system(size: 10, weight: .bold)).tracking(1.15).foregroundStyle(PoddyTheme.secondaryInk)
                         }
                         Spacer()
                         Button { Task { await refreshAllFeeds() } } label: {
                             Image(systemName: "arrow.clockwise").font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(PoddyTheme.ink).frame(width: 42, height: 42).background(.white, in: Circle())
+                                .foregroundStyle(PoddyTheme.ink).frame(width: 42, height: 42).background(PoddyTheme.surface, in: Circle())
                         }.disabled(isRefreshing || subscriptions.isEmpty)
                     }
                     if !subscriptions.isEmpty {
@@ -40,7 +40,8 @@ struct LibraryView: View {
                             }
                         }
                         .padding(.horizontal, 14).padding(.vertical, 12)
-                        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 15))
+                        .background(PoddyTheme.surface, in: Capsule())
+                        .overlay(Capsule().stroke(PoddyTheme.separator, lineWidth: 1))
                     }
                     if subscriptions.isEmpty {
                         ContentUnavailableView {
@@ -89,7 +90,7 @@ struct LibraryView: View {
                                         }
                                         .font(.caption2).foregroundStyle(PoddyTheme.secondaryInk)
                                     }
-                                    .frame(maxWidth: .infinity, alignment: .leading).padding(10).poddyCard()
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                 }
                                 .buttonStyle(.plain)
                                 .contextMenu {
