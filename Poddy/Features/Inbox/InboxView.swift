@@ -7,11 +7,11 @@ struct InboxView: View {
     @State private var downloadError: String?
     @State private var expandedEpisodeID: String?
     @State private var playlistEpisodeID: String?
-    @Query(sort: \PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
+    @Query(sort: \\PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
 
     @Query(
         filter: #Predicate<StoredEpisode> { $0.isInInbox && !$0.isPlayed },
-        sort: \StoredEpisode.firstSeenAt,
+        sort: \\StoredEpisode.firstSeenAt,
         order: .reverse
     )
     private var episodes: [StoredEpisode]
@@ -21,69 +21,11 @@ struct InboxView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 26) {
-                    VStack(alignment: .leading, spacing: 9) {
-                        Text("DIN LYSSNINGSINKORG")
-                            .font(.system(size: 10, weight: .bold))
-                            .tracking(1.35)
-                            .foregroundStyle(PoddyTheme.accent)
-                        HStack(alignment: .center) {
-                            Text("Inkorg")
-                                .font(PoddyTheme.titleFont(34))
-                                .tracking(-1.1)
-                                .foregroundStyle(PoddyTheme.ink)
-                            Spacer()
-                            Text("\(episodes.count)")
-                                .font(.system(size: 14, weight: .bold, design: .rounded))
-                                .foregroundStyle(PoddyTheme.accent)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 7)
-                                .background(PoddyTheme.accentSoft, in: Capsule())
-                        }
-                        Text(episodes.isEmpty
-                             ? "Dina nya avsnitt samlas här innan du bestämmer vad du vill lyssna på."
-                             : "Nytt från poddarna du följer. Spela direkt eller sortera vidare.")
-                            .font(.system(size: 15))
-                            .lineSpacing(3)
-                            .foregroundStyle(PoddyTheme.secondaryInk)
-                            .fixedSize(horizontal: false, vertical: true)
-                        HStack(spacing: 8) {
-                            Label("Spela", systemImage: "play.fill")
-                            Text("·")
-                            Label("Lägg i kö", systemImage: "text.line.first.and.arrowtriangle.forward")
-                            Text("·")
-                            Label("Spara i lista", systemImage: "text.badge.plus")
-                        }
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(PoddyTheme.secondaryInk)
-                        .padding(.top, 3)
-                    }
-                    .padding(.top, 14)
+                VStack(alignment: .leading, spacing: 18) {
+                    header
 
                     if episodes.isEmpty {
-                        VStack(spacing: 12) {
-                            Image(systemName: "tray")
-                                .font(.system(size: 27, weight: .regular))
-                                .foregroundStyle(PoddyTheme.accent)
-                                .frame(width: 64, height: 64)
-                                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                            Text("Inkorgen är tom")
-                                .font(.system(size: 20, weight: .bold, design: .rounded))
-                                .tracking(-0.35)
-                                .foregroundStyle(PoddyTheme.ink)
-                            Text("Nya avsnitt från dina poddar dyker upp här. Lägg till några favoriter i biblioteket för att komma igång.")
-                                .font(.system(size: 14))
-                                .foregroundStyle(PoddyTheme.secondaryInk)
-                                .multilineTextAlignment(.center)
-                                .lineSpacing(3)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: 330)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 30)
-                        .background(PoddyTheme.surface.opacity(0.72), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                        .padding(.top, 4)
+                        emptyState
                     } else {
                         LazyVStack(spacing: 0) {
                             ForEach(episodes) { stored in
@@ -94,68 +36,46 @@ struct InboxView: View {
                                     isDownloaded: hasDownload(stored),
                                     isDownloading: downloadingEpisodeIDs.contains(stored.stableID),
                                     onToggle: {
-                                        withAnimation(.snappy(duration: 0.22)) {
+                                        withAnimation(.snappy(duration: 0.2)) {
                                             expandedEpisodeID = expandedEpisodeID == stored.stableID ? nil : stored.stableID
                                         }
                                     },
                                     onPlay: { onPlay(makeEpisode(stored)) },
                                     onQueue: { addToQueue(stored) },
                                     onDownload: { download(stored) },
-                                    onMarkPlayed: {
-                                        stored.isPlayed = true
-                                        stored.isInInbox = false
-                                        stored.playbackPosition = 0
-                                        expandedEpisodeID = nil
-                                        try? modelContext.save()
-                                    },
+                                    onMarkPlayed: { markPlayed(stored) },
                                     onSave: {
                                         stored.isSaved.toggle()
                                         try? modelContext.save()
                                     },
                                     onAddToPlaylist: { playlistEpisodeID = stored.stableID },
-                                    onRemove: {
-                                        stored.isInInbox = false
-                                        expandedEpisodeID = nil
-                                        try? modelContext.save()
-                                    }
+                                    onRemove: { archive(stored) }
                                 )
                                 .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                                    Button { download(stored) } label: {
-                                        Label(hasDownload(stored) ? "Nedladdad" : "Ladda ner", systemImage: "arrow.down.circle")
-                                    }
-                                    .disabled(downloadingEpisodeIDs.contains(stored.stableID) || hasDownload(stored))
-                                    .tint(.blue)
-
-                                    Button {
-                                        stored.isPlayed = true
-                                        stored.isInInbox = false
-                                        stored.playbackPosition = 0
-                                        try? modelContext.save()
-                                    } label: {
+                                    Button { markPlayed(stored) } label: {
                                         Label("Lyssnat", systemImage: "checkmark")
                                     }
                                     .tint(.green)
 
                                     Button { addToQueue(stored) } label: {
-                                        Label("Lägg i kön", systemImage: "text.line.first.and.arrowtriangle.forward")
+                                        Label("Lägg i kö", systemImage: "text.line.first.and.arrowtriangle.forward")
                                     }
                                     .tint(PoddyTheme.accent)
                                 }
                                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                    Button {
-                                        stored.isInInbox = false
-                                        try? modelContext.save()
-                                    } label: {
-                                        Label("Ta bort", systemImage: "tray.and.arrow.down")
+                                    Button(role: .destructive) { archive(stored) } label: {
+                                        Label("Arkivera", systemImage: "archivebox")
                                     }
-                                    .tint(.red)
                                 }
                             }
                         }
                     }
                 }
+                .frame(maxWidth: 720)
                 .padding(.horizontal, 20)
-                .padding(.bottom, 32)
+                .padding(.top, 12)
+                .padding(.bottom, 30)
+                .frame(maxWidth: .infinity)
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
@@ -177,6 +97,87 @@ struct InboxView: View {
                 Text(downloadError ?? "Ett okänt fel inträffade.")
             }
         }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text("Inkorg")
+                    .font(PoddyTheme.titleFont(34))
+                    .tracking(-1.1)
+                    .foregroundStyle(PoddyTheme.ink)
+                Text("\(episodes.count)")
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .foregroundStyle(PoddyTheme.accent)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(PoddyTheme.accentSoft, in: Capsule())
+                Spacer()
+                if !episodes.isEmpty {
+                    Menu {
+                        Button {
+                            episodes.forEach { markPlayed($0) }
+                        } label: {
+                            Label("Markera alla som lyssnade", systemImage: "checkmark.circle")
+                        }
+                        Button(role: .destructive) {
+                            episodes.forEach { archive($0) }
+                        } label: {
+                            Label("Arkivera alla", systemImage: "archivebox")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .font(.system(size: 21, weight: .regular))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                            .frame(width: 36, height: 36)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Inkorgsalternativ")
+                }
+            }
+            Text(episodes.isEmpty ? "Här samlas nya avsnitt från dina poddar." : "Nytt från poddarna du följer.")
+                .font(.system(size: 14))
+                .foregroundStyle(PoddyTheme.secondaryInk)
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 11) {
+            Image(systemName: "tray")
+                .font(.system(size: 25, weight: .regular))
+                .foregroundStyle(PoddyTheme.accent)
+                .frame(width: 58, height: 58)
+                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            Text("Du är ikapp")
+                .font(.system(size: 19, weight: .bold, design: .rounded))
+                .foregroundStyle(PoddyTheme.ink)
+            Text("När ett nytt avsnitt släpps dyker det upp här. Sedan väljer du om du vill spela, köa eller arkivera det.")
+                .font(.system(size: 14))
+                .foregroundStyle(PoddyTheme.secondaryInk)
+                .multilineTextAlignment(.center)
+                .lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 310)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 38)
+        .padding(.horizontal, 22)
+        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .padding(.top, 8)
+    }
+
+    private func markPlayed(_ stored: StoredEpisode) {
+        stored.isPlayed = true
+        stored.isInInbox = false
+        stored.playbackPosition = 0
+        if expandedEpisodeID == stored.stableID { expandedEpisodeID = nil }
+        try? modelContext.save()
+    }
+
+    private func archive(_ stored: StoredEpisode) {
+        stored.isInInbox = false
+        if expandedEpisodeID == stored.stableID { expandedEpisodeID = nil }
+        try? modelContext.save()
     }
 
     private func addToPlaylist(_ playlist: PodcastPlaylist) {
@@ -230,7 +231,7 @@ struct InboxView: View {
         let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == episodeID })
         guard (try? modelContext.fetch(descriptor).isEmpty) == true else { return }
         let allItems = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
-        let nextPosition = (allItems.map(\.position).max() ?? -1) + 1
+        let nextPosition = (allItems.map(\\.position).max() ?? -1) + 1
         modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
         stored.isInInbox = false
         try? modelContext.save()
