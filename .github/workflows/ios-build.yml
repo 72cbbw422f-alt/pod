@@ -56,8 +56,11 @@ jobs:
             archive
       - name: Package unsigned iOS app
         run: |
-          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :MARKETING_VERSION' Poddy/Info.plist 2>/dev/null || echo "0.1.0")
-          BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CURRENT_PROJECT_VERSION' Poddy/Info.plist 2>/dev/null || echo "9")
+          APP_INFO="build/Poddy.xcarchive/Products/Applications/Poddy.app/Info.plist"
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_INFO")
+          BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_INFO")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
           mkdir -p build/ipa/Payload
           cp -R build/Poddy.xcarchive/Products/Applications/Poddy.app build/ipa/Payload/
           cd build/ipa
@@ -65,7 +68,7 @@ jobs:
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Poddy-0.1.0-build9-unsigned
-          path: build/ipa/Poddy-0.1.0-build9-unsigned.ipa
+          name: Poddy-${{ env.VERSION }}-build${{ env.BUILD }}-unsigned
+          path: build/ipa/Poddy-${{ env.VERSION }}-build${{ env.BUILD }}-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
