@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct PlaylistsView: View {
+    let onPlay: (Episode) -> Void
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
     @State private var showingCreate = false
@@ -46,7 +47,7 @@ struct PlaylistsView: View {
                         LazyVStack(spacing: 11) {
                             ForEach(playlists) { playlist in
                                 NavigationLink {
-                                    PlaylistDetailView(playlist: playlist)
+                                    PlaylistDetailView(playlist: playlist, onPlay: onPlay)
                                 } label: {
                                     HStack(spacing: 14) {
                                         Image(systemName: playlist.symbol)
@@ -206,6 +207,7 @@ private struct PlaylistDetailView: View {
     @Query private var allMemberships: [PlaylistEpisode]
     @Query private var queuedItems: [QueuedEpisode]
     let playlist: PodcastPlaylist
+    let onPlay: (Episode) -> Void
     @State private var showingAddEpisodes = false
 
     private var memberships: [PlaylistEpisode] {
@@ -233,6 +235,13 @@ private struct PlaylistDetailView: View {
                             Text(episode.podcastTitle).font(.caption).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
                         }
                         Spacer()
+                        Button { onPlay(makeEpisode(episode)) } label: {
+                            Image(systemName: "play.fill")
+                                .foregroundStyle(PoddyTheme.ink)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Spela avsnitt")
+                        .disabled(makeEpisode(episode).audioURL == nil)
                         Button { addToQueue(episode) } label: {
                             Image(systemName: isQueued(episode) ? "checkmark.circle.fill" : "text.line.first.and.arrowtriangle.forward")
                                 .foregroundStyle(isQueued(episode) ? PoddyTheme.turquoise : PoddyTheme.accent)
@@ -289,6 +298,30 @@ private struct PlaylistDetailView: View {
                 }
             }
         }
+    }
+
+    private func localAudioURL(for stored: StoredEpisode) -> URL? {
+        guard let path = stored.downloadedAudioPath, FileManager.default.fileExists(atPath: path) else { return nil }
+        return URL(fileURLWithPath: path)
+    }
+
+    private func makeEpisode(_ stored: StoredEpisode) -> Episode {
+        Episode(
+            persistentID: stored.stableID,
+            podcast: stored.podcastTitle,
+            title: stored.title,
+            subtitle: stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Avsnitt",
+            duration: stored.duration ?? 0,
+            artworkSymbol: "waveform",
+            artworkTint: "orange",
+            artworkURL: stored.artworkURL,
+            audioURL: localAudioURL(for: stored) ?? stored.audioURL.flatMap(URL.init(string:)),
+            chapterURL: stored.chapterURL.flatMap(URL.init(string:)),
+            isPlayed: stored.isPlayed,
+            isSaved: stored.isSaved,
+            isInInbox: stored.isInInbox,
+            progress: stored.duration.map { $0 > 0 ? stored.playbackPosition / $0 : 0 } ?? 0
+        )
     }
 
     private func isQueued(_ episode: StoredEpisode) -> Bool {
