@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct LibraryView: View {
+    let onPlay: (Episode) -> Void
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
     @State private var showingAddFeed = false
@@ -73,7 +74,7 @@ struct LibraryView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     NavigationLink {
-                        PlaylistsView()
+                        PlaylistsView(onPlay: onPlay)
                     } label: {
                         Image(systemName: "music.note.list")
                             .font(.system(size: 16, weight: .semibold))
