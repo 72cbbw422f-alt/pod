@@ -67,24 +67,15 @@ struct PoddyEmptyState: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, 24)
-        .padding(.vertical, 34)
-        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .stroke(PoddyTheme.separator, lineWidth: 0.8)
-        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 18)
     }
 }
 
 extension View {
+    // Content-first surface: hierarchy comes from spacing and typography,
+    // not a stack of nested rounded rectangles.
     func poddyCard() -> some View {
         self
-            .background(PoddyTheme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(PoddyTheme.separator, lineWidth: 0.7)
-            }
     }
 }
