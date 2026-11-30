@@ -7,11 +7,11 @@ struct InboxView: View {
     @State private var downloadError: String?
     @State private var expandedEpisodeID: String?
     @State private var playlistEpisodeID: String?
-    @Query(sort: \\PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
+    @Query(sort: \PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
 
     @Query(
         filter: #Predicate<StoredEpisode> { $0.isInInbox && !$0.isPlayed },
-        sort: \\StoredEpisode.firstSeenAt,
+        sort: \StoredEpisode.firstSeenAt,
         order: .reverse
     )
     private var episodes: [StoredEpisode]
@@ -231,7 +231,7 @@ struct InboxView: View {
         let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == episodeID })
         guard (try? modelContext.fetch(descriptor).isEmpty) == true else { return }
         let allItems = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
-        let nextPosition = (allItems.map(\\.position).max() ?? -1) + 1
+        let nextPosition = (allItems.map(\.position).max() ?? -1) + 1
         modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
         stored.isInInbox = false
         try? modelContext.save()
