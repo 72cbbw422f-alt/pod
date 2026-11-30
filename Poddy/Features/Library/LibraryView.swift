@@ -5,6 +5,7 @@ struct LibraryView: View {
     let onPlay: (Episode) -> Void
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
+    @Query private var allEpisodes: [StoredEpisode]
     @State private var showingAddFeed = false
     @State private var isRefreshing = false
     @State private var refreshMessage: String?
@@ -236,7 +237,7 @@ private struct PodcastDetailView: View {
                                     message: "Uppdatera podcasten för att hämta de senaste avsnitten.")
                 } else {
                     LazyVStack(spacing: 10) {
-                        ForEach(episodes, id: \\.stableID) { stored in
+                        ForEach(episodes, id: \.stableID) { stored in
                             HStack(spacing: 11) {
                                 episodeArtwork(stored.artworkURL)
                                 VStack(alignment: .leading, spacing: 4) {
@@ -328,7 +329,7 @@ private struct PodcastDetailView: View {
 
     private func addToQueue(_ stored: StoredEpisode) {
         guard !isQueued(stored) else { return }
-        let nextPosition = (queuedItems.map(\\.position).max() ?? -1) + 1
+        let nextPosition = (queuedItems.map(\.position).max() ?? -1) + 1
         modelContext.insert(QueuedEpisode(episodeID: stored.stableID, position: nextPosition))
         try? modelContext.save()
     }
