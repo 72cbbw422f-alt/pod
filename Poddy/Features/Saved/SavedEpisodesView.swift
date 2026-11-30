@@ -54,6 +54,7 @@ struct SavedEpisodesView: View {
                                 }
                             )
                             .listRowSeparator(.hidden)
+                            .listRowBackground(PoddyTheme.canvas)
                             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                             .swipeActions(edge: .leading, allowsFullSwipe: false) {
                                 Button {
@@ -86,7 +87,7 @@ struct SavedEpisodesView: View {
                     .scrollContentBackground(.hidden)
                 }
             }
-            .background(PoddyTheme.canvas)
+            .background(PoddyTheme.canvas.ignoresSafeArea())
             .navigationTitle("Sparat")
             .confirmationDialog("Lägg avsnitt i lista", isPresented: Binding(
                 get: { playlistEpisodeID != nil },
