@@ -21,8 +21,12 @@ struct InboxView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    VStack(alignment: .leading, spacing: 7) {
+                VStack(alignment: .leading, spacing: 26) {
+                    VStack(alignment: .leading, spacing: 9) {
+                        Text("DIN LYSSNINGSINKORG")
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(1.35)
+                            .foregroundStyle(PoddyTheme.accent)
                         HStack(alignment: .center) {
                             Text("Inkorg")
                                 .font(PoddyTheme.titleFont(34))
@@ -36,9 +40,23 @@ struct InboxView: View {
                                 .padding(.vertical, 7)
                                 .background(PoddyTheme.accentSoft, in: Capsule())
                         }
-                        Text(episodes.isEmpty ? "Dina nya avsnitt samlas här." : "Nytt från poddarna du följer.")
-                            .font(.system(size: 16))
+                        Text(episodes.isEmpty
+                             ? "Dina nya avsnitt samlas här innan du bestämmer vad du vill lyssna på."
+                             : "Nytt från poddarna du följer. Spela direkt eller sortera vidare.")
+                            .font(.system(size: 15))
+                            .lineSpacing(3)
                             .foregroundStyle(PoddyTheme.secondaryInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 8) {
+                            Label("Spela", systemImage: "play.fill")
+                            Text("·")
+                            Label("Lägg i kö", systemImage: "text.line.first.and.arrowtriangle.forward")
+                            Text("·")
+                            Label("Spara i lista", systemImage: "text.badge.plus")
+                        }
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                        .padding(.top, 3)
                     }
                     .padding(.top, 14)
 
@@ -50,7 +68,7 @@ struct InboxView: View {
                         )
                         .padding(.top, 12)
                     } else {
-                        LazyVStack(spacing: 12) {
+                        LazyVStack(spacing: 0) {
                             ForEach(episodes) { stored in
                                 EpisodeRow(
                                     episode: makeEpisode(stored),
