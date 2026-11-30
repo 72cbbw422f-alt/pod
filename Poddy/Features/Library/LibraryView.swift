@@ -111,8 +111,7 @@ struct LibraryView: View {
                     if let refreshMessage {
                         Text(refreshMessage).font(.footnote.weight(.medium)).foregroundStyle(PoddyTheme.secondaryInk)
                     }
-                }.frame(maxWidth: 980, alignment: .leading)
-                .frame(maxWidth: .infinity)
+                }.frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 22).padding(.top, 20).padding(.bottom, 32)
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
