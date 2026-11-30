@@ -61,12 +61,29 @@ struct InboxView: View {
                     .padding(.top, 14)
 
                     if episodes.isEmpty {
-                        PoddyEmptyState(
-                            symbol: "tray",
-                            title: "Inkorgen är tom",
-                            message: "När dina poddar släpper nya avsnitt dyker de upp här. Lägg till några favoriter för att komma igång."
-                        )
-                        .padding(.top, 12)
+                        VStack(spacing: 12) {
+                            Image(systemName: "tray")
+                                .font(.system(size: 27, weight: .regular))
+                                .foregroundStyle(PoddyTheme.accent)
+                                .frame(width: 64, height: 64)
+                                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            Text("Inkorgen är tom")
+                                .font(.system(size: 20, weight: .bold, design: .rounded))
+                                .tracking(-0.35)
+                                .foregroundStyle(PoddyTheme.ink)
+                            Text("Nya avsnitt från dina poddar dyker upp här. Lägg till några favoriter i biblioteket för att komma igång.")
+                                .font(.system(size: 14))
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                                .multilineTextAlignment(.center)
+                                .lineSpacing(3)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: 330)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 30)
+                        .background(PoddyTheme.surface.opacity(0.72), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .padding(.top, 4)
                     } else {
                         LazyVStack(spacing: 0) {
                             ForEach(episodes) { stored in
