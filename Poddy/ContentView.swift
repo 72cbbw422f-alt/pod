@@ -63,6 +63,16 @@ struct ContentView: View {
 
     private func play(_ episode: Episode) {
         guard let url = episode.audioURL else { return }
+
+        // Save the outgoing episode before changing selectedEpisode. Otherwise
+        // the next currentTime observation can be written to the newly selected episode.
+        if let outgoing = selectedEpisode,
+           outgoing.persistentID != episode.persistentID,
+           let stored = storedEpisode(for: outgoing),
+           !stored.isPlayed {
+            persistPlaybackPosition(playback.currentTime, force: true)
+        }
+
         selectedEpisode = episode
         removeFromQueue(episode)
         if let stored = storedEpisode(for: episode) {
