@@ -14,21 +14,18 @@ struct ContentView: View {
             InboxView(onPlay: play)
                 .tabItem { Label("Inkorg", systemImage: "tray") }
                 .tag(0)
-            QueueView(onPlay: play)
-                .tabItem { Label("Spelkö", systemImage: "text.line.first.and.arrowtriangle.forward") }
-                .tag(1)
-            SavedEpisodesView(onPlay: play)
-                .tabItem { Label("Sparat", systemImage: "bookmark") }
-                .tag(2)
-            LibraryView(onPlay: play)
-                .tabItem { Label("Podcasts", systemImage: "square.grid.2x2") }
-                .tag(3)
             DiscoverView(onAddPodcast: addPodcastFromDirectory)
                 .tabItem { Label("Upptäck", systemImage: "safari") }
+                .tag(1)
+            LibraryView(onPlay: play)
+                .tabItem { Label("Bibliotek", systemImage: "square.grid.2x2") }
+                .tag(2)
+            QueueView(onPlay: play)
+                .tabItem { Label("Spelkö", systemImage: "text.line.first.and.arrowtriangle.forward") }
+                .tag(3)
+            MoreView(onPlay: play)
+                .tabItem { Label("Mer", systemImage: "ellipsis") }
                 .tag(4)
-            SettingsView()
-                .tabItem { Label("Inställningar", systemImage: "slider.horizontal.3") }
-                .tag(5)
         }
         .tint(PoddyTheme.accent)
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -129,6 +126,82 @@ struct ContentView: View {
         stored.playbackPosition = max(0, time)
         lastSavedPosition = time
         try? modelContext.save()
+    }
+}
+
+
+private struct MoreView: View {
+    let onPlay: (Episode) -> Void
+    @Query(filter: #Predicate<StoredEpisode> { $0.isSaved }) private var savedEpisodes: [StoredEpisode]
+    @Query private var subscriptions: [PodcastSubscription]
+    @Query private var queuedItems: [QueuedEpisode]
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    NavigationLink {
+                        SavedEpisodesView(onPlay: onPlay)
+                    } label: {
+                        moreRow("Sparat", detail: "\(savedEpisodes.count) avsnitt", symbol: "bookmark.fill")
+                    }
+                    NavigationLink {
+                        PlayedEpisodesView(onPlay: onPlay)
+                    } label: {
+                        moreRow("Lyssningshistorik", detail: "Tidigare avsnitt", symbol: "clock.arrow.circlepath")
+                    }
+                    NavigationLink {
+                        DownloadsView()
+                    } label: {
+                        moreRow("Nedladdningar", detail: "Avsnitt för offline-lyssning", symbol: "arrow.down.circle")
+                    }
+                } header: {
+                    Text("DIN LYSSNING")
+                }
+
+                Section {
+                    NavigationLink {
+                        SettingsView()
+                    } label: {
+                        moreRow("Inställningar", detail: "Uppspelning, import och appinformation", symbol: "slider.horizontal.3")
+                    }
+                }
+
+                Section {
+                    HStack {
+                        Label("Poddar", systemImage: "mic")
+                        Spacer()
+                        Text("\(subscriptions.count)").foregroundStyle(PoddyTheme.secondaryInk).monospacedDigit()
+                    }
+                    HStack {
+                        Label("I spelkön", systemImage: "text.line.first.and.arrowtriangle.forward")
+                        Spacer()
+                        Text("\(queuedItems.count)").foregroundStyle(PoddyTheme.secondaryInk).monospacedDigit()
+                    }
+                } header: {
+                    Text("ÖVERSIKT")
+                }
+            }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(PoddyTheme.canvas.ignoresSafeArea())
+            .navigationTitle("Mer")
+        }
+    }
+
+    private func moreRow(_ title: String, detail: String, symbol: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(PoddyTheme.turquoise)
+                .frame(width: 36, height: 36)
+                .background(PoddyTheme.turquoiseSoft, in: RoundedRectangle(cornerRadius: 11))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).foregroundStyle(PoddyTheme.ink).font(.subheadline.weight(.semibold))
+                Text(detail).foregroundStyle(PoddyTheme.secondaryInk).font(.caption)
+            }
+        }
+        .padding(.vertical, 3)
     }
 }
 
