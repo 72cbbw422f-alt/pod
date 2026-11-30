@@ -8,6 +8,7 @@ struct InboxView: View {
     @State private var expandedEpisodeID: String?
     @State private var playlistEpisodeID: String?
     @Query(sort: \PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
+    @Query private var subscriptions: [PodcastSubscription]
 
     @Query(
         filter: #Predicate<StoredEpisode> { $0.isInInbox && !$0.isPlayed },
