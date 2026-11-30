@@ -226,7 +226,7 @@ private struct PodcastDetailView: View {
                     Spacer(minLength: 0)
                 }
                 if !subscription.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text(subscription.summary)
+                    Text(RSSFeedParser.cleanHTML(subscription.summary))
                         .font(.subheadline)
                         .foregroundStyle(PoddyTheme.secondaryInk)
                         .lineSpacing(3)
