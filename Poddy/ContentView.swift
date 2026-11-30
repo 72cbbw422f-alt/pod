@@ -11,8 +11,8 @@ struct ContentView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            InboxView(onPlay: play)
-                .tabItem { Label("Inkorg", systemImage: "tray") }
+            HomeView(onPlay: play)
+                .tabItem { Label("Hem", systemImage: "house") }
                 .tag(0)
             DiscoverView(onAddPodcast: addPodcastFromDirectory)
                 .tabItem { Label("Upptäck", systemImage: "safari") }
@@ -129,6 +129,189 @@ struct ContentView: View {
     }
 }
 
+
+
+private struct HomeView: View {
+    let onPlay: (Episode) -> Void
+    @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var allEpisodes: [StoredEpisode]
+    @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
+    @Query(sort: \QueuedEpisode.position, order: .forward) private var queue: [QueuedEpisode]
+
+    private var inbox: [StoredEpisode] {
+        allEpisodes.filter { $0.isInInbox && !$0.isPlayed }
+    }
+    private var inProgress: [StoredEpisode] {
+        allEpisodes.filter { !$0.isPlayed && $0.playbackPosition > 5 }
+            .sorted { $0.firstSeenAt > $1.firstSeenAt }
+    }
+    private var queuedNext: StoredEpisode? {
+        guard let nextID = queue.first?.episodeID else { return nil }
+        return allEpisodes.first { $0.stableID == nextID }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("God morgon")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(PoddyTheme.turquoise)
+                        Text("Vad vill du lyssna på?")
+                            .font(PoddyTheme.titleFont(30))
+                            .tracking(-0.8)
+                            .foregroundStyle(PoddyTheme.ink)
+                        Text("Dina poddar. Ditt tempo.")
+                            .font(.subheadline)
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                    }
+                    .padding(.top, 14)
+
+                    HStack(spacing: 10) {
+                        NavigationLink {
+                            InboxView(onPlay: onPlay)
+                        } label: {
+                            overviewCard(title: "Inkorg", value: "\(inbox.count)", detail: "Nya avsnitt", symbol: "tray", tint: PoddyTheme.accent)
+                        }
+                        NavigationLink {
+                            QueueView(onPlay: onPlay)
+                        } label: {
+                            overviewCard(title: "Spelkö", value: "\(queue.count)", detail: "Att lyssna på", symbol: "text.line.first.and.arrowtriangle.forward", tint: PoddyTheme.turquoise)
+                        }
+                    }
+                    .buttonStyle(.plain)
+
+                    if let next = queuedNext {
+                        VStack(alignment: .leading, spacing: 11) {
+                            sectionHeading("NÄST PÅ TUR")
+                            Button { onPlay(makeEpisode(next)) } label: {
+                                episodeCard(next, eyebrow: "FORTSÄTT MED KÖN")
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+
+                    if !inProgress.isEmpty {
+                        VStack(alignment: .leading, spacing: 11) {
+                            sectionHeading("FORTSÄTT LYSSNA")
+                            ForEach(inProgress.prefix(3)) { stored in
+                                Button { onPlay(makeEpisode(stored)) } label: {
+                                    HStack(spacing: 12) {
+                                        artwork(for: stored)
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(stored.title).font(.subheadline.weight(.semibold))
+                                                .foregroundStyle(PoddyTheme.ink).lineLimit(2)
+                                            Text(stored.podcastTitle).font(.caption)
+                                                .foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
+                                            if let duration = stored.duration, duration > 0 {
+                                                ProgressView(value: min(1, stored.playbackPosition / duration))
+                                                    .tint(PoddyTheme.turquoise)
+                                            }
+                                        }
+                                        Spacer(minLength: 0)
+                                        Image(systemName: "play.circle.fill")
+                                            .font(.title2).foregroundStyle(PoddyTheme.accent)
+                                    }
+                                    .padding(11)
+                                    .poddyCard()
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 11) {
+                        HStack {
+                            sectionHeading("SENASTE NYTT")
+                            Spacer()
+                            NavigationLink("Visa inkorg") { InboxView(onPlay: onPlay) }
+                                .font(.caption.weight(.semibold)).foregroundStyle(PoddyTheme.turquoise)
+                        }
+                        if inbox.isEmpty {
+                            PoddyEmptyState(symbol: "tray", title: "Lugnt i inkorgen", message: "Nya avsnitt från dina poddar dyker upp här.")
+                        } else {
+                            ForEach(inbox.prefix(3)) { stored in
+                                Button { onPlay(makeEpisode(stored)) } label: {
+                                    episodeCard(stored, eyebrow: stored.podcastTitle)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+
+                    HStack(spacing: 12) {
+                        Image(systemName: "mic.fill")
+                            .font(.title2).foregroundStyle(PoddyTheme.turquoise)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(subscriptions.count) poddar i biblioteket")
+                                .font(.subheadline.weight(.semibold)).foregroundStyle(PoddyTheme.ink)
+                            Text("Hitta nästa favorit eller utforska dina prenumerationer.")
+                                .font(.caption).foregroundStyle(PoddyTheme.secondaryInk)
+                        }
+                        Spacer()
+                    }
+                    .padding(14).poddyCard()
+                }
+                .padding(.horizontal, 18)
+                .padding(.bottom, 30)
+            }
+            .background(PoddyTheme.canvas.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+        }
+    }
+
+    private func sectionHeading(_ title: String) -> some View {
+        Text(title).font(.caption.weight(.bold)).tracking(1.1).foregroundStyle(PoddyTheme.secondaryInk)
+    }
+
+    private func overviewCard(title: String, value: String, detail: String, symbol: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Image(systemName: symbol).font(.title3).foregroundStyle(tint)
+            Text(value).font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(PoddyTheme.ink)
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(PoddyTheme.ink)
+            Text(detail).font(.caption).foregroundStyle(PoddyTheme.secondaryInk)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14).poddyCard()
+    }
+
+    private func episodeCard(_ stored: StoredEpisode, eyebrow: String) -> some View {
+        HStack(spacing: 12) {
+            artwork(for: stored)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(eyebrow.uppercased()).font(.system(size: 9, weight: .bold)).tracking(0.8)
+                    .foregroundStyle(PoddyTheme.turquoise).lineLimit(1)
+                Text(stored.title).font(.subheadline.weight(.semibold)).foregroundStyle(PoddyTheme.ink).lineLimit(2)
+                Text(stored.podcastTitle).font(.caption).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "play.fill").foregroundStyle(PoddyTheme.accent)
+        }
+        .padding(11).poddyCard()
+    }
+
+    private func artwork(for stored: StoredEpisode) -> some View {
+        PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: stored.artworkURL, size: 58)
+    }
+
+    private func localAudioURL(for stored: StoredEpisode) -> URL? {
+        guard let path = stored.downloadedAudioPath, FileManager.default.fileExists(atPath: path) else { return nil }
+        return URL(fileURLWithPath: path)
+    }
+
+    private func makeEpisode(_ stored: StoredEpisode) -> Episode {
+        Episode(
+            persistentID: stored.stableID, podcast: stored.podcastTitle, title: stored.title,
+            subtitle: stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Avsnitt",
+            duration: stored.duration ?? 0, artworkSymbol: "waveform", artworkTint: "orange",
+            artworkURL: stored.artworkURL,
+            audioURL: localAudioURL(for: stored) ?? stored.audioURL.flatMap(URL.init(string:)),
+            chapterURL: stored.chapterURL.flatMap(URL.init(string:)),
+            isPlayed: stored.isPlayed, isSaved: stored.isSaved, isInInbox: stored.isInInbox,
+            progress: stored.duration.map { $0 > 0 ? stored.playbackPosition / $0 : 0 } ?? 0
+        )
+    }
+}
 
 private struct MoreView: View {
     let onPlay: (Episode) -> Void
