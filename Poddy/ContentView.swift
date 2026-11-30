@@ -37,13 +37,10 @@ struct ContentView: View {
                     .background(.regularMaterial)
             }
         }
-        .sheet(isPresented: $showingPlayer) {
+        .fullScreenCover(isPresented: $showingPlayer) {
             if let selectedEpisode {
                 NowPlayingView(episode: selectedEpisode, playback: playback)
-                    .presentationDetents([.large])
-                    .presentationDragIndicator(.visible)
-                    .presentationCornerRadius(28)
-                    .presentationBackground(PoddyTheme.playerCanvas)
+                    .preferredColorScheme(.dark)
             }
         }
         .onChange(of: playback.currentTime) { _, time in persistPlaybackPosition(time, force: false) }
