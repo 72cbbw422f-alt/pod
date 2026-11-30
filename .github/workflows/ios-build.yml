@@ -54,16 +54,18 @@ jobs:
             -archivePath build/Poddy.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
             archive
-      - name: Package unsigned IPA
+      - name: Package unsigned iOS app
         run: |
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :MARKETING_VERSION' Poddy/Info.plist 2>/dev/null || echo "0.1.0")
+          BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CURRENT_PROJECT_VERSION' Poddy/Info.plist 2>/dev/null || echo "9")
           mkdir -p build/ipa/Payload
           cp -R build/Poddy.xcarchive/Products/Applications/Poddy.app build/ipa/Payload/
           cd build/ipa
-          ditto -c -k --sequesterRsrc --keepParent Payload Poddy-0.1.0-build8-unsigned.ipa
+          ditto -c -k --sequesterRsrc --keepParent Payload "Poddy-${VERSION}-build${BUILD}-unsigned.ipa"
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Poddy-0.1.0-build8-unsigned
-          path: build/ipa/Poddy-0.1.0-build8-unsigned.ipa
+          name: Poddy-0.1.0-build9-unsigned
+          path: build/ipa/Poddy-0.1.0-build9-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
