@@ -83,7 +83,7 @@ struct LibraryView: View {
                                             Text("\(episodeCount(for: subscription)) avsnitt · Uppdaterad \(subscription.lastRefreshedAt?.formatted(date: .omitted, time: .shortened) ?? "aldrig")")
                                                 .font(.system(size: 11)).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
                                             if !subscription.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                                Text(subscription.summary).font(.system(size: 11))
+                                                Text(RSSFeedParser.cleanHTML(subscription.summary)).font(.system(size: 11))
                                                     .foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
                                             }
                                         }
