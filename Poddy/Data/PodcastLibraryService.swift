@@ -11,20 +11,27 @@ enum PodcastLibraryService {
     static func save(_ feed: ParsedPodcastFeed, in context: ModelContext) throws {
         let feedURL = feed.id
         let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
-        let subscription = try context.fetch(descriptor).first ?? PodcastSubscription(feedURL: feedURL, title: feed.title)
+        let existingSubscription = try context.fetch(descriptor).first
+        let isInitialImport = existingSubscription == nil
+        let previousRefresh = existingSubscription?.lastRefreshedAt
+        let subscription = existingSubscription ?? PodcastSubscription(feedURL: feedURL, title: feed.title)
         subscription.title = feed.title
         subscription.summary = feed.summary
         subscription.artworkURL = feed.artworkURL?.absoluteString
-        subscription.lastRefreshedAt = .now
         if subscription.modelContext == nil { context.insert(subscription) }
 
         for episode in feed.episodes {
             let stableID = "\(feed.id)#\(episode.id)"
             let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == stableID })
-            let stored = try context.fetch(episodeDescriptor).first ?? StoredEpisode(
+            let existingEpisode = try context.fetch(episodeDescriptor).first
+            let isNewEpisode = existingEpisode == nil
+            let stored = existingEpisode ?? StoredEpisode(
                 stableID: stableID, podcastFeedURL: feed.id, podcastTitle: feed.title,
-                artworkURL: feed.artworkURL?.absoluteString, title: episode.title
+                artworkURL: feed.artworkURL?.absoluteString, title: episode.title,
+                isInInbox: !isInitialImport && isRecentRelease(episode.publishedAt, since: previousRefresh)
             )
+            // First subscription establishes a baseline: historical back-catalogue is not "new".
+            // Later refreshes put only genuinely recent additions into the inbox.
             // Preserve playback position, download, inbox, saved and played state on refresh.
             stored.podcastFeedURL = feed.id
             stored.podcastTitle = feed.title
@@ -35,9 +42,20 @@ enum PodcastLibraryService {
             stored.chapterURL = episode.chapterURL?.absoluteString
             stored.publishedAt = episode.publishedAt
             stored.duration = episode.duration
+            if isNewEpisode && !isInitialImport {
+                stored.isInInbox = isRecentRelease(episode.publishedAt, since: previousRefresh)
+            }
             if stored.modelContext == nil { context.insert(stored) }
         }
+        subscription.lastRefreshedAt = .now
         try context.save()
+    }
+
+    private static func isRecentRelease(_ publishedAt: Date?, since previousRefresh: Date?) -> Bool {
+        guard let publishedAt else { return true }
+        guard let previousRefresh else { return false }
+        // Feeds can be refreshed late or publish in batches; ignore back-catalogue entries.
+        return publishedAt >= previousRefresh.addingTimeInterval(-7 * 24 * 60 * 60)
     }
 
     private static func loadFeed(from rawValue: String) async throws -> ParsedPodcastFeed {
