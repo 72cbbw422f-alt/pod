@@ -152,9 +152,9 @@ struct ContentView: View {
 
 private struct HomeView: View {
     let onPlay: (Episode) -> Void
-    @Query(sort: \\StoredEpisode.firstSeenAt, order: .reverse) private var allEpisodes: [StoredEpisode]
-    @Query(sort: \\PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
-    @Query(sort: \\QueuedEpisode.position, order: .forward) private var queue: [QueuedEpisode]
+    @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var allEpisodes: [StoredEpisode]
+    @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
+    @Query(sort: \QueuedEpisode.position, order: .forward) private var queue: [QueuedEpisode]
 
     private var inbox: [StoredEpisode] { allEpisodes.filter { $0.isInInbox && !$0.isPlayed } }
     private var inProgress: [StoredEpisode] {
