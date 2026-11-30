@@ -287,7 +287,7 @@ private struct HomeView: View {
                                 Text("Inkorg")
                                     .font(.system(size: 16, weight: .bold))
                                     .foregroundStyle(PoddyTheme.ink)
-                                Text(inbox.isEmpty ? "Du är ikapp – inga nya avsnitt" : "\\(inbox.count) nya avsnitt väntar på dig")
+                                Text(inbox.isEmpty ? "Du är ikapp – inga nya avsnitt" : "\(inbox.count) nya avsnitt väntar på dig")
                                     .font(.system(size: 12))
                                     .foregroundStyle(PoddyTheme.secondaryInk)
                             }
@@ -341,7 +341,7 @@ private struct HomeView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
                             Text("DINA PODDAR").font(.system(size: 10, weight: .bold)).tracking(1).foregroundStyle(PoddyTheme.secondaryInk)
-                            Text("\\(subscriptions.count) prenumerationer")
+                            Text("\(subscriptions.count) prenumerationer")
                                 .font(.system(size: 16, weight: .semibold)).foregroundStyle(PoddyTheme.ink)
                         }
                         Spacer()
