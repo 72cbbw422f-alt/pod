@@ -8,6 +8,7 @@ struct LibraryView: View {
     @State private var showingAddFeed = false
     @State private var isRefreshing = false
     @State private var refreshMessage: String?
+    @State private var searchText = ""
     private let columns = [GridItem(.adaptive(minimum: 150), spacing: 14)]
 
     var body: some View {
@@ -25,6 +26,21 @@ struct LibraryView: View {
                                 .foregroundStyle(PoddyTheme.ink).frame(width: 42, height: 42).background(.white, in: Circle())
                         }.disabled(isRefreshing || subscriptions.isEmpty)
                     }
+                    if !subscriptions.isEmpty {
+                        HStack(spacing: 10) {
+                            Image(systemName: "magnifyingglass").foregroundStyle(PoddyTheme.secondaryInk)
+                            TextField("Sök i dina poddar", text: $searchText)
+                                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                                .foregroundStyle(PoddyTheme.ink)
+                            if !searchText.isEmpty {
+                                Button { searchText = "" } label: {
+                                    Image(systemName: "xmark.circle.fill").foregroundStyle(PoddyTheme.secondaryInk)
+                                }.accessibilityLabel("Rensa sökning")
+                            }
+                        }
+                        .padding(.horizontal, 14).padding(.vertical, 12)
+                        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 15))
+                    }
                     if subscriptions.isEmpty {
                         ContentUnavailableView {
                             Label("Ditt bibliotek", systemImage: "books.vertical")
@@ -34,8 +50,12 @@ struct LibraryView: View {
                             Button("Lägg till podcast") { showingAddFeed = true }.buttonStyle(.borderedProminent).tint(PoddyTheme.accent)
                         }.frame(maxWidth: .infinity, minHeight: 300)
                     } else {
+                        if filteredSubscriptions.isEmpty {
+                            ContentUnavailableView.search(text: searchText)
+                                .frame(maxWidth: .infinity, minHeight: 220)
+                        } else {
                         LazyVGrid(columns: columns, spacing: 14) {
-                            ForEach(subscriptions) { subscription in
+                            ForEach(filteredSubscriptions) { subscription in
                                 VStack(alignment: .leading, spacing: 9) {
                                     ZStack {
                                         RoundedRectangle(cornerRadius: 16).fill(PoddyTheme.subtleSurface)
@@ -63,6 +83,7 @@ struct LibraryView: View {
                                     }
                                 }
                             }
+                        }
                         }
                     }
                     if let refreshMessage {
@@ -95,6 +116,12 @@ struct LibraryView: View {
                 }
             }
         }
+    }
+
+    private var filteredSubscriptions: [PodcastSubscription] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return subscriptions }
+        return subscriptions.filter { $0.title.localizedCaseInsensitiveContains(query) }
     }
 
     private var artworkPlaceholder: some View {
