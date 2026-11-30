@@ -238,7 +238,7 @@ private struct PodcastDetailView: View {
                     LazyVStack(spacing: 10) {
                         ForEach(episodes, id: \\.stableID) { stored in
                             HStack(spacing: 11) {
-                                PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: stored.artworkURL, size: 54)
+                                episodeArtwork(stored.artworkURL)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(stored.title).font(.subheadline.weight(.semibold))
                                         .foregroundStyle(PoddyTheme.ink).lineLimit(2)
@@ -304,6 +304,21 @@ private struct PodcastDetailView: View {
         ZStack {
             PoddyTheme.subtleSurface
             Image(systemName: "waveform").font(.system(size: 34)).foregroundStyle(PoddyTheme.accent)
+        }
+    }
+
+    @ViewBuilder private func episodeArtwork(_ rawURL: String?) -> some View {
+        if let rawURL, let url = URL(string: rawURL) {
+            AsyncImage(url: url) { phase in
+                if let image = phase.image { image.resizable().scaledToFill() }
+                else { artworkFallback }
+            }
+            .frame(width: 54, height: 54)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+        } else {
+            artworkFallback
+                .frame(width: 54, height: 54)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
         }
     }
 
