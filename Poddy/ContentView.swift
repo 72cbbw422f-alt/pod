@@ -532,7 +532,7 @@ private struct MoreView: View {
 
                 Section {
                     NavigationLink {
-                        SettingsView()
+                        SettingsView(onPlay: onPlay)
                     } label: {
                         moreRow("Inställningar", detail: "Uppspelning, import och appinformation", symbol: "slider.horizontal.3")
                     }
@@ -860,6 +860,7 @@ private struct PodcastDirectoryDetailView: View {
 }
 
 private struct SettingsView: View {
+    let onPlay: (Episode) -> Void
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
     @State private var showingOPMLImporter = false
@@ -880,7 +881,7 @@ private struct SettingsView: View {
 
                 Section {
                     NavigationLink {
-                        DownloadsView()
+                        DownloadsView(onPlay: onPlay)
                     } label: {
                         settingsRow("Nedladdningar", detail: "Hantera avsnitt offline", symbol: "arrow.down.circle")
                     }
