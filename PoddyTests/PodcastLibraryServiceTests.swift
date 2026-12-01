@@ -204,6 +204,41 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertEqual(stored.filter { $0.isInInbox }.count, 1)
     }
 
+    func testRefreshClearsLegacyAutomaticInboxButPreservesManualSelection() throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/legacy.xml"
+        context.insert(PodcastSubscription(feedURL: feedURL, title: "Migrering"))
+        let legacyAutomatic = StoredEpisode(
+            stableID: "\(feedURL)#legacy-auto", podcastFeedURL: feedURL,
+            podcastTitle: "Migrering", title: "Gammalt autoavsnitt",
+            audioURL: "https://example.com/legacy-auto.mp3",
+            isInInbox: true, isAutomaticInboxEpisode: true
+        )
+        let manual = StoredEpisode(
+            stableID: "\(feedURL)#manual", podcastFeedURL: feedURL,
+            podcastTitle: "Migrering", title: "Manuellt valt",
+            isInInbox: true, isAutomaticInboxEpisode: false
+        )
+        context.insert(legacyAutomatic)
+        context.insert(manual)
+        let feed = ParsedPodcastFeed(
+            id: feedURL, title: "Migrering", summary: "", artworkURL: nil,
+            episodes: [
+                ParsedPodcastEpisode(id: "legacy-auto", title: "Gammalt autoavsnitt", summary: "",
+                                     audioURL: URL(string: "https://example.com/legacy-auto.mp3"),
+                                     chapterURL: nil, publishedAt: nil, duration: nil),
+                ParsedPodcastEpisode(id: "manual", title: "Manuellt valt", summary: "",
+                                     audioURL: URL(string: "https://example.com/manual.mp3"),
+                                     chapterURL: nil, publishedAt: nil, duration: nil)
+            ]
+        )
+        try PodcastLibraryService.save(feed, in: context)
+        XCTAssertFalse(legacyAutomatic.isInInbox)
+        XCTAssertFalse(legacyAutomatic.isAutomaticInboxEpisode)
+        XCTAssertTrue(manual.isInInbox)
+        XCTAssertFalse(manual.isAutomaticInboxEpisode)
+    }
+
     func testUndatedEpisodeDiscoveredAfterSubscriptionDoesNotAutoEnterInbox() throws {
         let context = try makeContext()
         let feedURL = "https://example.com/undated.xml"
