@@ -1065,10 +1065,10 @@ private struct PoddyWaveMark: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 2.5) {
-            ForEach(Array(heights.enumerated()), id: \.offset) { _, height in
+            ForEach(Array(heights.enumerated()), id: \.offset) { item in
                 Capsule()
                     .fill(PoddyTheme.accent)
-                    .frame(width: 3.2, height: height)
+                    .frame(width: 3.2, height: item.element)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
