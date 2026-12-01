@@ -107,8 +107,9 @@ enum PodcastLibraryService {
     private static func isRecentRelease(_ publishedAt: Date?, since previousRefresh: Date?) -> Bool {
         guard let publishedAt else { return true }
         guard let previousRefresh else { return false }
-        // Feeds can be refreshed late or publish in batches; ignore back-catalogue entries.
-        return publishedAt >= previousRefresh.addingTimeInterval(-7 * 24 * 60 * 60)
+        // Only episodes published since the last successful refresh count as new.
+        // Older items discovered later remain available in the show archive for manual selection.
+        return publishedAt >= previousRefresh
     }
 
     private static func loadFeed(from rawValue: String) async throws -> ParsedPodcastFeed {
