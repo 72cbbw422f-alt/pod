@@ -20,7 +20,7 @@ struct PlayedEpisodesView: View {
                     ContentUnavailableView {
                         Label("Ingen lyssningshistorik", systemImage: "clock.arrow.circlepath")
                     } description: {
-                        Text("Avsnitt du lyssnat klart på eller markerat som lyssnade hamnar här.")
+                        Text("Här samlas avsnitt du har lyssnat klart på eller markerat som lyssnade.")
                     }
                 } else {
                     List {
