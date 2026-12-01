@@ -103,6 +103,7 @@ struct ContentView: View {
         stored.isPlayed = true
         stored.isInInbox = false
         stored.playbackPosition = 0
+        EpisodeDownloadService.removeDownload(for: stored)
         try? modelContext.save()
     }
 
