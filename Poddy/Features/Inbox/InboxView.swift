@@ -85,29 +85,6 @@ struct InboxView: View {
                                         }
                                     }
                                 )
-                                .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                                    Button { markPlayed(stored) } label: {
-                                        Label("Lyssnat", systemImage: "checkmark")
-                                    }
-                                    .tint(.green)
-
-                                    Button { addToQueue(stored) } label: {
-                                        Label("Lägg i kö", systemImage: "text.line.first.and.arrowtriangle.forward")
-                                    }
-                                    .tint(PoddyTheme.accent)
-                                }
-                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                    Button(role: .destructive) {
-                                        if selectedFilter == .saved {
-                                            stored.isSaved = false
-                                            try? modelContext.save()
-                                        } else {
-                                            archive(stored)
-                                        }
-                                    } label: {
-                                        Label(selectedFilter == .saved ? "Ta bort sparat" : "Arkivera", systemImage: selectedFilter == .saved ? "bookmark.slash" : "archivebox")
-                                    }
-                                }
                             }
                         }
                     }
