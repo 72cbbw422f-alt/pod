@@ -53,7 +53,7 @@ struct MiniPlayerView: View {
         .overlay(alignment: .bottomLeading) {
             GeometryReader { proxy in
                 Capsule()
-                    .fill(PoddyTheme.turquoise)
+                    .fill(PoddyTheme.accent)
                     .frame(width: max(4, proxy.size.width * progress), height: 3)
                     .frame(maxHeight: .infinity, alignment: .bottomLeading)
             }
