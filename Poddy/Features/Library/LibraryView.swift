@@ -263,7 +263,7 @@ private struct PodcastDetailView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .disabled(makeEpisode(stored).audioURL == nil)
-                                Button { addToQueue(stored) } label: {
+                                Button { Task { await download(stored) } } label: {\n                                    Image(systemName: stored.downloadedAudioPath == nil ? "arrow.down.circle" : "checkmark.circle.fill")\n                                        .font(.system(size: 17, weight: .semibold))\n                                        .foregroundStyle(stored.downloadedAudioPath == nil ? PoddyTheme.secondaryInk : PoddyTheme.turquoise)\n                                }\n                                .buttonStyle(.plain)\n                                .disabled(stored.audioURL == nil || stored.downloadedAudioPath != nil || downloadingIDs.contains(stored.stableID))\n                                .accessibilityLabel(stored.downloadedAudioPath == nil ? "Ladda ner avsnitt" : "Nedladdat")\n                                Button { addToQueue(stored) } label: {
                                     Image(systemName: isQueued(stored) ? "checkmark.circle.fill" : "text.line.first.and.arrowtriangle.forward")
                                         .font(.system(size: 17, weight: .semibold))
                                         .foregroundStyle(isQueued(stored) ? PoddyTheme.turquoise : PoddyTheme.secondaryInk)
@@ -328,7 +328,7 @@ private struct PodcastDetailView: View {
         }
     }
 
-    private func isQueued(_ stored: StoredEpisode) -> Bool {
+    @MainActor private func download(_ stored: StoredEpisode) async {\n        guard let rawURL = stored.audioURL, let url = URL(string: rawURL), !downloadingIDs.contains(stored.stableID) else { return }\n        downloadingIDs.insert(stored.stableID)\n        defer { downloadingIDs.remove(stored.stableID) }\n        do {\n            let localURL = try await EpisodeDownloadService.download(from: url)\n            stored.downloadedAudioPath = localURL.path\n            stored.downloadedAt = .now\n            try modelContext.save()\n            refreshMessage = "Avsnittet är nedladdat"\n        } catch {\n            refreshMessage = "Nedladdningen misslyckades: \\(error.localizedDescription)"\n        }\n    }\n\n    @MainActor private func downloadLatestEpisodes(limit: Int) async {\n        let pending = episodes.filter { $0.audioURL != nil && $0.downloadedAudioPath == nil }.prefix(limit)\n        for episode in pending { await download(episode) }\n    }\n\n    private func isQueued(_ stored: StoredEpisode) -> Bool {
         queuedItems.contains { $0.episodeID == stored.stableID }
     }
 
