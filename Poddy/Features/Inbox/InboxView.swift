@@ -263,6 +263,7 @@ struct InboxView: View {
         stored.isPlayed = true
         stored.isInInbox = false
         stored.playbackPosition = 0
+        EpisodeDownloadService.removeDownload(for: stored)
         if expandedEpisodeID == stored.stableID { expandedEpisodeID = nil }
         try? modelContext.save()
     }
