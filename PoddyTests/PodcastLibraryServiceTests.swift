@@ -196,10 +196,11 @@ final class PodcastLibraryServiceTests: XCTestCase {
         )
         let stored = try context.fetch(FetchDescriptor<StoredEpisode>())
         XCTAssertEqual(stored.count, 4)
-        XCTAssertTrue(stored.allSatisfy { !$0.isInInbox && !$0.isAutomaticInboxEpisode })
+        XCTAssertTrue(stored.allSatisfy { !$0.isInInbox && !$0.isInCurrent && !$0.isAutomaticInboxEpisode })
         let selected = try XCTUnwrap(stored.first)
         try PodcastLibraryService.addToCurrent(selected, in: context)
         XCTAssertTrue(selected.isInInbox)
+        XCTAssertTrue(selected.isInCurrent)
         XCTAssertFalse(selected.isAutomaticInboxEpisode)
         XCTAssertEqual(stored.filter { $0.isInInbox }.count, 1)
     }
@@ -234,8 +235,10 @@ final class PodcastLibraryServiceTests: XCTestCase {
         )
         try PodcastLibraryService.save(feed, in: context)
         XCTAssertFalse(legacyAutomatic.isInInbox)
+        XCTAssertFalse(legacyAutomatic.isInCurrent)
         XCTAssertFalse(legacyAutomatic.isAutomaticInboxEpisode)
         XCTAssertTrue(manual.isInInbox)
+        XCTAssertFalse(manual.isInCurrent)
         XCTAssertFalse(manual.isAutomaticInboxEpisode)
     }
 
