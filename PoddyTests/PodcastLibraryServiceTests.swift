@@ -177,7 +177,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertTrue(stored.allSatisfy { !$0.isAutomaticInboxEpisode })
     }
 
-    func testOnlyThreeNewestAutomaticEpisodesRemainInInboxAndManualSelectionIsPreserved() throws {
+    func testAllNewAutomaticEpisodesRemainInInboxAndManualSelectionIsPreserved() throws {
         let context = try makeContext()
         let feedURL = "https://example.com/three.xml"
         let subscription = PodcastSubscription(
@@ -218,10 +218,10 @@ final class PodcastLibraryServiceTests: XCTestCase {
         let stored = try context.fetch(FetchDescriptor<StoredEpisode>())
         let automaticInbox = stored.filter { $0.isAutomaticInboxEpisode && $0.isInInbox }
 
-        XCTAssertEqual(automaticInbox.count, 3)
-        XCTAssertEqual(automaticIDs.count, 3)
+        XCTAssertEqual(automaticInbox.count, 4)
+        XCTAssertEqual(automaticIDs.count, 4)
         XCTAssertTrue(manuallySelected.isInInbox)
-        XCTAssertFalse(stored.first { $0.stableID == "\(feedURL)#new-1" }?.isInInbox ?? true)
+        XCTAssertTrue(newEpisodes.allSatisfy { episode in stored.first { $0.stableID == "\(feedURL)#\(episode.id)" }?.isInInbox == true })
     }
 
 
