@@ -32,12 +32,18 @@ struct ContentView: View {
         .background(PoddyTheme.canvas.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let selectedEpisode, !isMiniPlayerHidden {
-                MiniPlayerView(episode: selectedEpisode, playback: playback, onOpen: { showingPlayer = true }, onDismiss: { isMiniPlayerHidden = true })
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 4)
-                    .background(.regularMaterial)
+                MiniPlayerView(episode: selectedEpisode, playback: playback, onOpen: { showingPlayer = true }, onDismiss: {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.9)) {
+                        isMiniPlayerHidden = true
+                    }
+                })
+                .padding(.horizontal, 12)
+                .padding(.bottom, 4)
+                .background(.regularMaterial)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .animation(.spring(response: 0.32, dampingFraction: 0.9), value: isMiniPlayerHidden)
         .fullScreenCover(isPresented: $showingPlayer) {
             if let selectedEpisode {
                 NowPlayingView(episode: selectedEpisode, playback: playback)
