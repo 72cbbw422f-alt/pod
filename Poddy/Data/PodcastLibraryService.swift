@@ -60,7 +60,7 @@ enum PodcastLibraryService {
             predicate: #Predicate { $0.podcastFeedURL == feedURL }
         ))
         let historicalCutoff = subscription.addedAt.addingTimeInterval(-7 * 24 * 60 * 60)
-        for stored in feedEpisodes where stored.isInInbox {
+        for stored in feedEpisodes where stored.isInInbox && stored.isAutomaticInboxEpisode {
             if let publishedAt = stored.publishedAt, publishedAt < historicalCutoff {
                 stored.isInInbox = false
             }
