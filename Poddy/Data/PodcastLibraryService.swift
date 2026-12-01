@@ -54,6 +54,15 @@ enum PodcastLibraryService {
                 }
             }
             if stored.modelContext == nil { context.insert(stored) }
+            if isNewEpisode && stored.isInInbox && subscription.includeInQueue {
+                let episodeID = stableID
+                let queueDescriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == episodeID })
+                if try context.fetch(queueDescriptor).isEmpty {
+                    let queueItems = try context.fetch(FetchDescriptor<QueuedEpisode>())
+                    let nextPosition = (queueItems.map(\\.position).max() ?? -1) + 1
+                    context.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
+                }
+            }
         }
         // Clear legacy back-catalogue entries that older builds incorrectly put in the inbox.
         let feedEpisodes = try context.fetch(FetchDescriptor<StoredEpisode>(
