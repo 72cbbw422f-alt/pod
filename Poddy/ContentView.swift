@@ -672,7 +672,7 @@ private struct DiscoverView: View {
                                 Spacer()
                                 Text("\(results.count) träffar").font(.system(size: 11)).foregroundStyle(PoddyTheme.secondaryInk)
                             }
-                            LazyVStack(spacing: 0) {
+                            LazyVStack(spacing: 10) {
                                 ForEach(results) { result in
                                     Button {
                                         selectedResult = result
@@ -682,7 +682,8 @@ private struct DiscoverView: View {
                                                 if let image = phase.image { image.resizable().scaledToFill() }
                                                 else { artworkFallback }
                                             }
-                                            .frame(width: 76, height: 76).clipShape(RoundedRectangle(cornerRadius: 12))
+                                            .frame(width: 70, height: 70)
+                                            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                                             VStack(alignment: .leading, spacing: 4) {
                                                 Text(result.title).font(.system(size: 14, weight: .semibold))
                                                     .foregroundStyle(PoddyTheme.ink).lineLimit(2).multilineTextAlignment(.leading)
@@ -693,20 +694,23 @@ private struct DiscoverView: View {
                                                         .foregroundStyle(PoddyTheme.turquoise).lineLimit(1)
                                                 }
                                                 HStack(spacing: 5) {
-                                                    Image(systemName: "info.circle")
                                                     Text("Visa podd och avsnitt")
+                                                    Image(systemName: "arrow.up.right")
                                                 }
-                                                .font(.system(size: 11, weight: .semibold)).foregroundStyle(PoddyTheme.accent)
+                                                .font(.system(size: 10, weight: .semibold)).foregroundStyle(PoddyTheme.accent)
                                             }
                                             Spacer(minLength: 0)
-                                            Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
+                                            Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
                                                 .foregroundStyle(PoddyTheme.secondaryInk)
                                         }
-                                        .contentShape(Rectangle())
-                                        .padding(.vertical, 13)
+                                        .padding(11)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+                                        .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous)
+                                            .stroke(PoddyTheme.separator, lineWidth: 0.8))
+                                        .contentShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
                                     }
                                     .buttonStyle(.plain)
-                                    .overlay(alignment: .bottom) { Rectangle().fill(PoddyTheme.separator).frame(height: 1) }
                                 }
                             }
                         }
