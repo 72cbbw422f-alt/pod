@@ -878,7 +878,7 @@ private struct PodcastDirectoryDetailView: View {
                             Text(result.artist).font(.system(size: 14)).foregroundStyle(PoddyTheme.secondaryInk)
                             if let genre = result.genre {
                                 Text(genre.uppercased()).font(.system(size: 10, weight: .bold)).tracking(1)
-                                    .foregroundStyle(PoddyTheme.turquoise)
+                                    .foregroundStyle(PoddyTheme.accent)
                             }
                         }
                         Spacer(minLength: 0)
