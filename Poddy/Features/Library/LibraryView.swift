@@ -292,33 +292,35 @@ private struct PodcastDetailView: View {
                                 .disabled(makeEpisode(stored).audioURL == nil)
                                 if selectedSection == "all" && !stored.isInInbox {
                                     Button { Task { await addToCurrent(stored) } } label: {
-                                        Image(systemName: "plus.circle.fill").font(.system(size: 21, weight: .semibold)).foregroundStyle(PoddyTheme.accent)
-                                    }.buttonStyle(.plain).accessibilityLabel("Lägg till i Current och ladda ner")
+                                        Image(systemName: "plus.circle.fill")
+                                            .font(.system(size: 22, weight: .semibold))
+                                            .foregroundStyle(PoddyTheme.accent)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(downloadingIDs.contains(stored.stableID))
+                                    .accessibilityLabel("Lägg till i Current och ladda ner")
                                 } else if selectedSection == "current" {
                                     Button {
                                         stored.isInInbox = false
                                         stored.isAutomaticInboxEpisode = false
+                                        EpisodeDownloadService.removeDownload(for: stored)
                                         try? modelContext.save()
                                     } label: {
-                                        Image(systemName: "checkmark.circle.fill").font(.system(size: 20, weight: .semibold)).foregroundStyle(PoddyTheme.turquoise)
-                                    }.buttonStyle(.plain).accessibilityLabel("Ta bort från Current")
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .font(.system(size: 20, weight: .semibold))
+                                            .foregroundStyle(PoddyTheme.turquoise)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Ta bort från Current och radera nedladdning")
+                                    Button { addToQueue(stored) } label: {
+                                        Image(systemName: isQueued(stored) ? "checkmark.circle.fill" : "text.line.first.and.arrowtriangle.forward")
+                                            .font(.system(size: 17, weight: .semibold))
+                                            .foregroundStyle(isQueued(stored) ? PoddyTheme.turquoise : PoddyTheme.secondaryInk)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(isQueued(stored))
+                                    .accessibilityLabel(isQueued(stored) ? "Finns redan i spelkön" : "Lägg i spelkön")
                                 }
-                                Button { Task { await download(stored) } } label: {
-                                    Image(systemName: stored.downloadedAudioPath == nil ? "arrow.down.circle" : "checkmark.circle.fill")
-                                        .font(.system(size: 17, weight: .semibold))
-                                        .foregroundStyle(stored.downloadedAudioPath == nil ? PoddyTheme.secondaryInk : PoddyTheme.turquoise)
-                                }
-                                .buttonStyle(.plain)
-                                .disabled(stored.audioURL == nil || stored.downloadedAudioPath != nil || downloadingIDs.contains(stored.stableID))
-                                .accessibilityLabel(stored.downloadedAudioPath == nil ? "Ladda ner avsnitt" : "Nedladdat")
-                                Button { addToQueue(stored) } label: {
-                                    Image(systemName: isQueued(stored) ? "checkmark.circle.fill" : "text.line.first.and.arrowtriangle.forward")
-                                        .font(.system(size: 17, weight: .semibold))
-                                        .foregroundStyle(isQueued(stored) ? PoddyTheme.turquoise : PoddyTheme.secondaryInk)
-                                }
-                                .buttonStyle(.plain)
-                                .disabled(isQueued(stored))
-                                .accessibilityLabel(isQueued(stored) ? "Finns redan i spelkön" : "Lägg i spelkön")
                             }
                             .padding(12).poddyCard()
                         }
@@ -385,13 +387,22 @@ private struct PodcastDetailView: View {
 
     @MainActor private func addToCurrent(_ stored: StoredEpisode) async {
         guard !stored.isInInbox else { return }
-        stored.isInInbox = true
-        stored.isAutomaticInboxEpisode = false
+        downloadingIDs.insert(stored.stableID)
+        defer { downloadingIDs.remove(stored.stableID) }
         do {
+            try PodcastLibraryService.addToCurrent(stored, in: modelContext)
+            guard let rawURL = stored.audioURL, let url = URL(string: rawURL) else {
+                refreshMessage = "Tillagd i Current, men saknar ljudadress"
+                return
+            }
+            let localURL = try await EpisodeDownloadService.download(from: url)
+            stored.downloadedAudioPath = localURL.path
+            stored.downloadedAt = .now
             try modelContext.save()
-            refreshMessage = "Tillagd i Current och Inkorgen"
-            if stored.downloadedAudioPath == nil { await download(stored) }
-        } catch { refreshMessage = "Kunde inte lägga till avsnittet" }
+            refreshMessage = "Nedladdat och tillagt i Current"
+        } catch {
+            refreshMessage = "Tillagd i Current, men nedladdningen misslyckades"
+        }
     }
     @MainActor private func download(_ stored: StoredEpisode) async {
         guard let rawURL = stored.audioURL, let url = URL(string: rawURL), !downloadingIDs.contains(stored.stableID) else { return }
