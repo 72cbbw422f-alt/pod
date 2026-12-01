@@ -418,6 +418,14 @@ private struct PodcastDetailView: View {
         defer { downloadingIDs.remove(stored.stableID) }
         do {
             try PodcastLibraryService.addToCurrent(stored, in: modelContext)
+            if let path = stored.downloadedAudioPath, FileManager.default.fileExists(atPath: path) {
+                refreshMessage = "Tillagd i Current – redan nedladdat"
+                return
+            }
+            if stored.downloadedAudioPath != nil {
+                stored.downloadedAudioPath = nil
+                stored.downloadedAt = nil
+            }
             guard let rawURL = stored.audioURL, let url = URL(string: rawURL) else {
                 refreshMessage = "Tillagd i Current, men saknar ljudadress"
                 return
