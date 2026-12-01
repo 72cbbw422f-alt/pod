@@ -134,8 +134,23 @@ struct LibraryView: View {
                 }
             }
             .sheet(isPresented: $showingAddFeed) {
-                AddPodcastView { feedURL in
+                AddPodcastView { feedURL, downloadCount in
                     try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
+                    guard let downloadCount else { return }
+                    let descriptor = FetchDescriptor<StoredEpisode>(
+                        predicate: #Predicate { $0.podcastFeedURL == feedURL && $0.audioURL != nil },
+                        sortBy: [SortDescriptor(\.publishedAt, order: .reverse)]
+                    )
+                    let latest = try modelContext.fetch(descriptor)
+                        .filter { $0.downloadedAudioPath == nil }
+                        .prefix(downloadCount)
+                    for episode in latest {
+                        guard let rawURL = episode.audioURL, let url = URL(string: rawURL) else { continue }
+                        let localURL = try await EpisodeDownloadService.download(from: url)
+                        episode.downloadedAudioPath = localURL.path
+                        episode.downloadedAt = .now
+                    }
+                    try modelContext.save()
                 }
             }
         }
@@ -405,11 +420,13 @@ private struct PodcastDetailView: View {
 
 
 private struct AddPodcastView: View {
-    let onAdd: (String) async throws -> Void
+    let onAdd: (String, Int?) async throws -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var feedURL = ""
     @State private var isLoading = false
     @State private var errorMessage: String?
+    @State private var downloadOnAdd = false
+    @State private var downloadCount = 3
 
     var body: some View {
         NavigationStack {
@@ -420,6 +437,21 @@ private struct AddPodcastView: View {
                 TextField("https://exempel.se/podcast.rss", text: $feedURL)
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .padding(15).background(PoddyTheme.subtleSurface, in: RoundedRectangle(cornerRadius: 14))
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("NEDLADDNING").font(.caption.weight(.bold)).tracking(1.1)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                    Toggle("Ladda ner avsnitt direkt", isOn: $downloadOnAdd)
+                        .tint(PoddyTheme.accent)
+                    if downloadOnAdd {
+                        Stepper("Senaste avsnitten: \\(downloadCount)", value: $downloadCount, in: 1...10)
+                            .font(.subheadline)
+                    }
+                    Text(downloadOnAdd
+                         ? "De senaste avsnitten sparas för lyssning utan internet."
+                         : "Du kan ladda ner avsnitt senare, ett i taget eller flera samtidigt.")
+                        .font(.caption).foregroundStyle(PoddyTheme.secondaryInk)
+                }
+                .padding(16).background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 18))
                 if let errorMessage { Text(errorMessage).font(.footnote).foregroundStyle(.red) }
                 Button { Task { await addFeed() } } label: {
                     HStack {
@@ -439,7 +471,7 @@ private struct AddPodcastView: View {
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
-        do { try await onAdd(feedURL); dismiss() }
+        do { try await onAdd(feedURL, downloadOnAdd ? downloadCount : nil); dismiss() }
         catch { errorMessage = error.localizedDescription }
     }
 }
