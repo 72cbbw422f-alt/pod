@@ -259,7 +259,7 @@ struct NowPlayingView: View {
         let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == id })
         guard (try? modelContext.fetch(descriptor).isEmpty) == true else { return }
         let items = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
-        let nextPosition = (items.map(\\.position).max() ?? -1) + 1
+        let nextPosition = (items.map(\.position).max() ?? -1) + 1
         modelContext.insert(QueuedEpisode(episodeID: id, position: nextPosition))
         try? modelContext.save()
     }
