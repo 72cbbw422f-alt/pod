@@ -2,8 +2,8 @@ import SwiftUI
 import SwiftData
 
 struct PodcastSettingsView: View {
-    @Environment(\\.dismiss) private var dismiss
-    @Environment(\\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
     @Bindable var subscription: PodcastSubscription
 
     var body: some View {
@@ -42,7 +42,7 @@ struct PodcastSettingsView: View {
                 Section("Rensning") {
                     Toggle("Radera automatiskt efter lyssning", isOn: $subscription.autoDeletePlayed)
                     if subscription.autoDeletePlayed {
-                        Stepper("Efter \\(subscription.autoDeleteAfterHours) timmar", value: $subscription.autoDeleteAfterHours, in: 1...168)
+                        Stepper("Efter \(subscription.autoDeleteAfterHours) timmar", value: $subscription.autoDeleteAfterHours, in: 1...168)
                     }
                 }
 
@@ -53,17 +53,17 @@ struct PodcastSettingsView: View {
                 Section("Intro och outro") {
                     Toggle("Hoppa över intro", isOn: $subscription.skipIntro)
                     if subscription.skipIntro {
-                        Stepper("Hoppa över \\(Int(subscription.introSkipSeconds)) sekunder",
+                        Stepper("Hoppa över \(Int(subscription.introSkipSeconds)) sekunder",
                                 value: $subscription.introSkipSeconds, in: 0...180, step: 5)
                     }
                     Toggle("Hoppa över outro", isOn: $subscription.skipOutro)
                     if subscription.skipOutro {
-                        Stepper("Hoppa över \\(Int(subscription.outroSkipSeconds)) sekunder",
+                        Stepper("Hoppa över \(Int(subscription.outroSkipSeconds)) sekunder",
                                 value: $subscription.outroSkipSeconds, in: 0...180, step: 5)
                     }
                 }
             }
-            .navigationTitle("\\(subscription.title) – inställningar")
+            .navigationTitle("\(subscription.title) – inställningar")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
