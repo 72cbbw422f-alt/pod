@@ -321,7 +321,12 @@ private struct PodcastDetailView: View {
                                     }
                                     .buttonStyle(.plain)
                                     .accessibilityLabel("Ta bort från Current och radera nedladdning")
-                                    if stored.downloadedAudioPath == nil {
+                                    if stored.downloadedAudioPath != nil {
+                                        Image(systemName: "arrow.down.circle.fill")
+                                            .font(.system(size: 17, weight: .semibold))
+                                            .foregroundStyle(PoddyTheme.turquoise)
+                                            .accessibilityLabel("Nedladdat")
+                                    } else {
                                         Button { Task { await retryDownload(stored) } } label: {
                                             Image(systemName: "arrow.down.circle")
                                                 .font(.system(size: 18, weight: .semibold))
