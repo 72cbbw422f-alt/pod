@@ -224,6 +224,40 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertFalse(stored.first { $0.stableID == "\(feedURL)#new-1" }?.isInInbox ?? true)
     }
 
+
+    func testUndatedEpisodeDiscoveredAfterSubscriptionDoesNotAutoEnterInbox() throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/undated.xml"
+        context.insert(PodcastSubscription(
+            feedURL: feedURL,
+            title: "Utan datum",
+            lastRefreshedAt: Date(timeIntervalSince1970: 10_000)
+        ))
+        let feed = ParsedPodcastFeed(
+            id: feedURL,
+            title: "Utan datum",
+            summary: "",
+            artworkURL: nil,
+            episodes: [
+                ParsedPodcastEpisode(
+                    id: "unknown-date",
+                    title: "Datum saknas",
+                    summary: "",
+                    audioURL: URL(string: "https://example.com/unknown.mp3"),
+                    chapterURL: nil,
+                    publishedAt: nil,
+                    duration: nil
+                )
+            ]
+        )
+
+        try PodcastLibraryService.save(feed, in: context)
+
+        let stored = try XCTUnwrap(context.fetch(FetchDescriptor<StoredEpisode>()).first)
+        XCTAssertFalse(stored.isInInbox)
+        XCTAssertFalse(stored.isAutomaticInboxEpisode)
+    }
+
     func testRemovingDownloadDeletesLocalFileAndClearsMetadata() throws {
         let context = try makeContext()
         let fileURL = FileManager.default.temporaryDirectory
