@@ -161,6 +161,7 @@ private struct HomeView: View {
     @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var allEpisodes: [StoredEpisode]
     @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
     @Query(sort: \QueuedEpisode.position, order: .forward) private var queue: [QueuedEpisode]
+    @State private var isFeaturedDescriptionExpanded = false
 
     private var inbox: [StoredEpisode] { allEpisodes.filter { $0.isInInbox && !$0.isPlayed } }
     private var inProgress: [StoredEpisode] {
@@ -198,6 +199,23 @@ private struct HomeView: View {
                                     Text(featured.podcastTitle)
                                         .font(.system(size: 13, weight: .medium))
                                         .foregroundStyle(.white.opacity(0.85))
+                                    if !featured.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(featured.summary)
+                                                .font(.system(size: 11, weight: .regular))
+                                                .foregroundStyle(.white.opacity(0.82))
+                                                .lineLimit(isFeaturedDescriptionExpanded ? nil : 2)
+                                                .fixedSize(horizontal: false, vertical: true)
+                                            Button(isFeaturedDescriptionExpanded ? "Visa mindre" : "Läs mer") {
+                                                withAnimation(.easeInOut(duration: 0.18)) {
+                                                    isFeaturedDescriptionExpanded.toggle()
+                                                }
+                                            }
+                                            .font(.system(size: 10, weight: .semibold))
+                                            .foregroundStyle(.white)
+                                            .buttonStyle(.plain)
+                                        }
+                                    }
                                 }
                                 .padding(18)
                                 Image(systemName: "play.fill")
