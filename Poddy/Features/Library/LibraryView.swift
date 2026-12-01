@@ -213,6 +213,7 @@ private struct PodcastDetailView: View {
     @State private var isRefreshing = false
     @State private var refreshMessage: String?
     @State private var downloadingIDs: Set<String> = []
+    @State private var showingPodcastSettings = false
 
     private var episodes: [StoredEpisode] {
         allEpisodes.filter { $0.podcastFeedURL == subscription.feedURL }
@@ -325,7 +326,11 @@ private struct PodcastDetailView: View {
         .navigationTitle("Podcast")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { showingPodcastSettings = true } label: {
+                    Image(systemName: "slider.horizontal.3").foregroundStyle(PoddyTheme.accent)
+                }
+                .accessibilityLabel("Podcastinställningar")
                 Button { Task { await refresh() } } label: {
                     if isRefreshing { ProgressView() }
                     else { Image(systemName: "arrow.clockwise").foregroundStyle(PoddyTheme.turquoise) }
@@ -333,6 +338,9 @@ private struct PodcastDetailView: View {
                 .disabled(isRefreshing)
                 .accessibilityLabel("Uppdatera podcast")
             }
+        }
+        .sheet(isPresented: $showingPodcastSettings) {
+            PodcastSettingsView(subscription: subscription)
         }
     }
 
