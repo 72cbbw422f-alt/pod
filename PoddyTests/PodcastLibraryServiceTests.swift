@@ -150,6 +150,80 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertEqual(stored.playbackPosition, 0)
     }
 
+
+    func testInitialImportKeepsEntireBackCatalogueOutOfInbox() throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/archive.xml"
+        let episodes = (1...427).map { index in
+            ParsedPodcastEpisode(
+                id: "episode-\(index)",
+                title: "Avsnitt \(index)",
+                summary: "",
+                audioURL: URL(string: "https://example.com/\(index).mp3"),
+                chapterURL: nil,
+                publishedAt: Date(timeIntervalSince1970: TimeInterval(index * 86_400)),
+                duration: nil
+            )
+        }
+        let feed = ParsedPodcastFeed(
+            id: feedURL, title: "Arkivpodden", summary: "", artworkURL: nil, episodes: episodes
+        )
+
+        try PodcastLibraryService.save(feed, in: context)
+
+        let stored = try context.fetch(FetchDescriptor<StoredEpisode>())
+        XCTAssertEqual(stored.count, 427)
+        XCTAssertTrue(stored.allSatisfy { !$0.isInInbox })
+        XCTAssertTrue(stored.allSatisfy { !$0.isAutomaticInboxEpisode })
+    }
+
+    func testOnlyThreeNewestAutomaticEpisodesRemainInInboxAndManualSelectionIsPreserved() throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/three.xml"
+        let subscription = PodcastSubscription(
+            feedURL: feedURL,
+            title: "Tre senaste",
+            addedAt: Date(timeIntervalSince1970: 1_000),
+            lastRefreshedAt: Date(timeIntervalSince1970: 10_000)
+        )
+        context.insert(subscription)
+
+        let manuallySelected = StoredEpisode(
+            stableID: "\(feedURL)#manual",
+            podcastFeedURL: feedURL,
+            podcastTitle: "Tre senaste",
+            title: "Manuellt valt äldre avsnitt",
+            publishedAt: Date(timeIntervalSince1970: 2_000),
+            isInInbox: true,
+            isAutomaticInboxEpisode: false
+        )
+        context.insert(manuallySelected)
+
+        let newEpisodes = (1...4).map { index in
+            ParsedPodcastEpisode(
+                id: "new-\(index)",
+                title: "Nytt \(index)",
+                summary: "",
+                audioURL: URL(string: "https://example.com/new-\(index).mp3"),
+                chapterURL: nil,
+                publishedAt: Date(timeIntervalSince1970: TimeInterval(20_000 + index)),
+                duration: nil
+            )
+        }
+        let feed = ParsedPodcastFeed(
+            id: feedURL, title: "Tre senaste", summary: "", artworkURL: nil, episodes: newEpisodes
+        )
+
+        let automaticIDs = try PodcastLibraryService.save(feed, in: context)
+        let stored = try context.fetch(FetchDescriptor<StoredEpisode>())
+        let automaticInbox = stored.filter { $0.isAutomaticInboxEpisode && $0.isInInbox }
+
+        XCTAssertEqual(automaticInbox.count, 3)
+        XCTAssertEqual(automaticIDs.count, 3)
+        XCTAssertTrue(manuallySelected.isInInbox)
+        XCTAssertFalse(stored.first { $0.stableID == "\(feedURL)#new-1" }?.isInInbox ?? true)
+    }
+
     func testRemovingDownloadDeletesLocalFileAndClearsMetadata() throws {
         let context = try makeContext()
         let fileURL = FileManager.default.temporaryDirectory
