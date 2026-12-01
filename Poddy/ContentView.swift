@@ -311,6 +311,48 @@ private struct HomeView: View {
                         }
                     }
 
+                    if !queue.isEmpty {
+                        VStack(alignment: .leading, spacing: 11) {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text("Nästa i kön")
+                                    .font(.system(size: 19, weight: .bold, design: .rounded))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Spacer()
+                                Text("\(queue.count) avsnitt")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                    .monospacedDigit()
+                            }
+
+                            ForEach(queue.prefix(2)) { queued in
+                                if let stored = allEpisodes.first(where: { $0.stableID == queued.episodeID }) {
+                                    Button { onPlay(makeEpisode(stored)) } label: {
+                                        HStack(spacing: 11) {
+                                            PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: stored.artworkURL, size: 46)
+                                            VStack(alignment: .leading, spacing: 3) {
+                                                Text(stored.podcastTitle)
+                                                    .font(.system(size: 11, weight: .semibold))
+                                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                                    .lineLimit(1)
+                                                Text(stored.title)
+                                                    .font(.system(size: 13, weight: .semibold))
+                                                    .foregroundStyle(PoddyTheme.ink)
+                                                    .lineLimit(1)
+                                            }
+                                            Spacer(minLength: 4)
+                                            Image(systemName: "play.circle.fill")
+                                                .font(.system(size: 24))
+                                                .foregroundStyle(PoddyTheme.accent)
+                                        }
+                                        .padding(10)
+                                        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+
                     NavigationLink { InboxView(onPlay: onPlay) } label: {
                         HStack(spacing: 13) {
                             Image(systemName: "tray.fill")
