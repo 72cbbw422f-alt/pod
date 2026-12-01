@@ -503,6 +503,7 @@ private struct DiscoverView: View {
     @State private var addingID: Int?
     @State private var message: String?
     @State private var activeSearchID = UUID()
+    @State private var selectedResult: PodcastDirectoryResult?
     private let topics = ["Samhälle", "Historia", "True crime", "Humor", "Teknik", "Vetenskap"]
 
     var body: some View {
@@ -554,20 +555,13 @@ private struct DiscoverView: View {
                                     Button { query = topic; Task { await search() } } label: {
                                         HStack(spacing: 9) {
                                             Circle().fill(topicColor(topic)).frame(width: 8, height: 8)
-                                            Text(topic)
-                                                .font(.system(size: 14, weight: .semibold))
-                                                .foregroundStyle(PoddyTheme.ink)
-                                                .lineLimit(1)
-                                                .minimumScaleFactor(0.82)
-                                                .layoutPriority(1)
+                                            Text(topic).font(.system(size: 14, weight: .semibold))
+                                                .foregroundStyle(PoddyTheme.ink).lineLimit(1).minimumScaleFactor(0.82)
                                             Spacer(minLength: 4)
-                                            Image(systemName: "arrow.up.right")
-                                                .font(.system(size: 10, weight: .semibold))
-                                                .foregroundStyle(PoddyTheme.secondaryInk)
-                                                .fixedSize()
+                                            Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .semibold))
+                                                .foregroundStyle(PoddyTheme.secondaryInk).fixedSize()
                                         }
-                                        .padding(.vertical, 13)
-                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 13).padding(.horizontal, 14)
                                         .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                                     }
                                     .buttonStyle(.plain)
@@ -598,46 +592,53 @@ private struct DiscoverView: View {
                             }
                             LazyVStack(spacing: 0) {
                                 ForEach(results) { result in
-                                    HStack(spacing: 13) {
-                                        AsyncImage(url: result.artworkURL) { phase in
-                                            if let image = phase.image { image.resizable().scaledToFill() }
-                                            else { artworkFallback }
-                                        }
-                                        .frame(width: 76, height: 76).clipShape(RoundedRectangle(cornerRadius: 12))
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text(result.title).font(.system(size: 14, weight: .semibold))
-                                                .foregroundStyle(PoddyTheme.ink).lineLimit(2)
-                                            Text(result.artist).font(.system(size: 11)).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
-                                            if let genre = result.genre {
-                                                Text(genre.uppercased()).font(.system(size: 9, weight: .bold)).tracking(0.7)
-                                                    .foregroundStyle(PoddyTheme.turquoise).lineLimit(1)
+                                    Button {
+                                        selectedResult = result
+                                    } label: {
+                                        HStack(spacing: 13) {
+                                            AsyncImage(url: result.artworkURL) { phase in
+                                                if let image = phase.image { image.resizable().scaledToFill() }
+                                                else { artworkFallback }
                                             }
-                                            Button { Task { await add(result) } } label: {
+                                            .frame(width: 76, height: 76).clipShape(RoundedRectangle(cornerRadius: 12))
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                Text(result.title).font(.system(size: 14, weight: .semibold))
+                                                    .foregroundStyle(PoddyTheme.ink).lineLimit(2).multilineTextAlignment(.leading)
+                                                Text(result.artist).font(.system(size: 11)).foregroundStyle(PoddyTheme.secondaryInk)
+                                                    .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                                                if let genre = result.genre {
+                                                    Text(genre.uppercased()).font(.system(size: 9, weight: .bold)).tracking(0.7)
+                                                        .foregroundStyle(PoddyTheme.turquoise).lineLimit(1)
+                                                }
                                                 HStack(spacing: 5) {
-                                                    if addingID == result.id { ProgressView().scaleEffect(0.75) }
-                                                    else { Image(systemName: "plus.circle.fill") }
-                                                    Text(addingID == result.id ? "Lägger till…" : "Lägg till i bibliotek")
+                                                    Image(systemName: "info.circle")
+                                                    Text("Visa podd och avsnitt")
                                                 }
                                                 .font(.system(size: 11, weight: .semibold)).foregroundStyle(PoddyTheme.accent)
                                             }
-                                            .disabled(addingID != nil || result.feedURL == nil)
+                                            Spacer(minLength: 0)
+                                            Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
+                                                .foregroundStyle(PoddyTheme.secondaryInk)
                                         }
-                                        Spacer(minLength: 0)
+                                        .contentShape(Rectangle())
+                                        .padding(.vertical, 13)
                                     }
-                                    .padding(.vertical, 13)
+                                    .buttonStyle(.plain)
                                     .overlay(alignment: .bottom) { Rectangle().fill(PoddyTheme.separator).frame(height: 1) }
                                 }
                             }
                         }
                     }
                 }
-                .frame(maxWidth: 680)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 34)
-                .frame(maxWidth: .infinity)
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(item: $selectedResult) { result in
+                PodcastDirectoryDetailView(result: result, onAddPodcast: onAddPodcast)
+            }
         }
     }
 
@@ -693,19 +694,86 @@ private struct DiscoverView: View {
             message = "Sökningen kunde inte genomföras. Kontrollera anslutningen och försök igen."
         }
     }
+}
 
-    @MainActor private func add(_ result: PodcastDirectoryResult) async {
-        guard let feedURL = result.feedURL else {
-            message = "Den här podden saknar en tillgänglig RSS-adress."
-            return
+private struct PodcastDirectoryDetailView: View {
+    let result: PodcastDirectoryResult
+    let onAddPodcast: (String) async throws -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var isAdding = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    HStack(alignment: .top, spacing: 16) {
+                        AsyncImage(url: result.artworkURL) { phase in
+                            if let image = phase.image { image.resizable().scaledToFill() }
+                            else { RoundedRectangle(cornerRadius: 20).fill(PoddyTheme.subtleSurface)
+                                .overlay(Image(systemName: "waveform").font(.largeTitle).foregroundStyle(PoddyTheme.accent)) }
+                        }
+                        .frame(width: 124, height: 124).clipShape(RoundedRectangle(cornerRadius: 20))
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(result.title).font(.system(size: 22, weight: .bold, design: .rounded))
+                                .foregroundStyle(PoddyTheme.ink).fixedSize(horizontal: false, vertical: true)
+                            Text(result.artist).font(.system(size: 14)).foregroundStyle(PoddyTheme.secondaryInk)
+                            if let genre = result.genre {
+                                Text(genre.uppercased()).font(.system(size: 10, weight: .bold)).tracking(1)
+                                    .foregroundStyle(PoddyTheme.turquoise)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    if let errorMessage {
+                        Text(errorMessage).font(.footnote).foregroundStyle(.red)
+                    }
+                    Button(action: addPodcast) {
+                        HStack {
+                            if isAdding { ProgressView().tint(.white) }
+                            else { Image(systemName: "plus.circle.fill") }
+                            Text(isAdding ? "Lägger till podden…" : "Lägg till i bibliotek")
+                        }
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 16)
+                        .background(PoddyTheme.accent, in: Capsule())
+                    }
+                    .disabled(isAdding || result.feedURL == nil)
+                    if result.feedURL == nil {
+                        Text("Den här podden har ingen tillgänglig RSS-adress.")
+                            .font(.footnote).foregroundStyle(PoddyTheme.secondaryInk)
+                    }
+                    Text("När du lägger till podden hämtar Poddy dess RSS-flöde och visar avsnitten i ditt bibliotek.")
+                        .font(.system(size: 13)).foregroundStyle(PoddyTheme.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(22)
+            }
+            .background(PoddyTheme.canvas.ignoresSafeArea())
+            .navigationTitle("Poddinformation")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Stäng") { dismiss() }
+                }
+            }
         }
-        addingID = result.id
-        defer { addingID = nil }
-        do {
-            try await onAddPodcast(feedURL)
-            message = "「\(result.title)」 har lagts till i ditt bibliotek."
-        } catch {
-            message = "Kunde inte lägga till podden: \(error.localizedDescription)"
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+    }
+
+    @MainActor private func addPodcast() {
+        guard let feedURL = result.feedURL else { return }
+        isAdding = true
+        errorMessage = nil
+        Task {
+            do {
+                try await onAddPodcast(feedURL)
+                dismiss()
+            } catch {
+                errorMessage = "Kunde inte lägga till podden: \(error.localizedDescription)"
+            }
+            isAdding = false
         }
     }
 }
