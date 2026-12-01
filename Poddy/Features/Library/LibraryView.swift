@@ -427,7 +427,7 @@ private struct PodcastDetailView: View {
     }
 
     @MainActor private func addToCurrent(_ stored: StoredEpisode) async {
-        guard !stored.isInInbox else { return }
+        guard !stored.isInCurrent else { return }
         downloadingIDs.insert(stored.stableID)
         defer { downloadingIDs.remove(stored.stableID) }
         do {
