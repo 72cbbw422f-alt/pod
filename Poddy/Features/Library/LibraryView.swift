@@ -290,6 +290,12 @@ private struct PodcastDetailView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .disabled(makeEpisode(stored).audioURL == nil)
+                                if selectedSection == "all" && stored.isInInbox {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.system(size: 19, weight: .semibold))
+                                        .foregroundStyle(PoddyTheme.turquoise)
+                                        .accessibilityLabel("Finns i Current")
+                                }
                                 if selectedSection == "all" && !stored.isInInbox {
                                     Button { Task { await addToCurrent(stored) } } label: {
                                         Image(systemName: "plus.circle.fill")
