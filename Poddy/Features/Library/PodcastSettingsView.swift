@@ -25,7 +25,7 @@ struct PodcastSettingsView: View {
                     }
                 }
                 Section {
-                    Text("Avsnitt i All är alltid hela podcastens tillgängliga arkiv. De blir aktiva först när du trycker på plus.")
+                    Text("Alla avsnitt visar podcastens hela tillgängliga arkiv. Ett avsnitt blir aktivt först när du trycker på plus.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
