@@ -350,9 +350,13 @@ private struct HomeView: View {
                                     .font(.system(size: 18, weight: .bold, design: .rounded))
                                     .foregroundStyle(PoddyTheme.ink)
                                 Spacer()
-                                Text("Visa alla")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(PoddyTheme.accent)
+                                NavigationLink {
+                                    InboxView(onPlay: onPlay)
+                                } label: {
+                                    Text("Visa alla")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(PoddyTheme.accent)
+                                }
                             }
                             ForEach(inbox.prefix(3)) { stored in
                                 Button { onPlay(makeEpisode(stored)) } label: {
