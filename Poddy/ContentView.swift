@@ -245,9 +245,10 @@ private struct HomeView: View {
                                 .foregroundStyle(PoddyTheme.ink)
                             Spacer()
                             if !inProgress.isEmpty {
-                                Text("Visa alla")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(PoddyTheme.accent)
+                                Text("\(inProgress.count) pågående")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                    .monospacedDigit()
                             }
                         }
 
