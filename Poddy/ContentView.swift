@@ -469,6 +469,7 @@ private struct HomeView: View {
 
     private func toggleSaved(_ stored: StoredEpisode) {
         stored.isSaved.toggle()
+        if stored.isSaved { stored.isInInbox = false }
         try? modelContext.save()
     }
 
