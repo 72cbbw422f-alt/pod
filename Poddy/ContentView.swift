@@ -933,9 +933,8 @@ private struct SettingsView: View {
                             RoundedRectangle(cornerRadius: 17, style: .continuous)
                                 .fill(PoddyTheme.accentSoft)
                                 .frame(width: 58, height: 58)
-                            Image(systemName: "waveform")
-                                .font(.system(size: 25, weight: .semibold))
-                                .foregroundStyle(PoddyTheme.accent)
+                            PoddyWaveMark()
+                                .frame(width: 28, height: 28)
                         }
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Poddy")
