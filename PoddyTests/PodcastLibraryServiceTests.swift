@@ -96,7 +96,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertEqual(try context.fetch(FetchDescriptor<StoredEpisode>()).count, 1)
     }
 
-    func testNewEpisodeIsAddedToInboxOnSubsequentRefresh() throws {
+    func testNewEpisodeStaysInArchiveUntilExplicitSelection() throws {
         let context = try makeContext()
         let feedURL = "https://example.com/feed.xml"
         let oldEpisode = ParsedPodcastEpisode(
@@ -144,7 +144,8 @@ final class PodcastLibraryServiceTests: XCTestCase {
 
         let episodes = try context.fetch(FetchDescriptor<StoredEpisode>())
         let stored = try XCTUnwrap(episodes.first { $0.stableID == "\(feedURL)#new-episode" })
-        XCTAssertTrue(stored.isInInbox)
+        XCTAssertFalse(stored.isInInbox)
+        XCTAssertFalse(stored.isAutomaticInboxEpisode)
         XCTAssertFalse(stored.isPlayed)
         XCTAssertFalse(stored.isSaved)
         XCTAssertEqual(stored.playbackPosition, 0)
@@ -177,83 +178,49 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertTrue(stored.allSatisfy { !$0.isAutomaticInboxEpisode })
     }
 
-    func testAllNewAutomaticEpisodesRemainInInboxAndManualSelectionIsPreserved() throws {
+    func testEveryNewReleaseStaysInAllUntilUserSelectsIt() throws {
         let context = try makeContext()
-        let feedURL = "https://example.com/three.xml"
-        let subscription = PodcastSubscription(
-            feedURL: feedURL,
-            title: "Tre senaste",
-            addedAt: Date(timeIntervalSince1970: 1_000),
-            lastRefreshedAt: Date(timeIntervalSince1970: 10_000)
-        )
+        let feedURL = "https://example.com/archive-selection.xml"
+        let subscription = PodcastSubscription(feedURL: feedURL, title: "Arkivet", lastRefreshedAt: Date(timeIntervalSince1970: 10_000))
         context.insert(subscription)
-
-        let manuallySelected = StoredEpisode(
-            stableID: "\(feedURL)#manual",
-            podcastFeedURL: feedURL,
-            podcastTitle: "Tre senaste",
-            title: "Manuellt valt äldre avsnitt",
-            publishedAt: Date(timeIntervalSince1970: 2_000),
-            isInInbox: true,
-            isAutomaticInboxEpisode: false
-        )
-        context.insert(manuallySelected)
-
-        let newEpisodes = (1...4).map { index in
+        let items = (1...4).map { index in
             ParsedPodcastEpisode(
-                id: "new-\(index)",
-                title: "Nytt \(index)",
-                summary: "",
-                audioURL: URL(string: "https://example.com/new-\(index).mp3"),
-                chapterURL: nil,
-                publishedAt: Date(timeIntervalSince1970: TimeInterval(20_000 + index)),
-                duration: nil
+                id: "episode-\\(index)", title: "Avsnitt \\(index)", summary: "",
+                audioURL: URL(string: "https://example.com/episode-\\(index).mp3"),
+                chapterURL: nil, publishedAt: Date(timeIntervalSince1970: TimeInterval(20_000 + index)), duration: nil
             )
         }
-        let feed = ParsedPodcastFeed(
-            id: feedURL, title: "Tre senaste", summary: "", artworkURL: nil, episodes: newEpisodes
+        try PodcastLibraryService.save(
+            ParsedPodcastFeed(id: feedURL, title: "Arkivet", summary: "", artworkURL: nil, episodes: items),
+            in: context
         )
-
-        let automaticIDs = try PodcastLibraryService.save(feed, in: context)
         let stored = try context.fetch(FetchDescriptor<StoredEpisode>())
-        let automaticInbox = stored.filter { $0.isAutomaticInboxEpisode && $0.isInInbox }
-
-        XCTAssertEqual(automaticInbox.count, 4)
-        XCTAssertEqual(automaticIDs.count, 4)
-        XCTAssertTrue(manuallySelected.isInInbox)
-        XCTAssertTrue(newEpisodes.allSatisfy { episode in stored.first { $0.stableID == "\(feedURL)#\(episode.id)" }?.isInInbox == true })
+        XCTAssertEqual(stored.count, 4)
+        XCTAssertTrue(stored.allSatisfy { !$0.isInInbox && !$0.isAutomaticInboxEpisode })
+        let selected = try XCTUnwrap(stored.first)
+        try PodcastLibraryService.addToCurrent(selected, in: context)
+        XCTAssertTrue(selected.isInInbox)
+        XCTAssertFalse(selected.isAutomaticInboxEpisode)
+        XCTAssertEqual(stored.filter { $0.isInInbox }.count, 1)
     }
 
-
-    func testPodcastEpisodeLimitControlsAutomaticInboxRetention() throws {
+    func testPodcastEpisodeLimitDoesNotActivateArchiveEpisodes() throws {
         let context = try makeContext()
         let feedURL = "https://example.com/limit.xml"
-        let subscription = PodcastSubscription(feedURL: feedURL, title: "Begränsad", lastRefreshedAt: Date(timeIntervalSince1970: 10_000))
+        let subscription = PodcastSubscription(feedURL: feedURL, title: "Arkiv", lastRefreshedAt: Date(timeIntervalSince1970: 10_000))
         subscription.episodeLimit = 2
         context.insert(subscription)
         let items = (1...4).map { index in
-            ParsedPodcastEpisode(id: "limit-\(index)", title: "Avsnitt \(index)", summary: "",
-                                 audioURL: URL(string: "https://example.com/\(index).mp3"), chapterURL: nil,
+            ParsedPodcastEpisode(id: "limit-\\(index)", title: "Avsnitt \\(index)", summary: "",
+                                 audioURL: URL(string: "https://example.com/\\(index).mp3"), chapterURL: nil,
                                  publishedAt: Date(timeIntervalSince1970: TimeInterval(20_000 + index)), duration: nil)
         }
-        try PodcastLibraryService.save(ParsedPodcastFeed(id: feedURL, title: "Begränsad", summary: "", artworkURL: nil, episodes: items), in: context)
-        let automatic = try context.fetch(FetchDescriptor<StoredEpisode>()).filter { $0.isAutomaticInboxEpisode }
-        XCTAssertEqual(automatic.filter { $0.isInInbox }.count, 2)
-        XCTAssertEqual(automatic.filter { !$0.isInInbox }.count, 2)
+        try PodcastLibraryService.save(ParsedPodcastFeed(id: feedURL, title: "Arkiv", summary: "", artworkURL: nil, episodes: items), in: context)
+        let episodes = try context.fetch(FetchDescriptor<StoredEpisode>())
+        XCTAssertEqual(episodes.count, 4)
+        XCTAssertTrue(episodes.allSatisfy { !$0.isInInbox })
     }
 
-    func testDisabledFollowDoesNotPutNewEpisodesInInbox() throws {
-        let context = try makeContext()
-        let feedURL = "https://example.com/unfollowed.xml"
-        let subscription = PodcastSubscription(feedURL: feedURL, title: "Pausad", lastRefreshedAt: Date(timeIntervalSince1970: 10_000))
-        subscription.followsNewEpisodes = false
-        context.insert(subscription)
-        let episode = ParsedPodcastEpisode(id: "new", title: "Nytt", summary: "", audioURL: URL(string: "https://example.com/new.mp3"), chapterURL: nil, publishedAt: Date(timeIntervalSince1970: 20_000), duration: nil)
-        try PodcastLibraryService.save(ParsedPodcastFeed(id: feedURL, title: "Pausad", summary: "", artworkURL: nil, episodes: [episode]), in: context)
-        let stored = try XCTUnwrap(context.fetch(FetchDescriptor<StoredEpisode>()).first)
-        XCTAssertFalse(stored.isInInbox)
-        XCTAssertFalse(stored.isAutomaticInboxEpisode)
-    }
     func testUndatedEpisodeDiscoveredAfterSubscriptionDoesNotAutoEnterInbox() throws {
         let context = try makeContext()
         let feedURL = "https://example.com/undated.xml"
