@@ -156,6 +156,7 @@ struct ContentView: View {
 
 
 private struct HomeView: View {
+    @Environment(\.modelContext) private var modelContext
     let onPlay: (Episode) -> Void
     @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var allEpisodes: [StoredEpisode]
     @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
@@ -336,8 +337,34 @@ private struct HomeView: View {
                                             Text(stored.podcastTitle).font(.system(size: 12, weight: .semibold)).foregroundStyle(PoddyTheme.ink)
                                             Text(stored.title).font(.system(size: 12)).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
                                         }
-                                        Spacer()
-                                        Image(systemName: "play.circle.fill").font(.system(size: 25)).foregroundStyle(PoddyTheme.accent)
+                                        Spacer(minLength: 4)
+                                        Menu {
+                                            Button { onPlay(makeEpisode(stored)) } label: {
+                                                Label("Spela", systemImage: "play.fill")
+                                            }
+                                            Button { addToQueue(stored) } label: {
+                                                Label("Lägg i spelkö", systemImage: "text.line.first.and.arrowtriangle.forward")
+                                            }
+                                            Button { toggleSaved(stored) } label: {
+                                                Label(stored.isSaved ? "Ta bort från sparade" : "Spara avsnitt", systemImage: stored.isSaved ? "bookmark.slash" : "bookmark")
+                                            }
+                                            Button { archive(stored) } label: {
+                                                Label("Arkivera", systemImage: "archivebox")
+                                            }
+                                        } label: {
+                                            Image(systemName: "ellipsis")
+                                                .font(.system(size: 17, weight: .semibold))
+                                                .foregroundStyle(PoddyTheme.secondaryInk)
+                                                .frame(width: 34, height: 40)
+                                                .contentShape(Rectangle())
+                                        }
+                                        .accessibilityLabel("Fler alternativ för \(stored.title)")
+                                        Button { onPlay(makeEpisode(stored)) } label: {
+                                            Image(systemName: "play.circle.fill")
+                                                .font(.system(size: 25))
+                                                .foregroundStyle(PoddyTheme.accent)
+                                        }
+                                        .buttonStyle(.plain)
                                     }
                                     .padding(.vertical, 5)
                                 }
@@ -403,6 +430,27 @@ private struct HomeView: View {
                     }
             }
         }
+    }
+
+    private func addToQueue(_ stored: StoredEpisode) {
+        let episodeID = stored.stableID
+        let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == episodeID })
+        guard (try? modelContext.fetch(descriptor).isEmpty) == true else { return }
+        let queued = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
+        let nextPosition = (queued.map(\\.position).max() ?? -1) + 1
+        modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
+        stored.isInInbox = false
+        try? modelContext.save()
+    }
+
+    private func toggleSaved(_ stored: StoredEpisode) {
+        stored.isSaved.toggle()
+        try? modelContext.save()
+    }
+
+    private func archive(_ stored: StoredEpisode) {
+        stored.isInInbox = false
+        try? modelContext.save()
     }
 
     private func localAudioURL(for stored: StoredEpisode) -> URL? {
