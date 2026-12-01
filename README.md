@@ -82,6 +82,17 @@ The immediate goal is a stable, genuinely usable podcast app. New advanced ideas
 
 Work in dependency order. Do not start a new advanced feature while a core milestone is incomplete or unstable. Prefer a small, testable increment and verify builds before moving on.
 
+## Design and test gates (locked)
+
+1. Complete the iPhone visual design first: integrate the approved original Poddy mascot in the app and as the app icon; finish Home, Discover, and the full player presentation.
+2. Deliver **Design Test 1** only after all iPhone design work is complete. The user reviews the complete visual experience and requests any design corrections.
+3. Do not begin the remaining technical feature work until the user explicitly approves the design.
+4. Complete the technical work: mini-player behavior, inbox actions, downloads and safe cleanup, playlists, playback behavior, persistence, and regression coverage.
+5. Deliver **Technical Test 2** only after the technical work and regression checks are complete.
+6. Complete iPad-specific layout and validation last, after the iPhone app and technical scope are complete.
+
+Pull-request CI may build and run tests, but it must not package or publish a test IPA. IPA packaging is reserved for an explicit manual workflow dispatch after the relevant user review gate. Keep PR #2 open and unmerged until the user has reviewed the complete design and explicitly approved it.
+
 ## Current prototype status
 
 The current SwiftUI prototype includes:
