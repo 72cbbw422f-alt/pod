@@ -4,6 +4,7 @@ struct NowPlayingView: View {
     let episode: Episode
     @ObservedObject var playback: AudioPlaybackController
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
     @State private var chapters: [PlayerChapter] = []
     @State private var chaptersError: String?
 
@@ -25,7 +26,19 @@ struct NowPlayingView: View {
                     .tracking(1.5)
                     .foregroundStyle(PoddyTheme.playerSecondaryInk)
                 Spacer()
-                Image(systemName: "ellipsis").foregroundStyle(PoddyTheme.playerInk)
+                Menu {
+                    Button(action: addToQueue) {
+                        Label("Lägg i spelkö", systemImage: "text.line.first.and.arrowtriangle.forward")
+                    }
+                    Button(action: toggleSaved) {
+                        Label(storedEpisode?.isSaved == true ? "Ta bort från sparade" : "Spara avsnitt", systemImage: storedEpisode?.isSaved == true ? "bookmark.slash" : "bookmark")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis").foregroundStyle(PoddyTheme.playerInk)
+                        .frame(width: 40, height: 40)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Fler spelaralternativ")
             }
             .padding(.top, 14)
 
@@ -96,7 +109,6 @@ struct NowPlayingView: View {
         }
                 .padding(.horizontal, 24)
                 .padding(.vertical, 12)
-                .frame(maxWidth: 620)
                 .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
@@ -234,6 +246,28 @@ struct NowPlayingView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 13)
         .background(PoddyTheme.playerSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private var storedEpisode: StoredEpisode? {
+        guard let id = episode.persistentID else { return nil }
+        let descriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == id })
+        return try? modelContext.fetch(descriptor).first
+    }
+
+    private func addToQueue() {
+        guard let id = episode.persistentID else { return }
+        let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == id })
+        guard (try? modelContext.fetch(descriptor).isEmpty) == true else { return }
+        let items = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
+        let nextPosition = (items.map(\\.position).max() ?? -1) + 1
+        modelContext.insert(QueuedEpisode(episodeID: id, position: nextPosition))
+        try? modelContext.save()
+    }
+
+    private func toggleSaved() {
+        guard let storedEpisode else { return }
+        storedEpisode.isSaved.toggle()
+        try? modelContext.save()
     }
 
     private func timeLabel(_ time: TimeInterval) -> String {
