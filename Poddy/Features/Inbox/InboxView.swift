@@ -71,6 +71,7 @@ struct InboxView: View {
                                     onMarkPlayed: { markPlayed(stored) },
                                     onSave: {
                                         stored.isSaved.toggle()
+                                        if stored.isSaved { stored.isInInbox = false }
                                         try? modelContext.save()
                                     },
                                     onAddToPlaylist: { playlistEpisodeID = stored.stableID },
