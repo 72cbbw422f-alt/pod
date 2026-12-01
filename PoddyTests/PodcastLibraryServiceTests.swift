@@ -232,8 +232,8 @@ final class PodcastLibraryServiceTests: XCTestCase {
         subscription.episodeLimit = 2
         context.insert(subscription)
         let items = (1...4).map { index in
-            ParsedPodcastEpisode(id: "limit-\\(index)", title: "Avsnitt \\(index)", summary: "",
-                                 audioURL: URL(string: "https://example.com/\\(index).mp3"), chapterURL: nil,
+            ParsedPodcastEpisode(id: "limit-\(index)", title: "Avsnitt \(index)", summary: "",
+                                 audioURL: URL(string: "https://example.com/\(index).mp3"), chapterURL: nil,
                                  publishedAt: Date(timeIntervalSince1970: TimeInterval(20_000 + index)), duration: nil)
         }
         try PodcastLibraryService.save(ParsedPodcastFeed(id: feedURL, title: "Begränsad", summary: "", artworkURL: nil, episodes: items), in: context)
