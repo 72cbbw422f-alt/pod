@@ -62,7 +62,8 @@ struct EpisodeRow: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Spela \(episode.title)")
             }
-            .padding(.vertical, 12)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 13)
 
             if isExpanded {
                 HStack(spacing: 0) {
@@ -73,17 +74,23 @@ struct EpisodeRow: View {
                     actionButton("text.badge.plus", title: "Spellista", action: onAddToPlaylist)
                     actionButton("checkmark.circle", title: "Lyssnat", action: onMarkPlayed)
                 }
-                .padding(.vertical, 10)
+                .padding(.horizontal, 10)
+                .padding(.top, 11)
+                .padding(.bottom, 12)
                 .overlay(alignment: .top) {
                     Rectangle().fill(PoddyTheme.separator).frame(height: 1)
+                        .padding(.horizontal, 12)
                 }
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(PoddyTheme.separator).frame(height: 1)
+        .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 19, style: .continuous)
+                .stroke(PoddyTheme.separator, lineWidth: 0.8)
         }
-        .contentShape(Rectangle())
+        .contentShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+        .padding(.vertical, 5)
         .animation(.easeInOut(duration: 0.18), value: isExpanded)
     }
 
