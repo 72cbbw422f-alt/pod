@@ -176,12 +176,12 @@ struct InboxView: View {
                 if selectedFilter == .new && !episodes.isEmpty {
                     Menu {
                         Button {
-                            episodes.forEach { markPlayed($0) }
+                            markAllAsPlayed()
                         } label: {
                             Label("Markera alla som lyssnade", systemImage: "checkmark.circle")
                         }
                         Button(role: .destructive) {
-                            episodes.forEach { archive($0) }
+                            archiveAll()
                         } label: {
                             Label("Arkivera alla", systemImage: "archivebox")
                         }
@@ -257,6 +257,26 @@ struct InboxView: View {
         .padding(.horizontal, 22)
         .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .padding(.top, 8)
+    }
+
+    private func markAllAsPlayed() {
+        // Apply the batch in memory and persist once, rather than issuing one
+        // SwiftData save per row while the query-backed list is changing.
+        let batch = episodes
+        batch.forEach { stored in
+            stored.isPlayed = true
+            stored.isInInbox = false
+            stored.playbackPosition = 0
+            EpisodeDownloadService.removeDownload(for: stored)
+        }
+        expandedEpisodeID = nil
+        try? modelContext.save()
+    }
+
+    private func archiveAll() {
+        episodes.forEach { $0.isInInbox = false }
+        expandedEpisodeID = nil
+        try? modelContext.save()
     }
 
     private func markPlayed(_ stored: StoredEpisode) {
