@@ -404,21 +404,6 @@ private struct PodcastDetailView: View {
             refreshMessage = "Tillagd i Current, men nedladdningen misslyckades"
         }
     }
-    @MainActor private func download(_ stored: StoredEpisode) async {
-        guard let rawURL = stored.audioURL, let url = URL(string: rawURL), !downloadingIDs.contains(stored.stableID) else { return }
-        downloadingIDs.insert(stored.stableID)
-        defer { downloadingIDs.remove(stored.stableID) }
-        do {
-            let localURL = try await EpisodeDownloadService.download(from: url)
-            stored.downloadedAudioPath = localURL.path
-            stored.downloadedAt = .now
-            try modelContext.save()
-            refreshMessage = "Avsnittet är nedladdat"
-        } catch {
-            refreshMessage = "Nedladdningen misslyckades: \\(error.localizedDescription)"
-        }
-    }
-
     private func isQueued(_ stored: StoredEpisode) -> Bool {
         queuedItems.contains { $0.episodeID == stored.stableID }
     }
