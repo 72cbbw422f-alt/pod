@@ -169,6 +169,10 @@ private struct HomeView: View {
             .sorted { $0.firstSeenAt > $1.firstSeenAt }
     }
     private var featured: StoredEpisode? { inbox.first ?? inProgress.first ?? allEpisodes.first }
+    private var featuredPodcastDescription: String {
+        guard let featured else { return "" }
+        return subscriptions.first(where: { $0.feedURL == featured.podcastFeedURL })?.summary ?? ""
+    }
 
     var body: some View {
         NavigationStack {
@@ -199,9 +203,9 @@ private struct HomeView: View {
                                     Text(featured.podcastTitle)
                                         .font(.system(size: 13, weight: .medium))
                                         .foregroundStyle(.white.opacity(0.85))
-                                    if !featured.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                    if !featuredPodcastDescription.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                                         VStack(alignment: .leading, spacing: 3) {
-                                            Text(featured.summary)
+                                            Text(featuredPodcastDescription)
                                                 .font(.system(size: 11, weight: .regular))
                                                 .foregroundStyle(.white.opacity(0.82))
                                                 .lineLimit(isFeaturedDescriptionExpanded ? nil : 2)
