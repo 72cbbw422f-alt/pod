@@ -105,7 +105,7 @@ enum PodcastLibraryService {
     }
 
     private static func isRecentRelease(_ publishedAt: Date?, since previousRefresh: Date?) -> Bool {
-        guard let publishedAt else { return true }
+        guard let publishedAt else { return false }
         guard let previousRefresh else { return false }
         // Only episodes published since the last successful refresh count as new.
         // Older items discovered later remain available in the show archive for manual selection.
