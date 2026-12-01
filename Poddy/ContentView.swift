@@ -25,7 +25,7 @@ struct ContentView: View {
                 .tabItem { Label("Bibliotek", systemImage: "books.vertical") }
                 .tag(3)
             QueueView(onPlay: play)
-                .tabItem { Label("Kö", systemImage: "list.number") }
+                .tabItem { Label("Spelkön", systemImage: "list.number") }
                 .tag(4)
         }
         .tint(PoddyTheme.accent)
@@ -394,7 +394,7 @@ private struct HomeView: View {
                     if !inbox.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack {
-                                Text("Nya avsnitt")
+                                Text("I inkorgen")
                                     .font(.system(size: 18, weight: .bold, design: .rounded))
                                     .foregroundStyle(PoddyTheme.ink)
                                 Spacer()
@@ -420,7 +420,7 @@ private struct HomeView: View {
                                                 Label("Spela", systemImage: "play.fill")
                                             }
                                             Button { addToQueue(stored) } label: {
-                                                Label("Lägg i spelkö", systemImage: "text.line.first.and.arrowtriangle.forward")
+                                                Label("Lägg i kön", systemImage: "text.line.first.and.arrowtriangle.forward")
                                             }
                                             Button { toggleSaved(stored) } label: {
                                                 Label(stored.isSaved ? "Ta bort från sparade" : "Spara avsnitt", systemImage: stored.isSaved ? "bookmark.slash" : "bookmark")
