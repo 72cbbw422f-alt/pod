@@ -7,7 +7,6 @@ struct MiniPlayerView: View {
     let onDismiss: () -> Void
 
     @GestureState private var dragOffset: CGFloat = 0
-    @State private var isDismissing = false
 
     private var progress: CGFloat {
         min(max(playback.currentTime / max(playback.duration, 1), 0), 1)
@@ -68,7 +67,7 @@ struct MiniPlayerView: View {
         .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .offset(y: max(0, dragOffset))
         .opacity(max(0.35, 1 - Double(max(0, dragOffset) / 180)))
-        .gesture(
+        .simultaneousGesture(
             DragGesture(minimumDistance: 12)
                 .updating($dragOffset) { value, state, _ in
                     // Only a downward swipe collapses the mini player.
@@ -76,13 +75,10 @@ struct MiniPlayerView: View {
                 }
                 .onEnded { value in
                     guard value.translation.height > 55 || value.predictedEndTranslation.height > 110 else { return }
-                    isDismissing = true
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.88)) {
-                        onDismiss()
-                    }
+                    onDismiss()
                 }
         )
         .accessibilityHint("Svep nedåt för att dölja minispelaren")
-        .animation(.interactiveSpring(response: 0.28, dampingFraction: 0.88), value: isDismissing)
+        .accessibilityAction(named: Text("Dölj minispelaren"), onDismiss)
     }
 }
