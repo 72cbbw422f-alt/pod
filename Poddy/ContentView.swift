@@ -647,22 +647,29 @@ private struct DiscoverView: View {
                         VStack(alignment: .leading, spacing: 14) {
                             Text("POPULÄRA ÄMNEN").font(.system(size: 10, weight: .bold)).tracking(1.25)
                                 .foregroundStyle(PoddyTheme.secondaryInk)
-                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                                ForEach(topics, id: \.self) { topic in
-                                    Button { query = topic; Task { await search() } } label: {
-                                        HStack(spacing: 9) {
-                                            Circle().fill(topicColor(topic)).frame(width: 8, height: 8)
-                                            Text(topic).font(.system(size: 14, weight: .semibold))
-                                                .foregroundStyle(PoddyTheme.ink).lineLimit(1).minimumScaleFactor(0.82)
-                                            Spacer(minLength: 4)
-                                            Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .semibold))
-                                                .foregroundStyle(PoddyTheme.secondaryInk).fixedSize()
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 9) {
+                                    ForEach(topics, id: \.self) { topic in
+                                        Button {
+                                            query = topic
+                                            Task { await search() }
+                                        } label: {
+                                            HStack(spacing: 7) {
+                                                Circle().fill(topicColor(topic)).frame(width: 7, height: 7)
+                                                Text(topic)
+                                                    .font(.system(size: 13, weight: .semibold))
+                                                    .foregroundStyle(PoddyTheme.ink)
+                                                    .fixedSize()
+                                            }
+                                            .padding(.horizontal, 14)
+                                            .padding(.vertical, 11)
+                                            .background(PoddyTheme.surface, in: Capsule())
+                                            .overlay(Capsule().strokeBorder(PoddyTheme.separator, lineWidth: 0.8))
                                         }
-                                        .padding(.vertical, 13).padding(.horizontal, 14)
-                                        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                        .buttonStyle(.plain)
                                     }
-                                    .buttonStyle(.plain)
                                 }
+                                .padding(.vertical, 1)
                             }
                         }
                         VStack(alignment: .leading, spacing: 9) {
