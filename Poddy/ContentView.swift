@@ -496,7 +496,22 @@ private struct HomeView: View {
                 }
             }
             Spacer(minLength: 4)
-            NavigationLink { InboxView(onPlay: onPlay) } label: {
+            HStack(spacing: 8) {
+                NavigationLink { MoreView(onPlay: onPlay) } label: {
+                    Circle()
+                        .fill(PoddyTheme.surface)
+                        .overlay(Circle().strokeBorder(PoddyTheme.separator, lineWidth: 1))
+                        .frame(width: 42, height: 42)
+                        .overlay {
+                            Image(systemName: "gearshape")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(PoddyTheme.ink)
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Inställningar och mer")
+
+                NavigationLink { InboxView(onPlay: onPlay) } label: {
                 ZStack(alignment: .topTrailing) {
                     Circle()
                         .fill(PoddyTheme.surface)
@@ -518,6 +533,8 @@ private struct HomeView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Öppna inkorgen")
+                }
+            }
         }
         .padding(.top, 2)
     }
