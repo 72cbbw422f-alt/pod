@@ -12,13 +12,13 @@ struct PodcastSettingsView: View {
                 Section("Bibliotek") {
                     Toggle("Fäst podcast högst upp", isOn: $subscription.isPinned)
                 }
-                Section("Current") {
+                Section("Aktiva avsnitt") {
                     Picker("Sortering", selection: $subscription.currentSortOrder) {
                         Text("Nyaste först").tag("newest")
                         Text("Äldsta först").tag("oldest")
                     }
                 }
-                Section("All") {
+                Section("Alla avsnitt") {
                     Picker("Sortering", selection: $subscription.allSortOrder) {
                         Text("Nyaste först").tag("newest")
                         Text("Äldsta först").tag("oldest")
