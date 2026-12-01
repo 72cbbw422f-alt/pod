@@ -214,6 +214,7 @@ private struct PodcastDetailView: View {
     @State private var refreshMessage: String?
     @State private var downloadingIDs: Set<String> = []
     @State private var showingPodcastSettings = false
+    @State private var selectedSection = "all"
 
     private var episodes: [StoredEpisode] {
         allEpisodes.filter { $0.podcastFeedURL == subscription.feedURL }
@@ -248,24 +249,29 @@ private struct PodcastDetailView: View {
                         .foregroundStyle(PoddyTheme.secondaryInk)
                         .lineSpacing(3)
                 }
-                HStack {
-                    Text("AVSNITT").font(.caption.weight(.bold)).tracking(1.1)
-                        .foregroundStyle(PoddyTheme.secondaryInk)
-                    Spacer()
-                    Text("\(episodes.count)").font(.caption.weight(.semibold))
-                        .foregroundStyle(PoddyTheme.secondaryInk)
+                Picker("Avsnitt", selection: $selectedSection) {
+                    Text("Current (\(episodes.filter { $0.isInInbox }.count))").tag("current")
+                    Text("All (\(episodes.count))").tag("all")
                 }
+                .pickerStyle(.segmented)
                 if episodes.isEmpty {
                     PoddyEmptyState(symbol: "waveform", title: "Inga avsnitt ännu",
                                     message: "Uppdatera podcasten för att hämta de senaste avsnitten.")
+                } else if selectedSection == "current" && !episodes.contains(where: { $0.isInInbox }) {
+                    PoddyEmptyState(symbol: "tray", title: "Inga aktiva avsnitt",
+                                    message: "Välj ett avsnitt under All med plusknappen för att lägga det i Current och Inkorgen.")
                 } else {
                     LazyVStack(spacing: 10) {
-                        ForEach(episodes, id: \.stableID) { stored in
+                        ForEach((selectedSection == "current" ? episodes.filter { $0.isInInbox } : episodes).sorted { lhs, rhs in
+                            let left = lhs.publishedAt ?? lhs.firstSeenAt
+                            let right = rhs.publishedAt ?? rhs.firstSeenAt
+                            return (selectedSection == "current" ? subscription.currentSortOrder : subscription.allSortOrder) == "oldest" ? left < right : left > right
+                        }, id: \.stableID) { stored in
                             HStack(spacing: 11) {
                                 episodeArtwork(stored.artworkURL)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(stored.title).font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(PoddyTheme.ink).lineLimit(2)
+                                        .foregroundStyle(stored.isInInbox ? PoddyTheme.ink : PoddyTheme.secondaryInk).lineLimit(2)
                                     Text(stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Datum saknas")
                                         .font(.caption).foregroundStyle(PoddyTheme.secondaryInk)
                                     if let duration = stored.duration, duration > 0 {
@@ -281,19 +287,18 @@ private struct PodcastDetailView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .disabled(makeEpisode(stored).audioURL == nil)
-                                if !stored.isInInbox && !stored.isPlayed {
+                                if selectedSection == "all" && !stored.isInInbox {
+                                    Button { Task { await addToCurrent(stored) } } label: {
+                                        Image(systemName: "plus.circle.fill").font(.system(size: 21, weight: .semibold)).foregroundStyle(PoddyTheme.accent)
+                                    }.buttonStyle(.plain).accessibilityLabel("Lägg till i Current och ladda ner")
+                                } else if selectedSection == "current" {
                                     Button {
-                                        stored.isInInbox = true
+                                        stored.isInInbox = false
                                         stored.isAutomaticInboxEpisode = false
                                         try? modelContext.save()
-                                        refreshMessage = "Avsnittet har lagts i inkorgen"
                                     } label: {
-                                        Image(systemName: "tray.and.arrow.down")
-                                            .font(.system(size: 17, weight: .semibold))
-                                            .foregroundStyle(PoddyTheme.accent)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel("Lägg i inkorgen")
+                                        Image(systemName: "checkmark.circle.fill").font(.system(size: 20, weight: .semibold)).foregroundStyle(PoddyTheme.turquoise)
+                                    }.buttonStyle(.plain).accessibilityLabel("Ta bort från Current")
                                 }
                                 Button { Task { await download(stored) } } label: {
                                     Image(systemName: stored.downloadedAudioPath == nil ? "arrow.down.circle" : "checkmark.circle.fill")
@@ -375,6 +380,16 @@ private struct PodcastDetailView: View {
         }
     }
 
+    @MainActor private func addToCurrent(_ stored: StoredEpisode) async {
+        guard !stored.isInInbox else { return }
+        stored.isInInbox = true
+        stored.isAutomaticInboxEpisode = false
+        do {
+            try modelContext.save()
+            refreshMessage = "Tillagd i Current och Inkorgen"
+            if stored.downloadedAudioPath == nil { await download(stored) }
+        } catch { refreshMessage = "Kunde inte lägga till avsnittet" }
+    }
     @MainActor private func download(_ stored: StoredEpisode) async {
         guard let rawURL = stored.audioURL, let url = URL(string: rawURL), !downloadingIDs.contains(stored.stableID) else { return }
         downloadingIDs.insert(stored.stableID)
