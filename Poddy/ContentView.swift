@@ -170,6 +170,11 @@ private struct HomeView: View {
             .sorted { $0.firstSeenAt > $1.firstSeenAt }
     }
     private var featured: StoredEpisode? { inbox.first ?? inProgress.first ?? allEpisodes.first }
+    private var upcomingQueue: [StoredEpisode] {
+        queue.compactMap { queued in
+            allEpisodes.first(where: { $0.stableID == queued.episodeID })
+        }
+    }
     private var featuredPodcastDescription: String {
         guard let featured else { return "" }
         return subscriptions.first(where: { $0.feedURL == featured.podcastFeedURL })?.summary ?? ""
@@ -311,21 +316,20 @@ private struct HomeView: View {
                         }
                     }
 
-                    if !queue.isEmpty {
+                    if !upcomingQueue.isEmpty {
                         VStack(alignment: .leading, spacing: 11) {
                             HStack(alignment: .firstTextBaseline) {
                                 Text("Nästa i kön")
                                     .font(.system(size: 19, weight: .bold, design: .rounded))
                                     .foregroundStyle(PoddyTheme.ink)
                                 Spacer()
-                                Text("\(queue.count) avsnitt")
+                                Text("\(upcomingQueue.count) avsnitt")
                                     .font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(PoddyTheme.secondaryInk)
                                     .monospacedDigit()
                             }
 
-                            ForEach(queue.prefix(2)) { queued in
-                                if let stored = allEpisodes.first(where: { $0.stableID == queued.episodeID }) {
+                            ForEach(upcomingQueue.prefix(2)) { stored in
                                     Button { onPlay(makeEpisode(stored)) } label: {
                                         HStack(spacing: 11) {
                                             PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: stored.artworkURL, size: 46)
@@ -348,7 +352,6 @@ private struct HomeView: View {
                                         .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                                     }
                                     .buttonStyle(.plain)
-                                }
                             }
                         }
                     }
