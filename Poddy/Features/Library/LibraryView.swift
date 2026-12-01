@@ -264,8 +264,8 @@ private struct PodcastDetailView: View {
                         .lineSpacing(3)
                 }
                 Picker("Avsnitt", selection: $selectedSection) {
-                    Text("Current (\(episodes.filter { $0.isInCurrent }.count))").tag("current")
-                    Text("All (\(episodes.count))").tag("all")
+                    Text("Aktiva (\(episodes.filter { $0.isInCurrent }.count))").tag("current")
+                    Text("Alla (\(episodes.count))").tag("all")
                 }
                 .pickerStyle(.segmented)
                 if episodes.isEmpty {
@@ -273,7 +273,7 @@ private struct PodcastDetailView: View {
                                     message: "Uppdatera podcasten för att hämta de senaste avsnitten.")
                 } else if selectedSection == "current" && !episodes.contains(where: { $0.isInCurrent }) {
                     PoddyEmptyState(symbol: "tray", title: "Inga aktiva avsnitt",
-                                    message: "Välj ett avsnitt under All med plusknappen för att lägga det i Current och Inkorgen.")
+                                    message: "Välj ett avsnitt under Alla med plusknappen för att lägga det bland dina aktiva avsnitt och i inkorgen.")
                 } else {
                     LazyVStack(spacing: 10) {
                         ForEach((selectedSection == "current" ? episodes.filter { $0.isInCurrent } : episodes).sorted { lhs, rhs in
@@ -307,7 +307,7 @@ private struct PodcastDetailView: View {
                                     Image(systemName: "checkmark.circle.fill")
                                         .font(.system(size: 19, weight: .semibold))
                                         .foregroundStyle(PoddyTheme.turquoise)
-                                        .accessibilityLabel("Finns i Current")
+                                        .accessibilityLabel("Finns bland aktiva avsnitt")
                                 }
                                 if selectedSection == "all" && !stored.isInCurrent {
                                     Button { Task { await addToCurrent(stored) } } label: {
@@ -317,7 +317,7 @@ private struct PodcastDetailView: View {
                                     }
                                     .buttonStyle(.plain)
                                     .disabled(downloadingIDs.contains(stored.stableID))
-                                    .accessibilityLabel("Lägg till i Current och ladda ner")
+                                    .accessibilityLabel("Lägg till bland aktiva och ladda ner")
                                 } else if selectedSection == "current" {
                                     Button {
                                         stored.isInInbox = false
@@ -334,7 +334,7 @@ private struct PodcastDetailView: View {
                                             .foregroundStyle(PoddyTheme.turquoise)
                                     }
                                     .buttonStyle(.plain)
-                                    .accessibilityLabel("Ta bort från Current och radera nedladdning")
+                                    .accessibilityLabel("Ta bort från aktiva och radera nedladdning")
                                     if stored.downloadedAudioPath != nil {
                                         Image(systemName: "arrow.down.circle.fill")
                                             .font(.system(size: 17, weight: .semibold))
@@ -430,7 +430,7 @@ private struct PodcastDetailView: View {
         do {
             try PodcastLibraryService.addToCurrent(stored, in: modelContext)
             if let path = stored.downloadedAudioPath, FileManager.default.fileExists(atPath: path) {
-                refreshMessage = "Tillagd i Current – redan nedladdat"
+                refreshMessage = "Tillagt bland aktiva – redan nedladdat"
                 return
             }
             if stored.downloadedAudioPath != nil {
@@ -438,16 +438,16 @@ private struct PodcastDetailView: View {
                 stored.downloadedAt = nil
             }
             guard let rawURL = stored.audioURL, let url = URL(string: rawURL) else {
-                refreshMessage = "Tillagd i Current, men saknar ljudadress"
+                refreshMessage = "Tillagt bland aktiva, men saknar ljudadress"
                 return
             }
             let localURL = try await EpisodeDownloadService.download(from: url)
             stored.downloadedAudioPath = localURL.path
             stored.downloadedAt = .now
             try modelContext.save()
-            refreshMessage = "Nedladdat och tillagt i Current"
+            refreshMessage = "Nedladdat och tillagt bland aktiva"
         } catch {
-            refreshMessage = "Tillagd i Current, men nedladdningen misslyckades"
+            refreshMessage = "Tillagt bland aktiva, men nedladdningen misslyckades"
         }
     }
     @MainActor private func retryDownload(_ stored: StoredEpisode) async {
