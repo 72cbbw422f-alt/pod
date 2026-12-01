@@ -313,6 +313,9 @@ private struct PodcastDetailView: View {
                                         stored.isInCurrent = false
                                         stored.isAutomaticInboxEpisode = false
                                         EpisodeDownloadService.removeDownload(for: stored)
+                                        for item in queuedItems where item.episodeID == stored.stableID {
+                                            modelContext.delete(item)
+                                        }
                                         try? modelContext.save()
                                     } label: {
                                         Image(systemName: "checkmark.circle.fill")
