@@ -1,0 +1,116 @@
+import SwiftUI
+import SwiftData
+
+struct EpisodeNotificationsView: View {
+    @Query(sort: \\StoredEpisode.firstSeenAt, order: .reverse) private var allEpisodes: [StoredEpisode]
+    let onPlay: (Episode) -> Void
+
+    private var notifications: [StoredEpisode] {
+        allEpisodes
+            .filter { $0.isInInbox && !$0.isPlayed }
+            .sorted {
+                ($0.publishedAt ?? $0.firstSeenAt) > ($1.publishedAt ?? $1.firstSeenAt)
+            }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Notiser")
+                        .font(PoddyTheme.titleFont(32))
+                        .foregroundStyle(PoddyTheme.ink)
+                    Text("Nya avsnitt från dina poddar, samlade på ett ställe.")
+                        .font(.subheadline)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                }
+
+                if notifications.isEmpty {
+                    PoddyEmptyState(
+                        symbol: "bell",
+                        title: "Inga nya notiser",
+                        message: "När dina poddar släpper nya avsnitt visas de här."
+                    )
+                    .padding(.top, 36)
+                } else {
+                    Text("\(notifications.count) NYA AVSNITT")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.1)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+
+                    LazyVStack(spacing: 0) {
+                        ForEach(notifications, id: \\.stableID) { stored in
+                            Button {
+                                onPlay(makeEpisode(stored))
+                            } label: {
+                                HStack(spacing: 12) {
+                                    PodcastArtwork(
+                                        symbol: "waveform",
+                                        tint: "orange",
+                                        artworkURL: stored.artworkURL,
+                                        size: 58
+                                    )
+                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(stored.podcastTitle.uppercased())
+                                            .font(.system(size: 9, weight: .bold))
+                                            .tracking(0.8)
+                                            .foregroundStyle(PoddyTheme.accent)
+                                            .lineLimit(1)
+                                        Text(stored.title)
+                                            .font(.system(size: 14, weight: .semibold))
+                                            .foregroundStyle(PoddyTheme.ink)
+                                            .lineLimit(2)
+                                            .multilineTextAlignment(.leading)
+                                        Text(stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Nytt avsnitt")
+                                            .font(.caption)
+                                            .foregroundStyle(PoddyTheme.secondaryInk)
+                                    }
+                                    Spacer(minLength: 4)
+                                    Image(systemName: "play.circle.fill")
+                                        .font(.system(size: 27))
+                                        .foregroundStyle(PoddyTheme.accent)
+                                }
+                                .padding(.vertical, 12)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            Divider().overlay(PoddyTheme.separator)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 18)
+            .padding(.bottom, 32)
+        }
+        .background(PoddyTheme.canvas.ignoresSafeArea())
+        .navigationTitle("Notiser")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func makeEpisode(_ stored: StoredEpisode) -> Episode {
+        let localURL: URL? = {
+            guard let path = stored.downloadedAudioPath,
+                  FileManager.default.fileExists(atPath: path) else { return nil }
+            return URL(fileURLWithPath: path)
+        }()
+        return Episode(
+            persistentID: stored.stableID,
+            podcast: stored.podcastTitle,
+            title: stored.title,
+            subtitle: stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Avsnitt",
+            duration: stored.duration ?? 0,
+            artworkSymbol: "waveform",
+            artworkTint: "orange",
+            artworkURL: stored.artworkURL,
+            audioURL: localURL ?? stored.audioURL.flatMap(URL.init(string:)),
+            chapterURL: stored.chapterURL.flatMap(URL.init(string:)),
+            isPlayed: stored.isPlayed,
+            isSaved: stored.isSaved,
+            isInInbox: stored.isInInbox,
+            progress: stored.duration.map { $0 > 0 ? stored.playbackPosition / $0 : 0 } ?? 0
+        )
+    }
+}
