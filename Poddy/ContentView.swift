@@ -168,10 +168,10 @@ private struct HomeView: View {
 
     private var inbox: [StoredEpisode] { allEpisodes.filter { $0.isInInbox && !$0.isPlayed } }
     private var inProgress: [StoredEpisode] {
-        allEpisodes.filter { !$0.isPlayed && $0.playbackPosition > 5 }
+        allEpisodes.filter { $0.isInCurrent && !$0.isPlayed && $0.playbackPosition > 5 }
             .sorted { $0.firstSeenAt > $1.firstSeenAt }
     }
-    private var featured: StoredEpisode? { inbox.first ?? inProgress.first ?? allEpisodes.first }
+    private var featured: StoredEpisode? { inbox.first ?? inProgress.first ?? allEpisodes.first(where: { $0.isInCurrent }) }
     private var upcomingQueue: [StoredEpisode] {
         queue.compactMap { queued in
             allEpisodes.first(where: { $0.stableID == queued.episodeID })
