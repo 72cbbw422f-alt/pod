@@ -443,7 +443,7 @@ private struct AddPodcastView: View {
                     Toggle("Ladda ner avsnitt direkt", isOn: $downloadOnAdd)
                         .tint(PoddyTheme.accent)
                     if downloadOnAdd {
-                        Stepper("Senaste avsnitten: \\(downloadCount)", value: $downloadCount, in: 1...10)
+                        Stepper("Senaste avsnitten: \(downloadCount)", value: $downloadCount, in: 1...10)
                             .font(.subheadline)
                     }
                     Text(downloadOnAdd
