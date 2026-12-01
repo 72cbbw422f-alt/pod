@@ -149,4 +149,28 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertFalse(stored.isSaved)
         XCTAssertEqual(stored.playbackPosition, 0)
     }
+
+    func testRemovingDownloadDeletesLocalFileAndClearsMetadata() throws {
+        let context = try makeContext()
+        let fileURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("poddy-download-\(UUID().uuidString).mp3")
+        try Data("test audio".utf8).write(to: fileURL)
+
+        let stored = StoredEpisode(
+            stableID: "https://example.com/feed.xml#download-test",
+            podcastFeedURL: "https://example.com/feed.xml",
+            podcastTitle: "Testpodden",
+            title: "Nedladdat avsnitt",
+            downloadedAudioPath: fileURL.path,
+            downloadedAt: .now
+        )
+        context.insert(stored)
+
+        EpisodeDownloadService.removeDownload(for: stored)
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fileURL.path))
+        XCTAssertNil(stored.downloadedAudioPath)
+        XCTAssertNil(stored.downloadedAt)
+    }
+
 }
