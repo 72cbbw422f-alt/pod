@@ -6,6 +6,7 @@ struct ContentView: View {
     @State private var selectedEpisode: Episode?
     @State private var selectedTab = 0
     @State private var showingPlayer = false
+    @State private var isMiniPlayerHidden = false
     @State private var lastSavedPosition: TimeInterval = 0
     @StateObject private var playback = AudioPlaybackController()
 
@@ -30,8 +31,8 @@ struct ContentView: View {
         .tint(PoddyTheme.accent)
         .background(PoddyTheme.canvas.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let selectedEpisode {
-                MiniPlayerView(episode: selectedEpisode, playback: playback, onOpen: { showingPlayer = true })
+            if let selectedEpisode, !isMiniPlayerHidden {
+                MiniPlayerView(episode: selectedEpisode, playback: playback, onOpen: { showingPlayer = true }, onDismiss: { isMiniPlayerHidden = true })
                     .padding(.horizontal, 12)
                     .padding(.bottom, 4)
                     .background(.regularMaterial)
@@ -71,6 +72,7 @@ struct ContentView: View {
         }
 
         selectedEpisode = episode
+        isMiniPlayerHidden = false
         removeFromQueue(episode)
         if let stored = storedEpisode(for: episode) {
             stored.isInInbox = false
