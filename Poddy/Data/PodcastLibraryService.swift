@@ -44,6 +44,10 @@ enum PodcastLibraryService {
             stored.publishedAt = episode.publishedAt
             stored.duration = episode.duration
 
+            // Migrate old manually selected Inbox episodes into Current.
+            if stored.isInInbox && !stored.isAutomaticInboxEpisode {
+                stored.isInCurrent = true
+            }
             // Legacy automatic inbox entries from older versions are not user selections.
             if stored.isAutomaticInboxEpisode {
                 stored.isInInbox = false
