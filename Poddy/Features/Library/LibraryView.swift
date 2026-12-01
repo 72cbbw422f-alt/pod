@@ -135,10 +135,10 @@ struct LibraryView: View {
             }
             .sheet(isPresented: $showingAddFeed) {
                 AddPodcastView { feedURL, downloadCount in
-                    try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
+                    let canonicalFeedURL = try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
                     guard let downloadCount else { return }
                     let descriptor = FetchDescriptor<StoredEpisode>(
-                        predicate: #Predicate { $0.podcastFeedURL == feedURL && $0.audioURL != nil },
+                        predicate: #Predicate { $0.podcastFeedURL == canonicalFeedURL && $0.audioURL != nil },
                         sortBy: [SortDescriptor(\.publishedAt, order: .reverse)]
                     )
                     let latest = try modelContext.fetch(descriptor)
