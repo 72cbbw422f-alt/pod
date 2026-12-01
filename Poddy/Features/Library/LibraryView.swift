@@ -56,6 +56,18 @@ struct LibraryView: View {
                             ContentUnavailableView.search(text: searchText)
                                 .frame(maxWidth: .infinity, minHeight: 220)
                         } else {
+                            if !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                HStack(spacing: 6) {
+                                    Text("\(filteredSubscriptions.count) träffar")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                    Spacer()
+                                    Button("Rensa") { searchText = "" }
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(PoddyTheme.accent)
+                                }
+                                .padding(.bottom, 4)
+                            }
                         LazyVStack(spacing: 0) {
                             ForEach(filteredSubscriptions) { subscription in
                                 NavigationLink {
