@@ -5,11 +5,14 @@ import SwiftData
 enum PodcastLibraryService {
     static func addOrRefresh(from rawValue: String, in context: ModelContext) async throws -> String {
         let feed = try await loadFeed(from: rawValue)
-        try save(feed, in: context)
+        let automaticDownloadIDs = try save(feed, in: context)
+        try await downloadAutomaticInboxEpisodes(ids: automaticDownloadIDs, in: context)
         return feed.id
     }
 
-    static func save(_ feed: ParsedPodcastFeed, in context: ModelContext) throws {
+    @discardableResult
+    static func save(_ feed: ParsedPodcastFeed, in context: ModelContext) throws -> [String] {
+        var newlyEligibleEpisodeIDs: [String] = []
         let feedURL = feed.id
         let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
         let existingSubscription = try context.fetch(descriptor).first
@@ -45,6 +48,10 @@ enum PodcastLibraryService {
             stored.duration = episode.duration
             if isNewEpisode && !isInitialImport {
                 stored.isInInbox = isRecentRelease(episode.publishedAt, since: previousRefresh)
+                if stored.isInInbox {
+                    stored.isAutomaticInboxEpisode = true
+                    newlyEligibleEpisodeIDs.append(stableID)
+                }
             }
             if stored.modelContext == nil { context.insert(stored) }
         }
@@ -59,8 +66,42 @@ enum PodcastLibraryService {
             }
         }
 
+        // Keep only the three newest automatically-arrived episodes per show in the inbox.
+        // Manually selected back-catalogue episodes are not affected by this limit.
+        let automaticInboxEpisodes = feedEpisodes
+            .filter { $0.isInInbox && $0.isAutomaticInboxEpisode && !$0.isPlayed }
+            .sorted {
+                let lhs = $0.publishedAt ?? .distantPast
+                let rhs = $1.publishedAt ?? .distantPast
+                return lhs > rhs
+            }
+        for episode in automaticInboxEpisodes.dropFirst(3) {
+            episode.isInInbox = false
+            EpisodeDownloadService.removeDownload(for: episode)
+        }
+
+        let selectedIDs = Set(automaticInboxEpisodes.prefix(3).map(\\.stableID))
         subscription.lastRefreshedAt = .now
         try context.save()
+        return newlyEligibleEpisodeIDs.filter { selectedIDs.contains($0) }
+    }
+
+    private static func downloadAutomaticInboxEpisodes(ids: [String], in context: ModelContext) async throws {
+        for id in ids {
+            let descriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == id })
+            guard let episode = try context.fetch(descriptor).first,
+                  episode.downloadedAudioPath == nil,
+                  let rawURL = episode.audioURL,
+                  let remoteURL = URL(string: rawURL) else { continue }
+            do {
+                let localURL = try await EpisodeDownloadService.download(from: remoteURL)
+                episode.downloadedAudioPath = localURL.path
+                episode.downloadedAt = .now
+                try context.save()
+            } catch {
+                // Keep the episode visible in the inbox; the user can retry its download manually.
+            }
+        }
     }
 
     private static func isRecentRelease(_ publishedAt: Date?, since previousRefresh: Date?) -> Bool {
