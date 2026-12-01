@@ -122,7 +122,7 @@ struct LibraryView: View {
                     } label: {
                         Image(systemName: "music.note.list")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(PoddyTheme.turquoise)
+                            .foregroundStyle(PoddyTheme.accent)
                     }
                     .accessibilityLabel("Egna spellistor")
                 }
@@ -231,7 +231,7 @@ private struct PodcastDetailView: View {
                             .foregroundStyle(PoddyTheme.ink)
                         Text("\(episodes.count) avsnitt")
                             .font(.subheadline.weight(.medium))
-                            .foregroundStyle(PoddyTheme.turquoise)
+                            .foregroundStyle(PoddyTheme.accent)
                         if let refreshed = subscription.lastRefreshedAt {
                             Text("Uppdaterad \(refreshed.formatted(date: .abbreviated, time: .shortened))")
                                 .font(.caption)
