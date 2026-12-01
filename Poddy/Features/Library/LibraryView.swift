@@ -178,7 +178,18 @@ struct LibraryView: View {
     private func unsubscribe(_ subscription: PodcastSubscription) {
         let feedURL = subscription.feedURL
         let descriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.podcastFeedURL == feedURL })
-        if let episodes = try? modelContext.fetch(descriptor) { episodes.forEach { $0.isInInbox = false } }
+        if let episodes = try? modelContext.fetch(descriptor) {
+            let episodeIDs = Set(episodes.map(\.stableID))
+            episodes.forEach { stored in
+                stored.isInInbox = false
+                stored.isInCurrent = false
+                stored.isAutomaticInboxEpisode = false
+                EpisodeDownloadService.removeDownload(for: stored)
+            }
+            if let queued = try? modelContext.fetch(FetchDescriptor<QueuedEpisode>()) {
+                queued.filter { episodeIDs.contains($0.episodeID) }.forEach { modelContext.delete($0) }
+            }
+        }
         modelContext.delete(subscription)
         try? modelContext.save()
     }
