@@ -425,12 +425,12 @@ private struct HomeView: View {
     private var header: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 7) {
-                    Image(systemName: "waveform")
-                        .font(.system(size: 19, weight: .bold))
-                        .foregroundStyle(PoddyTheme.accent)
+                HStack(spacing: 8) {
+                    PoddyWaveMark()
+                        .frame(width: 23, height: 22)
                     Text("Poddy")
-                        .font(.system(size: 21, weight: .bold, design: .rounded))
+                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .tracking(-0.45)
                         .foregroundStyle(PoddyTheme.ink)
                 }
                 Text("Hej Niklas 👋")
@@ -1057,4 +1057,21 @@ private struct SettingsView: View {
 
 #Preview {
     ContentView()
+}
+
+
+private struct PoddyWaveMark: View {
+    private let heights: [CGFloat] = [8, 15, 21, 13, 7]
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 2.5) {
+            ForEach(Array(heights.enumerated()), id: \.offset) { _, height in
+                Capsule()
+                    .fill(PoddyTheme.accent)
+                    .frame(width: 3.2, height: height)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityHidden(true)
+    }
 }
