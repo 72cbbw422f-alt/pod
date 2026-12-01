@@ -16,7 +16,7 @@ struct QueueView: View {
                     ContentUnavailableView(
                         "Kön är tom",
                         systemImage: "text.line.first.and.arrowtriangle.forward",
-                        description: Text("Lägg avsnitt i kön från inkorgen så spelas de i den ordning du väljer.")
+                        description: Text("Lägg avsnitt i kön från inkorgen. De spelas sedan i den ordning du väljer.")
                     )
                 } else {
                     List {
