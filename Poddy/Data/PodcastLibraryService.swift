@@ -66,11 +66,19 @@ enum PodcastLibraryService {
             }
         }
 
-        // Keep every genuinely new release in the inbox. Podcast retention
-        // settings will replace the old hard-coded three-episode limit.
+        // Apply the podcast-specific active episode limit; zero means unlimited.
         let automaticInboxEpisodes = feedEpisodes
             .filter { $0.isInInbox && $0.isAutomaticInboxEpisode && !$0.isPlayed }
-        let selectedIDs = Set(automaticInboxEpisodes.map(\.stableID))
+            .sorted { ($0.publishedAt ?? .distantPast) > ($1.publishedAt ?? .distantPast) }
+        let retainedAutomaticEpisodes = subscription.episodeLimit > 0
+            ? Array(automaticInboxEpisodes.prefix(subscription.episodeLimit))
+            : automaticInboxEpisodes
+        let retainedIDs = Set(retainedAutomaticEpisodes.map(\.stableID))
+        for episode in automaticInboxEpisodes where !retainedIDs.contains(episode.stableID) {
+            episode.isInInbox = false
+            EpisodeDownloadService.removeDownload(for: episode)
+        }
+        let selectedIDs = retainedIDs
         subscription.lastRefreshedAt = .now
         try context.save()
         return newlyEligibleEpisodeIDs.filter { selectedIDs.contains($0) }
