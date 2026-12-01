@@ -153,7 +153,7 @@ struct InboxView: View {
                     .accessibilityLabel("Inkorgsalternativ")
                 }
             }
-            Text(selectedFilter == .new ? "Avsnitt du har valt med plus i All samlas här tills du lyssnar eller arkiverar dem." : selectedFilter == .saved ? "Dina sparade avsnitt, samlade på ett ställe." : "Avsnitt du har lyssnat klart på.")
+            Text(selectedFilter == .new ? "Avsnitt du har valt med plus under Alla samlas här tills du lyssnar eller arkiverar dem." : selectedFilter == .saved ? "Dina sparade avsnitt, samlade på ett ställe." : "Avsnitt du har lyssnat klart på.")
                 .font(.system(size: 14))
                 .foregroundStyle(PoddyTheme.secondaryInk)
         }
@@ -199,7 +199,7 @@ struct InboxView: View {
                 .font(.system(size: 19, weight: .bold, design: .rounded))
                 .foregroundStyle(PoddyTheme.ink)
             Text(selectedFilter == .new
-                 ? "Gå till All i en podcast och tryck på plus för att lägga ett avsnitt i Current och Inkorgen."
+                 ? "Gå till Alla i en podcast och tryck på plus för att lägga ett avsnitt bland Aktiva och i inkorgen."
                  : selectedFilter == .saved
                     ? "Avsnitt du sparar samlas här."
                     : "Avsnitt du har lyssnat klart på visas här.")
