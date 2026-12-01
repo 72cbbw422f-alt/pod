@@ -253,19 +253,19 @@ private struct PodcastDetailView: View {
                         .lineSpacing(3)
                 }
                 Picker("Avsnitt", selection: $selectedSection) {
-                    Text("Current (\(episodes.filter { $0.isInInbox }.count))").tag("current")
+                    Text("Current (\(episodes.filter { $0.isInCurrent }.count))").tag("current")
                     Text("All (\(episodes.count))").tag("all")
                 }
                 .pickerStyle(.segmented)
                 if episodes.isEmpty {
                     PoddyEmptyState(symbol: "waveform", title: "Inga avsnitt ännu",
                                     message: "Uppdatera podcasten för att hämta de senaste avsnitten.")
-                } else if selectedSection == "current" && !episodes.contains(where: { $0.isInInbox }) {
+                } else if selectedSection == "current" && !episodes.contains(where: { $0.isInCurrent }) {
                     PoddyEmptyState(symbol: "tray", title: "Inga aktiva avsnitt",
                                     message: "Välj ett avsnitt under All med plusknappen för att lägga det i Current och Inkorgen.")
                 } else {
                     LazyVStack(spacing: 10) {
-                        ForEach((selectedSection == "current" ? episodes.filter { $0.isInInbox } : episodes).sorted { lhs, rhs in
+                        ForEach((selectedSection == "current" ? episodes.filter { $0.isInCurrent } : episodes).sorted { lhs, rhs in
                             let left = lhs.publishedAt ?? lhs.firstSeenAt
                             let right = rhs.publishedAt ?? rhs.firstSeenAt
                             return (selectedSection == "current" ? subscription.currentSortOrder : subscription.allSortOrder) == "oldest" ? left < right : left > right
@@ -274,7 +274,7 @@ private struct PodcastDetailView: View {
                                 episodeArtwork(stored.artworkURL)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(stored.title).font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(stored.isInInbox ? PoddyTheme.ink : PoddyTheme.secondaryInk).lineLimit(2)
+                                        .foregroundStyle(stored.isInCurrent ? PoddyTheme.ink : PoddyTheme.secondaryInk).lineLimit(2)
                                     Text(stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Datum saknas")
                                         .font(.caption).foregroundStyle(PoddyTheme.secondaryInk)
                                     if let duration = stored.duration, duration > 0 {
@@ -290,13 +290,13 @@ private struct PodcastDetailView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .disabled(makeEpisode(stored).audioURL == nil)
-                                if selectedSection == "all" && stored.isInInbox {
+                                if selectedSection == "all" && stored.isInCurrent {
                                     Image(systemName: "checkmark.circle.fill")
                                         .font(.system(size: 19, weight: .semibold))
                                         .foregroundStyle(PoddyTheme.turquoise)
                                         .accessibilityLabel("Finns i Current")
                                 }
-                                if selectedSection == "all" && !stored.isInInbox {
+                                if selectedSection == "all" && !stored.isInCurrent {
                                     Button { Task { await addToCurrent(stored) } } label: {
                                         Image(systemName: "plus.circle.fill")
                                             .font(.system(size: 22, weight: .semibold))
@@ -308,6 +308,7 @@ private struct PodcastDetailView: View {
                                 } else if selectedSection == "current" {
                                     Button {
                                         stored.isInInbox = false
+                                        stored.isInCurrent = false
                                         stored.isAutomaticInboxEpisode = false
                                         EpisodeDownloadService.removeDownload(for: stored)
                                         try? modelContext.save()
