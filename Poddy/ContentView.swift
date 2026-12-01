@@ -713,7 +713,7 @@ private struct DiscoverView: View {
                                                     .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                                                 if let genre = result.genre {
                                                     Text(genre.uppercased()).font(.system(size: 9, weight: .bold)).tracking(0.7)
-                                                        .foregroundStyle(PoddyTheme.turquoise).lineLimit(1)
+                                                        .foregroundStyle(PoddyTheme.accent).lineLimit(1)
                                                 }
                                                 HStack(spacing: 5) {
                                                     Text("Visa podd och avsnitt")
