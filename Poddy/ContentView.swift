@@ -522,7 +522,7 @@ private struct MoreView: View {
                         moreRow("Lyssningshistorik", detail: "Tidigare avsnitt", symbol: "clock.arrow.circlepath")
                     }
                     NavigationLink {
-                        DownloadsView()
+                        DownloadsView(onPlay: onPlay)
                     } label: {
                         moreRow("Nedladdningar", detail: "Avsnitt för offline-lyssning", symbol: "arrow.down.circle")
                     }
