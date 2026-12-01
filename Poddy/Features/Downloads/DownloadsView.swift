@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct DownloadsView: View {
+    let onPlay: (Episode) -> Void
     @Environment(\.modelContext) private var modelContext
     @State private var showingDeleteAllConfirmation = false
 
@@ -61,6 +62,16 @@ struct DownloadsView: View {
                                         .foregroundStyle(PoddyTheme.secondaryInk)
                                 }
                                 Spacer(minLength: 8)
+                                Button { onPlay(makeEpisode(episode)) } label: {
+                                    Image(systemName: "play.fill")
+                                        .font(.system(size: 14, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .frame(width: 34, height: 34)
+                                        .background(PoddyTheme.accent, in: Circle())
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(!fileExists(for: episode))
+                                .accessibilityLabel("Spela nedladdat avsnitt")
                                 Text(fileExists(for: episode) ? ByteCountFormatter.string(fromByteCount: fileSize(for: episode), countStyle: .file) : "Saknad fil")
                                     .font(.caption.weight(.medium))
                                     .foregroundStyle(fileExists(for: episode) ? PoddyTheme.secondaryInk : .orange)
@@ -123,6 +134,29 @@ struct DownloadsView: View {
         } message: {
             Text("Ljudfilerna tas bort från enheten. Avsnitten finns kvar i poddbiblioteket.")
         }
+    }
+
+    private func makeEpisode(_ stored: StoredEpisode) -> Episode {
+        let localURL = stored.downloadedAudioPath.flatMap { path -> URL? in
+            guard FileManager.default.fileExists(atPath: path) else { return nil }
+            return URL(fileURLWithPath: path)
+        }
+        return Episode(
+            persistentID: stored.stableID,
+            podcast: stored.podcastTitle,
+            title: stored.title,
+            subtitle: stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Avsnitt",
+            duration: stored.duration ?? 0,
+            artworkSymbol: "waveform",
+            artworkTint: "orange",
+            artworkURL: stored.artworkURL,
+            audioURL: localURL ?? stored.audioURL.flatMap(URL.init(string:)),
+            chapterURL: stored.chapterURL.flatMap(URL.init(string:)),
+            isPlayed: stored.isPlayed,
+            isSaved: stored.isSaved,
+            isInInbox: stored.isInInbox,
+            progress: stored.duration.map { $0 > 0 ? stored.playbackPosition / $0 : 0 } ?? 0
+        )
     }
 
     private func fileExists(for episode: StoredEpisode) -> Bool {
