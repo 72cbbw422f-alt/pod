@@ -44,18 +44,25 @@ enum PodcastLibraryService {
             stored.publishedAt = episode.publishedAt
             stored.duration = episode.duration
 
-            // Migrate old manually selected Inbox episodes into Current.
-            if stored.isInInbox && !stored.isAutomaticInboxEpisode {
-                stored.isInCurrent = true
-            }
-            // Legacy automatic inbox entries from older versions are not user selections.
+            if stored.modelContext == nil { context.insert(stored) }
+        }
+
+        // Migrate every stored episode for this show, including entries no longer
+        // present in the latest RSS window.
+        let storedFeedEpisodes = try context.fetch(FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.podcastFeedURL == feedURL }
+        ))
+        for stored in storedFeedEpisodes {
             if stored.isAutomaticInboxEpisode {
                 stored.isInInbox = false
                 stored.isInCurrent = false
                 stored.isAutomaticInboxEpisode = false
                 EpisodeDownloadService.removeDownload(for: stored)
+            } else if stored.isInInbox {
+                // In the previous data model, manual Current selection was represented
+                // by Inbox membership. Preserve that intent during migration.
+                stored.isInCurrent = true
             }
-            if stored.modelContext == nil { context.insert(stored) }
         }
 
         subscription.lastRefreshedAt = .now
