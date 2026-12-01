@@ -76,6 +76,7 @@ struct InboxView: View {
                                         try? modelContext.save()
                                     },
                                     onAddToPlaylist: { playlistEpisodeID = stored.stableID },
+                                    removeActionTitle: selectedFilter == .saved ? "Ta bort från sparade" : "Arkivera avsnitt",
                                     onRemove: {
                                         if selectedFilter == .saved {
                                             stored.isSaved = false
