@@ -314,4 +314,23 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertNil(stored.downloadedAt)
     }
 
+    func testExplicitSelectionActivatesEpisodeEvenIfAlreadyInInbox() throws {
+        let context = try makeContext()
+        let episode = StoredEpisode(
+            stableID: "https://example.com/feed.xml#legacy-inbox",
+            podcastFeedURL: "https://example.com/feed.xml",
+            podcastTitle: "Testpodden",
+            title: "Äldre inkorgsavsnitt",
+            isInInbox: true,
+            isInCurrent: false
+        )
+        context.insert(episode)
+
+        try PodcastLibraryService.addToCurrent(episode, in: context)
+
+        XCTAssertTrue(episode.isInInbox)
+        XCTAssertTrue(episode.isInCurrent)
+        XCTAssertFalse(episode.isAutomaticInboxEpisode)
+    }
+
 }
