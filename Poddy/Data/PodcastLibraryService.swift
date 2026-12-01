@@ -32,7 +32,7 @@ enum PodcastLibraryService {
             let stored = existingEpisode ?? StoredEpisode(
                 stableID: stableID, podcastFeedURL: feed.id, podcastTitle: feed.title,
                 artworkURL: feed.artworkURL?.absoluteString, title: episode.title,
-                isInInbox: !isInitialImport && isRecentRelease(episode.publishedAt, since: previousRefresh)
+                isInInbox: !isInitialImport && subscription.followsNewEpisodes && subscription.includeInInbox && isRecentRelease(episode.publishedAt, since: previousRefresh)
             )
             // First subscription establishes a baseline: historical back-catalogue is not "new".
             // Later refreshes put only genuinely recent additions into the inbox.
@@ -47,7 +47,7 @@ enum PodcastLibraryService {
             stored.publishedAt = episode.publishedAt
             stored.duration = episode.duration
             if isNewEpisode && !isInitialImport {
-                stored.isInInbox = isRecentRelease(episode.publishedAt, since: previousRefresh)
+                stored.isInInbox = subscription.followsNewEpisodes && subscription.includeInInbox && isRecentRelease(episode.publishedAt, since: previousRefresh)
                 if stored.isInInbox {
                     stored.isAutomaticInboxEpisode = true
                     newlyEligibleEpisodeIDs.append(stableID)
@@ -83,6 +83,10 @@ enum PodcastLibraryService {
                   episode.downloadedAudioPath == nil,
                   let rawURL = episode.audioURL,
                   let remoteURL = URL(string: rawURL) else { continue }
+            let feedURL = episode.podcastFeedURL
+            let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
+            guard let subscription = try context.fetch(subscriptionDescriptor).first,
+                  subscription.automaticDownloadsEnabled else { continue }
             do {
                 let localURL = try await EpisodeDownloadService.download(from: remoteURL)
                 episode.downloadedAudioPath = localURL.path
