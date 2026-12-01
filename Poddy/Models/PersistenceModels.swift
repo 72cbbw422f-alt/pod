@@ -38,13 +38,14 @@ final class StoredEpisode {
     var isPlayed: Bool
     var isSaved: Bool
     var isInInbox: Bool
+    var isInCurrent: Bool = false
     var isAutomaticInboxEpisode: Bool = false
     var playbackPosition: Double
     var downloadedAudioPath: String?
     var downloadedAt: Date?
     var firstSeenAt: Date
 
-    init(stableID: String, podcastFeedURL: String, podcastTitle: String, artworkURL: String? = nil, title: String, summary: String = "", audioURL: String? = nil, chapterURL: String? = nil, publishedAt: Date? = nil, duration: Double? = nil, isPlayed: Bool = false, isSaved: Bool = false, isInInbox: Bool = true, isAutomaticInboxEpisode: Bool = false, playbackPosition: Double = 0, downloadedAudioPath: String? = nil, downloadedAt: Date? = nil, firstSeenAt: Date = .now) {
+    init(stableID: String, podcastFeedURL: String, podcastTitle: String, artworkURL: String? = nil, title: String, summary: String = "", audioURL: String? = nil, chapterURL: String? = nil, publishedAt: Date? = nil, duration: Double? = nil, isPlayed: Bool = false, isSaved: Bool = false, isInInbox: Bool = true, isInCurrent: Bool = false, isAutomaticInboxEpisode: Bool = false, playbackPosition: Double = 0, downloadedAudioPath: String? = nil, downloadedAt: Date? = nil, firstSeenAt: Date = .now) {
         self.stableID = stableID
         self.podcastFeedURL = podcastFeedURL
         self.podcastTitle = podcastTitle
@@ -58,6 +59,7 @@ final class StoredEpisode {
         self.isPlayed = isPlayed
         self.isSaved = isSaved
         self.isInInbox = isInInbox
+        self.isInCurrent = isInCurrent
         self.isAutomaticInboxEpisode = isAutomaticInboxEpisode
         self.playbackPosition = playbackPosition
         self.downloadedAudioPath = downloadedAudioPath
