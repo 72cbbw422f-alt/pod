@@ -91,6 +91,21 @@ struct EpisodeRow: View {
         }
         .contentShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
         .padding(.vertical, 5)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 24)
+                .onEnded { value in
+                    let horizontal = value.translation.width
+                    let vertical = value.translation.height
+                    guard abs(horizontal) > 72, abs(horizontal) > abs(vertical) * 1.3 else { return }
+                    if horizontal > 0 {
+                        onMarkPlayed()
+                    } else {
+                        onRemove()
+                    }
+                }
+        )
+        .accessibilityAction(named: Text("Markera som lyssnat"), onMarkPlayed)
+        .accessibilityAction(named: Text("Arkivera avsnitt"), onRemove)
         .animation(.easeInOut(duration: 0.18), value: isExpanded)
     }
 
