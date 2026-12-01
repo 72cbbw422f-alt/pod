@@ -499,8 +499,11 @@ private struct HomeView: View {
         HStack(alignment: .center, spacing: 14) {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 7) {
-                    PoddyWaveMark()
-                        .frame(width: 19, height: 18)
+                    Image("PoddyLogo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 34, height: 34)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     Text("PODDY")
                         .font(.system(size: 11, weight: .heavy, design: .rounded))
                         .tracking(1.7)
@@ -534,28 +537,30 @@ private struct HomeView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Inställningar och mer")
 
-                NavigationLink { InboxView(onPlay: onPlay) } label: {
-                ZStack(alignment: .topTrailing) {
-                    Circle()
-                        .fill(PoddyTheme.surface)
-                        .overlay(Circle().strokeBorder(PoddyTheme.separator, lineWidth: 1))
-                        .frame(width: 46, height: 46)
-                        .overlay {
-                            Image(systemName: "tray")
-                                .font(.system(size: 17, weight: .semibold))
-                                .foregroundStyle(PoddyTheme.ink)
-                        }
-                    if !inbox.isEmpty {
+                NavigationLink { EpisodeNotificationsView(onPlay: onPlay) } label: {
+                    ZStack(alignment: .topTrailing) {
                         Circle()
-                            .fill(PoddyTheme.accent)
-                            .frame(width: 10, height: 10)
-                            .overlay(Circle().strokeBorder(PoddyTheme.canvas, lineWidth: 2))
-                            .offset(x: -1, y: 1)
+                            .fill(PoddyTheme.surface)
+                            .overlay(Circle().strokeBorder(PoddyTheme.separator, lineWidth: 1))
+                            .frame(width: 46, height: 46)
+                            .overlay {
+                                Image(systemName: "bell")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.ink)
+                            }
+                        if !inbox.isEmpty {
+                            Text(inbox.count > 99 ? "99+" : "\(inbox.count)")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 3)
+                                .background(PoddyTheme.accent, in: Capsule())
+                                .offset(x: 8, y: -5)
+                        }
                     }
                 }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Öppna inkorgen")
+                .buttonStyle(.plain)
+                .accessibilityLabel("Öppna notiser för nya avsnitt")
                 }
             }
         }
