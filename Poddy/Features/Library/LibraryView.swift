@@ -163,7 +163,11 @@ struct LibraryView: View {
     private var filteredSubscriptions: [PodcastSubscription] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return subscriptions }
-        return subscriptions.filter { $0.title.localizedCaseInsensitiveContains(query) }
+        return subscriptions.filter { subscription in
+            subscription.title.localizedCaseInsensitiveContains(query)
+                || RSSFeedParser.cleanHTML(subscription.summary).localizedCaseInsensitiveContains(query)
+                || subscription.feedURL.localizedCaseInsensitiveContains(query)
+        }
     }
 
     private var artworkPlaceholder: some View {
