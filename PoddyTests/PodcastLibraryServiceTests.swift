@@ -205,6 +205,23 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertEqual(stored.filter { $0.isInInbox }.count, 1)
     }
 
+    func testCurrentSelectionSurvivesRemovalFromInbox() throws {
+        let context = try makeContext()
+        let episode = StoredEpisode(
+            stableID: "https://example.com/feed.xml#selected",
+            podcastFeedURL: "https://example.com/feed.xml",
+            podcastTitle: "Testpodden",
+            title: "Valt avsnitt",
+            isInInbox: true,
+            isInCurrent: true
+        )
+        context.insert(episode)
+        episode.isInInbox = false
+        try context.save()
+        XCTAssertFalse(episode.isInInbox)
+        XCTAssertTrue(episode.isInCurrent)
+    }
+
     func testRefreshClearsLegacyAutomaticInboxButPreservesManualSelection() throws {
         let context = try makeContext()
         let feedURL = "https://example.com/legacy.xml"
