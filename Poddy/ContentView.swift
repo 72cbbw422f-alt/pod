@@ -437,7 +437,7 @@ private struct HomeView: View {
         let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == episodeID })
         guard (try? modelContext.fetch(descriptor).isEmpty) == true else { return }
         let queued = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
-        let nextPosition = (queued.map(\\.position).max() ?? -1) + 1
+        let nextPosition = (queued.map(\.position).max() ?? -1) + 1
         modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
         stored.isInInbox = false
         try? modelContext.save()
