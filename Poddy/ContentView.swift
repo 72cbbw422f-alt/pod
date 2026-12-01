@@ -12,17 +12,17 @@ struct ContentView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            HomeView(onPlay: play)
-                .tabItem { Label("Hem", systemImage: "house") }
+            InboxView(onPlay: play)
+                .tabItem { Label("Inkorg", systemImage: "tray.full") }
                 .tag(0)
             DiscoverView(onAddPodcast: addPodcastFromDirectory)
                 .tabItem { Label("Upptäck", systemImage: "safari") }
                 .tag(1)
-            InboxView(onPlay: play)
-                .tabItem { Label("Inkorg", systemImage: "tray") }
-                .tag(2)
             LibraryView(onPlay: play)
                 .tabItem { Label("Bibliotek", systemImage: "books.vertical") }
+                .tag(2)
+            HomeView(onPlay: play)
+                .tabItem { Label("Hem", systemImage: "house") }
                 .tag(3)
             MoreView(onPlay: play)
                 .tabItem { Label("Mer", systemImage: "ellipsis") }
