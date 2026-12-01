@@ -23,6 +23,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
             isPlayed: true,
             isSaved: true,
             isInInbox: false,
+            isInCurrent: true,
             playbackPosition: 245,
             downloadedAudioPath: "/tmp/episode.mp3",
             downloadedAt: Date(timeIntervalSince1970: 100)
@@ -64,6 +65,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertEqual(result.isPlayed, true)
         XCTAssertEqual(result.isSaved, true)
         XCTAssertEqual(result.isInInbox, false)
+        XCTAssertEqual(result.isInCurrent, true)
         XCTAssertEqual(result.playbackPosition, 245)
         XCTAssertEqual(result.downloadedAudioPath, "/tmp/episode.mp3")
         XCTAssertEqual(result.downloadedAt, Date(timeIntervalSince1970: 100))
