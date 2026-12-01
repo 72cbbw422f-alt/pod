@@ -3,20 +3,20 @@
 Arbetsordning för att färdigställa funktionalitet, design och ett samlat testbygge.
 
 ## 1. Podcastarkiv: All och Current
-- [ ] All visar hela avsnittsarkivet.
-- [ ] Oaktiverade äldre avsnitt visas nedtonade.
-- [ ] Current visar avsnitt som användaren aktivt valt.
-- [ ] Plus lägger avsnittet i Current och Inkorgen samt startar nedladdning.
-- [ ] Nya avsnitt från prenumererade poddar aktiveras automatiskt enligt podcastens inställningar.
-- [ ] Äldre arkivavsnitt aktiveras aldrig automatiskt.
-- [ ] Uppdateringar får inte skapa dubbletter eller återaktivera arkivavsnitt.
+- [x] All visar hela avsnittsarkivet.
+- [x] Oaktiverade arkivavsnitt visas nedtonade.
+- [x] Current visar avsnitt som användaren aktivt valt.
+- [x] Plus lägger avsnittet i Current och Inkorgen samt startar nedladdning.
+- [x] Nya avsnitt från prenumererade poddar ligger kvar i All tills användaren väljer plus.
+- [x] Arkivavsnitt aktiveras aldrig automatiskt.
+- [x] Uppdateringar bevarar urval och undviker dubbletter.
 
 ## 2. Inställningar – globalt och per podcast
 - [ ] Globala standardinställningar.
 - [ ] Inställningar per podcast med möjlighet att åsidosätta standard.
 - [ ] Följ nya avsnitt och notiser: av/på.
-- [ ] Fäst podcast högst upp.
-- [ ] Separat sortering för Current och All.
+- [x] Fäst podcast högst upp.
+- [x] Separat sortering för Current och All.
 - [ ] Nedladdning: standard, automatiskt eller manuellt.
 - [ ] Automatisk radering och avsnittsgräns.
 - [ ] Hoppa över promos och repriser.
@@ -24,10 +24,10 @@ Arbetsordning för att färdigställa funktionalitet, design och ett samlat test
 - [ ] Välj målspellistor: Inkorgen, Queue och Ej påbörjade.
 
 ## 3. Inkorgen
-- [ ] Nya avsnitt från följda poddar hamnar automatiskt i Inkorgen.
-- [ ] Automatisk nedladdning styrs av podcastens inställning.
-- [ ] Arkivavsnitt hamnar inte i Inkorgen utan aktivt val.
-- [ ] Manuellt valda avsnitt hamnar i Inkorgen och Current.
+- [x] Nya avsnitt aktiveras inte automatiskt i Inkorgen.
+- [x] Plus startar en omedelbar nedladdning; misslyckad nedladdning kan försökas igen.
+- [x] Inga avsnitt hamnar i Inkorgen utan aktivt val.
+- [x] Manuellt valda avsnitt hamnar i Inkorgen och Current.
 - [ ] Samlad lista med omslag, titel, podcastnamn och datum.
 - [ ] Tydlig nedladdningsstatus, fel och möjlighet att försöka igen.
 - [ ] Svepgester för lyssnat/arkivera.
@@ -53,7 +53,7 @@ Arbetsordning för att färdigställa funktionalitet, design och ett samlat test
 - [ ] iPhone-genomgång följd av iPad-anpassning.
 
 ## 6. Kvalitetssäkring och testbygge
-- [ ] Rensa gamla och motstridiga beteenden.
+- [x] Gamla automatiska Inbox-val rensas vid nästa feeduppdatering.
 - [ ] Datamodell och säker migrering av befintliga poster.
 - [ ] Tester för prenumeration, uppdatering, urval, nedladdning och spellistor.
 - [ ] Tester för globala och individuella inställningar.
@@ -64,7 +64,7 @@ Arbetsordning för att färdigställa funktionalitet, design och ett samlat test
 
 ## Grundregler
 1. Prenumeration hämtar hela arkivet men aktiverar inte äldre avsnitt.
-2. Nya publicerade avsnitt kan automatiskt hamna i Inkorgen och laddas ner enligt podcastens inställningar.
+2. Nya publicerade avsnitt läggs till i All men blir inte aktiva förrän användaren trycker på plus.
 3. Plus på ett arkivavsnitt lägger det i Current och Inkorgen och startar nedladdning.
 4. En podcastinställning kan åsidosätta den globala standardinställningen.
 5. Ingen funktion får skapa dubbletter eller radera arkivposten när ett avsnitt tas bort från en lista.
