@@ -17,10 +17,10 @@ struct EpisodeNotificationsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Notiser")
+                    Text("Inkorg")
                         .font(PoddyTheme.titleFont(32))
                         .foregroundStyle(PoddyTheme.ink)
-                    Text("Nya avsnitt från dina poddar, samlade på ett ställe.")
+                    Text("Avsnitt du har valt att lägga i Inkorgen och ännu inte lyssnat klart på.")
                         .font(.subheadline)
                         .foregroundStyle(PoddyTheme.secondaryInk)
                 }
@@ -28,12 +28,12 @@ struct EpisodeNotificationsView: View {
                 if notifications.isEmpty {
                     PoddyEmptyState(
                         symbol: "bell",
-                        title: "Inga nya notiser",
-                        message: "När dina poddar släpper nya avsnitt visas de här."
+                        title: "Inkorgen är tom",
+                        message: "Gå till All i en podcast och tryck på plus för att välja avsnitt."
                     )
                     .padding(.top, 36)
                 } else {
-                    Text("\(notifications.count) NYA AVSNITT")
+                    Text("\(notifications.count) I INKORGEN")
                         .font(.system(size: 10, weight: .bold))
                         .tracking(1.1)
                         .foregroundStyle(PoddyTheme.secondaryInk)
@@ -86,7 +86,7 @@ struct EpisodeNotificationsView: View {
             .padding(.bottom, 32)
         }
         .background(PoddyTheme.canvas.ignoresSafeArea())
-        .navigationTitle("Notiser")
+        .navigationTitle("Inkorg")
         .navigationBarTitleDisplayMode(.inline)
     }
 
