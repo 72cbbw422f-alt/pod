@@ -181,8 +181,7 @@ private struct HomeView: View {
                     header
 
                     if let featured {
-                        Button { onPlay(makeEpisode(featured)) } label: {
-                            ZStack(alignment: .bottomLeading) {
+                        ZStack(alignment: .bottomLeading) {
                                 GeometryReader { proxy in
                                     PodcastArtwork(symbol: "waveform", tint: "charcoal", artworkURL: featured.artworkURL, size: proxy.size.width)
                                         .frame(width: proxy.size.width, height: proxy.size.height)
@@ -222,17 +221,20 @@ private struct HomeView: View {
                                     }
                                 }
                                 .padding(18)
-                                Image(systemName: "play.fill")
-                                    .font(.system(size: 15, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 46, height: 46)
-                                    .background(PoddyTheme.accent, in: Circle())
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                                    .padding(17)
                             }
                             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                        }
-                        .buttonStyle(.plain)
+                            .overlay(alignment: .bottomTrailing) {
+                                Button { onPlay(makeEpisode(featured)) } label: {
+                                    Image(systemName: "play.fill")
+                                        .font(.system(size: 15, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .frame(width: 46, height: 46)
+                                        .background(PoddyTheme.accent, in: Circle())
+                                }
+                                .buttonStyle(.plain)
+                                .padding(17)
+                                .accessibilityLabel("Spela \\(featured.title)")
+                            }
                     }
 
                     VStack(alignment: .leading, spacing: 12) {
