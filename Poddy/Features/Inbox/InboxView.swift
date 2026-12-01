@@ -95,8 +95,15 @@ struct InboxView: View {
                                     .tint(PoddyTheme.accent)
                                 }
                                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                    Button(role: .destructive) { archive(stored) } label: {
-                                        Label("Arkivera", systemImage: "archivebox")
+                                    Button(role: .destructive) {
+                                        if selectedFilter == .saved {
+                                            stored.isSaved = false
+                                            try? modelContext.save()
+                                        } else {
+                                            archive(stored)
+                                        }
+                                    } label: {
+                                        Label(selectedFilter == .saved ? "Ta bort sparat" : "Arkivera", systemImage: selectedFilter == .saved ? "bookmark.slash" : "archivebox")
                                     }
                                 }
                             }
@@ -165,7 +172,7 @@ struct InboxView: View {
                     .padding(.vertical, 4)
                     .background(PoddyTheme.accentSoft, in: Capsule())
                 Spacer()
-                if !episodes.isEmpty {
+                if selectedFilter == .new && !episodes.isEmpty {
                     Menu {
                         Button {
                             episodes.forEach { markPlayed($0) }
@@ -187,7 +194,7 @@ struct InboxView: View {
                     .accessibilityLabel("Inkorgsalternativ")
                 }
             }
-            Text(episodes.isEmpty ? "Här samlas nya avsnitt från dina poddar." : "Nytt från poddarna du följer.")
+            Text(selectedFilter == .new ? "Nya avsnitt från dina poddar samlas här tills du väljer vad du vill göra med dem." : selectedFilter == .saved ? "Dina sparade avsnitt, samlade på ett ställe." : "Avsnitt du har lyssnat klart på.")
                 .font(.system(size: 14))
                 .foregroundStyle(PoddyTheme.secondaryInk)
         }
