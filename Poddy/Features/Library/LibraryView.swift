@@ -296,13 +296,16 @@ private struct PodcastDetailView: View {
                                 }
                                 .opacity(stored.isInCurrent ? 1 : 0.58)
                                 Spacer(minLength: 2)
-                                Button { onPlay(makeEpisode(stored)) } label: {
-                                    Image(systemName: "play.fill").font(.system(size: 13, weight: .bold))
-                                        .foregroundStyle(.white).frame(width: 36, height: 36)
-                                        .background(PoddyTheme.accent, in: Circle())
+                                if selectedSection == "current" || stored.isInCurrent {
+                                    Button { onPlay(makeEpisode(stored)) } label: {
+                                        Image(systemName: "play.fill").font(.system(size: 13, weight: .bold))
+                                            .foregroundStyle(.white).frame(width: 36, height: 36)
+                                            .background(PoddyTheme.accent, in: Circle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(makeEpisode(stored).audioURL == nil)
+                                    .accessibilityLabel("Spela \(stored.title)")
                                 }
-                                .buttonStyle(.plain)
-                                .disabled(makeEpisode(stored).audioURL == nil)
                                 if selectedSection == "all" && stored.isInCurrent {
                                     Image(systemName: "checkmark.circle.fill")
                                         .font(.system(size: 19, weight: .semibold))
