@@ -244,9 +244,6 @@ final class PodcastLibraryServiceTests: XCTestCase {
             episodes: [
                 ParsedPodcastEpisode(id: "legacy-auto", title: "Gammalt autoavsnitt", summary: "",
                                      audioURL: URL(string: "https://example.com/legacy-auto.mp3"),
-                                     chapterURL: nil, publishedAt: nil, duration: nil),
-                ParsedPodcastEpisode(id: "manual", title: "Manuellt valt", summary: "",
-                                     audioURL: URL(string: "https://example.com/manual.mp3"),
                                      chapterURL: nil, publishedAt: nil, duration: nil)
             ]
         )
