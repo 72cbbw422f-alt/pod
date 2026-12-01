@@ -423,38 +423,53 @@ private struct HomeView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 8) {
+        HStack(alignment: .center, spacing: 14) {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 7) {
                     PoddyWaveMark()
-                        .frame(width: 23, height: 22)
-                    Text("Poddy")
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
-                        .tracking(-0.45)
-                        .foregroundStyle(PoddyTheme.ink)
+                        .frame(width: 19, height: 18)
+                    Text("PODDY")
+                        .font(.system(size: 11, weight: .heavy, design: .rounded))
+                        .tracking(1.7)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
                 }
-                Text("Hej Niklas 👋")
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
-                    .tracking(-0.8)
-                    .foregroundStyle(PoddyTheme.ink)
-                Text("Här är nytt att lyssna på.")
-                    .font(.system(size: 14))
-                    .foregroundStyle(PoddyTheme.secondaryInk)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Hej Niklas 👋")
+                        .font(.system(size: 27, weight: .bold, design: .rounded))
+                        .tracking(-0.85)
+                        .foregroundStyle(PoddyTheme.ink)
+                    Text("Dags för något riktigt bra att lyssna på.")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
             }
-            Spacer()
+            Spacer(minLength: 4)
             NavigationLink { InboxView(onPlay: onPlay) } label: {
-                Image(systemName: "bell")
-                    .font(.system(size: 19, weight: .medium))
-                    .foregroundStyle(PoddyTheme.ink)
-                    .frame(width: 44, height: 44)
-                    .background(PoddyTheme.surface, in: Circle())
-                    .overlay(alignment: .topTrailing) {
-                        if !inbox.isEmpty {
-                            Circle().fill(PoddyTheme.accent).frame(width: 9, height: 9).offset(x: -3, y: 2)
+                ZStack(alignment: .topTrailing) {
+                    Circle()
+                        .fill(PoddyTheme.surface)
+                        .overlay(Circle().strokeBorder(PoddyTheme.separator, lineWidth: 1))
+                        .frame(width: 46, height: 46)
+                        .overlay {
+                            Image(systemName: "tray")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(PoddyTheme.ink)
                         }
+                    if !inbox.isEmpty {
+                        Circle()
+                            .fill(PoddyTheme.accent)
+                            .frame(width: 10, height: 10)
+                            .overlay(Circle().strokeBorder(PoddyTheme.canvas, lineWidth: 2))
+                            .offset(x: -1, y: 1)
                     }
+                }
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Öppna inkorgen")
         }
+        .padding(.top, 2)
     }
 
     private func addToQueue(_ stored: StoredEpisode) {
