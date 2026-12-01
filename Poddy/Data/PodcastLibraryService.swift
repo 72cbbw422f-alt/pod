@@ -3,9 +3,10 @@ import SwiftData
 
 @MainActor
 enum PodcastLibraryService {
-    static func addOrRefresh(from rawValue: String, in context: ModelContext) async throws {
+    static func addOrRefresh(from rawValue: String, in context: ModelContext) async throws -> String {
         let feed = try await loadFeed(from: rawValue)
         try save(feed, in: context)
+        return feed.id
     }
 
     static func save(_ feed: ParsedPodcastFeed, in context: ModelContext) throws {
