@@ -49,6 +49,7 @@ struct PlayedEpisodesView: View {
                                 Button {
                                     stored.isPlayed = false
                                     stored.isInInbox = true
+                                    stored.isInCurrent = true
                                     try? modelContext.save()
                                 } label: {
                                     Label("Till inkorgen", systemImage: "tray.and.arrow.down")
