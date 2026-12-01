@@ -5,7 +5,7 @@ Arbetsordning för att färdigställa funktionalitet, design och ett samlat test
 ## 1. Podcastarkiv: All och Current
 - [x] All visar hela avsnittsarkivet.
 - [x] Oaktiverade arkivavsnitt visas nedtonade.
-- [x] Current visar avsnitt som användaren aktivt valt.
+- [x] Current visar avsnitt som användaren aktivt valt, oberoende av Inkorgens status.
 - [x] Plus lägger avsnittet i Current och Inkorgen samt startar nedladdning.
 - [x] Nya avsnitt från prenumererade poddar ligger kvar i All tills användaren väljer plus.
 - [x] Arkivavsnitt aktiveras aldrig automatiskt.
