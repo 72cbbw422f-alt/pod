@@ -237,16 +237,28 @@ struct NowPlayingView: View {
     }
 
     private func controlTile(title: String, value: String, symbol: String) -> some View {
-        VStack(spacing: 7) {
+        VStack(spacing: 8) {
             Image(systemName: symbol)
-                .font(.title3)
+                .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(PoddyTheme.accent)
-            Text(value).font(.subheadline.weight(.bold))
-            Text(title).font(.caption2).foregroundStyle(PoddyTheme.playerSecondaryInk)
+                .frame(height: 21)
+            Text(value)
+                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .foregroundStyle(PoddyTheme.playerInk)
+                .lineLimit(1)
+            Text(title)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(PoddyTheme.playerSecondaryInk)
+                .lineLimit(1)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 13)
-        .background(PoddyTheme.playerSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(.vertical, 15)
+        .background(PoddyTheme.playerSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(PoddyTheme.playerSeparator.opacity(0.7), lineWidth: 0.8)
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     private var storedEpisode: StoredEpisode? {
