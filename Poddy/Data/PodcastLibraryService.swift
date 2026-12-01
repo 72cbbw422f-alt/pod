@@ -47,6 +47,7 @@ enum PodcastLibraryService {
             // Legacy automatic inbox entries from older versions are not user selections.
             if stored.isAutomaticInboxEpisode {
                 stored.isInInbox = false
+                stored.isInCurrent = false
                 stored.isAutomaticInboxEpisode = false
                 EpisodeDownloadService.removeDownload(for: stored)
             }
@@ -61,6 +62,7 @@ enum PodcastLibraryService {
     /// Explicit plus action: activates an archived episode in Current/Inbox.
     static func addToCurrent(_ episode: StoredEpisode, in context: ModelContext) throws {
         episode.isInInbox = true
+        episode.isInCurrent = true
         episode.isAutomaticInboxEpisode = false
         try context.save()
     }
