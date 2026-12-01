@@ -312,6 +312,16 @@ private struct PodcastDetailView: View {
                                     }
                                     .buttonStyle(.plain)
                                     .accessibilityLabel("Ta bort från Current och radera nedladdning")
+                                    if stored.downloadedAudioPath == nil {
+                                        Button { Task { await retryDownload(stored) } } label: {
+                                            Image(systemName: "arrow.down.circle")
+                                                .font(.system(size: 18, weight: .semibold))
+                                                .foregroundStyle(PoddyTheme.accent)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .disabled(downloadingIDs.contains(stored.stableID) || stored.audioURL == nil)
+                                        .accessibilityLabel("Försök ladda ner igen")
+                                    }
                                     Button { addToQueue(stored) } label: {
                                         Image(systemName: isQueued(stored) ? "checkmark.circle.fill" : "text.line.first.and.arrowtriangle.forward")
                                             .font(.system(size: 17, weight: .semibold))
@@ -404,6 +414,22 @@ private struct PodcastDetailView: View {
             refreshMessage = "Tillagd i Current, men nedladdningen misslyckades"
         }
     }
+    @MainActor private func retryDownload(_ stored: StoredEpisode) async {
+        guard let rawURL = stored.audioURL, let url = URL(string: rawURL),
+              !downloadingIDs.contains(stored.stableID) else { return }
+        downloadingIDs.insert(stored.stableID)
+        defer { downloadingIDs.remove(stored.stableID) }
+        do {
+            let localURL = try await EpisodeDownloadService.download(from: url)
+            stored.downloadedAudioPath = localURL.path
+            stored.downloadedAt = .now
+            try modelContext.save()
+            refreshMessage = "Nedladdningen är klar"
+        } catch {
+            refreshMessage = "Nedladdningen misslyckades – försök igen"
+        }
+    }
+
     private func isQueued(_ stored: StoredEpisode) -> Bool {
         queuedItems.contains { $0.episodeID == stored.stableID }
     }
