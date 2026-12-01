@@ -13,6 +13,7 @@ struct EpisodeRow: View {
     let onMarkPlayed: () -> Void
     let onSave: () -> Void
     var onAddToPlaylist: () -> Void = {}
+    var removeActionTitle: String = "Arkivera avsnitt"
     let onRemove: () -> Void
 
     var body: some View {
@@ -105,7 +106,7 @@ struct EpisodeRow: View {
                 }
         )
         .accessibilityAction(named: Text("Markera som lyssnat"), onMarkPlayed)
-        .accessibilityAction(named: Text("Arkivera avsnitt"), onRemove)
+        .accessibilityAction(named: Text(removeActionTitle), onRemove)
         .animation(.easeInOut(duration: 0.18), value: isExpanded)
     }
 
