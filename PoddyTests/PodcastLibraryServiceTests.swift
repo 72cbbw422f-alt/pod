@@ -225,6 +225,35 @@ final class PodcastLibraryServiceTests: XCTestCase {
     }
 
 
+    func testPodcastEpisodeLimitControlsAutomaticInboxRetention() throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/limit.xml"
+        let subscription = PodcastSubscription(feedURL: feedURL, title: "Begränsad", lastRefreshedAt: Date(timeIntervalSince1970: 10_000))
+        subscription.episodeLimit = 2
+        context.insert(subscription)
+        let items = (1...4).map { index in
+            ParsedPodcastEpisode(id: "limit-\\(index)", title: "Avsnitt \\(index)", summary: "",
+                                 audioURL: URL(string: "https://example.com/\\(index).mp3"), chapterURL: nil,
+                                 publishedAt: Date(timeIntervalSince1970: TimeInterval(20_000 + index)), duration: nil)
+        }
+        try PodcastLibraryService.save(ParsedPodcastFeed(id: feedURL, title: "Begränsad", summary: "", artworkURL: nil, episodes: items), in: context)
+        let automatic = try context.fetch(FetchDescriptor<StoredEpisode>()).filter { $0.isAutomaticInboxEpisode }
+        XCTAssertEqual(automatic.filter { $0.isInInbox }.count, 2)
+        XCTAssertEqual(automatic.filter { !$0.isInInbox }.count, 2)
+    }
+
+    func testDisabledFollowDoesNotPutNewEpisodesInInbox() throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/unfollowed.xml"
+        let subscription = PodcastSubscription(feedURL: feedURL, title: "Pausad", lastRefreshedAt: Date(timeIntervalSince1970: 10_000))
+        subscription.followsNewEpisodes = false
+        context.insert(subscription)
+        let episode = ParsedPodcastEpisode(id: "new", title: "Nytt", summary: "", audioURL: URL(string: "https://example.com/new.mp3"), chapterURL: nil, publishedAt: Date(timeIntervalSince1970: 20_000), duration: nil)
+        try PodcastLibraryService.save(ParsedPodcastFeed(id: feedURL, title: "Pausad", summary: "", artworkURL: nil, episodes: [episode]), in: context)
+        let stored = try XCTUnwrap(context.fetch(FetchDescriptor<StoredEpisode>()).first)
+        XCTAssertFalse(stored.isInInbox)
+        XCTAssertFalse(stored.isAutomaticInboxEpisode)
+    }
     func testUndatedEpisodeDiscoveredAfterSubscriptionDoesNotAutoEnterInbox() throws {
         let context = try makeContext()
         let feedURL = "https://example.com/undated.xml"
