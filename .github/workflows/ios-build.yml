@@ -55,7 +55,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             archive
       - name: Package unsigned iOS app
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
         run: |
           APP_INFO="build/Poddy.xcarchive/Products/Applications/Poddy.app/Info.plist"
           VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_INFO")
