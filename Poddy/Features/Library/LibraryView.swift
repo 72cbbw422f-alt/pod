@@ -272,6 +272,7 @@ private struct PodcastDetailView: View {
                         }, id: \.stableID) { stored in
                             HStack(spacing: 11) {
                                 episodeArtwork(stored.artworkURL)
+                                    .opacity(stored.isInCurrent ? 1 : 0.58)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(stored.title).font(.subheadline.weight(.semibold))
                                         .foregroundStyle(stored.isInCurrent ? PoddyTheme.ink : PoddyTheme.secondaryInk).lineLimit(2)
@@ -282,6 +283,7 @@ private struct PodcastDetailView: View {
                                             .font(.caption2).foregroundStyle(PoddyTheme.secondaryInk)
                                     }
                                 }
+                                .opacity(stored.isInCurrent ? 1 : 0.58)
                                 Spacer(minLength: 2)
                                 Button { onPlay(makeEpisode(stored)) } label: {
                                     Image(systemName: "play.fill").font(.system(size: 13, weight: .bold))
