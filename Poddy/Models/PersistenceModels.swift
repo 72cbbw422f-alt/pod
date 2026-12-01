@@ -9,23 +9,9 @@ final class PodcastSubscription {
     var artworkURL: String?
     var addedAt: Date
     var lastRefreshedAt: Date?
-    var followsNewEpisodes: Bool = true
-    var notifiesNewEpisodes: Bool = true
     var isPinned: Bool = false
-    var automaticDownloadsEnabled: Bool = true
-    var episodeLimit: Int = 0
     var currentSortOrder: String = "newest"
     var allSortOrder: String = "newest"
-    var skipPromos: Bool = false
-    var skipIntro: Bool = false
-    var introSkipSeconds: Double = 0
-    var skipOutro: Bool = false
-    var outroSkipSeconds: Double = 0
-    var autoDeletePlayed: Bool = false
-    var autoDeleteAfterHours: Int = 24
-    var includeInInbox: Bool = true
-    var includeInQueue: Bool = false
-    var includeInUnplayed: Bool = true
 
     init(feedURL: String, title: String, summary: String = "", artworkURL: String? = nil, addedAt: Date = .now, lastRefreshedAt: Date? = nil) {
         self.feedURL = feedURL
