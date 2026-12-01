@@ -1,6 +1,20 @@
 import SwiftUI
 import SwiftData
 
+private enum InboxFilter: String, CaseIterable {
+    case new
+    case saved
+    case played
+
+    var title: String {
+        switch self {
+        case .new: return "Nya"
+        case .saved: return "Sparade"
+        case .played: return "Lyssnade"
+        }
+    }
+}
+
 struct InboxView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var downloadingEpisodeIDs: Set<String> = []
@@ -10,12 +24,21 @@ struct InboxView: View {
     @Query(sort: \PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
     @Query private var subscriptions: [PodcastSubscription]
 
-    @Query(
-        filter: #Predicate<StoredEpisode> { $0.isInInbox && !$0.isPlayed },
-        sort: \StoredEpisode.firstSeenAt,
-        order: .reverse
-    )
-    private var episodes: [StoredEpisode]
+    @State private var selectedFilter: InboxFilter = .new
+    @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse)
+    private var allEpisodes: [StoredEpisode]
+
+    private var episodes: [StoredEpisode] {
+        switch selectedFilter {
+        case .new: return allEpisodes.filter { $0.isInInbox && !$0.isPlayed }
+        case .saved: return allEpisodes.filter { $0.isSaved }
+        case .played: return allEpisodes.filter { $0.isPlayed }
+        }
+    }
+
+    private var newCount: Int {
+        allEpisodes.filter { $0.isInInbox && !$0.isPlayed }.count
+    }
 
     let onPlay: (Episode) -> Void
 
@@ -24,6 +47,7 @@ struct InboxView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
+                    filterButtons
 
                     if episodes.isEmpty {
                         emptyState
@@ -50,7 +74,14 @@ struct InboxView: View {
                                         try? modelContext.save()
                                     },
                                     onAddToPlaylist: { playlistEpisodeID = stored.stableID },
-                                    onRemove: { archive(stored) }
+                                    onRemove: {
+                                        if selectedFilter == .saved {
+                                            stored.isSaved = false
+                                            try? modelContext.save()
+                                        } else {
+                                            archive(stored)
+                                        }
+                                    }
                                 )
                                 .swipeActions(edge: .leading, allowsFullSwipe: true) {
                                     Button { markPlayed(stored) } label: {
@@ -127,7 +158,7 @@ struct InboxView: View {
                     .font(PoddyTheme.titleFont(34))
                     .tracking(-1.1)
                     .foregroundStyle(PoddyTheme.ink)
-                Text("\(episodes.count)")
+                Text("\(newCount)")
                     .font(.system(size: 13, weight: .bold, design: .rounded))
                     .foregroundStyle(PoddyTheme.accent)
                     .padding(.horizontal, 9)
@@ -162,6 +193,35 @@ struct InboxView: View {
         }
     }
 
+    private var filterButtons: some View {
+        HStack(spacing: 8) {
+            ForEach(InboxFilter.allCases, id: \.self) { filter in
+                Button {
+                    withAnimation(.easeInOut(duration: 0.16)) {
+                        selectedFilter = filter
+                        expandedEpisodeID = nil
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(filter.title)
+                        if filter == .new && newCount > 0 {
+                            Text("\(newCount)")
+                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                        }
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(selectedFilter == filter ? .white : PoddyTheme.secondaryInk)
+                    .padding(.horizontal, 15)
+                    .padding(.vertical, 9)
+                    .background(selectedFilter == filter ? PoddyTheme.accent : PoddyTheme.surface, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.top, 2)
+    }
+
     private var emptyState: some View {
         VStack(spacing: 11) {
             Image(systemName: "tray")
@@ -169,10 +229,14 @@ struct InboxView: View {
                 .foregroundStyle(PoddyTheme.accent)
                 .frame(width: 58, height: 58)
                 .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            Text("Du är ikapp")
+            Text(selectedFilter == .new ? "Du är ikapp" : selectedFilter == .saved ? "Inga sparade avsnitt" : "Inga lyssnade avsnitt")
                 .font(.system(size: 19, weight: .bold, design: .rounded))
                 .foregroundStyle(PoddyTheme.ink)
-            Text("När ett nytt avsnitt släpps dyker det upp här. Sedan väljer du om du vill spela, köa eller arkivera det.")
+            Text(selectedFilter == .new
+                 ? "När ett nytt avsnitt släpps dyker det upp här. Sedan väljer du om du vill spela, köa eller arkivera det."
+                 : selectedFilter == .saved
+                    ? "Avsnitt du sparar samlas här."
+                    : "Avsnitt du har lyssnat klart på visas här.")
                 .font(.system(size: 14))
                 .foregroundStyle(PoddyTheme.secondaryInk)
                 .multilineTextAlignment(.center)
