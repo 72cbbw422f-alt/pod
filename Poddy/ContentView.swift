@@ -630,9 +630,9 @@ private struct MoreView: View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(PoddyTheme.turquoise)
+                .foregroundStyle(PoddyTheme.accent)
                 .frame(width: 36, height: 36)
-                .background(PoddyTheme.turquoiseSoft, in: RoundedRectangle(cornerRadius: 11))
+                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 11))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).foregroundStyle(PoddyTheme.ink).font(.subheadline.weight(.semibold))
                 Text(detail).foregroundStyle(PoddyTheme.secondaryInk).font(.caption)
