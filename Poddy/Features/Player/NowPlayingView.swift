@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 struct NowPlayingView: View {
     let episode: Episode
