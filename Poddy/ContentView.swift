@@ -12,20 +12,20 @@ struct ContentView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            InboxView(onPlay: play)
-                .tabItem { Label("Inkorg", systemImage: "tray.full") }
-                .tag(0)
-            DiscoverView(onAddPodcast: addPodcastFromDirectory)
-                .tabItem { Label("Upptäck", systemImage: "safari") }
-                .tag(1)
-            LibraryView(onPlay: play)
-                .tabItem { Label("Bibliotek", systemImage: "books.vertical") }
-                .tag(2)
             HomeView(onPlay: play)
                 .tabItem { Label("Hem", systemImage: "house") }
+                .tag(0)
+            InboxView(onPlay: play)
+                .tabItem { Label("Inkorg", systemImage: "tray.full") }
+                .tag(1)
+            DiscoverView(onAddPodcast: addPodcastFromDirectory)
+                .tabItem { Label("Upptäck", systemImage: "safari") }
+                .tag(2)
+            LibraryView(onPlay: play)
+                .tabItem { Label("Bibliotek", systemImage: "books.vertical") }
                 .tag(3)
-            MoreView(onPlay: play)
-                .tabItem { Label("Mer", systemImage: "ellipsis") }
+            QueueView(onPlay: play)
+                .tabItem { Label("Kö", systemImage: "list.number") }
                 .tag(4)
         }
         .tint(PoddyTheme.accent)
