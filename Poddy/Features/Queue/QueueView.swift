@@ -59,6 +59,9 @@ struct QueueView: View {
                 }
             }
             .background(PoddyTheme.canvas)
+            .task {
+                removeOrphanedQueueItems()
+            }
             .navigationTitle("Spelkö")
             .toolbar {
                 if !queuedItems.isEmpty {
@@ -66,6 +69,17 @@ struct QueueView: View {
                 }
             }
         }
+    }
+
+    private func removeOrphanedQueueItems() {
+        let availableIDs = Set(storedEpisodes.map(\\.stableID))
+        let orphanedItems = queuedItems.filter { !availableIDs.contains($0.episodeID) }
+        guard !orphanedItems.isEmpty else { return }
+        for item in orphanedItems {
+            modelContext.delete(item)
+        }
+        normalizePositions()
+        try? modelContext.save()
     }
 
     private func moveItems(from source: IndexSet, to destination: Int) {
