@@ -20,7 +20,6 @@ struct InboxView: View {
     @State private var downloadingEpisodeIDs: Set<String> = []
     @State private var downloadError: String?
     @State private var expandedEpisodeID: String?
-    @State private var didCleanLegacyBackCatalogue = false
     @State private var playlistEpisodeID: String?
     @Query(sort: \PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
     @Query private var subscriptions: [PodcastSubscription]
@@ -97,7 +96,6 @@ struct InboxView: View {
                 .frame(maxWidth: .infinity)
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
-            .onAppear(perform: clearLegacyBackCatalogue)
             .toolbar(.hidden, for: .navigationBar)
             .confirmationDialog("Lägg avsnitt i lista", isPresented: Binding(
                 get: { playlistEpisodeID != nil },
@@ -117,29 +115,6 @@ struct InboxView: View {
                 Text(downloadError ?? "Ett okänt fel inträffade.")
             }
         }
-    }
-
-    // Remove old back-catalogue episodes left in the inbox by earlier app versions.
-    // Keep the seven-day tolerance used when refreshing feeds.
-    private func clearLegacyBackCatalogue() {
-        guard !didCleanLegacyBackCatalogue else { return }
-        didCleanLegacyBackCatalogue = true
-        var didChange = false
-        for subscription in subscriptions {
-            let feedURL = subscription.feedURL
-            let cutoff = subscription.addedAt.addingTimeInterval(-7 * 24 * 60 * 60)
-            let descriptor = FetchDescriptor<StoredEpisode>(
-                predicate: #Predicate { $0.podcastFeedURL == feedURL && $0.isInInbox }
-            )
-            guard let storedEpisodes = try? modelContext.fetch(descriptor) else { continue }
-            for stored in storedEpisodes {
-                if let publishedAt = stored.publishedAt, publishedAt < cutoff {
-                    stored.isInInbox = false
-                    didChange = true
-                }
-            }
-        }
-        if didChange { try? modelContext.save() }
     }
 
     private var header: some View {
