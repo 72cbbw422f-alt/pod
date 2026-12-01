@@ -80,7 +80,7 @@ enum PodcastLibraryService {
             EpisodeDownloadService.removeDownload(for: episode)
         }
 
-        let selectedIDs = Set(automaticInboxEpisodes.prefix(3).map(\\.stableID))
+        let selectedIDs = Set(automaticInboxEpisodes.prefix(3).map(\.stableID))
         subscription.lastRefreshedAt = .now
         try context.save()
         return newlyEligibleEpisodeIDs.filter { selectedIDs.contains($0) }
