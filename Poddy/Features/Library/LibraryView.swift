@@ -269,13 +269,6 @@ private struct PodcastDetailView: View {
                     Text("\(episodes.count)").font(.caption.weight(.semibold))
                         .foregroundStyle(PoddyTheme.secondaryInk)
                 }
-                if episodes.contains(where: { $0.audioURL != nil && $0.downloadedAudioPath == nil }) {
-                    Button { Task { await downloadLatestEpisodes(limit: 3) } } label: {
-                        Label("Ladda ner de 3 senaste", systemImage: "arrow.down.circle.fill")
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(PoddyTheme.accent)
-                    }
-                    .padding(.vertical, 4)
-                }
                 if episodes.isEmpty {
                     PoddyEmptyState(symbol: "waveform", title: "Inga avsnitt ännu",
                                     message: "Uppdatera podcasten för att hämta de senaste avsnitten.")
@@ -302,6 +295,20 @@ private struct PodcastDetailView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .disabled(makeEpisode(stored).audioURL == nil)
+                                if !stored.isInInbox && !stored.isPlayed {
+                                    Button {
+                                        stored.isInInbox = true
+                                        stored.isAutomaticInboxEpisode = false
+                                        try? modelContext.save()
+                                        refreshMessage = "Avsnittet har lagts i inkorgen"
+                                    } label: {
+                                        Image(systemName: "tray.and.arrow.down")
+                                            .font(.system(size: 17, weight: .semibold))
+                                            .foregroundStyle(PoddyTheme.accent)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Lägg i inkorgen")
+                                }
                                 Button { Task { await download(stored) } } label: {
                                     Image(systemName: stored.downloadedAudioPath == nil ? "arrow.down.circle" : "checkmark.circle.fill")
                                         .font(.system(size: 17, weight: .semibold))
@@ -388,11 +395,6 @@ private struct PodcastDetailView: View {
         } catch {
             refreshMessage = "Nedladdningen misslyckades: \\(error.localizedDescription)"
         }
-    }
-
-    @MainActor private func downloadLatestEpisodes(limit: Int) async {
-        let pending = episodes.filter { $0.audioURL != nil && $0.downloadedAudioPath == nil }.prefix(limit)
-        for episode in pending { await download(episode) }
     }
 
     private func isQueued(_ stored: StoredEpisode) -> Bool {
