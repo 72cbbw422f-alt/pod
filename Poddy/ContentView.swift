@@ -675,9 +675,18 @@ private struct DiscoverView: View {
                             .tint(PoddyTheme.accent).textInputAutocapitalization(.never).autocorrectionDisabled()
                             .submitLabel(.search).onSubmit { Task { await search() } }
                         if !query.isEmpty {
-                            Button { query = ""; results = []; message = nil } label: {
+                            Button {
+                                // Invalidate any in-flight request so clearing the field
+                                // cannot be followed by stale results from the old query.
+                                activeSearchID = UUID()
+                                isSearching = false
+                                query = ""
+                                results = []
+                                message = nil
+                            } label: {
                                 Image(systemName: "xmark.circle.fill").foregroundStyle(PoddyTheme.secondaryInk)
                             }
+                            .accessibilityLabel("Rensa sökning")
                         }
                         Button { Task { await search() } } label: {
                             if isSearching { ProgressView().tint(PoddyTheme.accent) }
@@ -693,7 +702,10 @@ private struct DiscoverView: View {
                         Text(message).font(.system(size: 12)).foregroundStyle(PoddyTheme.secondaryInk)
                     }
 
-                    if results.isEmpty {
+                    if results.isEmpty && !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isSearching {
+                        ContentUnavailableView.search(text: query)
+                            .frame(maxWidth: .infinity, minHeight: 180)
+                    } else if results.isEmpty {
                         VStack(alignment: .leading, spacing: 14) {
                             Text("POPULÄRA ÄMNEN").font(.system(size: 10, weight: .bold)).tracking(1.25)
                                 .foregroundStyle(PoddyTheme.secondaryInk)
