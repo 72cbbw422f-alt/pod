@@ -238,7 +238,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertFalse(legacyAutomatic.isInCurrent)
         XCTAssertFalse(legacyAutomatic.isAutomaticInboxEpisode)
         XCTAssertTrue(manual.isInInbox)
-        XCTAssertFalse(manual.isInCurrent)
+        XCTAssertTrue(manual.isInCurrent)
         XCTAssertFalse(manual.isAutomaticInboxEpisode)
     }
 
