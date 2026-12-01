@@ -29,8 +29,9 @@ struct NowPlayingView: View {
                 Spacer()
                 Menu {
                     Button(action: addToQueue) {
-                        Label("Lägg i spelkö", systemImage: "text.line.first.and.arrowtriangle.forward")
+                        Label(isQueuedInPlaybackQueue ? "Finns redan i kön" : "Lägg i spelkö", systemImage: isQueuedInPlaybackQueue ? "checkmark" : "text.line.first.and.arrowtriangle.forward")
                     }
+                    .disabled(isQueuedInPlaybackQueue)
                     Button(action: toggleSaved) {
                         Label(storedEpisode?.isSaved == true ? "Ta bort från sparade" : "Spara avsnitt", systemImage: storedEpisode?.isSaved == true ? "bookmark.slash" : "bookmark")
                     }
@@ -217,21 +218,26 @@ struct NowPlayingView: View {
     }
 
     private func loadChapters() async {
-        guard let url = episode.chapterURL else {
-            chapters = []
-            return
-        }
+        chapters = []
+        guard let url = episode.chapterURL else { return }
+
         do {
             var request = URLRequest(url: url)
             request.timeoutInterval = 12
             let (data, response) = try await URLSession.shared.data(for: request)
+            try Task.checkCancellation()
             guard let http = response as? HTTPURLResponse,
                   (200..<300).contains(http.statusCode) else { return }
             let document = try JSONDecoder().decode(ChapterDocument.self, from: data)
-            chapters = document.chapters
+            let parsedChapters = document.chapters
                 .filter { $0.start.isFinite && $0.start >= 0 && !$0.title.isEmpty }
                 .sorted { $0.start < $1.start }
+            try Task.checkCancellation()
+            chapters = parsedChapters
+        } catch is CancellationError {
+            return
         } catch {
+            guard !Task.isCancelled else { return }
             chapters = []
         }
     }
@@ -265,6 +271,12 @@ struct NowPlayingView: View {
         guard let id = episode.persistentID else { return nil }
         let descriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == id })
         return try? modelContext.fetch(descriptor).first
+    }
+
+    private var isQueuedInPlaybackQueue: Bool {
+        guard let id = episode.persistentID else { return false }
+        let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == id })
+        return (try? modelContext.fetch(descriptor).isEmpty) == false
     }
 
     private func addToQueue() {
