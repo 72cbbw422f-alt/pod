@@ -66,21 +66,11 @@ enum PodcastLibraryService {
             }
         }
 
-        // Keep only the three newest automatically-arrived episodes per show in the inbox.
-        // Manually selected back-catalogue episodes are not affected by this limit.
+        // Keep every genuinely new release in the inbox. Podcast retention
+        // settings will replace the old hard-coded three-episode limit.
         let automaticInboxEpisodes = feedEpisodes
             .filter { $0.isInInbox && $0.isAutomaticInboxEpisode && !$0.isPlayed }
-            .sorted {
-                let lhs = $0.publishedAt ?? .distantPast
-                let rhs = $1.publishedAt ?? .distantPast
-                return lhs > rhs
-            }
-        for episode in automaticInboxEpisodes.dropFirst(3) {
-            episode.isInInbox = false
-            EpisodeDownloadService.removeDownload(for: episode)
-        }
-
-        let selectedIDs = Set(automaticInboxEpisodes.prefix(3).map(\.stableID))
+        let selectedIDs = Set(automaticInboxEpisodes.map(\.stableID))
         subscription.lastRefreshedAt = .now
         try context.save()
         return newlyEligibleEpisodeIDs.filter { selectedIDs.contains($0) }
