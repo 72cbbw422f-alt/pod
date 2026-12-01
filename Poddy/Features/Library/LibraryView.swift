@@ -159,11 +159,14 @@ struct LibraryView: View {
 
     private var filteredSubscriptions: [PodcastSubscription] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return subscriptions }
-        return subscriptions.filter { subscription in
-            subscription.title.localizedCaseInsensitiveContains(query)
+        let matching = subscriptions.filter { subscription in
+            query.isEmpty || subscription.title.localizedCaseInsensitiveContains(query)
                 || RSSFeedParser.cleanHTML(subscription.summary).localizedCaseInsensitiveContains(query)
                 || subscription.feedURL.localizedCaseInsensitiveContains(query)
+        }
+        return matching.sorted { lhs, rhs in
+            if lhs.isPinned != rhs.isPinned { return lhs.isPinned && !rhs.isPinned }
+            return lhs.addedAt > rhs.addedAt
         }
     }
 
