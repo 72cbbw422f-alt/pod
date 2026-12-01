@@ -233,7 +233,7 @@ private struct HomeView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .padding(17)
-                                .accessibilityLabel("Spela \\(featured.title)")
+                                .accessibilityLabel("Spela \(featured.title)")
                             }
                     }
 
