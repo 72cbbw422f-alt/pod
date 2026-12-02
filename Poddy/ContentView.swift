@@ -791,10 +791,10 @@ private struct DiscoverView: View {
                                 Spacer()
                             }
                             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                                categoryTile("Samhälle", symbol: "building.2.fill", color: Color(red: 0.45, green: 0.38, blue: 0.59))
-                                categoryTile("Historia", symbol: "hourglass", color: Color(red: 0.48, green: 0.34, blue: 0.24))
-                                categoryTile("Krim", symbol: "scope", color: Color(red: 0.77, green: 0.25, blue: 0.12))
-                                categoryTile("Hälsa", symbol: "leaf.fill", color: Color(red: 0.30, green: 0.47, blue: 0.28))
+                                categoryTile("Samhälle", searchTerm: "Samhälle", symbol: "building.2.fill", color: Color(red: 0.45, green: 0.38, blue: 0.59))
+                                categoryTile("Historia", searchTerm: "Historia", symbol: "hourglass", color: Color(red: 0.48, green: 0.34, blue: 0.24))
+                                categoryTile("Krim", searchTerm: "true crime", symbol: "scope", color: Color(red: 0.77, green: 0.25, blue: 0.12))
+                                categoryTile("Hälsa", searchTerm: "Hälsa", symbol: "leaf.fill", color: Color(red: 0.30, green: 0.47, blue: 0.28))
                             }
                         }
                     } else {
@@ -894,33 +894,44 @@ private struct DiscoverView: View {
         }
     }
 
-    private func categoryTile(_ title: String, symbol: String, color: Color) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 38, height: 38)
-                .background(.white.opacity(0.17), in: Circle())
-            Text(title)
-                .font(.system(size: 14, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-            Spacer(minLength: 0)
+    private func categoryTile(_ title: String, searchTerm: String, symbol: String, color: Color) -> some View {
+        Button {
+            query = searchTerm
+            Task { await search() }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: symbol)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 38, height: 38)
+                    .background(.white.opacity(0.17), in: Circle())
+                Text(title)
+                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.8))
+            }
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: 76)
+            .background(
+                LinearGradient(colors: [color.opacity(0.94), color.opacity(0.72)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+            )
+            .overlay(alignment: .topTrailing) {
+                Circle()
+                    .stroke(.white.opacity(0.13), lineWidth: 1)
+                    .frame(width: 58, height: 58)
+                    .offset(x: 17, y: -22)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
-        .padding(.horizontal, 14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: 76)
-        .background(
-            LinearGradient(colors: [color.opacity(0.94), color.opacity(0.72)], startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-        )
-        .overlay(alignment: .topTrailing) {
-            Circle()
-                .stroke(.white.opacity(0.13), lineWidth: 1)
-                .frame(width: 58, height: 58)
-                .offset(x: 17, y: -22)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .buttonStyle(.plain)
+        .accessibilityHint("Sök poddar inom \\(title)")
     }
     private var artworkFallback: some View {
         RoundedRectangle(cornerRadius: 12).fill(PoddyTheme.subtleSurface)
