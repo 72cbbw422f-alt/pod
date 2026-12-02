@@ -103,7 +103,7 @@ struct LibraryView: View {
                         LazyVStack(spacing: 0) {
                             ForEach(filteredSubscriptions) { subscription in
                                 NavigationLink {
-                                    PodcastDetailView(subscription: subscription, onPlay: onPlay)
+                                    PodcastDetailView(subscription: subscription, onPlay: onPlay, onUnsubscribe: { unsubscribe(subscription) })
                                 } label: {
                                     HStack(spacing: 15) {
                                         ZStack {
@@ -307,7 +307,6 @@ struct LibraryView: View {
                 stored.isInInbox = false
                 stored.isInCurrent = false
                 stored.isAutomaticInboxEpisode = false
-                EpisodeDownloadService.removeDownload(for: stored)
             }
             if let queued = try? modelContext.fetch(FetchDescriptor<QueuedEpisode>()) {
                 queued.filter { episodeIDs.contains($0.episodeID) }.forEach { modelContext.delete($0) }
@@ -358,6 +357,7 @@ private struct PodcastDetailView: View {
     @State private var playlistEpisodeID: String?
     @State private var isDescriptionExpanded = false
     @State private var infoEpisode: StoredEpisode?
+    @State private var showingUnsubscribeConfirmation = false
 
     private var episodes: [StoredEpisode] {
         let matchingEpisodes: [StoredEpisode] = allEpisodes.filter { episode in
@@ -374,6 +374,7 @@ private struct PodcastDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 podcastHeader
+                subscriptionAction
                 podcastDescription
                 libraryHeadingAndPicker
                 episodeContent
@@ -439,6 +440,25 @@ private struct PodcastDetailView: View {
                             }
                             Spacer(minLength: 0)
                         }
+    }
+
+    private var subscriptionAction: some View {
+        Button(role: .destructive) {
+            showingUnsubscribeConfirmation = true
+        } label: {
+            Label("Avsluta prenumeration", systemImage: "minus.circle")
+                .font(.system(size: 13, weight: .semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .background(PoddyTheme.surface, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .confirmationDialog("Avsluta prenumerationen?", isPresented: $showingUnsubscribeConfirmation, titleVisibility: .visible) {
+            Button("Avsluta prenumeration", role: .destructive) { onUnsubscribe() }
+            Button("Behåll prenumerationen", role: .cancel) {}
+        } message: {
+            Text("Podden tas bort från biblioteket och framtida uppdateringar stoppas. Din lyssningshistorik och sparade avsnitt behålls.")
+        }
     }
 
     @ViewBuilder
