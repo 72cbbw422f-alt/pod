@@ -239,6 +239,7 @@ private struct PodcastDetailView: View {
     @State private var downloadingIDs: Set<String> = []
     @State private var showingPodcastSettings = false
     @State private var selectedSection = "all"
+    @State private var isDescriptionExpanded = false
 
     private var episodes: [StoredEpisode] {
         allEpisodes.filter { $0.podcastFeedURL == subscription.feedURL }
@@ -268,10 +269,22 @@ private struct PodcastDetailView: View {
                     Spacer(minLength: 0)
                 }
                 if !subscription.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text(RSSFeedParser.cleanHTML(subscription.summary))
-                        .font(.subheadline)
-                        .foregroundStyle(PoddyTheme.secondaryInk)
-                        .lineSpacing(3)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(RSSFeedParser.cleanHTML(subscription.summary))
+                            .font(.subheadline)
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                            .lineSpacing(3)
+                            .lineLimit(isDescriptionExpanded ? nil : 3)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button(isDescriptionExpanded ? "Visa mindre" : "Läs mer") {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                isDescriptionExpanded.toggle()
+                            }
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(PoddyTheme.accent)
+                        .buttonStyle(.plain)
+                    }
                 }
                 Picker("Avsnitt", selection: $selectedSection) {
                     Text("Aktiva (\(episodes.filter { $0.isInCurrent }.count))").tag("current")
