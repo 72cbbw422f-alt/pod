@@ -29,9 +29,9 @@ struct NowPlayingView: View {
                 Spacer()
                 Menu {
                     Button(action: addToQueue) {
-                        Label(isQueuedInPlaybackQueue ? "Finns redan i kön" : "Lägg i spelkö", systemImage: isQueuedInPlaybackQueue ? "checkmark" : "text.line.first.and.arrowtriangle.forward")
+                        Label(isQueuedInPlaybackQueue ? "Finns redan i kön" : (canAddToQueue ? "Lägg i kön" : "Välj avsnitt först"), systemImage: isQueuedInPlaybackQueue ? "checkmark" : "text.line.first.and.arrowtriangle.forward")
                     }
-                    .disabled(isQueuedInPlaybackQueue)
+                    .disabled(isQueuedInPlaybackQueue || !canAddToQueue)
                     Button(action: toggleSaved) {
                         Label(storedEpisode?.isSaved == true ? "Ta bort från sparade" : "Spara avsnitt", systemImage: storedEpisode?.isSaved == true ? "bookmark.slash" : "bookmark")
                     }
@@ -273,6 +273,11 @@ struct NowPlayingView: View {
         return try? modelContext.fetch(descriptor).first
     }
 
+    private var canAddToQueue: Bool {
+        guard let storedEpisode else { return false }
+        return storedEpisode.isInCurrent && !storedEpisode.isPlayed
+    }
+
     private var isQueuedInPlaybackQueue: Bool {
         guard let id = episode.persistentID else { return false }
         let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == id })
@@ -280,7 +285,7 @@ struct NowPlayingView: View {
     }
 
     private func addToQueue() {
-        guard let id = episode.persistentID else { return }
+        guard canAddToQueue, let id = episode.persistentID else { return }
         let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == id })
         guard (try? modelContext.fetch(descriptor).isEmpty) == true else { return }
         let items = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
