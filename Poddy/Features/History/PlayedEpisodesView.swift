@@ -43,6 +43,7 @@ struct PlayedEpisodesView: View {
                             .foregroundStyle(PoddyTheme.accent)
                         Text("\(episodes.count) avsnitt")
                             .font(PoddyTheme.titleFont(27))
+                            .tracking(-0.65)
                             .foregroundStyle(PoddyTheme.ink)
                     }
                     .textCase(nil)
