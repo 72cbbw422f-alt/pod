@@ -144,6 +144,11 @@ struct DownloadsView: View {
         .scrollContentBackground(.hidden)
         .background(PoddyTheme.canvas.ignoresSafeArea())
         .tint(PoddyTheme.accent)
+        .onAppear {
+            // Remove stale download records automatically; they should not appear
+            // as playable offline episodes when their local file is gone.
+            removeMissingFiles()
+        }
         .navigationTitle("Nedladdningar")
         .confirmationDialog(
             "Radera alla nedladdningar?",
