@@ -7,7 +7,7 @@ struct EpisodeNotificationsView: View {
 
     private var notifications: [StoredEpisode] {
         allEpisodes
-            .filter { $0.isInInbox && !$0.isPlayed }
+            .filter { $0.isAutomaticInboxEpisode && $0.isInInbox && !$0.isPlayed }
             .sorted {
                 ($0.publishedAt ?? $0.firstSeenAt) > ($1.publishedAt ?? $1.firstSeenAt)
             }
@@ -21,7 +21,7 @@ struct EpisodeNotificationsView: View {
                         .font(.system(size: 32, weight: .bold, design: .rounded))
                         .tracking(-0.9)
                         .foregroundStyle(PoddyTheme.ink)
-                    Text("Här hittar du avsnitten du har valt att spara i inkorgen.")
+                    Text("Här visas nya avsnitt som Poddy har upptäckt och meddelat dig om.")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(PoddyTheme.secondaryInk)
                 }
@@ -31,7 +31,7 @@ struct EpisodeNotificationsView: View {
                     PoddyEmptyState(
                         symbol: "bell",
                         title: "Inkorgen är tom",
-                        message: "Gå till All i en podcast och tryck på plus för att välja avsnitt."
+                        message: "Nya avsnitt från dina poddar visas här när de upptäcks."
                     )
                     .padding(.top, 36)
                 } else {
