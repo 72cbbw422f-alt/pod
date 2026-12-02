@@ -40,7 +40,7 @@ jobs:
         run: |
           DEVICE_ID="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); devices=[x for group in d.get("devices",{}).values() for x in group if x.get("isAvailable") and x.get("name","").startswith("iPhone")]; print(devices[0]["udid"] if devices else "")')"
           if [ -z "$DEVICE_ID" ]; then
-            echo "::warning::No available iPhone Simulator runtime on this runner; unit tests skipped. Simulator build and device archive will still run."
+            echo "::warning::No available iPhone Simulator runtime on this runner; unit tests skipped."
           else
             xcodebuild \
               -project Poddy.xcodeproj \
@@ -50,6 +50,7 @@ jobs:
               test
           fi
       - name: Archive unsigned iOS app
+        if: github.event_name == 'workflow_dispatch'
         run: |
           xcodebuild \
             -project Poddy.xcodeproj \
@@ -60,7 +61,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             archive
       - name: Package unsigned iOS app
-        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+        if: github.event_name == 'workflow_dispatch'
         run: |
           APP_INFO="build/Poddy.xcarchive/Products/Applications/Poddy.app/Info.plist"
           VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_INFO")
