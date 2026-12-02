@@ -14,14 +14,13 @@ Aktuell arbetsordning: först en ren visuell färdigställning av iPhone-appen. 
 ## 2. Inställningar – globalt och per podcast
 - [x] Global inställningsvy med standardhastighet och Voice Boost.
 - [x] OPML-import och export från globala inställningar (inklusive Overcast-kompatibla prenumerationslistor).
-- [ ] Inställningar per podcast med möjlighet att åsidosätta standard.
-- [ ] Följ nya avsnitt och notiser: av/på.
+- [x] Inställningar per podcast med möjlighet att åsidosätta standard (grundläggande inställningsfält och vy finns; verifiera full effekt i respektive flöde).
+- [x] Följ nya avsnitt och notiser: av/på (grundflöde implementerat; verifiera behörighets- och notisfall).
 - [x] Fäst podcast högst upp.
 - [x] Separat sortering för Current och All.
-- [ ] Nedladdning: standard, automatiskt eller manuellt.
-- [ ] Automatisk radering och avsnittsgräns.
-- [ ] Hoppa över promos och repriser.
-- [ ] Hoppa över intro/outro med individuella tidsinställningar.
+- [x] Automatisk nedladdning per podcast (grundflöde implementerat; granska gräns- och felhantering).
+- [x] Automatisk radering efter lyssning och avsnittsgräns (inställningar finns; verifiera konsekvent beteende).
+- [ ] Hoppa över intro/outro med individuella tidsinställningar (inställningarna finns, men måste kopplas till uppspelningen).
 - [ ] Välj målspellistor: Inkorgen, Queue och Ej påbörjade.
 
 ## 3. Inkorgen
@@ -62,7 +61,7 @@ Aktuell arbetsordning: först en ren visuell färdigställning av iPhone-appen. 
 
 ## 6. Kvalitetssäkring och testbygge
 - [x] Gamla automatiska Inbox-val rensas vid nästa feeduppdatering.
-- [ ] Datamodell och säker migrering av befintliga poster.
+- [ ] Datamodell och säker migrering av befintliga poster (måste verifieras på en installation med befintliga data).
 - [ ] Tester för prenumeration, uppdatering, urval, nedladdning och spellistor.
 - [ ] Tester för globala och individuella inställningar.
 - [ ] Felhantering för saknade eller trasiga ljudfiler.
@@ -103,5 +102,5 @@ Användaren har visat en Dribbble-referens med tre iPhone-skärmar (Content / or
 - Upptäck ska specifikt följa den första Poddy-presentationens uppbyggnad med sök, ämnesfilter, stor podcastbanner, redaktionens tips och kategorikort.
 
 
-## Arbetsläge – design och praktiskt iPhone-test (2 december 2026)
-På uttrycklig begäran pausas ny funktionsutveckling, datamodellsutveckling och teknisk ombyggnad. Nuvarande arbete får endast ändra presentation: vystruktur, typografi, färger, marginaler, kort, bildytor, ikoner, tabbar och visuella tillstånd. Befintliga åtgärder får behållas, men inga nya beteenden ska byggas i denna fas. En osignerad iOS-IPA byggs från designgrenen för signering och praktisk visuell granskning på iPhone. Funktionell/teknisk vidareutveckling väntar tills designen har granskats.
+## Arbetsläge – funktionell färdigställning inför build 28
+Användarens senaste prioritering är att få med så mycket som möjligt av den planerade funktionaliteten i samma bygge. Fortsätt därför med både funktioner, teknisk kvalitet och den godkända visuella riktningen. Prioritera fungerande flöden framför kosmetiska deljusteringar. Skjut endast upp sådant som kräver separat enhetstestning eller där implementationen riskerar uppspelning, befintliga data eller stabilitet. Inga funktioner som inte uttryckligen efterfrågats får läggas till.
