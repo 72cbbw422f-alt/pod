@@ -102,8 +102,8 @@ struct EpisodeRow: View {
                 }
                 .accessibilityLabel("Fler åtgärder för \(episode.title)")
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 13)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 14)
 
             if isExpanded {
                 HStack(spacing: 0) {
@@ -125,13 +125,14 @@ struct EpisodeRow: View {
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 19, style: .continuous)
-                .stroke(PoddyTheme.separator, lineWidth: 0.8)
+        .background(PoddyTheme.canvas)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(PoddyTheme.separator)
+                .frame(height: 1)
+                .padding(.horizontal, 12)
         }
-        .contentShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
-        .padding(.vertical, 5)
+        .contentShape(Rectangle())
         .simultaneousGesture(
             DragGesture(minimumDistance: 24)
                 .onEnded { value in
