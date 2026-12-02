@@ -155,6 +155,43 @@ final class PodcastLibraryServiceTests: XCTestCase {
     }
 
 
+    func testReleasePublishedSeveralDaysAfterLastRefreshStillEntersInbox() throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/delayed-refresh.xml"
+        let lastRefresh = Date(timeIntervalSince1970: 1_700_000_000)
+        context.insert(PodcastSubscription(
+            feedURL: feedURL,
+            title: "Försenad uppdatering",
+            lastRefreshedAt: lastRefresh
+        ))
+
+        let releaseDate = lastRefresh.addingTimeInterval(4 * 24 * 60 * 60)
+        let feed = ParsedPodcastFeed(
+            id: feedURL,
+            title: "Försenad uppdatering",
+            summary: "",
+            artworkURL: nil,
+            episodes: [
+                ParsedPodcastEpisode(
+                    id: "missed-window",
+                    title: "Avsnitt efter fyra dagar",
+                    summary: "",
+                    audioURL: URL(string: "https://example.com/four-days.mp3"),
+                    chapterURL: nil,
+                    publishedAt: releaseDate,
+                    duration: nil
+                )
+            ]
+        )
+
+        try PodcastLibraryService.save(feed, in: context)
+
+        let stored = try XCTUnwrap(context.fetch(FetchDescriptor<StoredEpisode>()).first)
+        XCTAssertTrue(stored.isInInbox)
+        XCTAssertTrue(stored.isAutomaticInboxEpisode)
+        XCTAssertFalse(stored.isInCurrent)
+    }
+
     func testInitialImportKeepsEntireBackCatalogueOutOfInbox() throws {
         let context = try makeContext()
         let feedURL = "https://example.com/archive.xml"
