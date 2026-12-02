@@ -816,6 +816,10 @@ private struct DiscoverView: View {
                                             }
                                             .frame(width: 70, height: 70)
                                             .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                            .overlay {
+                                                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                                    .stroke(PoddyTheme.separator, lineWidth: 0.8)
+                                            }
                                             VStack(alignment: .leading, spacing: 4) {
                                                 Text(result.title).font(.system(size: 14, weight: .semibold))
                                                     .foregroundStyle(PoddyTheme.ink).lineLimit(2).multilineTextAlignment(.leading)
@@ -867,7 +871,7 @@ private struct DiscoverView: View {
                 Image(artwork)
                     .resizable()
                     .scaledToFill()
-                    .frame(width: 132, height: 154)
+                    .frame(width: 138, height: 162)
                     .clipped()
                 LinearGradient(
                     colors: [.clear, .black.opacity(0.72)],
@@ -879,10 +883,14 @@ private struct DiscoverView: View {
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.leading)
                     .lineLimit(2)
-                    .padding(11)
+                    .padding(12)
             }
-            .frame(width: 132, height: 154)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .frame(width: 138, height: 162)
+            .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 17, style: .continuous)
+                    .stroke(PoddyTheme.separator, lineWidth: 0.8)
+            }
         }
     }
 
