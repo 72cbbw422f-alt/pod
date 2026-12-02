@@ -3,7 +3,8 @@ import SwiftData
 import UniformTypeIdentifiers
 
 struct OPMLDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.xml] }
+    static var readableContentTypes: [UTType] { [.xml, UTType(filenameExtension: "opml") ?? .xml] }
+    static var writableContentTypes: [UTType] { [.xml, UTType(filenameExtension: "opml") ?? .xml] }
     var data: Data
 
     init(data: Data) { self.data = data }
