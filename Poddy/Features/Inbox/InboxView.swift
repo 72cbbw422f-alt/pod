@@ -67,6 +67,7 @@ struct InboxView: View {
                                     },
                                     onPlay: { onPlay(makeEpisode(stored)) },
                                     onQueue: { addToQueue(stored) },
+                                    canQueue: stored.isInCurrent && !stored.isPlayed,
                                     onDownload: { download(stored) },
                                     onMarkPlayed: { markPlayed(stored) },
                                     onSave: {
@@ -316,6 +317,9 @@ struct InboxView: View {
     }
 
     private func addToQueue(_ stored: StoredEpisode) {
+        // Saved and historical rows can appear in these filters without being active.
+        // Only explicitly selected, unplayed episodes are eligible for the queue.
+        guard stored.isInCurrent, !stored.isPlayed else { return }
         let episodeID = stored.stableID
         let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == episodeID })
         guard (try? modelContext.fetch(descriptor).isEmpty) == true else { return }
