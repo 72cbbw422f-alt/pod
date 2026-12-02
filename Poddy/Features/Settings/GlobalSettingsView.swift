@@ -252,15 +252,17 @@ struct GlobalSettingsView: View {
                 showStatus("Ingen fil valdes.", isError: true)
                 return
             }
+            // Acquire the security-scoped access while the document picker
+            // callback is active. Keep it alive until the asynchronous import ends.
+            let hasAccess = url.startAccessingSecurityScopedResource()
             isImporting = true
             Task { @MainActor in
-                let hasAccess = url.startAccessingSecurityScopedResource()
                 defer {
                     if hasAccess { url.stopAccessingSecurityScopedResource() }
                     isImporting = false
                 }
                 do {
-                    let data = try Data(contentsOf: url)
+                    let data = try Self.readImportedFile(at: url)
                     let feeds = try OPMLParser.parse(data: data)
                     var imported = 0
                     var failures: [String] = []
@@ -288,6 +290,29 @@ struct GlobalSettingsView: View {
         case .failure(let error):
             showStatus(error.localizedDescription, isError: true)
         }
+    }
+
+    private static func readImportedFile(at url: URL) throws -> Data {
+        var coordinationError: NSError?
+        var readError: Error?
+        var fileData: Data?
+
+        NSFileCoordinator().coordinate(
+            readingItemAt: url,
+            options: [],
+            error: &coordinationError
+        ) { coordinatedURL in
+            do {
+                fileData = try Data(contentsOf: coordinatedURL)
+            } catch {
+                readError = error
+            }
+        }
+
+        if let coordinationError { throw coordinationError }
+        if let readError { throw readError }
+        guard let fileData else { throw OPMLTransferError.invalidDocument }
+        return fileData
     }
 
     private func handleExport(_ result: Result<URL, Error>) {
