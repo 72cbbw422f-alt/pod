@@ -18,8 +18,8 @@ struct LibraryView: View {
                 VStack(alignment: .leading, spacing: 26) {
                     HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading, spacing: 5) {
-                            Text("Bibliotek").font(PoddyTheme.titleFont(34)).foregroundStyle(PoddyTheme.ink)
-                            Text("\(subscriptions.count) poddar").font(.system(size: 12, weight: .medium)).foregroundStyle(PoddyTheme.secondaryInk)
+                            Text("Bibliotek").font(PoddyTheme.titleFont(34)).tracking(-1.1).foregroundStyle(PoddyTheme.ink)
+                            Text("\(subscriptions.count) PODDAR").font(.system(size: 10, weight: .bold)).tracking(1.1).foregroundStyle(PoddyTheme.secondaryInk)
                         }
                         Spacer()
                         Button { Task { await refreshAllFeeds() } } label: {
@@ -45,7 +45,7 @@ struct LibraryView: View {
                                 }.accessibilityLabel("Rensa sökning")
                             }
                         }
-                        .padding(.horizontal, 14).padding(.vertical, 12)
+                        .padding(.horizontal, 15).padding(.vertical, 13)
                         .background(PoddyTheme.surface, in: Capsule())
                         .overlay(Capsule().stroke(PoddyTheme.separator, lineWidth: 1))
                     }
@@ -264,14 +264,15 @@ private struct PodcastDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                HStack(alignment: .top, spacing: 18) {
+                HStack(alignment: .center, spacing: 17) {
                     artwork
-                        .frame(width: 116, height: 116)
+                        .frame(width: 112, height: 112)
                         .clipShape(RoundedRectangle(cornerRadius: 18))
                         .overlay(RoundedRectangle(cornerRadius: 18).stroke(PoddyTheme.separator.opacity(0.7), lineWidth: 1))
                     VStack(alignment: .leading, spacing: 8) {
                         Text(subscription.title)
-                            .font(PoddyTheme.titleFont(27))
+                            .font(PoddyTheme.titleFont(26))
+                            .tracking(-0.65)
                             .foregroundStyle(PoddyTheme.ink)
                         Text("\(episodes.count) AVSNITT")
                             .font(.system(size: 10, weight: .bold))
