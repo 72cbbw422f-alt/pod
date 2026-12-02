@@ -368,209 +368,11 @@ private struct PodcastDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                HStack(alignment: .center, spacing: 17) {
-                    artwork
-                        .frame(width: 112, height: 112)
-                        .clipShape(RoundedRectangle(cornerRadius: 18))
-                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(PoddyTheme.separator.opacity(0.7), lineWidth: 1))
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(subscription.title)
-                            .font(PoddyTheme.titleFont(26))
-                            .tracking(-0.65)
-                            .foregroundStyle(PoddyTheme.ink)
-                        Text("\(episodes.count) AVSNITT")
-                            .font(.system(size: 10, weight: .bold))
-                            .tracking(1.1)
-                            .foregroundStyle(PoddyTheme.accent)
-                        if let refreshed = subscription.lastRefreshedAt {
-                            Text("Uppdaterad \(refreshed.formatted(date: .abbreviated, time: .shortened))")
-                                .font(.caption)
-                                .foregroundStyle(PoddyTheme.secondaryInk)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                }
-                if !subscription.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(RSSFeedParser.cleanHTML(subscription.summary))
-                            .font(.subheadline)
-                            .foregroundStyle(PoddyTheme.secondaryInk)
-                            .lineSpacing(3)
-                            .lineLimit(isDescriptionExpanded ? nil : 3)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Button(isDescriptionExpanded ? "Visa mindre" : "Läs mer") {
-                            withAnimation(.easeInOut(duration: 0.2)) {
-                                isDescriptionExpanded.toggle()
-                            }
-                        }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(PoddyTheme.accent)
-                        .buttonStyle(.plain)
-                    }
-                }
-                Text("AVSNITTSBIBLIOTEK")
-                    .font(.system(size: 10, weight: .bold))
-                    .tracking(1.2)
-                    .foregroundStyle(PoddyTheme.secondaryInk)
-                    .padding(.top, 2)
-                Picker("Avsnitt", selection: $selectedSection) {
-                    Text("Aktiva (\(episodes.filter { $0.isInCurrent }.count))").tag("current")
-                    Text("Alla (\(episodes.count))").tag("all")
-                }
-                .pickerStyle(.segmented)
-                if episodes.isEmpty {
-                    PoddyEmptyState(symbol: "waveform", title: "Inga avsnitt ännu",
-                                    message: "Uppdatera podcasten för att hämta de senaste avsnitten.")
-                } else if selectedSection == "current" && !episodes.contains(where: { $0.isInCurrent }) {
-                    PoddyEmptyState(symbol: "tray", title: "Inga aktiva avsnitt",
-                                    message: "Välj ett avsnitt under Alla med plusknappen för att lägga det bland dina aktiva avsnitt och i inkorgen.")
-                } else {
-                    LazyVStack(spacing: 0) {
-                        ForEach((selectedSection == "current" ? episodes.filter { $0.isInCurrent } : episodes).sorted { lhs, rhs in
-                            let left = lhs.publishedAt ?? lhs.firstSeenAt
-                            let right = rhs.publishedAt ?? rhs.firstSeenAt
-                            return (selectedSection == "current" ? subscription.currentSortOrder : subscription.allSortOrder) == "oldest" ? left < right : left > right
-                        }, id: \.stableID) { stored in
-                            HStack(spacing: 13) {
-                                episodeArtwork(stored.artworkURL)
-                                    .opacity(stored.isInCurrent ? 1 : 0.58)
-                                Button {
-                                    withAnimation(.snappy(duration: 0.2)) {
-                                        expandedEpisodeID = expandedEpisodeID == stored.stableID ? nil : stored.stableID
-                                    }
-                                } label: {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(stored.title).font(.subheadline.weight(.semibold))
-                                            .foregroundStyle(stored.isInCurrent ? PoddyTheme.ink : PoddyTheme.secondaryInk).lineLimit(2)
-                                        Text(stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Datum saknas")
-                                            .font(.caption).foregroundStyle(PoddyTheme.secondaryInk)
-                                        if let duration = stored.duration, duration > 0 {
-                                            Text(Int(duration / 60) > 0 ? "\(Int(duration / 60)) min" : "<1 min")
-                                                .font(.caption2).foregroundStyle(PoddyTheme.secondaryInk)
-                                        }
-                                    }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .opacity(stored.isInCurrent ? 1 : 0.58)
-                                Spacer(minLength: 2)
-                                if selectedSection == "current" || stored.isInCurrent {
-                                    Button { onPlay(makeEpisode(stored)) } label: {
-                                        Image(systemName: "play.fill").font(.system(size: 13, weight: .bold))
-                                            .foregroundStyle(.white).frame(width: 36, height: 36)
-                                            .background(PoddyTheme.accent, in: Circle())
-                                    }
-                                    .buttonStyle(.plain)
-                                    .disabled(makeEpisode(stored).audioURL == nil)
-                                    .accessibilityLabel("Spela \(stored.title)")
-                                }
-                                if selectedSection == "all" && stored.isInCurrent {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .font(.system(size: 19, weight: .semibold))
-                                        .foregroundStyle(PoddyTheme.turquoise)
-                                        .accessibilityLabel("Finns bland aktiva avsnitt")
-                                }
-                                if selectedSection == "all" && !stored.isInCurrent {
-                                    Button { Task { await addToCurrent(stored) } } label: {
-                                        Image(systemName: "plus.circle.fill")
-                                            .font(.system(size: 22, weight: .semibold))
-                                            .foregroundStyle(PoddyTheme.accent)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .disabled(downloadingIDs.contains(stored.stableID))
-                                    .accessibilityLabel("Lägg till bland aktiva och ladda ner")
-                                } else if selectedSection == "current" {
-                                    Button {
-                                        stored.isInInbox = false
-                                        stored.isInCurrent = false
-                                        stored.isAutomaticInboxEpisode = false
-                                        EpisodeDownloadService.removeDownload(for: stored)
-                                        for item in queuedItems where item.episodeID == stored.stableID {
-                                            modelContext.delete(item)
-                                        }
-                                        normalizeQueuePositions()
-                                        try? modelContext.save()
-                                    } label: {
-                                        Image(systemName: "checkmark.circle.fill")
-                                            .font(.system(size: 20, weight: .semibold))
-                                            .foregroundStyle(PoddyTheme.turquoise)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel("Ta bort från aktiva och radera nedladdning")
-                                    if hasValidDownload(stored) {
-                                        Image(systemName: "arrow.down.circle.fill")
-                                            .font(.system(size: 17, weight: .semibold))
-                                            .foregroundStyle(PoddyTheme.turquoise)
-                                            .accessibilityLabel("Nedladdat")
-                                    } else {
-                                        Button { Task { await retryDownload(stored) } } label: {
-                                            Image(systemName: "arrow.down.circle")
-                                                .font(.system(size: 18, weight: .semibold))
-                                                .foregroundStyle(PoddyTheme.accent)
-                                        }
-                                        .buttonStyle(.plain)
-                                        .disabled(downloadingIDs.contains(stored.stableID) || stored.audioURL == nil)
-                                        .accessibilityLabel("Försök ladda ner igen")
-                                    }
-                                    Button { addToQueue(stored) } label: {
-                                        Image(systemName: isQueued(stored) ? "checkmark.circle.fill" : "text.line.first.and.arrowtriangle.forward")
-                                            .font(.system(size: 17, weight: .semibold))
-                                            .foregroundStyle(isQueued(stored) ? PoddyTheme.turquoise : PoddyTheme.secondaryInk)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .disabled(isQueued(stored))
-                                    .accessibilityLabel(isQueued(stored) ? "Finns redan i spelkön" : "Lägg i spelkön")
-                                }
-                            }
-                            if expandedEpisodeID == stored.stableID {
-                                HStack(spacing: 0) {
-                                    detailAction("play.fill", "Spela") { onPlay(makeEpisode(stored)) }
-                                    if stored.isInCurrent {
-                                        detailAction("text.line.first.and.arrowtriangle.forward", "Kö") { addToQueue(stored) }
-                                        detailAction(hasValidDownload(stored) ? "checkmark.circle.fill" : "arrow.down.to.line",
-                                                     hasValidDownload(stored) ? "Nedladdad" : "Hämta") {
-                                            Task { await retryDownload(stored) }
-                                        }
-                                        detailAction(stored.isSaved ? "bookmark.fill" : "bookmark",
-                                                     stored.isSaved ? "Sparat" : "Spara") {
-                                            stored.isSaved.toggle()
-                                            try? modelContext.save()
-                                        }
-                                        detailAction("text.badge.plus", "Spellista") {
-                                            playlistEpisodeID = stored.stableID
-                                        }
-                                        detailAction("archivebox", "Ta bort", destructive: true) {
-                                            stored.isInCurrent = false
-                                            stored.isInInbox = false
-                                            stored.isAutomaticInboxEpisode = false
-                                            EpisodeDownloadService.removeDownload(for: stored)
-                                            for item in queuedItems where item.episodeID == stored.stableID { modelContext.delete(item) }
-                                            normalizeQueuePositions()
-                                            try? modelContext.save()
-                                            expandedEpisodeID = nil
-                                        }
-                                    } else {
-                                        detailAction("plus.circle.fill", "Lägg till") { Task { await addToCurrent(stored) } }
-                                    }
-                                }
-                                .padding(.vertical, 10)
-                                .overlay(alignment: .top) {
-                                    Rectangle().fill(PoddyTheme.separator).frame(height: 1)
-                                }
-                                .transition(.opacity.combined(with: .move(edge: .top)))
-                            }
-                            .padding(.vertical, 12)
-                            .contentShape(Rectangle())
-                            .overlay(alignment: .bottom) {
-                                Rectangle().fill(PoddyTheme.separator).frame(height: 1).padding(.leading, 70)
-                            }
-                        }
-                    }
-                }
-                if let refreshMessage {
-                    Text(refreshMessage).font(.footnote).foregroundStyle(PoddyTheme.secondaryInk)
-                }
+                podcastHeader
+                podcastDescription
+                libraryHeadingAndPicker
+                episodeContent
+                refreshStatus
             }
             .padding(18)
         }
@@ -603,6 +405,224 @@ private struct PodcastDetailView: View {
             }
             Button("Avbryt", role: .cancel) { playlistEpisodeID = nil }
         }
+    }
+
+    private var podcastHeader: some View {
+                        HStack(alignment: .center, spacing: 17) {
+                            artwork
+                                .frame(width: 112, height: 112)
+                                .clipShape(RoundedRectangle(cornerRadius: 18))
+                                .overlay(RoundedRectangle(cornerRadius: 18).stroke(PoddyTheme.separator.opacity(0.7), lineWidth: 1))
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(subscription.title)
+                                    .font(PoddyTheme.titleFont(26))
+                                    .tracking(-0.65)
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Text("\(episodes.count) AVSNITT")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .tracking(1.1)
+                                    .foregroundStyle(PoddyTheme.accent)
+                                if let refreshed = subscription.lastRefreshedAt {
+                                    Text("Uppdaterad \(refreshed.formatted(date: .abbreviated, time: .shortened))")
+                                        .font(.caption)
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                }
+                            }
+                            Spacer(minLength: 0)
+                        }
+    }
+
+    private var podcastDescription: some View {
+                        if !subscription.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(RSSFeedParser.cleanHTML(subscription.summary))
+                                    .font(.subheadline)
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                    .lineSpacing(3)
+                                    .lineLimit(isDescriptionExpanded ? nil : 3)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Button(isDescriptionExpanded ? "Visa mindre" : "Läs mer") {
+                                    withAnimation(.easeInOut(duration: 0.2)) {
+                                        isDescriptionExpanded.toggle()
+                                    }
+                                }
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(PoddyTheme.accent)
+                                .buttonStyle(.plain)
+                            }
+                        }
+    }
+
+    private var libraryHeadingAndPicker: some View {
+                        Text("AVSNITTSBIBLIOTEK")
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(1.2)
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                            .padding(.top, 2)
+                        Picker("Avsnitt", selection: $selectedSection) {
+                            Text("Aktiva (\(episodes.filter { $0.isInCurrent }.count))").tag("current")
+                            Text("Alla (\(episodes.count))").tag("all")
+                        }
+                        .pickerStyle(.segmented)
+    }
+
+    private var episodeContent: some View {
+                        if episodes.isEmpty {
+                            PoddyEmptyState(symbol: "waveform", title: "Inga avsnitt ännu",
+                                            message: "Uppdatera podcasten för att hämta de senaste avsnitten.")
+                        } else if selectedSection == "current" && !episodes.contains(where: { $0.isInCurrent }) {
+                            PoddyEmptyState(symbol: "tray", title: "Inga aktiva avsnitt",
+                                            message: "Välj ett avsnitt under Alla med plusknappen för att lägga det bland dina aktiva avsnitt och i inkorgen.")
+                        } else {
+                            LazyVStack(spacing: 0) {
+                                ForEach((selectedSection == "current" ? episodes.filter { $0.isInCurrent } : episodes).sorted { lhs, rhs in
+                                    let left = lhs.publishedAt ?? lhs.firstSeenAt
+                                    let right = rhs.publishedAt ?? rhs.firstSeenAt
+                                    return (selectedSection == "current" ? subscription.currentSortOrder : subscription.allSortOrder) == "oldest" ? left < right : left > right
+                                }, id: \.stableID) { stored in
+                                    HStack(spacing: 13) {
+                                        episodeArtwork(stored.artworkURL)
+                                            .opacity(stored.isInCurrent ? 1 : 0.58)
+                                        Button {
+                                            withAnimation(.snappy(duration: 0.2)) {
+                                                expandedEpisodeID = expandedEpisodeID == stored.stableID ? nil : stored.stableID
+                                            }
+                                        } label: {
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                Text(stored.title).font(.subheadline.weight(.semibold))
+                                                    .foregroundStyle(stored.isInCurrent ? PoddyTheme.ink : PoddyTheme.secondaryInk).lineLimit(2)
+                                                Text(stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Datum saknas")
+                                                    .font(.caption).foregroundStyle(PoddyTheme.secondaryInk)
+                                                if let duration = stored.duration, duration > 0 {
+                                                    Text(Int(duration / 60) > 0 ? "\(Int(duration / 60)) min" : "<1 min")
+                                                        .font(.caption2).foregroundStyle(PoddyTheme.secondaryInk)
+                                                }
+                                            }
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .contentShape(Rectangle())
+                                        }
+                                        .buttonStyle(.plain)
+                                        .opacity(stored.isInCurrent ? 1 : 0.58)
+                                        Spacer(minLength: 2)
+                                        if selectedSection == "current" || stored.isInCurrent {
+                                            Button { onPlay(makeEpisode(stored)) } label: {
+                                                Image(systemName: "play.fill").font(.system(size: 13, weight: .bold))
+                                                    .foregroundStyle(.white).frame(width: 36, height: 36)
+                                                    .background(PoddyTheme.accent, in: Circle())
+                                            }
+                                            .buttonStyle(.plain)
+                                            .disabled(makeEpisode(stored).audioURL == nil)
+                                            .accessibilityLabel("Spela \(stored.title)")
+                                        }
+                                        if selectedSection == "all" && stored.isInCurrent {
+                                            Image(systemName: "checkmark.circle.fill")
+                                                .font(.system(size: 19, weight: .semibold))
+                                                .foregroundStyle(PoddyTheme.turquoise)
+                                                .accessibilityLabel("Finns bland aktiva avsnitt")
+                                        }
+                                        if selectedSection == "all" && !stored.isInCurrent {
+                                            Button { Task { await addToCurrent(stored) } } label: {
+                                                Image(systemName: "plus.circle.fill")
+                                                    .font(.system(size: 22, weight: .semibold))
+                                                    .foregroundStyle(PoddyTheme.accent)
+                                            }
+                                            .buttonStyle(.plain)
+                                            .disabled(downloadingIDs.contains(stored.stableID))
+                                            .accessibilityLabel("Lägg till bland aktiva och ladda ner")
+                                        } else if selectedSection == "current" {
+                                            Button {
+                                                stored.isInInbox = false
+                                                stored.isInCurrent = false
+                                                stored.isAutomaticInboxEpisode = false
+                                                EpisodeDownloadService.removeDownload(for: stored)
+                                                for item in queuedItems where item.episodeID == stored.stableID {
+                                                    modelContext.delete(item)
+                                                }
+                                                normalizeQueuePositions()
+                                                try? modelContext.save()
+                                            } label: {
+                                                Image(systemName: "checkmark.circle.fill")
+                                                    .font(.system(size: 20, weight: .semibold))
+                                                    .foregroundStyle(PoddyTheme.turquoise)
+                                            }
+                                            .buttonStyle(.plain)
+                                            .accessibilityLabel("Ta bort från aktiva och radera nedladdning")
+                                            if hasValidDownload(stored) {
+                                                Image(systemName: "arrow.down.circle.fill")
+                                                    .font(.system(size: 17, weight: .semibold))
+                                                    .foregroundStyle(PoddyTheme.turquoise)
+                                                    .accessibilityLabel("Nedladdat")
+                                            } else {
+                                                Button { Task { await retryDownload(stored) } } label: {
+                                                    Image(systemName: "arrow.down.circle")
+                                                        .font(.system(size: 18, weight: .semibold))
+                                                        .foregroundStyle(PoddyTheme.accent)
+                                                }
+                                                .buttonStyle(.plain)
+                                                .disabled(downloadingIDs.contains(stored.stableID) || stored.audioURL == nil)
+                                                .accessibilityLabel("Försök ladda ner igen")
+                                            }
+                                            Button { addToQueue(stored) } label: {
+                                                Image(systemName: isQueued(stored) ? "checkmark.circle.fill" : "text.line.first.and.arrowtriangle.forward")
+                                                    .font(.system(size: 17, weight: .semibold))
+                                                    .foregroundStyle(isQueued(stored) ? PoddyTheme.turquoise : PoddyTheme.secondaryInk)
+                                            }
+                                            .buttonStyle(.plain)
+                                            .disabled(isQueued(stored))
+                                            .accessibilityLabel(isQueued(stored) ? "Finns redan i spelkön" : "Lägg i spelkön")
+                                        }
+                                    }
+                                    if expandedEpisodeID == stored.stableID {
+                                        HStack(spacing: 0) {
+                                            detailAction("play.fill", "Spela") { onPlay(makeEpisode(stored)) }
+                                            if stored.isInCurrent {
+                                                detailAction("text.line.first.and.arrowtriangle.forward", "Kö") { addToQueue(stored) }
+                                                detailAction(hasValidDownload(stored) ? "checkmark.circle.fill" : "arrow.down.to.line",
+                                                             hasValidDownload(stored) ? "Nedladdad" : "Hämta") {
+                                                    Task { await retryDownload(stored) }
+                                                }
+                                                detailAction(stored.isSaved ? "bookmark.fill" : "bookmark",
+                                                             stored.isSaved ? "Sparat" : "Spara") {
+                                                    stored.isSaved.toggle()
+                                                    try? modelContext.save()
+                                                }
+                                                detailAction("text.badge.plus", "Spellista") {
+                                                    playlistEpisodeID = stored.stableID
+                                                }
+                                                detailAction("archivebox", "Ta bort", destructive: true) {
+                                                    stored.isInCurrent = false
+                                                    stored.isInInbox = false
+                                                    stored.isAutomaticInboxEpisode = false
+                                                    EpisodeDownloadService.removeDownload(for: stored)
+                                                    for item in queuedItems where item.episodeID == stored.stableID { modelContext.delete(item) }
+                                                    normalizeQueuePositions()
+                                                    try? modelContext.save()
+                                                    expandedEpisodeID = nil
+                                                }
+                                            } else {
+                                                detailAction("plus.circle.fill", "Lägg till") { Task { await addToCurrent(stored) } }
+                                            }
+                                        }
+                                        .padding(.vertical, 10)
+                                        .overlay(alignment: .top) {
+                                            Rectangle().fill(PoddyTheme.separator).frame(height: 1)
+                                        }
+                                        .transition(.opacity.combined(with: .move(edge: .top)))
+                                    }
+                                    .padding(.vertical, 12)
+                                    .contentShape(Rectangle())
+                                    .overlay(alignment: .bottom) {
+                                        Rectangle().fill(PoddyTheme.separator).frame(height: 1).padding(.leading, 70)
+                                    }
+                                }
+                            }
+                        }
+    }
+
+    private var refreshStatus: some View {
+                        if let refreshMessage {
+                            Text(refreshMessage).font(.footnote).foregroundStyle(PoddyTheme.secondaryInk)
+                        }
     }
 
     private func addToPlaylist(_ playlist: PodcastPlaylist) {
