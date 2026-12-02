@@ -1,4 +1,6 @@
 import SwiftUI
+import UIKit
+import Foundation
 
 struct EpisodeRow: View {
     let episode: Episode
@@ -158,10 +160,12 @@ struct EpisodeRow: View {
 }
 
 struct PodcastArtwork: View {
+    private static let imageCache = NSCache<NSURL, UIImage>()
     let symbol: String
     let tint: String
     var artworkURL: String? = nil
     let size: CGFloat
+    @State private var cachedImage: UIImage?
 
     private var color: Color {
         switch tint {
@@ -175,11 +179,10 @@ struct PodcastArtwork: View {
 
     var body: some View {
         Group {
-            if let artworkURL, let url = URL(string: artworkURL) {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image { image.resizable().scaledToFill() }
-                    else { placeholder }
-                }
+            if let cachedImage {
+                Image(uiImage: cachedImage)
+                    .resizable()
+                    .scaledToFill()
             } else {
                 placeholder
             }
@@ -191,6 +194,31 @@ struct PodcastArtwork: View {
                 .stroke(PoddyTheme.separator, lineWidth: 0.8)
         }
         .accessibilityHidden(true)
+        .task(id: artworkURL) {
+            guard let artworkURL, let url = URL(string: artworkURL),
+                  let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
+                cachedImage = nil
+                return
+            }
+            let key = url as NSURL
+            if let image = Self.imageCache.object(forKey: key) {
+                cachedImage = image
+                return
+            }
+            do {
+                var request = URLRequest(url: url)
+                request.cachePolicy = .returnCacheDataElseLoad
+                request.timeoutInterval = 15
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard !Task.isCancelled,
+                      (response as? HTTPURLResponse).map({ (200...299).contains($0.statusCode) }) == true,
+                      let image = UIImage(data: data) else { return }
+                Self.imageCache.setObject(image, forKey: key)
+                cachedImage = image
+            } catch {
+                // Keep the lightweight placeholder; a later appearance can retry.
+            }
+        }
     }
 
     private var placeholder: some View {
