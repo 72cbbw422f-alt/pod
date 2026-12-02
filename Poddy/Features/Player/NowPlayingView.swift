@@ -133,7 +133,7 @@ struct NowPlayingView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
-            .background(LinearGradient(colors: [Color(red: 0.20, green: 0.16, blue: 0.19), PoddyTheme.playerCanvas, Color(red: 0.075, green: 0.075, blue: 0.09)], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea())
+            .background(LinearGradient(colors: [PoddyTheme.playerSurface, PoddyTheme.playerCanvas, Color(red: 0.045, green: 0.055, blue: 0.075)], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea())
         }
         .background(PoddyTheme.playerCanvas.ignoresSafeArea())
         .foregroundStyle(PoddyTheme.playerInk)
@@ -273,12 +273,12 @@ struct NowPlayingView: View {
                 .foregroundStyle(PoddyTheme.accent)
                 .frame(height: 19)
             Text(value)
-                .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
+                .font(.system(size: 12, weight: .bold, design: .rounded).monospacedDigit())
                 .foregroundStyle(PoddyTheme.playerInk)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             Text(title)
-                .font(.system(size: 9, weight: .medium))
+                .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(PoddyTheme.playerSecondaryInk)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
