@@ -172,12 +172,8 @@ struct NowPlayingView: View {
             .accessibilityLabel("Voice Boost")
             .accessibilityValue(playback.voiceBoostEnabled ? "På" : "Av")
 
-            Button { } label: {
-                controlTile(title: "Smart Speed", value: "Kommer", symbol: "forward.end")
-            }
-            .buttonStyle(.plain)
-            .disabled(true)
-            .opacity(0.55)
+            controlTile(title: "Smart Speed", value: "Kommer", symbol: "forward.end")
+                .opacity(0.55)
 
             Menu {
                 Section("Stäng av efter") {
