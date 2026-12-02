@@ -39,60 +39,144 @@ struct GlobalSettingsView: View {
     private var opmlType: UTType { UTType(filenameExtension: "opml") ?? .xml }
 
     var body: some View {
-        Form {
-            Section {
-                Button {
-                    showingImporter = true
-                } label: {
-                    Label("Importera prenumerationer", systemImage: "square.and.arrow.down")
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Inställningar")
+                        .font(PoddyTheme.titleFont(30))
+                        .foregroundStyle(PoddyTheme.ink)
+                    Text("Anpassa Poddy efter hur du lyssnar.")
+                        .font(.system(size: 14))
+                        .foregroundStyle(PoddyTheme.secondaryInk)
                 }
-                .disabled(isImporting)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 10)
 
-                Button {
-                    prepareExport()
-                } label: {
-                    Label("Exportera prenumerationer", systemImage: "square.and.arrow.up")
-                }
-                .disabled(subscriptions.isEmpty || isImporting)
+                VStack(alignment: .leading, spacing: 13) {
+                    Text("BIBLIOTEK")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.2)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
 
-                if isImporting {
-                    HStack(spacing: 10) {
-                        ProgressView()
-                        Text("Importerar poddar…")
-                            .foregroundStyle(.secondary)
+                    VStack(spacing: 0) {
+                        Button {
+                            showingImporter = true
+                        } label: {
+                            settingsRow(
+                                symbol: "square.and.arrow.down",
+                                title: "Importera prenumerationer",
+                                subtitle: "Flytta in poddar från en annan app"
+                            )
+                        }
+                        .disabled(isImporting)
+
+                        Rectangle().fill(PoddyTheme.separator).frame(height: 1)
+                            .padding(.leading, 58)
+
+                        Button {
+                            prepareExport()
+                        } label: {
+                            settingsRow(
+                                symbol: "square.and.arrow.up",
+                                title: "Exportera prenumerationer",
+                                subtitle: "Spara biblioteket som en OPML-fil"
+                            )
+                        }
+                        .disabled(subscriptions.isEmpty || isImporting)
                     }
-                }
+                    .padding(.horizontal, 15)
+                    .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous)
+                        .stroke(PoddyTheme.separator, lineWidth: 0.8))
 
-                Text("Flytta dina prenumerationer mellan Poddy och andra podcastappar. OPML fungerar bland annat med Overcast.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            } header: {
-                Text("Import och export")
-            } footer: {
-                Text("\(subscriptions.count) prenumerationer i ditt bibliotek")
-            }
-
-            Section("Uppspelning – standard") {
-                Picker("Hastighet", selection: $playbackRate) {
-                    ForEach([0.8, 1.0, 1.1, 1.2, 1.25, 1.5, 1.75, 2.0], id: \.self) { rate in
-                        Text(String(format: "%.2g×", rate)).tag(rate)
+                    HStack {
+                        Text("\(subscriptions.count) prenumerationer i ditt bibliotek")
+                        Spacer()
+                        if isImporting { ProgressView().tint(PoddyTheme.accent) }
                     }
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(PoddyTheme.secondaryInk)
+                    .padding(.horizontal, 3)
                 }
-                Toggle("Voice Boost som standard", isOn: $voiceBoostEnabled)
-                Text("Standardvärdena sparas på enheten och används när spelaren initieras.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
 
-            if let statusMessage {
-                Section {
-                    Label(statusMessage, systemImage: statusIsError ? "exclamationmark.triangle" : "checkmark.circle")
-                        .foregroundStyle(statusIsError ? .red : .secondary)
-                        .font(.footnote)
+                VStack(alignment: .leading, spacing: 13) {
+                    Text("UPPSPELNING")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.2)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+
+                    VStack(spacing: 0) {
+                        HStack(spacing: 13) {
+                            Image(systemName: "speedometer")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(PoddyTheme.accent)
+                                .frame(width: 42, height: 42)
+                                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Standardhastighet")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Text("Används när ett nytt avsnitt startar")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                            }
+                            Spacer(minLength: 4)
+                            Picker("Hastighet", selection: $playbackRate) {
+                                ForEach([0.8, 1.0, 1.1, 1.2, 1.25, 1.5, 1.75, 2.0], id: \.self) { rate in
+                                    Text(String(format: "%.2g×", rate)).tag(rate)
+                                }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .tint(PoddyTheme.accent)
+                        }
+                        .padding(15)
+
+                        Rectangle().fill(PoddyTheme.separator).frame(height: 1)
+                            .padding(.leading, 70)
+
+                        Toggle(isOn: $voiceBoostEnabled) {
+                            HStack(spacing: 13) {
+                                Image(systemName: "waveform")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.accent)
+                                    .frame(width: 42, height: 42)
+                                    .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Voice Boost som standard")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(PoddyTheme.ink)
+                                    Text("Jämnar ut tal och ljudnivå")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                }
+                            }
+                        }
+                        .tint(PoddyTheme.accent)
+                        .padding(15)
+                    }
+                    .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous)
+                        .stroke(PoddyTheme.separator, lineWidth: 0.8))
+                }
+
+                if let statusMessage {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: statusIsError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                            .foregroundStyle(statusIsError ? .red : PoddyTheme.turquoise)
+                        Text(statusMessage)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
             }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 30)
         }
-        .scrollContentBackground(.hidden)
         .background(PoddyTheme.canvas.ignoresSafeArea())
         .tint(PoddyTheme.accent)
         .navigationTitle("Inställningar")
@@ -110,6 +194,30 @@ struct GlobalSettingsView: View {
             defaultFilename: "Poddy-prenumerationer",
             onCompletion: handleExport
         )
+    }
+
+    private func settingsRow(symbol: String, title: String, subtitle: String) -> some View {
+        HStack(spacing: 13) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(PoddyTheme.accent)
+                .frame(width: 42, height: 42)
+                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(PoddyTheme.ink)
+                Text(subtitle)
+                    .font(.system(size: 11))
+                    .foregroundStyle(PoddyTheme.secondaryInk)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(PoddyTheme.secondaryInk.opacity(0.7))
+        }
+        .padding(.vertical, 13)
+        .contentShape(Rectangle())
     }
 
     private func prepareExport() {
