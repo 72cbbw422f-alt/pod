@@ -212,31 +212,15 @@ struct InboxView: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 11) {
-            Image(systemName: "tray")
-                .font(.system(size: 25, weight: .regular))
-                .foregroundStyle(PoddyTheme.accent)
-                .frame(width: 58, height: 58)
-                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            Text(selectedFilter == .new ? "Inkorgen är tom" : selectedFilter == .saved ? "Inga sparade avsnitt" : "Inga lyssnade avsnitt")
-                .font(.system(size: 19, weight: .bold, design: .rounded))
-                .foregroundStyle(PoddyTheme.ink)
-            Text(selectedFilter == .new
-                 ? "Gå till Alla i en podcast och tryck på plus för att lägga ett avsnitt bland Aktiva och i inkorgen."
-                 : selectedFilter == .saved
+        PoddyEmptyState(
+            symbol: selectedFilter == .new ? "tray" : selectedFilter == .saved ? "bookmark" : "checkmark.circle",
+            title: selectedFilter == .new ? "Inkorgen är tom" : selectedFilter == .saved ? "Inga sparade avsnitt" : "Inga lyssnade avsnitt",
+            message: selectedFilter == .new
+                ? "Gå till Alla i en podcast och tryck på plus för att lägga ett avsnitt bland Aktiva och i inkorgen."
+                : selectedFilter == .saved
                     ? "Avsnitt du sparar samlas här."
-                    : "Avsnitt du har lyssnat klart på visas här.")
-                .font(.system(size: 14))
-                .foregroundStyle(PoddyTheme.secondaryInk)
-                .multilineTextAlignment(.center)
-                .lineSpacing(3)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: 310)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 38)
-        .padding(.horizontal, 22)
-        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    : "Avsnitt du har lyssnat klart på visas här."
+        )
         .padding(.top, 8)
     }
 
