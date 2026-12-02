@@ -333,4 +333,44 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertFalse(episode.isAutomaticInboxEpisode)
     }
 
+
+    func testRefreshPreservesActiveEpisodeOutsideInbox() throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/active.xml"
+        let active = StoredEpisode(
+            stableID: "\\(feedURL)#active",
+            podcastFeedURL: feedURL,
+            podcastTitle: "Aktiv podd",
+            title: "Pågående avsnitt",
+            isInInbox: false,
+            isInCurrent: true
+        )
+        context.insert(active)
+
+        let feed = ParsedPodcastFeed(
+            id: feedURL,
+            title: "Aktiv podd",
+            summary: "",
+            artworkURL: nil,
+            episodes: [
+                ParsedPodcastEpisode(
+                    id: "active",
+                    title: "Pågående avsnitt",
+                    summary: "",
+                    audioURL: URL(string: "https://example.com/active.mp3"),
+                    chapterURL: nil,
+                    publishedAt: nil,
+                    duration: nil
+                )
+            ]
+        )
+
+        try PodcastLibraryService.save(feed, in: context)
+
+        XCTAssertTrue(active.isInCurrent)
+        XCTAssertFalse(active.isInInbox)
+        XCTAssertFalse(active.isPlayed)
+    }
+
+
 }
