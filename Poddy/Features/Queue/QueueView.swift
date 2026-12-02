@@ -13,10 +13,10 @@ struct QueueView: View {
         NavigationStack {
             Group {
                 if queuedItems.isEmpty {
-                    ContentUnavailableView(
-                        "Kön är tom",
-                        systemImage: "text.line.first.and.arrowtriangle.forward",
-                        description: Text("Lägg avsnitt i kön från inkorgen. De spelas sedan i den ordning du väljer.")
+                    PoddyEmptyState(
+                        symbol: "text.line.first.and.arrowtriangle.forward",
+                        title: "Kön är tom",
+                        message: "Lägg avsnitt i kön från inkorgen. De spelas sedan i den ordning du väljer."
                     )
                 } else {
                     List {
@@ -37,7 +37,7 @@ struct QueueView: View {
                                     onRemove: {}
                                 )
                                 .listRowSeparator(.hidden)
-                                .listRowBackground(PoddyTheme.canvas)
+                                .listRowBackground(PoddyTheme.elevatedSurface)
                                 .listRowInsets(EdgeInsets(top: 5, leading: 18, bottom: 5, trailing: 18))
                                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                     Button(role: .destructive) {
@@ -55,14 +55,14 @@ struct QueueView: View {
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
                     .background(PoddyTheme.canvas)
-                    .environment(\.defaultMinListRowHeight, 82)
+                    .environment(\.defaultMinListRowHeight, 86)
                 }
             }
             .background(PoddyTheme.canvas)
             .task {
                 removeOrphanedQueueItems()
             }
-            .navigationTitle("Spelkö")
+            .navigationTitle("Kö")
             .toolbar {
                 if !queuedItems.isEmpty {
                     EditButton()
