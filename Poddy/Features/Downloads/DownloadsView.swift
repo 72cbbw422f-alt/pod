@@ -56,42 +56,49 @@ struct DownloadsView: View {
 
                 Section("Nedladdade avsnitt") {
                     ForEach(episodes) { episode in
-                        VStack(alignment: .leading, spacing: 9) {
-                            HStack(alignment: .center, spacing: 12) {
-                                PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: episode.artworkURL, size: 54)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(episode.title)
-                                        .font(.headline)
-                                    Text(episode.podcastTitle)
-                                        .font(.subheadline)
-                                        .foregroundStyle(PoddyTheme.secondaryInk)
-                                }
-                                Spacer(minLength: 8)
-                                Button { onPlay(makeEpisode(episode)) } label: {
-                                    Image(systemName: "play.fill")
-                                        .font(.system(size: 14, weight: .bold))
-                                        .foregroundStyle(.white)
-                                        .frame(width: 34, height: 34)
-                                        .background(PoddyTheme.accent, in: Circle())
-                                }
-                                .buttonStyle(.plain)
-                                .disabled(!fileExists(for: episode))
-                                .accessibilityLabel("Spela nedladdat avsnitt")
-                                Text(fileExists(for: episode) ? ByteCountFormatter.string(fromByteCount: fileSize(for: episode), countStyle: .file) : "Saknad fil")
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(fileExists(for: episode) ? PoddyTheme.secondaryInk : .orange)
-                            }
-                            if let date = episode.downloadedAt {
-                                Text("Nedladdad \(date.formatted(date: .abbreviated, time: .shortened))")
-                                    .font(.caption)
+                        HStack(spacing: 12) {
+                            PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: episode.artworkURL, size: 58)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(episode.title)
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                    .lineLimit(2)
+                                Text(episode.podcastTitle)
+                                    .font(.system(size: 12, weight: .medium))
                                     .foregroundStyle(PoddyTheme.secondaryInk)
+                                    .lineLimit(1)
+                                HStack(spacing: 7) {
+                                    Text(fileExists(for: episode) ? ByteCountFormatter.string(fromByteCount: fileSize(for: episode), countStyle: .file) : "Saknad fil")
+                                        .foregroundStyle(fileExists(for: episode) ? PoddyTheme.secondaryInk : .orange)
+                                    if let date = episode.downloadedAt {
+                                        Text("·")
+                                        Text(date.formatted(date: .abbreviated, time: .omitted))
+                                            .foregroundStyle(PoddyTheme.secondaryInk)
+                                    }
+                                }
+                                .font(.caption)
                             }
+                            Spacer(minLength: 4)
+                            Button { onPlay(makeEpisode(episode)) } label: {
+                                Image(systemName: "play.fill")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 36, height: 36)
+                                    .background(PoddyTheme.accent, in: Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(!fileExists(for: episode))
+                            .accessibilityLabel("Spela nedladdat avsnitt")
                         }
-                        .padding(12)
-                        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .padding(.vertical, 11)
+                        .overlay(alignment: .bottom) {
+                            Rectangle()
+                                .fill(PoddyTheme.separator)
+                                .frame(height: 1)
+                        }
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
-                        .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                         .swipeActions {
                             Button(role: .destructive) {
                                 deleteDownload(for: episode)
@@ -124,7 +131,7 @@ struct DownloadsView: View {
                 )
             }
         }
-        .listStyle(.insetGrouped)
+        .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(PoddyTheme.canvas.ignoresSafeArea())
         .tint(PoddyTheme.accent)
