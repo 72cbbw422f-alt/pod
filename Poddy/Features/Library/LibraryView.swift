@@ -490,7 +490,7 @@ private struct PodcastDetailView: View {
     }
 
     private func addToQueue(_ stored: StoredEpisode) {
-        guard !isQueued(stored) else { return }
+        guard stored.isInCurrent, !stored.isPlayed, !isQueued(stored) else { return }
         let nextPosition = (queuedItems.map(\.position).max() ?? -1) + 1
         modelContext.insert(QueuedEpisode(episodeID: stored.stableID, position: nextPosition))
         try? modelContext.save()
