@@ -27,12 +27,11 @@ struct LibraryView: View {
                                 .foregroundStyle(PoddyTheme.ink).frame(width: 42, height: 42).background(PoddyTheme.surface, in: Circle())
                         }.disabled(isRefreshing || subscriptions.isEmpty)
                     }
-                    HStack(spacing: 8) {
-                        libraryTab("Poddar", selected: true)
-                        libraryTab("Avsnitt", selected: false)
-                        libraryTab("Nedladdat", selected: false)
-                    }
-                    .padding(.top, 1)
+                    Text("PODDAR I DITT BIBLIOTEK")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.2)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                        .padding(.top, 1)
 
                     if !subscriptions.isEmpty {
                         HStack(spacing: 10) {
@@ -160,23 +159,6 @@ struct LibraryView: View {
                 }
             }
         }
-    }
-
-    private func libraryTab(_ title: String, selected: Bool) -> some View {
-        Text(title)
-            .font(.system(size: 12, weight: .semibold))
-            .tracking(0.1)
-            .foregroundStyle(selected ? .white : PoddyTheme.secondaryInk)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 11)
-            .background(
-                selected ? PoddyTheme.accent : PoddyTheme.surface,
-                in: Capsule()
-            )
-            .overlay {
-                Capsule()
-                    .stroke(selected ? Color.clear : PoddyTheme.separator, lineWidth: 1)
-            }
     }
 
     private func newEpisodeCount(for subscription: PodcastSubscription) -> Int {
