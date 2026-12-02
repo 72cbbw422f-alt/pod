@@ -151,6 +151,10 @@ struct InboxView: View {
                         .tracking(-1.1)
                         .foregroundStyle(PoddyTheme.ink)
                     Capsule().fill(PoddyTheme.accent).frame(width: 34, height: 4)
+                    Text("Nya avsnitt från poddar du följer.")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                        .padding(.top, 1)
                 }
                 Spacer()
                 if selectedFilter == .new && !episodes.isEmpty {
