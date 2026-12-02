@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 private enum LibraryDestination: String, Identifiable {
-    case inbox, saved, history, downloads, playlists, queue
+    case inbox, inProgress, saved, history, downloads, playlists, queue
     var id: String { rawValue }
 }
 
@@ -180,6 +180,8 @@ struct LibraryView: View {
                 switch route {
                 case .inbox:
                     InboxView(onPlay: onPlay)
+                case .inProgress:
+                    StartedEpisodesView(onPlay: onPlay)
                 case .saved:
                     SavedEpisodesView(onPlay: onPlay)
                 case .history:
@@ -202,6 +204,7 @@ struct LibraryView: View {
         ) {
             shortcutButton("Poddar", symbol: "mic", destination: nil, selected: true)
             shortcutButton("Inkorg", symbol: "tray.full", destination: .inbox, count: inboxCount)
+            shortcutButton("Påbörjade", symbol: "play.circle", destination: .inProgress, count: inProgressCount)
             shortcutButton("Sparade", symbol: "bookmark", destination: .saved, count: savedCount)
             shortcutButton("Historik", symbol: "clock.arrow.circlepath", destination: .history, count: historyCount)
             shortcutButton("Nedladdat", symbol: "arrow.down.circle", destination: .downloads, count: downloadCount)
@@ -212,6 +215,7 @@ struct LibraryView: View {
     }
 
     private var inboxCount: Int { allEpisodes.filter { $0.isInInbox && !$0.isPlayed }.count }
+    private var inProgressCount: Int { allEpisodes.filter { !$0.isPlayed && $0.playbackPosition > 5 }.count }
     private var savedCount: Int { allEpisodes.filter(\.isSaved).count }
     private var historyCount: Int { allEpisodes.filter(\.isPlayed).count }
     private var downloadCount: Int {
