@@ -98,7 +98,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertEqual(try context.fetch(FetchDescriptor<StoredEpisode>()).count, 1)
     }
 
-    func testNewEpisodeStaysInArchiveUntilExplicitSelection() throws {
+    func testNewReleaseAutomaticallyEntersInboxButNotCurrent() throws {
         let context = try makeContext()
         let feedURL = "https://example.com/feed.xml"
         let oldEpisode = ParsedPodcastEpisode(
@@ -146,8 +146,9 @@ final class PodcastLibraryServiceTests: XCTestCase {
 
         let episodes = try context.fetch(FetchDescriptor<StoredEpisode>())
         let stored = try XCTUnwrap(episodes.first { $0.stableID == "\(feedURL)#new-episode" })
-        XCTAssertFalse(stored.isInInbox)
-        XCTAssertFalse(stored.isAutomaticInboxEpisode)
+        XCTAssertTrue(stored.isInInbox)
+        XCTAssertTrue(stored.isAutomaticInboxEpisode)
+        XCTAssertFalse(stored.isInCurrent)
         XCTAssertFalse(stored.isPlayed)
         XCTAssertFalse(stored.isSaved)
         XCTAssertEqual(stored.playbackPosition, 0)
@@ -180,7 +181,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertTrue(stored.allSatisfy { !$0.isAutomaticInboxEpisode })
     }
 
-    func testEveryNewReleaseStaysInAllUntilUserSelectsIt() throws {
+    func testNewReleasesEnterInboxButRequireSelectionForCurrent() throws {
         let context = try makeContext()
         let feedURL = "https://example.com/archive-selection.xml"
         let subscription = PodcastSubscription(feedURL: feedURL, title: "Arkivet", lastRefreshedAt: Date(timeIntervalSince1970: 10_000))
@@ -198,13 +199,13 @@ final class PodcastLibraryServiceTests: XCTestCase {
         )
         let stored = try context.fetch(FetchDescriptor<StoredEpisode>())
         XCTAssertEqual(stored.count, 4)
-        XCTAssertTrue(stored.allSatisfy { !$0.isInInbox && !$0.isInCurrent && !$0.isAutomaticInboxEpisode })
+        XCTAssertTrue(stored.allSatisfy { $0.isInInbox && !$0.isInCurrent && $0.isAutomaticInboxEpisode })
         let selected = try XCTUnwrap(stored.first)
         try PodcastLibraryService.addToCurrent(selected, in: context)
         XCTAssertTrue(selected.isInInbox)
         XCTAssertTrue(selected.isInCurrent)
         XCTAssertFalse(selected.isAutomaticInboxEpisode)
-        XCTAssertEqual(stored.filter { $0.isInInbox }.count, 1)
+        XCTAssertEqual(stored.filter { $0.isInInbox }.count, 4)
     }
 
     func testCurrentSelectionSurvivesRemovalFromInbox() throws {
@@ -224,7 +225,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertTrue(episode.isInCurrent)
     }
 
-    func testRefreshClearsLegacyAutomaticInboxButPreservesManualSelection() throws {
+    func testRefreshPreservesAutomaticInboxAndManualSelection() throws {
         let context = try makeContext()
         let feedURL = "https://example.com/legacy.xml"
         context.insert(PodcastSubscription(feedURL: feedURL, title: "Migrering"))
@@ -250,9 +251,9 @@ final class PodcastLibraryServiceTests: XCTestCase {
             ]
         )
         try PodcastLibraryService.save(feed, in: context)
-        XCTAssertFalse(legacyAutomatic.isInInbox)
+        XCTAssertTrue(legacyAutomatic.isInInbox)
         XCTAssertFalse(legacyAutomatic.isInCurrent)
-        XCTAssertFalse(legacyAutomatic.isAutomaticInboxEpisode)
+        XCTAssertTrue(legacyAutomatic.isAutomaticInboxEpisode)
         XCTAssertTrue(manual.isInInbox)
         XCTAssertTrue(manual.isInCurrent)
         XCTAssertFalse(manual.isAutomaticInboxEpisode)
@@ -338,7 +339,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         let context = try makeContext()
         let feedURL = "https://example.com/active.xml"
         let active = StoredEpisode(
-            stableID: "\\(feedURL)#active",
+            stableID: "\(feedURL)#active",
             podcastFeedURL: feedURL,
             podcastTitle: "Aktiv podd",
             title: "Pågående avsnitt",
