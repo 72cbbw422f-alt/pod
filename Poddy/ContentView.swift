@@ -719,30 +719,28 @@ private struct DiscoverView: View {
 
                         VStack(alignment: .leading, spacing: 0) {
                             ZStack(alignment: .bottomLeading) {
-                                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                    .fill(LinearGradient(
-                                        colors: [Color(red: 0.10, green: 0.18, blue: 0.27), Color(red: 0.42, green: 0.30, blue: 0.35), Color(red: 0.94, green: 0.48, blue: 0.29)],
-                                        startPoint: .topLeading, endPoint: .bottomTrailing
-                                    ))
-                                Image(systemName: "mountain.2.fill")
+                                Image("DiscoverHeroLandscape")
                                     .resizable()
-                                    .scaledToFit()
-                                    .foregroundStyle(.white.opacity(0.13))
-                                    .frame(width: 260, height: 150)
-                                    .rotationEffect(.degrees(-8))
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                                    .padding(.top, 8)
+                                    .scaledToFill()
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 205)
+                                    .clipped()
+                                LinearGradient(
+                                    colors: [.black.opacity(0.66), .black.opacity(0.24), .clear],
+                                    startPoint: .leading, endPoint: .trailing
+                                )
+                                LinearGradient(
+                                    colors: [.clear, .black.opacity(0.25)],
+                                    startPoint: .center, endPoint: .bottom
+                                )
                                 VStack(alignment: .leading, spacing: 8) {
-                                    Text("UTVALT AV PODDY")
-                                        .font(.system(size: 10, weight: .heavy)).tracking(1.2)
-                                        .foregroundStyle(.white.opacity(0.78))
                                     Text("Där ingen\nannan går")
                                         .font(.system(size: 28, weight: .bold, design: .rounded))
                                         .foregroundStyle(.white)
                                         .fixedSize(horizontal: false, vertical: true)
                                     Text("En berättelse om mod, natur och överlevnad")
                                         .font(.system(size: 13, weight: .medium))
-                                        .foregroundStyle(.white.opacity(0.86))
+                                        .foregroundStyle(.white.opacity(0.88))
                                         .lineLimit(2)
                                     HStack {
                                         Spacer()
@@ -756,6 +754,7 @@ private struct DiscoverView: View {
                                 .padding(20)
                             }
                             .frame(height: 205)
+                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                             HStack(spacing: 7) {
                                 Capsule().fill(PoddyTheme.accent).frame(width: 18, height: 6)
                                 Circle().fill(PoddyTheme.separator).frame(width: 6, height: 6)
