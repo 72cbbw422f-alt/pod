@@ -19,25 +19,25 @@ struct PlaylistsView: View {
                             .font(.system(size: 10, weight: .bold))
                             .tracking(1.3)
                             .foregroundStyle(PoddyTheme.accent)
-                        HStack {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("Dina listor")
-                                .font(PoddyTheme.titleFont(32))
-                                .foregroundStyle(PoddyTheme.ink)
-                            Text("Samla avsnitt precis som du vill.")
-                                .font(.subheadline)
-                                .foregroundStyle(PoddyTheme.secondaryInk)
+                        HStack(alignment: .center, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("Dina listor")
+                                    .font(PoddyTheme.titleFont(32))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Text("Samla avsnitt precis som du vill.")
+                                    .font(.subheadline)
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                            }
+                            Spacer(minLength: 8)
+                            Button { showingCreate = true } label: {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 16, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 44, height: 44)
+                                    .background(PoddyTheme.accent, in: Circle())
+                            }
+                            .accessibilityLabel("Skapa spellista")
                         }
-                        Spacer()
-                        Button { showingCreate = true } label: {
-                            Image(systemName: "plus")
-                                .font(.system(size: 17, weight: .bold))
-                                .foregroundStyle(.white)
-                                .frame(width: 44, height: 44)
-                                .background(PoddyTheme.accent, in: Circle())
-                        }
-                        .accessibilityLabel("Skapa spellista")
-                    }
                     }
                     .padding(.top, 14)
 
@@ -65,7 +65,11 @@ struct PlaylistsView: View {
                                             .font(.system(size: 22, weight: .semibold))
                                             .foregroundStyle(PoddyTheme.turquoise)
                                             .frame(width: 58, height: 58)
-                                            .background(PoddyTheme.turquoiseSoft, in: RoundedRectangle(cornerRadius: 16))
+                                            .background(PoddyTheme.turquoiseSoft, in: RoundedRectangle(cornerRadius: 17))
+                                            .overlay {
+                                                RoundedRectangle(cornerRadius: 17)
+                                                    .stroke(PoddyTheme.separator.opacity(0.7), lineWidth: 0.8)
+                                            }
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text(playlist.name)
                                                 .font(.system(size: 16, weight: .semibold))
@@ -254,25 +258,40 @@ private struct PlaylistDetailView: View {
                         Spacer()
                         Button { onPlay(makeEpisode(episode)) } label: {
                             Image(systemName: "play.fill")
+                                .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(PoddyTheme.ink)
+                                .frame(width: 34, height: 34)
+                                .background(PoddyTheme.canvas, in: Circle())
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Spela avsnitt")
                         .disabled(makeEpisode(episode).audioURL == nil)
                         Button { addToQueue(episode) } label: {
                             Image(systemName: isQueued(episode) ? "checkmark.circle.fill" : "text.line.first.and.arrowtriangle.forward")
+                                .font(.system(size: 16, weight: .medium))
                                 .foregroundStyle(isQueued(episode) ? PoddyTheme.turquoise : PoddyTheme.accent)
+                                .frame(width: 34, height: 34)
+                                .background(PoddyTheme.canvas, in: Circle())
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel(isQueued(episode) ? "Redan i kön" : "Lägg i kön")
                         .disabled(isQueued(episode) || !canQueue(episode))
                         Button(role: .destructive) { remove(episode) } label: {
                             Image(systemName: "minus.circle")
+                                .font(.system(size: 16, weight: .medium))
+                                .frame(width: 34, height: 34)
+                                .background(PoddyTheme.canvas, in: Circle())
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Ta bort från listan")
                     }
-                    .listRowBackground(PoddyTheme.surface)
+                    .padding(.vertical, 5)
+                    .overlay(alignment: .bottom) {
+                        Rectangle()
+                            .fill(PoddyTheme.separator)
+                            .frame(height: 1)
+                    }
+                    .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 7, leading: 16, bottom: 7, trailing: 16))
                     }
