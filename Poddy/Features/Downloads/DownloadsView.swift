@@ -172,11 +172,7 @@ struct DownloadsView: View {
     }
 
     private func deleteDownload(for episode: StoredEpisode) {
-        if let path = episode.downloadedAudioPath {
-            try? FileManager.default.removeItem(at: URL(fileURLWithPath: path))
-        }
-        episode.downloadedAudioPath = nil
-        episode.downloadedAt = nil
+        EpisodeDownloadService.removeDownload(for: episode)
         try? modelContext.save()
     }
 
@@ -190,11 +186,7 @@ struct DownloadsView: View {
 
     private func deleteAllDownloads() {
         for episode in episodes {
-            if let path = episode.downloadedAudioPath {
-                try? FileManager.default.removeItem(at: URL(fileURLWithPath: path))
-            }
-            episode.downloadedAudioPath = nil
-            episode.downloadedAt = nil
+            EpisodeDownloadService.removeDownload(for: episode)
         }
         try? modelContext.save()
     }
