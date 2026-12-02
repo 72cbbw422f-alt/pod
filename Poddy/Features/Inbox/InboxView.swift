@@ -21,6 +21,7 @@ struct InboxView: View {
     @State private var downloadError: String?
     @State private var expandedEpisodeID: String?
     @State private var playlistEpisodeID: String?
+    @State private var showingSettings = false
     @Query(sort: \PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
     @Query private var subscriptions: [PodcastSubscription]
 
@@ -76,6 +77,11 @@ struct InboxView: View {
             } message: {
                 Text(downloadError ?? "Ett okänt fel inträffade.")
             }
+            .sheet(isPresented: $showingSettings) {
+                NavigationStack {
+                    GlobalSettingsView()
+                }
+            }
         }
     }
 
@@ -130,6 +136,15 @@ struct InboxView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Button { showingSettings = true } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(PoddyTheme.ink)
+                        .frame(width: 38, height: 38)
+                        .background(PoddyTheme.surface, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Inställningar")
                 Text("Inkorg")
                     .font(PoddyTheme.titleFont(34))
                     .tracking(-1.1)
