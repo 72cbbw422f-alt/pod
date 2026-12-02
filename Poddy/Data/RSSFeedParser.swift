@@ -218,11 +218,27 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
     }
 
     private static func parseDuration(_ value: String) -> TimeInterval? {
-        let parts = value.split(separator: ":").compactMap { Double($0) }
-        guard !parts.isEmpty else { return Double(value) }
-        return parts.reversed().enumerated().reduce(0) { total, part in
-            total + part.element * pow(60, Double(part.offset))
+        let cleaned = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return nil }
+
+        let parts = cleaned.split(separator: ":", omittingEmptySubsequences: false)
+        let seconds: Double
+        if parts.count == 1 {
+            guard let numeric = Double(cleaned), numeric.isFinite, numeric >= 0 else { return nil }
+            seconds = numeric
+        } else {
+            // Podcast durations are conventionally MM:SS or HH:MM:SS.
+            guard (2...3).contains(parts.count) else { return nil }
+            let values = parts.compactMap { Double($0) }
+            guard values.count == parts.count,
+                  values.allSatisfy({ $0.isFinite && $0 >= 0 }),
+                  let last = values.last, last < 60,
+                  (values.count == 2 || values[1] < 60) else { return nil }
+            seconds = values.reversed().enumerated().reduce(0) { total, part in
+                total + part.element * pow(60, Double(part.offset))
+            }
         }
+        return seconds.isFinite ? seconds : nil
     }
 
     private static func parseDate(_ value: String) -> Date? {
