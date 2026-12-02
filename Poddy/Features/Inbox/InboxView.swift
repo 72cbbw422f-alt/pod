@@ -151,7 +151,7 @@ struct InboxView: View {
                         .tracking(-1.1)
                         .foregroundStyle(PoddyTheme.ink)
                     Capsule().fill(PoddyTheme.accent).frame(width: 34, height: 4)
-                    Text("Nya avsnitt från poddar du följer.")
+                    Text("\(episodes.count) avsnitt · Nya avsnitt från poddar du följer.")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(PoddyTheme.secondaryInk)
                         .padding(.top, 1)
@@ -200,8 +200,8 @@ struct InboxView: View {
                     }
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(selectedFilter == filter ? .white : PoddyTheme.secondaryInk)
-                    .padding(.horizontal, 15)
-                    .padding(.vertical, 9)
+                    .padding(.horizontal, 17)
+                    .padding(.vertical, 10)
                     .background(selectedFilter == filter ? PoddyTheme.accent : PoddyTheme.surface, in: Capsule())
                 }
                 .buttonStyle(.plain)
