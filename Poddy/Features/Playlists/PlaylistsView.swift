@@ -50,7 +50,12 @@ struct PlaylistsView: View {
                             action: { showingCreate = true }
                         )
                     } else {
-                        LazyVStack(spacing: 0) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("\(playlists.count) LISTOR")
+                                .font(.system(size: 10, weight: .bold))
+                                .tracking(1.2)
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                            LazyVStack(spacing: 0) {
                             ForEach(playlists) { playlist in
                                 NavigationLink {
                                     PlaylistDetailView(playlist: playlist, onPlay: onPlay)
@@ -102,6 +107,7 @@ struct PlaylistsView: View {
                                         Label("Radera lista", systemImage: "trash")
                                     }
                                 }
+                            }
                             }
                         }
                     }
@@ -230,14 +236,15 @@ private struct PlaylistDetailView: View {
 
     var body: some View {
         List {
-            if episodes.isEmpty {
-                ContentUnavailableView(
-                    "Listan är tom",
-                    systemImage: "music.note.list",
-                    description: Text("Lägg till avsnitt från ditt bibliotek.")
-                )
-            } else {
-                ForEach(episodes) { episode in
+            Section {
+                if episodes.isEmpty {
+                    ContentUnavailableView(
+                        "Listan är tom",
+                        systemImage: "music.note.list",
+                        description: Text("Lägg till avsnitt från ditt bibliotek.")
+                    )
+                } else {
+                    ForEach(episodes) { episode in
                     HStack(spacing: 12) {
                         PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: episode.artworkURL, size: 52)
                         VStack(alignment: .leading, spacing: 4) {
@@ -266,9 +273,26 @@ private struct PlaylistDetailView: View {
                         .accessibilityLabel("Ta bort från listan")
                     }
                     .listRowBackground(PoddyTheme.surface)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 7, leading: 16, bottom: 7, trailing: 16))
+                    }
                 }
+            } header: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("DIN SPELLISTA")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.2)
+                        .foregroundStyle(PoddyTheme.accent)
+                    Text("\(episodes.count) avsnitt")
+                        .font(PoddyTheme.titleFont(24))
+                        .foregroundStyle(PoddyTheme.ink)
+                }
+                .textCase(nil)
+                .padding(.top, 8)
+                .padding(.bottom, 5)
             }
         }
+        .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(PoddyTheme.canvas)
         .navigationTitle(playlist.name)
