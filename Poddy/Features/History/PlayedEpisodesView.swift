@@ -24,25 +24,12 @@ struct PlayedEpisodesView: View {
     @ViewBuilder
     private var historyContent: some View {
         if episodes.isEmpty {
-            VStack(spacing: 14) {
-                Image(systemName: "clock.arrow.circlepath")
-                    .font(.system(size: 29, weight: .medium))
-                    .foregroundStyle(PoddyTheme.accent)
-                    .frame(width: 76, height: 76)
-                    .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                VStack(spacing: 6) {
-                    Text("Ingen lyssningshistorik")
-                        .font(PoddyTheme.sectionFont())
-                        .foregroundStyle(PoddyTheme.ink)
-                    Text("Här samlas avsnitt du har lyssnat klart på eller markerat som lyssnade.")
-                        .font(.system(size: 13))
-                        .foregroundStyle(PoddyTheme.secondaryInk)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
+            PoddyEmptyState(
+                symbol: "clock.arrow.circlepath",
+                title: "Ingen lyssningshistorik",
+                message: "Här samlas avsnitt du har lyssnat klart på eller markerat som lyssnade."
+            )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.horizontal, 30)
         } else {
             List {
                 Section {
