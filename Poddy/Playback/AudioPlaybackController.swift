@@ -179,7 +179,10 @@ final class AudioPlaybackController: ObservableObject {
         shouldStopQueueAfterCurrentEpisode = false
         sleepTimerTask?.cancel()
         sleepTimerEndsWithEpisode = false
-        let duration = TimeInterval(max(1, minutes) * 60)
+        // Keep the timer within a sensible range and avoid integer overflow
+        // if an invalid value is ever supplied by a caller.
+        let safeMinutes = min(max(1, minutes), 24 * 60)
+        let duration = TimeInterval(safeMinutes) * 60
         sleepTimerDeadline = Date().addingTimeInterval(duration)
         sleepTimerRemaining = duration
         sleepTimerTask = Task { [weak self] in
