@@ -1,6 +1,6 @@
 # Poddy – färdigställandeplan
 
-Arbetsordning för att färdigställa funktionalitet, design och ett samlat testbygge.
+Aktuell arbetsordning: först en ren visuell färdigställning av iPhone-appen. Funktioner, datamodell och tekniska förbättringar parkeras tills designen är uttryckligen godkänd.
 
 ## 1. Podcastarkiv: All och Current
 - [x] All visar hela avsnittsarkivet.
@@ -79,12 +79,12 @@ Arbetsordning för att färdigställa funktionalitet, design och ett samlat test
 
 
 ## Godkända visuella referenser – 2 december 2026
-Användarens fem uppladdade referensbilder i konversationen är primär designkälla:
+Den ursprungliga samlade Poddy-presentationen med fem iPhone-vyer är primär designkälla. De senare Overcast-bilderna kompletterar den med beteende- och detaljreferenser:
 1. Upptäck: varmvit redaktionell startsida med stor rubrik, sökfält, ämneschips, hero-banner, redaktionens tips och färgkodade kategorikort.
 2. Podcastdetalj: omslag och metadata överst, kort beskrivning med Läs mer, därefter avsnittslista med tydliga uppspelnings- och köåtgärder.
 3. Inkorg: stor rubrik och antal, lugnt tomtillstånd med förklarande text.
 4. Bibliotek/Home-inspiration: mörk referens med smarta listor som Påbörjade, Downloaded, In Progress och Starred samt Current/All-växling. Översätts till Poddys ljusa varma formspråk, inte till mörk färgpalett.
-5. Samlad Poddy-presentation: den visuella huvudriktningen är varmvit, orange, rundade omslag, tydlig typografi, en separat mörk spelare och konsekventa bottenflikar.
+5. Samlad Poddy-presentation: huvudritningen för hela appens visuella uttryck. Varmvit/krämfärgad bas, orange signaturfärg, stora rundade omslag, tydlig typografi, separat mörk spelare. Huvudnavigationen har fyra flikar: Inkorg, Upptäck, Bibliotek och Kö. Spelarvyn är en egen skärm, inte en flik.
 
 Viktiga beteendekrav:
 - Minispelaren ska ligga högst upp i innehållsytan och aldrig täcka bottennavigationen.
@@ -92,6 +92,7 @@ Viktiga beteendekrav:
 - Podcastbeskrivningen ska vara kort i standardläge med Läs mer.
 - Smarta standardlistor ska vara dynamiska och baseras på status/nedladdning/progress/stjärnmärkning, inte statiska exempel.
 - Upptäck ska återskapa den redaktionella uppbyggnaden i första presentationen.
+- Huvudnavigationen ska följa originalpresentationens fyra flikar: Inkorg, Upptäck, Bibliotek, Kö. Ingen separat Hem- eller Mer-flik i huvudnavigationen.
 
 
 ## Designavgränsning – uttryckligen INTE Poddy (2 december 2026)
@@ -100,3 +101,7 @@ Användaren har visat en Dribbble-referens med tre iPhone-skärmar (Content / or
 - Den bilden är en negativ referens/exkludering, inte en designinspiration att efterlikna.
 - Fortsätt följa den tidigare godkända Poddy-presentationen: varmvit/krämfärgad bas, orange signaturfärg, tydlig lättläst typografi, rundade podcastomslag och innehållskort, luftig men informationsrik layout, tydliga flikar Inkorg/Upptäck/Bibliotek/Kö samt separat mörk uppspelningsvy.
 - Upptäck ska specifikt följa den första Poddy-presentationens uppbyggnad med sök, ämnesfilter, stor podcastbanner, redaktionens tips och kategorikort.
+
+
+## Arbetsläge – design endast (2 december 2026)
+På uttrycklig begäran pausas all ny funktionsutveckling, datamodellsutveckling och teknisk ombyggnad. Nuvarande arbete får endast ändra presentation: vystruktur, typografi, färger, marginaler, kort, bildytor, ikoner, tabbar och visuella tillstånd. Befintliga åtgärder får behållas, men inga nya beteenden ska byggas i denna fas. Ingen IPA eller distribution. Designen ska visas och godkännas innan nästa fas.
