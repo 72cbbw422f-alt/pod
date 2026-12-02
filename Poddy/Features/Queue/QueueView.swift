@@ -72,12 +72,24 @@ struct QueueView: View {
     }
 
     private func removeOrphanedQueueItems() {
-        let orphanedItems = queuedItems.filter { item in
-            guard let stored = storedEpisodes.first(where: { $0.stableID == item.episodeID }) else { return true }
-            return !stored.isInCurrent || stored.isPlayed
+        let sortedItems = (try? modelContext.fetch(
+            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
+        )) ?? queuedItems
+        var seenEpisodeIDs = Set<String>()
+        var itemsToDelete: [QueuedEpisode] = []
+
+        for item in sortedItems {
+            guard let stored = storedEpisodes.first(where: { $0.stableID == item.episodeID }),
+                  stored.isInCurrent, !stored.isPlayed,
+                  seenEpisodeIDs.insert(item.episodeID).inserted else {
+                // Also collapse legacy duplicate queue entries, keeping the earliest one.
+                itemsToDelete.append(item)
+                continue
+            }
         }
-        guard !orphanedItems.isEmpty else { return }
-        for item in orphanedItems {
+
+        guard !itemsToDelete.isEmpty else { return }
+        for item in itemsToDelete {
             modelContext.delete(item)
         }
         normalizePositions()
@@ -94,7 +106,10 @@ struct QueueView: View {
     }
 
     private func normalizePositions() {
-        for (index, item) in queuedItems.enumerated() {
+        let remaining = (try? modelContext.fetch(
+            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
+        )) ?? queuedItems
+        for (index, item) in remaining.enumerated() {
             item.position = index
         }
     }
