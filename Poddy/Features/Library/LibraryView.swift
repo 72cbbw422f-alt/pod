@@ -342,6 +342,7 @@ private struct PodcastDetailView: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var allEpisodes: [StoredEpisode]
     @Query private var queuedItems: [QueuedEpisode]
+    @Query(sort: \\PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
     let subscription: PodcastSubscription
     let onPlay: (Episode) -> Void
     @State private var isRefreshing = false
@@ -350,6 +351,7 @@ private struct PodcastDetailView: View {
     @State private var showingPodcastSettings = false
     @State private var selectedSection = "all"
     @State private var expandedEpisodeID: String?
+    @State private var playlistEpisodeID: String?
     @State private var isDescriptionExpanded = false
 
     private var episodes: [StoredEpisode] {
@@ -529,6 +531,9 @@ private struct PodcastDetailView: View {
                                             stored.isSaved.toggle()
                                             try? modelContext.save()
                                         }
+                                        detailAction("text.badge.plus", "Spellista") {
+                                            playlistEpisodeID = stored.stableID
+                                        }
                                         detailAction("archivebox", "Ta bort", destructive: true) {
                                             stored.isInCurrent = false
                                             stored.isInInbox = false
@@ -583,6 +588,31 @@ private struct PodcastDetailView: View {
         .sheet(isPresented: $showingPodcastSettings) {
             PodcastSettingsView(subscription: subscription)
         }
+        .confirmationDialog("Lägg avsnitt i lista", isPresented: Binding(
+            get: { playlistEpisodeID != nil },
+            set: { if !$0 { playlistEpisodeID = nil } }
+        ), titleVisibility: .visible) {
+            ForEach(playlists) { playlist in
+                Button(playlist.name) { addToPlaylist(playlist) }
+            }
+            Button("Avbryt", role: .cancel) { playlistEpisodeID = nil }
+        }
+    }
+
+    private func addToPlaylist(_ playlist: PodcastPlaylist) {
+        guard let episodeID = playlistEpisodeID else { return }
+        let playlistID = playlist.id
+        let descriptor = FetchDescriptor<PlaylistEpisode>(predicate: #Predicate {
+            $0.playlistID == playlistID && $0.episodeID == episodeID
+        })
+        if (try? modelContext.fetch(descriptor).isEmpty) == true {
+            modelContext.insert(PlaylistEpisode(playlistID: playlistID, episodeID: episodeID))
+            if let stored = episodes.first(where: { $0.stableID == episodeID }) {
+                stored.isInInbox = false
+            }
+            try? modelContext.save()
+        }
+        playlistEpisodeID = nil
     }
 
     private func detailAction(_ symbol: String, _ title: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
