@@ -58,7 +58,8 @@ struct ContentView: View {
         .onChange(of: playback.playbackFinishedCount) { _, _ in
             persistPlaybackPosition(playback.currentTime, force: true)
             markCurrentEpisodePlayed()
-            playNextQueuedEpisode()
+            let stopAfterEpisode = playback.consumeQueueStopAfterCurrentEpisode()
+            if !stopAfterEpisode { playNextQueuedEpisode() }
         }
     }
 
