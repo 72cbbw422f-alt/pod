@@ -350,6 +350,7 @@ private struct PodcastDetailView: View {
     @State private var downloadingIDs: Set<String> = []
     @State private var showingPodcastSettings = false
     @State private var selectedSection = "all"
+    @State private var expandedEpisodeID: String?
     @State private var isDescriptionExpanded = false
 
     private var episodes: [StoredEpisode] {
@@ -426,16 +427,25 @@ private struct PodcastDetailView: View {
                             HStack(spacing: 13) {
                                 episodeArtwork(stored.artworkURL)
                                     .opacity(stored.isInCurrent ? 1 : 0.58)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(stored.title).font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(stored.isInCurrent ? PoddyTheme.ink : PoddyTheme.secondaryInk).lineLimit(2)
-                                    Text(stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Datum saknas")
-                                        .font(.caption).foregroundStyle(PoddyTheme.secondaryInk)
-                                    if let duration = stored.duration, duration > 0 {
-                                        Text(Int(duration / 60) > 0 ? "\(Int(duration / 60)) min" : "<1 min")
-                                            .font(.caption2).foregroundStyle(PoddyTheme.secondaryInk)
+                                Button {
+                                    withAnimation(.snappy(duration: 0.2)) {
+                                        expandedEpisodeID = expandedEpisodeID == stored.stableID ? nil : stored.stableID
                                     }
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(stored.title).font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(stored.isInCurrent ? PoddyTheme.ink : PoddyTheme.secondaryInk).lineLimit(2)
+                                        Text(stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Datum saknas")
+                                            .font(.caption).foregroundStyle(PoddyTheme.secondaryInk)
+                                        if let duration = stored.duration, duration > 0 {
+                                            Text(Int(duration / 60) > 0 ? "\(Int(duration / 60)) min" : "<1 min")
+                                                .font(.caption2).foregroundStyle(PoddyTheme.secondaryInk)
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
                                 }
+                                .buttonStyle(.plain)
                                 .opacity(stored.isInCurrent ? 1 : 0.58)
                                 Spacer(minLength: 2)
                                 if selectedSection == "current" || stored.isInCurrent {
@@ -506,6 +516,40 @@ private struct PodcastDetailView: View {
                                     .accessibilityLabel(isQueued(stored) ? "Finns redan i spelkön" : "Lägg i spelkön")
                                 }
                             }
+                            if expandedEpisodeID == stored.stableID {
+                                HStack(spacing: 0) {
+                                    detailAction("play.fill", "Spela") { onPlay(makeEpisode(stored)) }
+                                    if stored.isInCurrent {
+                                        detailAction("text.line.first.and.arrowtriangle.forward", "Kö") { addToQueue(stored) }
+                                        detailAction(hasValidDownload(stored) ? "checkmark.circle.fill" : "arrow.down.to.line",
+                                                     hasValidDownload(stored) ? "Nedladdad" : "Hämta") {
+                                            Task { await retryDownload(stored) }
+                                        }
+                                        detailAction(stored.isSaved ? "bookmark.fill" : "bookmark",
+                                                     stored.isSaved ? "Sparat" : "Spara") {
+                                            stored.isSaved.toggle()
+                                            try? modelContext.save()
+                                        }
+                                        detailAction("archivebox", "Ta bort", destructive: true) {
+                                            stored.isInCurrent = false
+                                            stored.isInInbox = false
+                                            stored.isAutomaticInboxEpisode = false
+                                            EpisodeDownloadService.removeDownload(for: stored)
+                                            for item in queuedItems where item.episodeID == stored.stableID { modelContext.delete(item) }
+                                            normalizeQueuePositions()
+                                            try? modelContext.save()
+                                            expandedEpisodeID = nil
+                                        }
+                                    } else {
+                                        detailAction("plus.circle.fill", "Lägg till") { Task { await addToCurrent(stored) } }
+                                    }
+                                }
+                                .padding(.vertical, 10)
+                                .overlay(alignment: .top) {
+                                    Rectangle().fill(PoddyTheme.separator).frame(height: 1)
+                                }
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                            }
                             .padding(.vertical, 12)
                             .contentShape(Rectangle())
                             .overlay(alignment: .bottom) {
@@ -542,13 +586,26 @@ private struct PodcastDetailView: View {
         }
     }
 
-    @ViewBuilder private var artwork: some View {
-        if let raw = subscription.artworkURL, let url = URL(string: raw) {
-            AsyncImage(url: url) { phase in
-                if let image = phase.image { image.resizable().scaledToFill() }
-                else { artworkFallback }
+    private func detailAction(_ symbol: String, _ title: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 5) {
+                Image(systemName: symbol)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(destructive ? Color.red : PoddyTheme.accent)
+                Text(title)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(destructive ? Color.red : PoddyTheme.secondaryInk)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
-        } else { artworkFallback }
+            .frame(maxWidth: .infinity, minHeight: 42)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var artwork: some View {
+        PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: subscription.artworkURL, size: 112)
     }
 
     private var artworkFallback: some View {
@@ -558,19 +615,8 @@ private struct PodcastDetailView: View {
         }
     }
 
-    @ViewBuilder private func episodeArtwork(_ rawURL: String?) -> some View {
-        if let rawURL, let url = URL(string: rawURL) {
-            AsyncImage(url: url) { phase in
-                if let image = phase.image { image.resizable().scaledToFill() }
-                else { artworkFallback }
-            }
-            .frame(width: 58, height: 58)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-        } else {
-            artworkFallback
-                .frame(width: 58, height: 58)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-        }
+    private func episodeArtwork(_ rawURL: String?) -> some View {
+        PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: rawURL, size: 58)
     }
 
     @MainActor private func addToCurrent(_ stored: StoredEpisode) async {
