@@ -654,11 +654,24 @@ private struct DiscoverView: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 27) {
-                    Text("Upptäck")
-                        .font(.system(size: 36, weight: .bold, design: .rounded))
-                        .tracking(-1.2)
-                        .foregroundStyle(PoddyTheme.ink)
-                        .padding(.top, 18)
+                    HStack(alignment: .center, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Upptäck")
+                                .font(.system(size: 36, weight: .bold, design: .rounded))
+                                .tracking(-1.2)
+                                .foregroundStyle(PoddyTheme.ink)
+                            Text("Hitta nästa favorit att lyssna på")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                        }
+                        Spacer(minLength: 0)
+                        Image("PoddyMascot")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 48, height: 48)
+                            .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    }
+                    .padding(.top, 18)
 
                     HStack(spacing: 11) {
                         Image(systemName: "magnifyingglass").font(.system(size: 17)).foregroundStyle(PoddyTheme.secondaryInk)
