@@ -342,7 +342,7 @@ private struct PodcastDetailView: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var allEpisodes: [StoredEpisode]
     @Query private var queuedItems: [QueuedEpisode]
-    @Query(sort: \\PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
+    @Query(sort: \PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
     let subscription: PodcastSubscription
     let onPlay: (Episode) -> Void
     @State private var isRefreshing = false
