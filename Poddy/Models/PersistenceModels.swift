@@ -17,7 +17,6 @@ final class PodcastSubscription {
     var automaticDownloadsEnabled: Bool = false
     var deleteAfterListening: Bool = false
     var episodeLimit: Int = 0
-    var skipAdsAndReplays: Bool = false
     var introSkipSeconds: Double = 0
     var outroSkipSeconds: Double = 0
 
