@@ -121,7 +121,6 @@ struct PlaylistsView: View {
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .tint(PoddyTheme.accent)
-            .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $editingPlaylist) { playlist in
                 NavigationStack {
                     Form {
