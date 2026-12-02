@@ -12,6 +12,14 @@ final class PodcastSubscription {
     var isPinned: Bool = false
     var currentSortOrder: String = "newest"
     var allSortOrder: String = "newest"
+    var followsNewEpisodes: Bool = true
+    var notificationsEnabled: Bool = false
+    var automaticDownloadsEnabled: Bool = false
+    var deleteAfterListening: Bool = false
+    var episodeLimit: Int = 0
+    var skipAdsAndReplays: Bool = false
+    var introSkipSeconds: Double = 0
+    var outroSkipSeconds: Double = 0
 
     init(feedURL: String, title: String, summary: String = "", artworkURL: String? = nil, addedAt: Date = .now, lastRefreshedAt: Date? = nil) {
         self.feedURL = feedURL
