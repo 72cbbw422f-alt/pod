@@ -13,12 +13,12 @@ struct NowPlayingView: View {
     var body: some View {
         GeometryReader { geometry in
             ScrollView {
-                VStack(spacing: 26) {
+                VStack(spacing: 22) {
             Capsule()
                 .fill(PoddyTheme.playerSecondaryInk.opacity(0.55))
                 .frame(width: 42, height: 5)
                 .frame(maxWidth: .infinity)
-                .padding(.top, 8)
+                .padding(.top, 12)
                 .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 10)
@@ -58,16 +58,16 @@ struct NowPlayingView: View {
 
             Spacer(minLength: 4)
 
-            PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, artworkURL: episode.artworkURL, size: min(310, max(210, geometry.size.height * 0.38)))
+            PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, artworkURL: episode.artworkURL, size: min(300, max(205, geometry.size.height * 0.35)))
                 .shadow(color: PoddyTheme.playerInk.opacity(0.12), radius: 28, y: 16)
 
             VStack(spacing: 7) {
                 Text(episode.title)
-                    .font(PoddyTheme.titleFont(27))
+                    .font(PoddyTheme.titleFont(25))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(PoddyTheme.playerInk)
                 Text(episode.podcast)
-                    .font(.headline)
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(PoddyTheme.playerSecondaryInk)
             }
 
@@ -91,7 +91,7 @@ struct NowPlayingView: View {
                 .foregroundStyle(PoddyTheme.playerSecondaryInk)
             }
 
-            HStack(spacing: 42) {
+            HStack(spacing: 38) {
                 Button { playback.skip(by: -15) } label: {
                     Image(systemName: "gobackward.15").font(.system(size: 30))
                 }
@@ -277,7 +277,7 @@ struct NowPlayingView: View {
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 15)
+        .padding(.vertical, 13)
         .background(PoddyTheme.playerSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
