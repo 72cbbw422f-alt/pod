@@ -103,5 +103,5 @@ Användaren har visat en Dribbble-referens med tre iPhone-skärmar (Content / or
 - Upptäck ska specifikt följa den första Poddy-presentationens uppbyggnad med sök, ämnesfilter, stor podcastbanner, redaktionens tips och kategorikort.
 
 
-## Arbetsläge – design endast (2 december 2026)
-På uttrycklig begäran pausas all ny funktionsutveckling, datamodellsutveckling och teknisk ombyggnad. Nuvarande arbete får endast ändra presentation: vystruktur, typografi, färger, marginaler, kort, bildytor, ikoner, tabbar och visuella tillstånd. Befintliga åtgärder får behållas, men inga nya beteenden ska byggas i denna fas. Ingen IPA eller distribution. Designen ska visas och godkännas innan nästa fas.
+## Arbetsläge – design och praktiskt iPhone-test (2 december 2026)
+På uttrycklig begäran pausas ny funktionsutveckling, datamodellsutveckling och teknisk ombyggnad. Nuvarande arbete får endast ändra presentation: vystruktur, typografi, färger, marginaler, kort, bildytor, ikoner, tabbar och visuella tillstånd. Befintliga åtgärder får behållas, men inga nya beteenden ska byggas i denna fas. En osignerad iOS-IPA byggs från designgrenen för signering och praktisk visuell granskning på iPhone. Funktionell/teknisk vidareutveckling väntar tills designen har granskats.
