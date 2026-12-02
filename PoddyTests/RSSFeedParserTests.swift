@@ -96,6 +96,25 @@ final class RSSFeedParserTests: XCTestCase {
         XCTAssertEqual(secondFeed.episodes.map(\.id), ["two"])
     }
 
+
+    func testRejectsInvalidAndNegativeDurations() throws {
+        let feedURL = URL(string: "https://example.com/duration.xml")!
+        let xml = """
+        <rss><channel><title>Varaktighetstest</title>
+          <item><title>Negativ</title><guid>negative</guid><itunes:duration xmlns:itunes="urn:itunes">-30</itunes:duration></item>
+          <item><title>Ogiltig</title><guid>invalid</guid><itunes:duration xmlns:itunes="urn:itunes">abc:30</itunes:duration></item>
+          <item><title>Ogiltiga sekunder</title><guid>seconds</guid><itunes:duration xmlns:itunes="urn:itunes">2:75</itunes:duration></item>
+          <item><title>Giltig</title><guid>valid</guid><itunes:duration xmlns:itunes="urn:itunes">01:02:03</itunes:duration></item>
+        </channel></rss>
+        """
+        let feed = try RSSFeedParser(feedURL: feedURL).parse(data: Data(xml.utf8))
+        XCTAssertNil(feed.episodes.first { $0.id == "negative" }?.duration)
+        XCTAssertNil(feed.episodes.first { $0.id == "invalid" }?.duration)
+        XCTAssertNil(feed.episodes.first { $0.id == "seconds" }?.duration)
+        XCTAssertEqual(feed.episodes.first { $0.id == "valid" }?.duration, 3_723)
+    }
+
+
     func testRejectsFeedWithoutTitle() {
         let feedURL = URL(string: "https://example.com/empty.xml")!
         let xml = """
