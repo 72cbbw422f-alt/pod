@@ -41,13 +41,21 @@ struct GlobalSettingsView: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 22) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("Inställningar")
-                        .font(PoddyTheme.titleFont(30))
-                        .foregroundStyle(PoddyTheme.ink)
-                    Text("Anpassa Poddy efter hur du lyssnar.")
-                        .font(.system(size: 14))
-                        .foregroundStyle(PoddyTheme.secondaryInk)
+                HStack(spacing: 14) {
+                    Image("PoddyMascot")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 68, height: 68)
+                        .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Inställningar")
+                            .font(PoddyTheme.titleFont(30))
+                            .foregroundStyle(PoddyTheme.ink)
+                        Text("Anpassa Poddy efter hur du lyssnar.")
+                            .font(.system(size: 14))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                    }
+                    Spacer(minLength: 0)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 10)
