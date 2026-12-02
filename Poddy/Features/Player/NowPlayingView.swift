@@ -13,7 +13,7 @@ struct NowPlayingView: View {
     var body: some View {
         GeometryReader { geometry in
             ScrollView {
-                VStack(spacing: 22) {
+                VStack(spacing: 19) {
             Capsule()
                 .fill(PoddyTheme.playerSecondaryInk.opacity(0.55))
                 .frame(width: 42, height: 5)
@@ -58,12 +58,12 @@ struct NowPlayingView: View {
 
             Spacer(minLength: 4)
 
-            PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, artworkURL: episode.artworkURL, size: min(300, max(205, geometry.size.height * 0.35)))
+            PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, artworkURL: episode.artworkURL, size: min(280, max(190, geometry.size.height * 0.33)))
                 .shadow(color: PoddyTheme.playerInk.opacity(0.12), radius: 28, y: 16)
 
             VStack(spacing: 7) {
                 Text(episode.title)
-                    .font(PoddyTheme.titleFont(25))
+                    .font(PoddyTheme.titleFont(24))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(PoddyTheme.playerInk)
                 Text(episode.podcast)
@@ -128,8 +128,8 @@ struct NowPlayingView: View {
 
             Spacer(minLength: 8)
         }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 12)
+                .padding(.horizontal, 22)
+                .padding(.vertical, 10)
                 .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
