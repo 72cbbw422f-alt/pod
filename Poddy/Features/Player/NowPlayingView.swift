@@ -169,7 +169,7 @@ struct NowPlayingView: View {
             .accessibilityLabel("Sovtimer")
             .accessibilityValue(playback.sleepTimerLabel)
 
-            controlTile(title: "Smart Speed", value: "Kommer", symbol: "forward.end")
+            controlTile(title: "Smart hastighet", value: "Kommer", symbol: "forward.end")
                 .opacity(0.55)
         }
     }
