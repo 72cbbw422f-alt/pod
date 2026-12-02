@@ -28,13 +28,13 @@ struct EpisodeRow: View {
                     symbol: episode.artworkSymbol,
                     tint: episode.artworkTint,
                     artworkURL: episode.artworkURL,
-                    size: 58
+                    size: 66
                 )
 
                 Button(action: onToggle) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(episode.title)
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(PoddyTheme.ink)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
@@ -62,7 +62,7 @@ struct EpisodeRow: View {
                     Image(systemName: "play.fill")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(.white)
-                        .frame(width: 38, height: 38)
+                        .frame(width: 40, height: 40)
                         .background(PoddyTheme.accent, in: Circle())
                 }
                 .buttonStyle(.plain)
@@ -113,7 +113,7 @@ struct EpisodeRow: View {
                 .accessibilityLabel("Fler åtgärder för \(episode.title)")
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 13)
+            .padding(.vertical, 15)
 
             if isExpanded {
                 HStack(spacing: 0) {
