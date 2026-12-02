@@ -141,13 +141,13 @@ struct LibraryView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     NavigationLink {
-                        PlaylistsView(onPlay: onPlay)
+                        MoreView(onPlay: onPlay)
                     } label: {
-                        Image(systemName: "music.note.list")
-                            .font(.system(size: 16, weight: .semibold))
+                        Image(systemName: "ellipsis.circle")
+                            .font(.system(size: 19, weight: .semibold))
                             .foregroundStyle(PoddyTheme.accent)
                     }
-                    .accessibilityLabel("Egna spellistor")
+                    .accessibilityLabel("Fler delar av biblioteket")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showingAddFeed = true } label: {
