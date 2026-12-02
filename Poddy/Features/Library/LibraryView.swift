@@ -348,6 +348,7 @@ private struct PodcastDetailView: View {
     @Query(sort: \PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
     let subscription: PodcastSubscription
     let onPlay: (Episode) -> Void
+    let onUnsubscribe: () -> Void
     @State private var isRefreshing = false
     @State private var refreshMessage: String?
     @State private var downloadingIDs: Set<String> = []
