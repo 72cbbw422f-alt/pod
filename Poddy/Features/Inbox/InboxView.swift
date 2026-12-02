@@ -106,7 +106,6 @@ struct InboxView: View {
             },
             onPlay: { onPlay(makeEpisode(stored)) },
             onQueue: { addToQueue(stored) },
-            canQueue: stored.isInCurrent && !stored.isPlayed,
             onDownload: { download(stored) },
             onMarkPlayed: { markPlayed(stored) },
             onSave: {
@@ -116,6 +115,7 @@ struct InboxView: View {
             },
             onAddToPlaylist: { playlistEpisodeID = stored.stableID },
             removeActionTitle: selectedFilter == .saved ? "Ta bort från sparade" : "Arkivera avsnitt",
+            canQueue: stored.isInCurrent && !stored.isPlayed,
             onRemove: {
                 if selectedFilter == .saved {
                     stored.isSaved = false
