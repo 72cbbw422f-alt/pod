@@ -65,8 +65,6 @@ struct PodcastSettingsView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         settingsHeading("UPPSPELNING")
                         VStack(spacing: 0) {
-                            preferenceToggle($subscription.skipAdsAndReplays, symbol: "forward.end", title: "Hoppa över reklam och repriser", subtitle: "Markera sådana avsnitt för snabbare sortering")
-                            Divider().overlay(PoddyTheme.separator)
                             secondsPicker(title: "Hoppa över intro", value: $subscription.introSkipSeconds)
                             Divider().overlay(PoddyTheme.separator)
                             secondsPicker(title: "Hoppa över outro", value: $subscription.outroSkipSeconds)
