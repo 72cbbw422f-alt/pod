@@ -34,10 +34,11 @@ struct SavedEpisodesView: View {
                                 .foregroundStyle(PoddyTheme.accent)
                             Text("\(episodes.count) sparade avsnitt")
                                 .font(PoddyTheme.titleFont(27))
+                                .tracking(-0.65)
                                 .foregroundStyle(PoddyTheme.ink)
                         }
                         .padding(.horizontal, 20)
-                        .padding(.top, 14)
+                        .padding(.top, 16)
                         List {
                         ForEach(episodes) { stored in
                             EpisodeRow(
