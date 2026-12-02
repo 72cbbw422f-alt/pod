@@ -166,7 +166,7 @@ final class AudioPlaybackController: ObservableObject {
 
     func setRate(_ rate: Float) {
         playbackRate = rate.isFinite ? min(max(rate, 0.5), 3.0) : 1.0
-        UserDefaults.standard.set(playbackRate, forKey: "poddy.playbackRate")
+        UserDefaults.standard.set(Double(playbackRate), forKey: "poddy.playbackRate")
         if isPlaying { player.rate = playbackRate }
         updatePlaybackState()
     }
