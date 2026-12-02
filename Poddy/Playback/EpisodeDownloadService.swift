@@ -20,8 +20,7 @@ enum EpisodeDownloadService {
         }
 
         if let mimeType = response.mimeType?.lowercased(),
-           mimeType == "text/html" || mimeType == "application/json" ||
-           mimeType == "text/xml" || mimeType == "application/xml" {
+           isClearlyNotAudio(mimeType) {
             throw URLError(.cannotDecodeContentData)
         }
 
@@ -50,9 +49,23 @@ enum EpisodeDownloadService {
         return destination
     }
 
+    private static func isClearlyNotAudio(_ mimeType: String) -> Bool {
+        // Podcast hosts sometimes use application/octet-stream or omit the MIME
+        // type entirely, so reject only types that unambiguously aren't audio.
+        mimeType.hasPrefix("text/") ||
+        mimeType.hasPrefix("image/") ||
+        mimeType.hasPrefix("video/") ||
+        mimeType == "application/json" ||
+        mimeType == "application/xml" ||
+        mimeType == "application/pdf"
+    }
+
     private static func preferredExtension(for url: URL, response: URLResponse) -> String {
         let pathExtension = url.pathExtension.lowercased()
-        if !pathExtension.isEmpty, pathExtension.count <= 8 {
+        let knownAudioExtensions: Set<String> = [
+            "mp3", "m4a", "m4b", "aac", "ogg", "opus", "wav", "flac", "aiff"
+        ]
+        if knownAudioExtensions.contains(pathExtension) {
             return pathExtension
         }
 
