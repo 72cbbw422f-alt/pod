@@ -12,7 +12,8 @@ Arbetsordning för att färdigställa funktionalitet, design och ett samlat test
 - [x] Uppdateringar bevarar urval och undviker dubbletter.
 
 ## 2. Inställningar – globalt och per podcast
-- [ ] Globala standardinställningar.
+- [x] Global inställningsvy med standardhastighet och Voice Boost.
+- [x] OPML-import och export från globala inställningar (inklusive Overcast-kompatibla prenumerationslistor).
 - [ ] Inställningar per podcast med möjlighet att åsidosätta standard.
 - [ ] Följ nya avsnitt och notiser: av/på.
 - [x] Fäst podcast högst upp.
@@ -24,6 +25,7 @@ Arbetsordning för att färdigställa funktionalitet, design och ett samlat test
 - [ ] Välj målspellistor: Inkorgen, Queue och Ej påbörjade.
 
 ## 3. Inkorgen
+- [x] Avsnittsmeny med Kö, Spara, Lägg i lista, Hämta och Markera som lyssnat.
 - [x] Nya avsnitt aktiveras inte automatiskt i Inkorgen.
 - [x] Plus startar en omedelbar nedladdning; misslyckad nedladdning kan försökas igen.
 - [x] Inga avsnitt hamnar i Inkorgen utan aktivt val.
@@ -43,13 +45,13 @@ Arbetsordning för att färdigställa funktionalitet, design och ett samlat test
 - [ ] Intro/outro-inställningar används av spelaren.
 
 ## 5. Design och användarupplevelse
-- [ ] Gå igenom samtliga vyer mot godkänd Poddy-design.
+- [ ] Gå igenom samtliga vyer mot godkänd Poddy-design (pågår; komplett designgranskning återstår).
 - [ ] Modern, ljus och ren Apple-känsla.
 - [ ] Konsekvent typografi, avstånd, ikoner och komponenter.
 - [ ] Stabil laddning av podcastomslag och bilder.
 - [ ] Tydlig visuell skillnad mellan Inkorgen, Current och All.
-- [ ] Genomarbetad Overcast-inspirerad inställningsstruktur.
-- [ ] Minispelaren ska kunna hanteras med fingret.
+- [x] Global inställningsingång och OPML-hantering; återstående podcastspecifika inställningar och nedladdningsregler är fortsatt öppna.
+- [x] Minispelaren kan svepas nedåt för att döljas.
 - [ ] iPhone-genomgång följd av iPad-anpassning.
 
 ## 6. Kvalitetssäkring och testbygge
@@ -60,7 +62,7 @@ Arbetsordning för att färdigställa funktionalitet, design och ett samlat test
 - [ ] Felhantering för saknade eller trasiga ljudfiler.
 - [ ] Prestanda, laddningstider och bildhämtning.
 - [ ] Slutlig genomgång av hela appen.
-- [ ] Bygg testversion och genomför ett samlat praktiskt test.
+- [ ] Bygg testversion och genomför ett samlat praktiskt test (först efter uttryckligt designgodkännande).
 
 ## Grundregler
 1. Prenumeration hämtar hela arkivet men aktiverar inte äldre avsnitt.
