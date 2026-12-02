@@ -165,10 +165,18 @@ struct LibraryView: View {
     private func libraryTab(_ title: String, selected: Bool) -> some View {
         Text(title)
             .font(.system(size: 12, weight: .semibold))
+            .tracking(0.1)
             .foregroundStyle(selected ? .white : PoddyTheme.secondaryInk)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
-            .background(selected ? PoddyTheme.accent : PoddyTheme.surface, in: Capsule())
+            .padding(.vertical, 11)
+            .background(
+                selected ? PoddyTheme.accent : PoddyTheme.surface,
+                in: Capsule()
+            )
+            .overlay {
+                Capsule()
+                    .stroke(selected ? Color.clear : PoddyTheme.separator, lineWidth: 1)
+            }
     }
 
     private func newEpisodeCount(for subscription: PodcastSubscription) -> Int {
