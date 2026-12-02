@@ -85,10 +85,26 @@ enum PodcastLibraryService {
         }
         var request = URLRequest(url: url)
         request.timeoutInterval = 20
+        request.setValue(
+            "application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.8",
+            forHTTPHeaderField: "Accept"
+        )
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
+        guard let httpResponse = response as? HTTPURLResponse,
+              (200..<300).contains(httpResponse.statusCode) else {
             throw RSSFeedError.invalidResponse
         }
+
+        // A number of hosts return a successful HTML login/error page instead of
+        // the requested feed. Surface that as a fetch error rather than a vague
+        // XML parsing failure. Keep XML and RSS-specific MIME types fully supported.
+        let mimeType = response.mimeType?.lowercased()
+        guard mimeType != "text/html",
+              !data.isEmpty,
+              data.count <= 20 * 1_024 * 1_024 else {
+            throw RSSFeedError.invalidResponse
+        }
+
         return try RSSFeedParser(feedURL: url).parse(data: data)
     }
 }
