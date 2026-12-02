@@ -155,12 +155,13 @@ struct EpisodeRow: View {
         Button(action: action) {
             VStack(spacing: 5) {
                 Image(systemName: symbol)
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(PoddyTheme.accent)
                 Text(title)
                     .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(PoddyTheme.secondaryInk)
                     .lineLimit(1)
             }
-            .foregroundStyle(PoddyTheme.secondaryInk)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
