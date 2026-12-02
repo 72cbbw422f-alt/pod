@@ -648,26 +648,21 @@ private struct DiscoverView: View {
     @State private var message: String?
     @State private var activeSearchID = UUID()
     @State private var selectedResult: PodcastDirectoryResult?
-    private let topics = ["Samhälle", "Historia", "True crime", "Humor", "Teknik", "Vetenskap"]
+    private let topics = ["Populära", "Nyheter", "True Crime", "Historia"]
 
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 27) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("HITTA NYA FAVORITER INOM DINA INTRESSEN")
-                            .font(.system(size: 10, weight: .bold)).tracking(1.35).foregroundStyle(PoddyTheme.accent)
-                        Text("Upptäck")
-                            .font(.system(size: 34, weight: .bold, design: .rounded)).tracking(-1.1)
-                            .foregroundStyle(PoddyTheme.ink)
-                        Text("Hitta nya favoriter bland poddar och ämnen du tycker om.")
-                            .font(.system(size: 15)).foregroundStyle(PoddyTheme.secondaryInk)
-                    }
-                    .padding(.top, 18)
+                    Text("Upptäck")
+                        .font(.system(size: 36, weight: .bold, design: .rounded))
+                        .tracking(-1.2)
+                        .foregroundStyle(PoddyTheme.ink)
+                        .padding(.top, 18)
 
                     HStack(spacing: 11) {
                         Image(systemName: "magnifyingglass").font(.system(size: 17)).foregroundStyle(PoddyTheme.secondaryInk)
-                        TextField("Sök poddar, ämnen eller personer", text: $query)
+                        TextField("Sök poddar och avsnitt", text: $query)
                             .font(.system(size: 14)).foregroundStyle(PoddyTheme.ink)
                             .tint(PoddyTheme.accent).textInputAutocapitalization(.never).autocorrectionDisabled()
                             .submitLabel(.search).onSubmit { Task { await search() } }
@@ -703,48 +698,102 @@ private struct DiscoverView: View {
                         ContentUnavailableView.search(text: query)
                             .frame(maxWidth: .infinity, minHeight: 180)
                     } else if results.isEmpty {
-                        VStack(alignment: .leading, spacing: 14) {
-                            Text("POPULÄRA ÄMNEN").font(.system(size: 10, weight: .bold)).tracking(1.25)
-                                .foregroundStyle(PoddyTheme.secondaryInk)
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 9) {
-                                    ForEach(topics, id: \.self) { topic in
-                                        Button {
-                                            query = topic
-                                            Task { await search() }
-                                        } label: {
-                                            HStack(spacing: 7) {
-                                                Circle().fill(topicColor(topic)).frame(width: 7, height: 7)
-                                                Text(topic)
-                                                    .font(.system(size: 13, weight: .semibold))
-                                                    .foregroundStyle(PoddyTheme.ink)
-                                                    .fixedSize()
-                                            }
-                                            .padding(.horizontal, 14)
-                                            .padding(.vertical, 11)
-                                            .background(PoddyTheme.surface, in: Capsule())
-                                            .overlay(Capsule().strokeBorder(PoddyTheme.separator, lineWidth: 0.8))
-                                        }
-                                        .buttonStyle(.plain)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 9) {
+                                ForEach(topics, id: \.self) { topic in
+                                    Button {
+                                        query = topic
+                                        Task { await search() }
+                                    } label: {
+                                        Text(topic)
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(topic == "Populära" ? .white : PoddyTheme.ink)
+                                            .padding(.horizontal, 16)
+                                            .padding(.vertical, 10)
+                                            .background(topic == "Populära" ? PoddyTheme.accent : PoddyTheme.surface, in: Capsule())
                                     }
+                                    .buttonStyle(.plain)
                                 }
-                                .padding(.vertical, 1)
                             }
                         }
-                        VStack(alignment: .leading, spacing: 9) {
-                            Text("HITTA DIN NÄSTA FAVORIT").font(.system(size: 10, weight: .bold)).tracking(1.2)
-                                .foregroundStyle(PoddyTheme.secondaryInk)
-                            HStack(spacing: 14) {
-                                Image(systemName: "headphones").font(.system(size: 28, weight: .light))
-                                    .foregroundStyle(PoddyTheme.accent).frame(width: 58, height: 58)
-                                    .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 17))
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("Något nytt väntar").font(.system(size: 15, weight: .semibold)).foregroundStyle(PoddyTheme.ink)
-                                    Text("Sök efter en favorit eller utforska ett ämne som fångar ditt intresse.")
-                                        .font(.system(size: 12)).foregroundStyle(PoddyTheme.secondaryInk).fixedSize(horizontal: false, vertical: true)
+
+                        VStack(alignment: .leading, spacing: 0) {
+                            ZStack(alignment: .bottomLeading) {
+                                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                    .fill(LinearGradient(
+                                        colors: [Color(red: 0.10, green: 0.18, blue: 0.27), Color(red: 0.42, green: 0.30, blue: 0.35), Color(red: 0.94, green: 0.48, blue: 0.29)],
+                                        startPoint: .topLeading, endPoint: .bottomTrailing
+                                    ))
+                                Image(systemName: "mountain.2.fill")
+                                    .resizable()
+                                    .scaledToFit()
+                                    .foregroundStyle(.white.opacity(0.13))
+                                    .frame(width: 260, height: 150)
+                                    .rotationEffect(.degrees(-8))
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                                    .padding(.top, 8)
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text("UTVALT AV PODDY")
+                                        .font(.system(size: 10, weight: .heavy)).tracking(1.2)
+                                        .foregroundStyle(.white.opacity(0.78))
+                                    Text("Där ingen\nannan går")
+                                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                                        .foregroundStyle(.white)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    Text("En berättelse om mod, natur och överlevnad")
+                                        .font(.system(size: 13, weight: .medium))
+                                        .foregroundStyle(.white.opacity(0.86))
+                                        .lineLimit(2)
+                                    HStack {
+                                        Spacer()
+                                        Image(systemName: "play.fill")
+                                            .font(.system(size: 15, weight: .bold))
+                                            .foregroundStyle(PoddyTheme.accent)
+                                            .frame(width: 42, height: 42)
+                                            .background(.white, in: Circle())
+                                    }
+                                }
+                                .padding(20)
+                            }
+                            .frame(height: 205)
+                            HStack(spacing: 7) {
+                                Capsule().fill(PoddyTheme.accent).frame(width: 18, height: 6)
+                                Circle().fill(PoddyTheme.separator).frame(width: 6, height: 6)
+                                Circle().fill(PoddyTheme.separator).frame(width: 6, height: 6)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 12)
+                        }
+
+                        VStack(alignment: .leading, spacing: 13) {
+                            HStack {
+                                Text("Redaktionens tips")
+                                    .font(PoddyTheme.sectionFont()).foregroundStyle(PoddyTheme.ink)
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(PoddyTheme.secondaryInk)
+                            }
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 11) {
+                                    editorialCard("Rättegångs\npodden", symbol: "scalemass.fill", colors: [Color(red: 0.10, green: 0.13, blue: 0.17), Color(red: 0.40, green: 0.29, blue: 0.20)])
+                                    editorialCard("P3\nDOKUMENTÄR", symbol: "waveform", colors: [Color(red: 0.04, green: 0.19, blue: 0.22), Color(red: 0.10, green: 0.36, blue: 0.39)])
+                                    editorialCard("SPÅR", symbol: "sparkle", colors: [Color(red: 0.08, green: 0.19, blue: 0.22), Color(red: 0.22, green: 0.39, blue: 0.40)])
                                 }
                             }
-                            .padding(.vertical, 8)
+                        }
+
+                        VStack(alignment: .leading, spacing: 13) {
+                            HStack {
+                                Text("Utforska kategorier")
+                                    .font(PoddyTheme.sectionFont()).foregroundStyle(PoddyTheme.ink)
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(PoddyTheme.secondaryInk)
+                            }
+                            HStack(spacing: 9) {
+                                categoryTile("Samhälle", symbol: "building.2.fill", color: Color(red: 0.45, green: 0.38, blue: 0.59))
+                                categoryTile("Historia", symbol: "hourglass", color: Color(red: 0.48, green: 0.34, blue: 0.24))
+                                categoryTile("Krim", symbol: "scope", color: Color(red: 0.77, green: 0.25, blue: 0.12))
+                                categoryTile("Hälsa", symbol: "leaf.fill", color: Color(red: 0.30, green: 0.47, blue: 0.28))
+                            }
                         }
                     } else {
                         VStack(alignment: .leading, spacing: 14) {
@@ -809,6 +858,45 @@ private struct DiscoverView: View {
         }
     }
 
+ 
+    private func editorialCard(_ title: String, symbol: String, colors: [Color]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 17, style: .continuous)
+                    .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                Image(systemName: symbol)
+                    .font(.system(size: 36, weight: .light))
+                    .foregroundStyle(.white.opacity(0.78))
+                VStack {
+                    Spacer()
+                    Text(title)
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .padding(.horizontal, 8)
+                        .padding(.bottom, 12)
+                }
+            }
+            .frame(width: 132, height: 145)
+        }
+    }
+
+    private func categoryTile(_ title: String, symbol: String, color: Color) -> some View {
+        VStack(spacing: 8) {
+            Image(systemName: symbol)
+                .font(.system(size: 20, weight: .medium))
+                .foregroundStyle(.white)
+            Text(title)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 82)
+        .background(LinearGradient(colors: [color, color.opacity(0.78)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+    }
     private var artworkFallback: some View {
         RoundedRectangle(cornerRadius: 12).fill(PoddyTheme.subtleSurface)
             .overlay(Image(systemName: "waveform").foregroundStyle(PoddyTheme.accent))
