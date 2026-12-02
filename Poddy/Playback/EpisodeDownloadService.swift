@@ -11,7 +11,8 @@ enum EpisodeDownloadService {
     }
 
     static func download(from remoteURL: URL) async throws -> URL {
-        if !UserDefaults.standard.bool(forKey: "poddy.downloadsOverCellular") {
+        let allowsCellular = UserDefaults.standard.bool(forKey: "poddy.downloadsOverCellular")
+        if !allowsCellular {
             let path = await currentNetworkPath()
             guard path.status == .satisfied, path.usesInterfaceType(.wifi) else {
                 throw DownloadPolicyError.wifiRequired
@@ -23,7 +24,14 @@ enum EpisodeDownloadService {
             throw URLError(.unsupportedURL)
         }
 
-        let (temporaryURL, response) = try await URLSession.shared.download(from: remoteURL)
+        let configuration = URLSessionConfiguration.ephemeral
+        // Enforce the preference for the whole transfer, not only at its start.
+        // If Wi-Fi drops mid-download, URLSession must not silently fall back to cellular.
+        configuration.allowsCellularAccess = allowsCellular
+        let session = URLSession(configuration: configuration)
+        defer { session.finishTasksAndInvalidate() }
+
+        let (temporaryURL, response) = try await session.download(from: remoteURL)
         defer {
             // URLSession's temporary download is only valid for a short time.
             // Remove it on every exit path unless it has already been moved.
