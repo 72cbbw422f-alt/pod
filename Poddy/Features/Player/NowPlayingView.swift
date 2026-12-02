@@ -191,8 +191,8 @@ struct NowPlayingView: View {
             .accessibilityLabel("Sovtimer")
             .accessibilityValue(playback.sleepTimerLabel)
         }
-        .padding(.horizontal, 4)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 11)
         .background(PoddyTheme.playerSurface, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous)
             .stroke(PoddyTheme.playerSeparator, lineWidth: 0.8))
@@ -267,16 +267,16 @@ struct NowPlayingView: View {
     }
 
     private func controlTile(title: String, value: String, symbol: String) -> some View {
-        VStack(spacing: 5) {
+        VStack(spacing: 6) {
             Image(systemName: symbol)
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(PoddyTheme.accent)
                 .frame(height: 19)
             Text(value)
-                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
                 .foregroundStyle(PoddyTheme.playerInk)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.75)
             Text(title)
                 .font(.system(size: 9, weight: .medium))
                 .foregroundStyle(PoddyTheme.playerSecondaryInk)
@@ -284,6 +284,7 @@ struct NowPlayingView: View {
                 .minimumScaleFactor(0.75)
         }
         .frame(maxWidth: .infinity)
+        .frame(minHeight: 58)
         .contentShape(Rectangle())
     }
 
