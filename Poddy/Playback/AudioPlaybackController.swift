@@ -62,23 +62,23 @@ final class AudioPlaybackController: ObservableObject {
                     self.duration = seconds.isFinite && seconds > 0 ? seconds : 0
                     let safeStart = self.duration > 0 ? min(max(0, startAt), self.duration) : max(0, startAt)
                     self.updateNowPlaying(title: title, artist: artist)
-                    let startPlayback = {
-                        guard self.player.currentItem === item else { return }
-                        if self.shouldAutoplayWhenReady {
-                            self.shouldAutoplayWhenReady = false
-                            self.play()
-                        }
-                    }
                     if safeStart > 0 {
                         self.player.seek(
                             to: CMTime(seconds: safeStart, preferredTimescale: 600),
                             toleranceBefore: .zero,
                             toleranceAfter: .zero
                         ) { _ in
-                            Task { @MainActor in startPlayback() }
+                            Task { @MainActor [weak self, weak item] in
+                                guard let self, let item,
+                                      self.player.currentItem === item,
+                                      self.shouldAutoplayWhenReady else { return }
+                                self.shouldAutoplayWhenReady = false
+                                self.play()
+                            }
                         }
-                    } else {
-                        startPlayback()
+                    } else if self.shouldAutoplayWhenReady {
+                        self.shouldAutoplayWhenReady = false
+                        self.play()
                     }
                 }
             }
