@@ -115,6 +115,19 @@ final class RSSFeedParserTests: XCTestCase {
     }
 
 
+    func testDecodesDecimalAndHexadecimalHTMLEntitiesInDescriptions() {
+        let cleaned = RSSFeedParser.cleanHTML(
+            "Copyright &#169; &#x1F3A7; &amp; &#8211; &#x2014;"
+        )
+
+        XCTAssertEqual(cleaned, "Copyright © 🎧 & – —")
+    }
+
+    func testLeavesInvalidNumericHTMLEntitiesReadable() {
+        let cleaned = RSSFeedParser.cleanHTML("Invalid &#xZZZZ; and &#99999999;")
+        XCTAssertEqual(cleaned, "Invalid &#xZZZZ; and &#99999999;")
+    }
+
     func testRejectsFeedWithoutTitle() {
         let feedURL = URL(string: "https://example.com/empty.xml")!
         let xml = """
