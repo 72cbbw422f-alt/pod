@@ -102,11 +102,14 @@ struct ContentView: View {
     private func removeFromQueue(_ episode: Episode) {
         guard let persistentID = episode.persistentID else { return }
         let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == persistentID })
-        if let queued = try? modelContext.fetch(descriptor).first {
+        let queuedItems = (try? modelContext.fetch(descriptor)) ?? []
+        guard !queuedItems.isEmpty else { return }
+        // Remove every matching record so an old duplicate can never replay later.
+        for queued in queuedItems {
             modelContext.delete(queued)
-            normalizeQueuePositions()
-            try? modelContext.save()
         }
+        normalizeQueuePositions()
+        try? modelContext.save()
     }
 
     private func normalizeQueuePositions() {
@@ -199,10 +202,14 @@ private struct HomeView: View {
         allEpisodes.filter { $0.isInCurrent && !$0.isPlayed && $0.playbackPosition > 5 }
             .sorted { $0.firstSeenAt > $1.firstSeenAt }
     }
-    private var featured: StoredEpisode? { inbox.first ?? inProgress.first ?? allEpisodes.first(where: { $0.isInCurrent }) }
+    private var featured: StoredEpisode? {
+        inbox.first ?? inProgress.first ?? allEpisodes.first(where: { $0.isInCurrent && !$0.isPlayed })
+    }
     private var upcomingQueue: [StoredEpisode] {
         queue.compactMap { queued in
-            allEpisodes.first(where: { $0.stableID == queued.episodeID })
+            allEpisodes.first(where: {
+                $0.stableID == queued.episodeID && $0.isInCurrent && !$0.isPlayed
+            })
         }
     }
     private var featuredPodcastDescription: String {
