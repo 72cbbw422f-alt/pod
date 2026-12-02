@@ -46,16 +46,16 @@ struct InboxView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 20) {
                     header
                     filterButtons
 
                     episodeList
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.horizontal, 20)
-                .padding(.top, 12)
-                .padding(.bottom, 30)
+                .padding(.horizontal, 18)
+                .padding(.top, 16)
+                .padding(.bottom, 32)
                 .frame(maxWidth: .infinity)
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
@@ -150,7 +150,7 @@ struct InboxView: View {
                     .tracking(-1.1)
                     .foregroundStyle(PoddyTheme.ink)
                 Text("\(newCount)")
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .font(.system(size: 12, weight: .bold, design: .rounded))
                     .foregroundStyle(PoddyTheme.accent)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
@@ -178,7 +178,7 @@ struct InboxView: View {
                     .accessibilityLabel("Inkorgsalternativ")
                 }
             }
-            Text(selectedFilter == .new ? "Avsnitt du har valt med plus under Alla samlas här tills du lyssnar eller arkiverar dem." : selectedFilter == .saved ? "Dina sparade avsnitt, samlade på ett ställe." : "Avsnitt du har lyssnat klart på.")
+            Text(selectedFilter == .new ? "Nya avsnitt från poddar du följer." : selectedFilter == .saved ? "Avsnitt du vill spara till senare." : "Avsnitt du har lyssnat klart på.")
                 .font(.system(size: 14))
                 .foregroundStyle(PoddyTheme.secondaryInk)
         }
