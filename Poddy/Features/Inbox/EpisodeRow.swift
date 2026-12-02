@@ -63,6 +63,44 @@ struct EpisodeRow: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Spela \(episode.title)")
+
+                Menu {
+                    Button(action: onQueue) {
+                        Label("Lägg i kön", systemImage: "text.line.first.and.arrowtriangle.forward")
+                    }
+                    .disabled(!canQueue)
+
+                    Button(action: onSave) {
+                        Label(isSaved ? "Ta bort från sparade" : "Spara avsnitt",
+                              systemImage: isSaved ? "bookmark.slash" : "bookmark")
+                    }
+
+                    Button(action: onAddToPlaylist) {
+                        Label("Lägg i lista", systemImage: "text.badge.plus")
+                    }
+
+                    Button(action: onDownload) {
+                        Label(isDownloading ? "Hämtar…" : (isDownloaded ? "Redan nedladdat" : "Hämta avsnitt"),
+                              systemImage: "arrow.down.to.line")
+                    }
+                    .disabled(isDownloading || isDownloaded)
+
+                    Button(action: onMarkPlayed) {
+                        Label(episode.isPlayed ? "Markera som olyssnat" : "Markera som lyssnat",
+                              systemImage: "checkmark.circle")
+                    }
+
+                    Button(role: .destructive, action: onRemove) {
+                        Label(removeActionTitle, systemImage: "tray.and.arrow.down")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                        .frame(width: 32, height: 38)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Fler åtgärder för \(episode.title)")
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 13)
