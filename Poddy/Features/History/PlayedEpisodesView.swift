@@ -50,6 +50,22 @@ struct PlayedEpisodesView: View {
                                     stored.isPlayed = false
                                     stored.isInInbox = true
                                     stored.isInCurrent = true
+                                    stored.playbackPosition = 0
+
+                                    // A replayed history item must not retain an old queue entry.
+                                    let episodeID = stored.stableID
+                                    let descriptor = FetchDescriptor<QueuedEpisode>(
+                                        predicate: #Predicate { $0.episodeID == episodeID }
+                                    )
+                                    if let queued = try? modelContext.fetch(descriptor) {
+                                        queued.forEach { modelContext.delete($0) }
+                                    }
+                                    let remaining = (try? modelContext.fetch(
+                                        FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
+                                    )) ?? []
+                                    for (index, item) in remaining.enumerated() {
+                                        item.position = index
+                                    }
                                     try? modelContext.save()
                                 } label: {
                                     Label("Till inkorgen", systemImage: "tray.and.arrow.down")
