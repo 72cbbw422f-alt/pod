@@ -108,13 +108,12 @@ struct LibraryView: View {
                                     HStack(spacing: 15) {
                                         ZStack {
                                             RoundedRectangle(cornerRadius: 14).fill(PoddyTheme.subtleSurface)
-                                            if let raw = subscription.artworkURL, let url = URL(string: raw) {
-                                                AsyncImage(url: url) { phase in
-                                                    if let image = phase.image { image.resizable().scaledToFill() }
-                                                    else { artworkPlaceholder }
-                                                }
-                                                .clipShape(RoundedRectangle(cornerRadius: 14))
-                                            } else { artworkPlaceholder }
+                                            PodcastArtwork(
+                                                symbol: "waveform",
+                                                tint: "orange",
+                                                artworkURL: subscription.artworkURL,
+                                                size: 66
+                                            )
                                         }
                                         .frame(width: 66, height: 66)
                                         .clipShape(RoundedRectangle(cornerRadius: 14))
