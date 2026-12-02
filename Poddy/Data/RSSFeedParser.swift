@@ -211,10 +211,33 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         for (entity, replacement) in entities {
             value = value.replacingOccurrences(of: entity, with: replacement, options: .caseInsensitive)
         }
-        value = value.replacingOccurrences(of: "&#(\\d+);", with: "", options: .regularExpression)
-        value = value.replacingOccurrences(of: "&#x([0-9a-fA-F]+);", with: "", options: .regularExpression)
+        value = decodeNumericHTMLEntities(in: value)
         value = value.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
         return value.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func decodeNumericHTMLEntities(in input: String) -> String {
+        guard let regex = try? NSRegularExpression(
+            pattern: "&#(?:([0-9]+)|[xX]([0-9a-fA-F]+));"
+        ) else { return input }
+
+        var output = input
+        let fullRange = NSRange(input.startIndex..<input.endIndex, in: input)
+        let matches = regex.matches(in: input, range: fullRange)
+
+        // Replace from the end so earlier UTF-16 ranges remain valid.
+        for match in matches.reversed() {
+            let numberRange = match.range(at: 1)
+            let hexRange = match.range(at: 2)
+            let radix = numberRange.location != NSNotFound ? 10 : 16
+            let range = radix == 10 ? numberRange : hexRange
+            guard let swiftRange = Range(range, in: output) else { continue }
+            let digits = String(output[swiftRange])
+            guard let value = UInt32(digits, radix: radix),
+                  let scalar = UnicodeScalar(value) else { continue }
+            output.replaceSubrange(Range(match.range, in: output)!, with: String(scalar))
+        }
+        return output
     }
 
     private static func parseDuration(_ value: String) -> TimeInterval? {
