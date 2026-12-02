@@ -4,13 +4,13 @@ import SwiftData
 private enum InboxFilter: String, CaseIterable {
     case new
     case saved
-    case played
+    case inProgress
 
     var title: String {
         switch self {
         case .new: return "Nya"
         case .saved: return "Sparade"
-        case .played: return "Lyssnade"
+        case .inProgress: return "Påbörjade"
         }
     }
 }
@@ -33,7 +33,7 @@ struct InboxView: View {
         switch selectedFilter {
         case .new: return allEpisodes.filter { $0.isInInbox && !$0.isPlayed }
         case .saved: return allEpisodes.filter { $0.isSaved }
-        case .played: return allEpisodes.filter { $0.isPlayed }
+        case .inProgress: return allEpisodes.filter { !$0.isPlayed && $0.playbackPosition > 5 }
         }
     }
 
@@ -151,11 +151,7 @@ struct InboxView: View {
                         .tracking(-1.1)
                         .foregroundStyle(PoddyTheme.ink)
                     Capsule().fill(PoddyTheme.accent).frame(width: 34, height: 4)
-                    Text("\(episodes.count) avsnitt · Nya avsnitt från poddar du följer.")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(PoddyTheme.secondaryInk)
-                        .padding(.top, 1)
-                }
+                                    }
                 Spacer()
                 if selectedFilter == .new && !episodes.isEmpty {
                     Menu {
@@ -213,13 +209,13 @@ struct InboxView: View {
 
     private var emptyState: some View {
         PoddyEmptyState(
-            symbol: selectedFilter == .new ? "tray" : selectedFilter == .saved ? "bookmark" : "checkmark.circle",
-            title: selectedFilter == .new ? "Inkorgen är tom" : selectedFilter == .saved ? "Inga sparade avsnitt" : "Inga lyssnade avsnitt",
+            symbol: selectedFilter == .new ? "tray" : selectedFilter == .saved ? "bookmark" : "play.circle",
+            title: selectedFilter == .new ? "Inkorgen är tom" : selectedFilter == .saved ? "Inga sparade avsnitt" : "Inga påbörjade avsnitt",
             message: selectedFilter == .new
                 ? "Gå till Alla i en podcast och tryck på plus för att lägga ett avsnitt bland Aktiva och i inkorgen."
                 : selectedFilter == .saved
                     ? "Avsnitt du sparar samlas här."
-                    : "Avsnitt du har lyssnat klart på visas här."
+                    : "Avsnitt du har börjat lyssna på men inte avslutat visas här."
         )
         .padding(.top, 8)
     }
