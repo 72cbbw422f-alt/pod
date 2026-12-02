@@ -651,6 +651,12 @@ private struct DiscoverView: View {
     @State private var activeSearchID = UUID()
     @State private var selectedResult: PodcastDirectoryResult?
     @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var listeningHistory: [StoredEpisode]
+    @Query private var subscriptions: [PodcastSubscription]
+
+    private func isSubscribed(_ result: PodcastDirectoryResult) -> Bool {
+        guard let feedURL = result.feedURL else { return false }
+        return subscriptions.contains { $0.feedURL == feedURL }
+    }
     private let topics = ["Populära", "Nyheter", "True Crime", "Historia"]
 
     private var personalizedSuggestions: [(title: String, query: String, detail: String)] {
@@ -915,6 +921,11 @@ private struct DiscoverView: View {
                                                     Text(genre.uppercased()).font(.system(size: 9, weight: .bold)).tracking(0.7)
                                                         .foregroundStyle(PoddyTheme.accent).lineLimit(1)
                                                 }
+                                                if isSubscribed(result) {
+                                                    Label("I ditt bibliotek", systemImage: "checkmark.circle.fill")
+                                                        .font(.system(size: 10, weight: .semibold))
+                                                        .foregroundStyle(PoddyTheme.turquoise)
+                                                }
                                                 HStack(spacing: 5) {
                                                     Text("Visa podd och avsnitt")
                                                     Image(systemName: "arrow.up.right")
@@ -1079,6 +1090,8 @@ private struct PodcastDirectoryDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var isAdding = false
     @State private var errorMessage: String?
+    @State private var previewFeed: ParsedPodcastFeed?
+    @State private var isLoadingPreview = false
 
     var body: some View {
         NavigationStack {
@@ -1101,6 +1114,38 @@ private struct PodcastDirectoryDetailView: View {
                             }
                         }
                         Spacer(minLength: 0)
+                    }
+                    if let previewFeed {
+                        Text(previewFeed.summary)
+                            .font(.system(size: 13))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack {
+                            Text("AVSNITT")
+                                .font(.system(size: 10, weight: .bold)).tracking(1.1)
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                            Spacer()
+                            Text("\(previewFeed.episodes.count) avsnitt")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                        }
+                        ForEach(Array(previewFeed.episodes.prefix(30))) { episode in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(episode.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(PoddyTheme.ink)
+                                if let date = episode.publishedAt {
+                                    Text(date.formatted(date: .abbreviated, time: .omitted))
+                                        .font(.system(size: 11)).foregroundStyle(PoddyTheme.secondaryInk)
+                                }
+                                if !episode.summary.isEmpty {
+                                    Text(episode.summary).font(.system(size: 12)).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(3)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 9)
+                            .overlay(alignment: .bottom) { Rectangle().fill(PoddyTheme.separator).frame(height: 1) }
+                        }
+                    } else if isLoadingPreview {
+                        ProgressView("Hämtar avsnitt…").frame(maxWidth: .infinity).padding()
                     }
                     if let errorMessage {
                         Text(errorMessage).font(.footnote).foregroundStyle(.red)
@@ -1137,6 +1182,18 @@ private struct PodcastDirectoryDetailView: View {
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .task(id: result.feedURL) { await loadPreview() }
+    }
+
+    @MainActor private func loadPreview() async {
+        guard let feedURL = result.feedURL else { return }
+        isLoadingPreview = true
+        defer { isLoadingPreview = false }
+        do {
+            previewFeed = try await PodcastLibraryService.preview(from: feedURL)
+        } catch {
+            errorMessage = "Kunde inte hämta avsnitten: \(error.localizedDescription)"
+        }
     }
 
     @MainActor private func addPodcast() {
