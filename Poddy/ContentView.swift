@@ -747,6 +747,13 @@ private struct DiscoverView: View {
                                     startPoint: .center, endPoint: .bottom
                                 )
                                 VStack(alignment: .leading, spacing: 8) {
+                                    Text("UTVALD BERÄTTELSE")
+                                        .font(.system(size: 9, weight: .heavy))
+                                        .tracking(1.15)
+                                        .foregroundStyle(.white.opacity(0.92))
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 6)
+                                        .background(.white.opacity(0.16), in: Capsule())
                                     Text("Där ingen\nannan går")
                                         .font(.system(size: 28, weight: .bold, design: .rounded))
                                         .foregroundStyle(.white)
@@ -755,14 +762,6 @@ private struct DiscoverView: View {
                                         .font(.system(size: 13, weight: .medium))
                                         .foregroundStyle(.white.opacity(0.88))
                                         .lineLimit(2)
-                                    HStack {
-                                        Spacer()
-                                        Image(systemName: "play.fill")
-                                            .font(.system(size: 15, weight: .bold))
-                                            .foregroundStyle(PoddyTheme.accent)
-                                            .frame(width: 42, height: 42)
-                                            .background(.white, in: Circle())
-                                    }
                                 }
                                 .padding(20)
                             }
@@ -782,7 +781,6 @@ private struct DiscoverView: View {
                                 Text("Redaktionens tips")
                                     .font(PoddyTheme.sectionFont()).foregroundStyle(PoddyTheme.ink)
                                 Spacer()
-                                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(PoddyTheme.secondaryInk)
                             }
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 11) {
@@ -798,7 +796,6 @@ private struct DiscoverView: View {
                                 Text("Utforska kategorier")
                                     .font(PoddyTheme.sectionFont()).foregroundStyle(PoddyTheme.ink)
                                 Spacer()
-                                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(PoddyTheme.secondaryInk)
                             }
                             HStack(spacing: 9) {
                                 categoryTile("Samhälle", symbol: "building.2.fill", color: Color(red: 0.45, green: 0.38, blue: 0.59))
@@ -897,19 +894,32 @@ private struct DiscoverView: View {
     }
 
     private func categoryTile(_ title: String, symbol: String, color: Color) -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 7) {
             Image(systemName: symbol)
-                .font(.system(size: 20, weight: .medium))
+                .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(.white)
+                .frame(width: 34, height: 34)
+                .background(.white.opacity(0.17), in: Circle())
             Text(title)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.white)
                 .lineLimit(1)
+                .minimumScaleFactor(0.85)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 82)
-        .background(LinearGradient(colors: [color, color.opacity(0.78)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+        .frame(height: 86)
+        .background(
+            LinearGradient(colors: [color.opacity(0.94), color.opacity(0.72)], startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: RoundedRectangle(cornerRadius: 17, style: .continuous)
+        )
+        .overlay(alignment: .topTrailing) {
+            Circle()
+                .stroke(.white.opacity(0.12), lineWidth: 1)
+                .frame(width: 48, height: 48)
+                .offset(x: 13, y: -16)
+                .clipped()
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
     }
     private var artworkFallback: some View {
         RoundedRectangle(cornerRadius: 12).fill(PoddyTheme.subtleSurface)
