@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import UserNotifications
 
 @MainActor
 enum PodcastLibraryService {
@@ -9,7 +10,33 @@ enum PodcastLibraryService {
 
     static func addOrRefresh(from rawValue: String, in context: ModelContext) async throws -> String {
         let feed = try await loadFeed(from: rawValue)
-        _ = try save(feed, in: context)
+        let newReleaseIDs = try save(feed, in: context)
+        let feedURL = feed.id
+        let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
+        if let subscription = try context.fetch(descriptor).first {
+            if subscription.notificationsEnabled && !newReleaseIDs.isEmpty {
+                await notifyNewEpisodes(for: subscription, count: newReleaseIDs.count)
+            }
+            if subscription.automaticDownloadsEnabled {
+                let limit = subscription.episodeLimit > 0 ? subscription.episodeLimit : newReleaseIDs.count
+                for episodeID in newReleaseIDs.prefix(limit) {
+                    let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == episodeID })
+                    guard let episode = try context.fetch(episodeDescriptor).first,
+                          !episode.isSaved,
+                          episode.downloadedAudioPath == nil,
+                          let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
+                    do {
+                        let localURL = try await EpisodeDownloadService.download(from: audioURL)
+                        episode.downloadedAudioPath = localURL.path
+                        episode.downloadedAt = .now
+                        try context.save()
+                    } catch {
+                        // A single unavailable enclosure must not abort the remaining feed refresh.
+                        continue
+                    }
+                }
+            }
+        }
         return feed.id
     }
 
@@ -28,8 +55,8 @@ enum PodcastLibraryService {
         if subscription.modelContext == nil { context.insert(subscription) }
 
         // First subscription imports the full back catalogue without inbox noise.
-        // On later refreshes, genuinely recent, previously unseen dated episodes
-        // become inbox notifications. They do not enter Current until selected.
+        // Later, only unseen releases newer than the last successful refresh enter the inbox.
+        var newReleaseIDs: [String] = []
         for episode in feed.episodes {
             let stableID = "\(feed.id)#\(episode.id)"
             let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == stableID })
@@ -38,10 +65,12 @@ enum PodcastLibraryService {
             // publication date is strictly newer than the last successful refresh.
             // Do not use a fixed look-back window: listeners may go offline for
             // several days and must still receive every release published meanwhile.
-            let isNewRelease = existingEpisode == nil
+            let isNewRelease = subscription.followsNewEpisodes
+                && existingEpisode == nil
                 && previousRefreshAt.map { lastRefresh in
                     episode.publishedAt.map { $0 > lastRefresh } == true
                 } == true
+            if isNewRelease { newReleaseIDs.append(stableID) }
             let stored = existingEpisode ?? StoredEpisode(
                 stableID: stableID,
                 podcastFeedURL: feed.id,
@@ -77,7 +106,7 @@ enum PodcastLibraryService {
 
         subscription.lastRefreshedAt = .now
         try context.save()
-        return []
+        return newReleaseIDs
     }
 
     /// Explicit plus action: activates an archived episode in Current/Inbox.
@@ -86,6 +115,28 @@ enum PodcastLibraryService {
         episode.isInCurrent = true
         episode.isAutomaticInboxEpisode = false
         try context.save()
+    }
+
+
+    private static func notifyNewEpisodes(for subscription: PodcastSubscription, count: Int) async {
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        if settings.authorizationStatus == .notDetermined {
+            _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+        }
+        let updatedSettings = await center.notificationSettings()
+        guard updatedSettings.authorizationStatus == .authorized ||
+              updatedSettings.authorizationStatus == .provisional else { return }
+        let content = UNMutableNotificationContent()
+        content.title = subscription.title
+        content.body = count == 1 ? "Ett nytt avsnitt finns i din inkorg." : "\\(count) nya avsnitt finns i din inkorg."
+        content.sound = .default
+        let request = UNNotificationRequest(
+            identifier: "poddy.new.\\(subscription.feedURL.hashValue).\\(UUID().uuidString)",
+            content: content,
+            trigger: nil
+        )
+        try? await center.add(request)
     }
 
     private static func loadFeed(from rawValue: String) async throws -> ParsedPodcastFeed {
