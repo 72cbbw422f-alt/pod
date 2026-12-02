@@ -278,17 +278,19 @@ private struct PodcastDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                HStack(alignment: .top, spacing: 16) {
+            VStack(alignment: .leading, spacing: 24) {
+                HStack(alignment: .top, spacing: 18) {
                     artwork
-                        .frame(width: 112, height: 112)
-                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                        .frame(width: 116, height: 116)
+                        .clipShape(RoundedRectangle(cornerRadius: 18))
+                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(PoddyTheme.separator.opacity(0.7), lineWidth: 1))
                     VStack(alignment: .leading, spacing: 8) {
                         Text(subscription.title)
-                            .font(PoddyTheme.titleFont(25))
+                            .font(PoddyTheme.titleFont(27))
                             .foregroundStyle(PoddyTheme.ink)
-                        Text("\(episodes.count) avsnitt")
-                            .font(.subheadline.weight(.medium))
+                        Text("\(episodes.count) AVSNITT")
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(1.1)
                             .foregroundStyle(PoddyTheme.accent)
                         if let refreshed = subscription.lastRefreshedAt {
                             Text("Uppdaterad \(refreshed.formatted(date: .abbreviated, time: .shortened))")
@@ -316,6 +318,11 @@ private struct PodcastDetailView: View {
                         .buttonStyle(.plain)
                     }
                 }
+                Text("AVSNITTSBIBLIOTEK")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(1.2)
+                    .foregroundStyle(PoddyTheme.secondaryInk)
+                    .padding(.top, 2)
                 Picker("Avsnitt", selection: $selectedSection) {
                     Text("Aktiva (\(episodes.filter { $0.isInCurrent }.count))").tag("current")
                     Text("Alla (\(episodes.count))").tag("all")
@@ -328,13 +335,13 @@ private struct PodcastDetailView: View {
                     PoddyEmptyState(symbol: "tray", title: "Inga aktiva avsnitt",
                                     message: "Välj ett avsnitt under Alla med plusknappen för att lägga det bland dina aktiva avsnitt och i inkorgen.")
                 } else {
-                    LazyVStack(spacing: 10) {
+                    LazyVStack(spacing: 0) {
                         ForEach((selectedSection == "current" ? episodes.filter { $0.isInCurrent } : episodes).sorted { lhs, rhs in
                             let left = lhs.publishedAt ?? lhs.firstSeenAt
                             let right = rhs.publishedAt ?? rhs.firstSeenAt
                             return (selectedSection == "current" ? subscription.currentSortOrder : subscription.allSortOrder) == "oldest" ? left < right : left > right
                         }, id: \.stableID) { stored in
-                            HStack(spacing: 11) {
+                            HStack(spacing: 13) {
                                 episodeArtwork(stored.artworkURL)
                                     .opacity(stored.isInCurrent ? 1 : 0.58)
                                 VStack(alignment: .leading, spacing: 4) {
@@ -417,7 +424,11 @@ private struct PodcastDetailView: View {
                                     .accessibilityLabel(isQueued(stored) ? "Finns redan i spelkön" : "Lägg i spelkön")
                                 }
                             }
-                            .padding(12).poddyCard()
+                            .padding(.vertical, 12)
+                            .contentShape(Rectangle())
+                            .overlay(alignment: .bottom) {
+                                Rectangle().fill(PoddyTheme.separator).frame(height: 1).padding(.leading, 70)
+                            }
                         }
                     }
                 }
@@ -471,11 +482,11 @@ private struct PodcastDetailView: View {
                 if let image = phase.image { image.resizable().scaledToFill() }
                 else { artworkFallback }
             }
-            .frame(width: 54, height: 54)
+            .frame(width: 58, height: 58)
             .clipShape(RoundedRectangle(cornerRadius: 12))
         } else {
             artworkFallback
-                .frame(width: 54, height: 54)
+                .frame(width: 58, height: 58)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
         }
     }
