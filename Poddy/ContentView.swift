@@ -797,7 +797,7 @@ private struct DiscoverView: View {
                                     .font(PoddyTheme.sectionFont()).foregroundStyle(PoddyTheme.ink)
                                 Spacer()
                             }
-                            HStack(spacing: 9) {
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                                 categoryTile("Samhälle", symbol: "building.2.fill", color: Color(red: 0.45, green: 0.38, blue: 0.59))
                                 categoryTile("Historia", symbol: "hourglass", color: Color(red: 0.48, green: 0.34, blue: 0.24))
                                 categoryTile("Krim", symbol: "scope", color: Color(red: 0.77, green: 0.25, blue: 0.12))
@@ -894,32 +894,32 @@ private struct DiscoverView: View {
     }
 
     private func categoryTile(_ title: String, symbol: String, color: Color) -> some View {
-        VStack(spacing: 7) {
+        HStack(spacing: 12) {
             Image(systemName: symbol)
-                .font(.system(size: 18, weight: .semibold))
+                .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(.white)
-                .frame(width: 34, height: 34)
+                .frame(width: 38, height: 38)
                 .background(.white.opacity(0.17), in: Circle())
             Text(title)
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 14, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white)
                 .lineLimit(1)
-                .minimumScaleFactor(0.85)
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: 86)
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: 76)
         .background(
             LinearGradient(colors: [color.opacity(0.94), color.opacity(0.72)], startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: 17, style: .continuous)
+            in: RoundedRectangle(cornerRadius: 18, style: .continuous)
         )
         .overlay(alignment: .topTrailing) {
             Circle()
-                .stroke(.white.opacity(0.12), lineWidth: 1)
-                .frame(width: 48, height: 48)
-                .offset(x: 13, y: -16)
-                .clipped()
+                .stroke(.white.opacity(0.13), lineWidth: 1)
+                .frame(width: 58, height: 58)
+                .offset(x: 17, y: -22)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
     private var artworkFallback: some View {
         RoundedRectangle(cornerRadius: 12).fill(PoddyTheme.subtleSurface)
