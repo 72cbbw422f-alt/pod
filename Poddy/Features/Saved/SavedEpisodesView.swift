@@ -122,7 +122,7 @@ struct SavedEpisodesView: View {
 
     private func normalizeQueuePositions() {
         let queued = (try? modelContext.fetch(
-            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
+            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
         )) ?? []
         for (index, item) in queued.enumerated() {
             item.position = index
