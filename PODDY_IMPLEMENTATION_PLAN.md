@@ -92,3 +92,11 @@ Viktiga beteendekrav:
 - Podcastbeskrivningen ska vara kort i standardläge med Läs mer.
 - Smarta standardlistor ska vara dynamiska och baseras på status/nedladdning/progress/stjärnmärkning, inte statiska exempel.
 - Upptäck ska återskapa den redaktionella uppbyggnaden i första presentationen.
+
+
+## Designavgränsning – uttryckligen INTE Poddy (2 december 2026)
+Användaren har visat en Dribbble-referens med tre iPhone-skärmar (Content / orange discovery / Library) och uttryckligen markerat att detta inte är önskad riktning.
+- Använd INTE den sterila, experimentella Dribbble-stilen med stora tomma ytor, asymmetrisk redaktionell layout eller dess grå/vita/orange färgsättning som övergripande designsystem.
+- Den bilden är en negativ referens/exkludering, inte en designinspiration att efterlikna.
+- Fortsätt följa den tidigare godkända Poddy-presentationen: varmvit/krämfärgad bas, orange signaturfärg, tydlig lättläst typografi, rundade podcastomslag och innehållskort, luftig men informationsrik layout, tydliga flikar Inkorg/Upptäck/Bibliotek/Kö samt separat mörk uppspelningsvy.
+- Upptäck ska specifikt följa den första Poddy-presentationens uppbyggnad med sök, ämnesfilter, stor podcastbanner, redaktionens tips och kategorikort.
