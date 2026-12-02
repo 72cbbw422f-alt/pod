@@ -26,7 +26,7 @@ struct GlobalSettingsView: View {
     @Query(sort: \PodcastSubscription.addedAt, order: .forward)
     private var subscriptions: [PodcastSubscription]
 
-    @AppStorage("poddy.playbackRate") private var playbackRate: Float = 1.0
+    @AppStorage("poddy.playbackRate") private var playbackRate: Double = 1.0
     @AppStorage("poddy.voiceBoostEnabled") private var voiceBoostEnabled = false
 
     @State private var showingImporter = false
@@ -74,7 +74,7 @@ struct GlobalSettingsView: View {
 
             Section("Uppspelning – standard") {
                 Picker("Hastighet", selection: $playbackRate) {
-                    ForEach([0.8, 1.0, 1.1, 1.2, 1.25, 1.5, 1.75, 2.0] as [Float], id: \.self) { rate in
+                    ForEach([0.8, 1.0, 1.1, 1.2, 1.25, 1.5, 1.75, 2.0], id: \.self) { rate in
                         Text(String(format: "%.2g×", rate)).tag(rate)
                     }
                 }
