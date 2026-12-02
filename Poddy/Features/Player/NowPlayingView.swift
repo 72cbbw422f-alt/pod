@@ -145,7 +145,7 @@ struct NowPlayingView: View {
 
     @ViewBuilder
     private var playbackOptions: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+        HStack(spacing: 0) {
             Menu {
                 ForEach(speeds, id: \.self) { speed in
                     Button {
@@ -172,6 +172,13 @@ struct NowPlayingView: View {
             .accessibilityLabel("Voice Boost")
             .accessibilityValue(playback.voiceBoostEnabled ? "På" : "Av")
 
+            Button { } label: {
+                controlTile(title: "Smart Speed", value: "Kommer", symbol: "forward.end")
+            }
+            .buttonStyle(.plain)
+            .disabled(true)
+            .opacity(0.55)
+
             Menu {
                 Section("Stäng av efter") {
                     ForEach([5, 10, 15, 20, 30, 45, 60], id: \.self) { minutes in
@@ -187,10 +194,12 @@ struct NowPlayingView: View {
             }
             .accessibilityLabel("Sovtimer")
             .accessibilityValue(playback.sleepTimerLabel)
-
-            controlTile(title: "Smart hastighet", value: "Kommer", symbol: "forward.end")
-                .opacity(0.55)
         }
+        .padding(.horizontal, 4)
+        .padding(.vertical, 10)
+        .background(PoddyTheme.playerSurface, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous)
+            .stroke(PoddyTheme.playerSeparator, lineWidth: 0.8))
     }
 
     @ViewBuilder
@@ -262,28 +271,24 @@ struct NowPlayingView: View {
     }
 
     private func controlTile(title: String, value: String, symbol: String) -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 5) {
             Image(systemName: symbol)
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(PoddyTheme.accent)
-                .frame(height: 21)
+                .frame(height: 19)
             Text(value)
-                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .font(.system(size: 11, weight: .bold, design: .rounded))
                 .foregroundStyle(PoddyTheme.playerInk)
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Text(title)
-                .font(.system(size: 11, weight: .medium))
+                .font(.system(size: 9, weight: .medium))
                 .foregroundStyle(PoddyTheme.playerSecondaryInk)
                 .lineLimit(1)
+                .minimumScaleFactor(0.75)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 13)
-        .background(PoddyTheme.playerSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(PoddyTheme.playerSeparator.opacity(0.7), lineWidth: 0.8)
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .contentShape(Rectangle())
     }
 
     private var storedEpisode: StoredEpisode? {
