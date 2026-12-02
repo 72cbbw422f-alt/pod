@@ -489,7 +489,8 @@ private struct PodcastDetailView: View {
         let descriptor = FetchDescriptor<PodcastSubscription>(
             predicate: #Predicate { $0.feedURL == feedURL }
         )
-        return (try? modelContext.fetch(descriptor).isEmpty == false) ?? false
+        guard let matches = try? modelContext.fetch(descriptor) else { return false }
+        return !matches.isEmpty
     }
 
     private func hasValidDownload(_ stored: StoredEpisode) -> Bool {
