@@ -19,7 +19,9 @@ enum PodcastLibraryService {
     static func save(_ feed: ParsedPodcastFeed, in context: ModelContext) throws -> [String] {
         let feedURL = feed.id
         let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
-        let subscription = try context.fetch(descriptor).first ?? PodcastSubscription(feedURL: feedURL, title: feed.title)
+        let existingSubscription = try context.fetch(descriptor).first
+        let isRefreshOfExistingSubscription = existingSubscription?.lastRefreshedAt != nil
+        let subscription = existingSubscription ?? PodcastSubscription(feedURL: feedURL, title: feed.title)
         subscription.title = feed.title
         subscription.summary = feed.summary
         subscription.artworkURL = feed.artworkURL?.absoluteString
@@ -28,16 +30,22 @@ enum PodcastLibraryService {
         for episode in feed.episodes {
             let stableID = "\(feed.id)#\(episode.id)"
             let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == stableID })
-            let stored = try context.fetch(episodeDescriptor).first ?? StoredEpisode(
+            let existingEpisode = try context.fetch(episodeDescriptor).first
+            let isNewEpisodeOnRefresh = existingEpisode == nil && isRefreshOfExistingSubscription
+            let stored = existingEpisode ?? StoredEpisode(
                 stableID: stableID,
                 podcastFeedURL: feed.id,
                 podcastTitle: feed.title,
                 artworkURL: feed.artworkURL?.absoluteString,
                 title: episode.title,
-                isInInbox: false,
-                isAutomaticInboxEpisode: false
+                isInInbox: isNewEpisodeOnRefresh,
+                isAutomaticInboxEpisode: isNewEpisodeOnRefresh
             )
 
+            if isNewEpisodeOnRefresh {
+                stored.isInInbox = true
+                stored.isAutomaticInboxEpisode = true
+            }
             stored.podcastFeedURL = feed.id
             stored.podcastTitle = feed.title
             stored.artworkURL = feed.artworkURL?.absoluteString
@@ -57,14 +65,8 @@ enum PodcastLibraryService {
             predicate: #Predicate { $0.podcastFeedURL == feedURL }
         ))
         for stored in storedFeedEpisodes {
-            if stored.isAutomaticInboxEpisode {
-                stored.isInInbox = false
-                stored.isInCurrent = false
-                stored.isAutomaticInboxEpisode = false
-                EpisodeDownloadService.removeDownload(for: stored)
-            } else if stored.isInInbox {
-                // In the previous data model, manual Current selection was represented
-                // by Inbox membership. Preserve that intent during migration.
+            if stored.isInInbox && !stored.isAutomaticInboxEpisode {
+                // Manual Current selection is represented separately from automatic notifications.
                 stored.isInCurrent = true
             }
         }
