@@ -471,7 +471,7 @@ private struct PodcastDetailView: View {
         do {
             let localURL = try await EpisodeDownloadService.download(from: url)
             guard stored.isInCurrent,
-                  subscriptions.contains(where: { $0.feedURL == stored.podcastFeedURL }) else {
+                  isStillSubscribed(to: stored) else {
                 try? FileManager.default.removeItem(at: localURL)
                 return
             }
