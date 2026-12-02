@@ -654,23 +654,37 @@ private struct DiscoverView: View {
     private var personalizedSuggestions: [(title: String, query: String, detail: String)] {
         let listened = listeningHistory.filter { $0.isPlayed || $0.playbackPosition > 60 }
         guard !listened.isEmpty else { return [] }
-        let profileText = listened.prefix(80).map {
-            "\($0.podcastTitle) \($0.title) \($0.summary)"
-        }.joined(separator: " ").folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+
+        // Score topics per episode, rather than counting repeated words in one description.
+        // This keeps one unusually long RSS summary from dominating the profile.
         let candidates: [(String, String, String, [String])] = [
-            ("True Crime", "true crime", "Fler berättelser och dokumentärer", ["true crime", "krim", "mord", "brott", "rättegang", "rättegång", "polis", "spår"]),
-            ("Historia", "historia", "Historier från förr och nu", ["historia", "historisk", "histories", "krig", "viking", "romarriket", "andra världskriget"]),
-            ("Samhälle", "samhälle", "Samtal om människor och samtid", ["samhälle", "politik", "nyheter", "debatt", "dokumentär", "p3"]),
-            ("Vetenskap", "vetenskap", "Upptäck nya perspektiv och idéer", ["vetenskap", "forskning", "science", "rymden", "psykologi", "teknik"]),
-            ("Hälsa", "hälsa", "Kropp, välmående och relationer", ["hälsa", "träning", "meditation", "välmående", "kost", "relationer"])
+            ("True Crime", "true crime", "brott, utredningar och dokumentärer", ["true crime", "krim", "mord", "brott", "rättegång", "polis", "spår"]),
+            ("Historia", "historia", "historia, historiska händelser och människor", ["historia", "historisk", "krig", "viking", "romarriket", "andra världskriget"]),
+            ("Samhälle", "samhälle", "samhälle, politik och aktuella frågor", ["samhälle", "politik", "nyheter", "debatt", "dokumentär"]),
+            ("Vetenskap", "vetenskap", "vetenskap, forskning och teknik", ["vetenskap", "forskning", "science", "rymden", "psykologi", "teknik"]),
+            ("Hälsa", "hälsa", "hälsa, träning och välmående", ["hälsa", "träning", "meditation", "välmående", "kost", "relationer"])
         ]
-        return candidates.compactMap { item in
-            let matches = item.3.filter { profileText.contains($0) }.count
-            return matches > 0 ? (item.0, item.1, item.2, matches) : nil
+
+        let scored = candidates.compactMap { candidate -> (title: String, query: String, detail: String, score: Int)? in
+            let matchingEpisodes = listened.filter { episode in
+                let text = "\(episode.podcastTitle) \(episode.title) \(episode.summary)"
+                    .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+                return candidate.3.contains { keyword in
+                    text.contains(keyword.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current))
+                }
+            }.count
+            guard matchingEpisodes > 0 else { return nil }
+            return (candidate.0, candidate.1,
+                    "Matchar ämnen i \(matchingEpisodes) av dina lyssnade avsnitt",
+                    matchingEpisodes)
         }
-        .sorted { $0.3 > $1.3 }
+
+        return scored.sorted {
+            if $0.score == $1.score { return $0.title < $1.title }
+            return $0.score > $1.score
+        }
         .prefix(3)
-        .map { (title: $0.0, query: $0.1, detail: $0.2) }
+        .map { (title: $0.title, query: $0.query, detail: $0.detail) }
     }
 
     var body: some View {
@@ -730,7 +744,7 @@ private struct DiscoverView: View {
                         Text(message).font(.system(size: 12)).foregroundStyle(PoddyTheme.secondaryInk)
                     }
 
-                    if results.isEmpty && !personalizedSuggestions.isEmpty {
+                    if results.isEmpty && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !personalizedSuggestions.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
                             HStack(alignment: .firstTextBaseline) {
                                 VStack(alignment: .leading, spacing: 3) {
