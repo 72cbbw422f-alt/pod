@@ -72,11 +72,23 @@ struct QueueView: View {
                             }
                             .onMove(perform: moveItems)
                         } header: {
-                            Text("\(queuedItems.count) avsnitt i kön · \(queueDurationLabel)")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(PoddyTheme.secondaryInk)
-                                .textCase(nil)
-                                .padding(.bottom, 5)
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Kö")
+                                    .font(PoddyTheme.titleFont(34))
+                                    .tracking(-1.1)
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Text("Avsnitten spelas i den ordning du väljer.")
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                Text("\(queuedItems.count) AVSNITT  ·  \(queueDurationLabel.uppercased())")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .tracking(1)
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                    .padding(.top, 5)
+                            }
+                            .textCase(nil)
+                            .padding(.top, 14)
+                            .padding(.bottom, 12)
                         }
                     }
                     .listStyle(.plain)
@@ -89,7 +101,7 @@ struct QueueView: View {
             .task {
                 removeOrphanedQueueItems()
             }
-            .navigationTitle("Kö")
+            .navigationTitle("")
             .toolbar {
                 if !queuedItems.isEmpty {
                     EditButton()
