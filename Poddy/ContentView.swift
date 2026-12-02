@@ -706,11 +706,6 @@ private struct DiscoverView: View {
                                 .foregroundStyle(PoddyTheme.secondaryInk)
                         }
                         Spacer(minLength: 0)
-                        Image("PoddyMascot")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 48, height: 48)
-                            .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
                     }
                     .padding(.top, 18)
 
