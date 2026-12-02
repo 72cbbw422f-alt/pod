@@ -39,7 +39,6 @@ struct ContentView: View {
                 })
                 .padding(.horizontal, 12)
                 .padding(.bottom, 62)
-                .background(.regularMaterial)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
