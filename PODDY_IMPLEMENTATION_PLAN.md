@@ -46,6 +46,12 @@ Arbetsordning för att färdigställa funktionalitet, design och ett samlat test
 
 ## 5. Design och användarupplevelse
 - [ ] Gå igenom samtliga vyer mot godkänd Poddy-design (pågår; komplett designgranskning återstår).
+- [x] Minispelaren placeras högst upp i innehållsytan, ovanför vyns innehåll och fri från den nedre huvudnavigationen.
+- [x] Podcastbeskrivningar i podcastdetaljen visas i tre rader som standard med Läs mer/Visa mindre.
+- [ ] Upptäck byggs enligt ursprungspresentationen: sökfält, ämnesfilter, stor redaktionell hero, redaktionens tips och visuella kategorikort.
+- [ ] Förinställda smarta listor i Overcast-stil: Påbörjade, Nedladdat, Pågående och Stjärnmärkta, med innehåll som härleds från avsnittens verkliga status.
+- [ ] Podcastdetaljens omslag, metadata och avsnittslista justeras mot Overcast-referensen.
+- [ ] Inkorg, bibliotek och kö får samma varma, luftiga Studio Edition-form med tydlig orange signaturfärg.
 - [ ] Modern, ljus och ren Apple-känsla.
 - [ ] Konsekvent typografi, avstånd, ikoner och komponenter.
 - [ ] Stabil laddning av podcastomslag och bilder.
@@ -70,3 +76,19 @@ Arbetsordning för att färdigställa funktionalitet, design och ett samlat test
 3. Plus på ett arkivavsnitt lägger det i Current och Inkorgen och startar nedladdning.
 4. En podcastinställning kan åsidosätta den globala standardinställningen.
 5. Ingen funktion får skapa dubbletter eller radera arkivposten när ett avsnitt tas bort från en lista.
+
+
+## Godkända visuella referenser – 2 december 2026
+Användarens fem uppladdade referensbilder i konversationen är primär designkälla:
+1. Upptäck: varmvit redaktionell startsida med stor rubrik, sökfält, ämneschips, hero-banner, redaktionens tips och färgkodade kategorikort.
+2. Podcastdetalj: omslag och metadata överst, kort beskrivning med Läs mer, därefter avsnittslista med tydliga uppspelnings- och köåtgärder.
+3. Inkorg: stor rubrik och antal, lugnt tomtillstånd med förklarande text.
+4. Bibliotek/Home-inspiration: mörk referens med smarta listor som Påbörjade, Downloaded, In Progress och Starred samt Current/All-växling. Översätts till Poddys ljusa varma formspråk, inte till mörk färgpalett.
+5. Samlad Poddy-presentation: den visuella huvudriktningen är varmvit, orange, rundade omslag, tydlig typografi, en separat mörk spelare och konsekventa bottenflikar.
+
+Viktiga beteendekrav:
+- Minispelaren ska ligga högst upp i innehållsytan och aldrig täcka bottennavigationen.
+- Avsnittsmenyn ska expandera inline direkt under valt avsnitt (inte vara en fristående popup); endast ett avsnitt expanderat åt gången.
+- Podcastbeskrivningen ska vara kort i standardläge med Läs mer.
+- Smarta standardlistor ska vara dynamiska och baseras på status/nedladdning/progress/stjärnmärkning, inte statiska exempel.
+- Upptäck ska återskapa den redaktionella uppbyggnaden i första presentationen.
