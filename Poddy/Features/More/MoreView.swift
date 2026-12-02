@@ -70,6 +70,8 @@ struct MoreView: View {
                 .padding(.horizontal, 20)
             }
         .background(PoddyTheme.canvas.ignoresSafeArea())
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $destination) { route in
                 switch route {
                 case .queue:
