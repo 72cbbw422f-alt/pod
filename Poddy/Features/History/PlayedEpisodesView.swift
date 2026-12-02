@@ -29,7 +29,7 @@ struct PlayedEpisodesView: View {
                                 episode: makeEpisode(stored),
                                 isExpanded: false,
                                 isSaved: stored.isSaved,
-                                isDownloaded: stored.downloadedAudioPath != nil,
+                                isDownloaded: stored.downloadedAudioPath.map { FileManager.default.fileExists(atPath: $0) } ?? false,
                                 isDownloading: false,
                                 onToggle: {},
                                 onPlay: { onPlay(makeEpisode(stored)) },
