@@ -29,15 +29,15 @@ struct EpisodeRow: View {
 
                 Button(action: onToggle) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(episode.podcast)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(PoddyTheme.accent)
-                            .lineLimit(1)
                         Text(episode.title)
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(PoddyTheme.ink)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
+                        Text(episode.podcast)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                            .lineLimit(1)
                         HStack(spacing: 5) {
                             Text(episode.subtitle)
                             if episode.duration > 0 {
