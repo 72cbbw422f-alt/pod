@@ -26,12 +26,15 @@ struct SavedEpisodesView: View {
                         Text("Spara avsnitt från inkorgen så hittar du dem enkelt här.")
                     }
                 } else {
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 10) {
                         VStack(alignment: .leading, spacing: 5) {
                             Text("DINA BOKMÄRKEN")
                                 .font(.system(size: 10, weight: .bold))
                                 .tracking(1.2)
                                 .foregroundStyle(PoddyTheme.accent)
+                            Text("Sparat för senare")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(PoddyTheme.secondaryInk)
                             Text("\(episodes.count) sparade avsnitt")
                                 .font(PoddyTheme.titleFont(27))
                                 .tracking(-0.65)
@@ -40,7 +43,7 @@ struct SavedEpisodesView: View {
                         .padding(.horizontal, 20)
                         .padding(.top, 16)
                         List {
-                        ForEach(episodes) { stored in
+                            ForEach(episodes) { stored in
                             EpisodeRow(
                                 episode: makeEpisode(stored),
                                 isExpanded: expandedEpisodeID == stored.stableID,
@@ -90,10 +93,9 @@ struct SavedEpisodesView: View {
                                     Label("Ta bort från sparat", systemImage: "bookmark.slash")
                                 }
                             }
-                        }
-                    }
-                    .listStyle(.plain)
-                    .scrollContentBackground(.hidden)
+                            }
+                            .listStyle(.plain)
+                            .scrollContentBackground(.hidden)
                     }
                 }
             }
