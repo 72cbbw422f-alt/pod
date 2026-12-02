@@ -18,8 +18,8 @@ struct LibraryView: View {
                 VStack(alignment: .leading, spacing: 26) {
                     HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading, spacing: 5) {
-                            Text("Ditt bibliotek").font(PoddyTheme.titleFont(30)).foregroundStyle(PoddyTheme.ink)
-                            Text("\(subscriptions.count) PRENUMERATIONER").font(.system(size: 10, weight: .bold)).tracking(1.15).foregroundStyle(PoddyTheme.secondaryInk)
+                            Text("Bibliotek").font(PoddyTheme.titleFont(34)).foregroundStyle(PoddyTheme.ink)
+                            Text("\(subscriptions.count) poddar").font(.system(size: 13, weight: .semibold)).foregroundStyle(PoddyTheme.secondaryInk)
                         }
                         Spacer()
                         Button { Task { await refreshAllFeeds() } } label: {
@@ -30,7 +30,7 @@ struct LibraryView: View {
                     if !subscriptions.isEmpty {
                         HStack(spacing: 10) {
                             Image(systemName: "magnifyingglass").foregroundStyle(PoddyTheme.secondaryInk)
-                            TextField("Sök i dina poddar", text: $searchText)
+                            TextField("Sök poddar", text: $searchText)
                                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                                 .foregroundStyle(PoddyTheme.ink)
                             if !searchText.isEmpty {
@@ -68,7 +68,7 @@ struct LibraryView: View {
                                 }
                                 .padding(.bottom, 4)
                             }
-                        LazyVStack(spacing: 0) {
+                        LazyVStack(spacing: 10) {
                             ForEach(filteredSubscriptions) { subscription in
                                 NavigationLink {
                                     PodcastDetailView(subscription: subscription, onPlay: onPlay)
@@ -103,8 +103,11 @@ struct LibraryView: View {
                                         Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
                                             .foregroundStyle(PoddyTheme.secondaryInk)
                                     }
-                                    .padding(.vertical, 13)
-                                    .contentShape(Rectangle())
+                                    .padding(12)
+                                    .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous)
+                                        .stroke(PoddyTheme.separator, lineWidth: 0.8))
+                                    .contentShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
                                 }
                                 .buttonStyle(.plain)
                                 .contextMenu {
@@ -115,7 +118,6 @@ struct LibraryView: View {
                                         Label("Avsluta prenumeration", systemImage: "trash")
                                     }
                                 }
-                                .overlay(alignment: .bottom) { Rectangle().fill(PoddyTheme.separator).frame(height: 1) }
                             }
                         }
                         }
@@ -124,7 +126,7 @@ struct LibraryView: View {
                         Text(refreshMessage).font(.footnote.weight(.medium)).foregroundStyle(PoddyTheme.secondaryInk)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 22).padding(.top, 20).padding(.bottom, 32)
+                .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 32)
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar {
