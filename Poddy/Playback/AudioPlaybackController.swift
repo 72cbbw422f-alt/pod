@@ -39,6 +39,9 @@ final class AudioPlaybackController: ObservableObject {
 
     func load(url: URL, title: String, artist: String, startAt: TimeInterval = 0) {
         errorMessage = nil
+        statusObservation = nil
+        player.pause()
+        isPlaying = false
         currentTime = max(0, startAt)
         duration = 0
         let item = AVPlayerItem(url: url)
@@ -46,13 +49,17 @@ final class AudioPlaybackController: ObservableObject {
         installVoiceBoost(on: item)
         statusObservation = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, self.player.currentItem === item else { return }
                 if item.status == .failed {
+                    self.isPlaying = false
                     self.errorMessage = item.error?.localizedDescription ?? "Avsnittet kunde inte spelas."
+                    self.updatePlaybackState()
                 } else if item.status == .readyToPlay {
-                    self.duration = item.duration.seconds.isFinite ? item.duration.seconds : 0
-                    if startAt > 0 {
-                        self.player.seek(to: CMTime(seconds: startAt, preferredTimescale: 600))
+                    let seconds = item.duration.seconds
+                    self.duration = seconds.isFinite && seconds > 0 ? seconds : 0
+                    let safeStart = self.duration > 0 ? min(max(0, startAt), self.duration) : max(0, startAt)
+                    if safeStart > 0 {
+                        self.player.seek(to: CMTime(seconds: safeStart, preferredTimescale: 600))
                     }
                     self.updateNowPlaying(title: title, artist: artist)
                 }
@@ -131,7 +138,10 @@ final class AudioPlaybackController: ObservableObject {
     }
 
     func seek(to seconds: TimeInterval) {
-        let target = CMTime(seconds: max(0, seconds), preferredTimescale: 600)
+        guard seconds.isFinite else { return }
+        let nonNegative = max(0, seconds)
+        let bounded = duration > 0 ? min(nonNegative, duration) : nonNegative
+        let target = CMTime(seconds: bounded, preferredTimescale: 600)
         player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
@@ -140,6 +150,7 @@ final class AudioPlaybackController: ObservableObject {
     }
 
     func setSleepTimer(minutes: Int) {
+        shouldStopQueueAfterCurrentEpisode = false
         sleepTimerTask?.cancel()
         sleepTimerEndsWithEpisode = false
         let duration = TimeInterval(max(1, minutes) * 60)
@@ -166,6 +177,7 @@ final class AudioPlaybackController: ObservableObject {
     }
 
     func setSleepTimerForEndOfEpisode() {
+        shouldStopQueueAfterCurrentEpisode = false
         sleepTimerTask?.cancel()
         sleepTimerTask = nil
         sleepTimerDeadline = nil
