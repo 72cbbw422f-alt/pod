@@ -95,7 +95,17 @@ struct ContentView: View {
         let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == persistentID })
         if let queued = try? modelContext.fetch(descriptor).first {
             modelContext.delete(queued)
+            normalizeQueuePositions()
             try? modelContext.save()
+        }
+    }
+
+    private func normalizeQueuePositions() {
+        let remaining = (try? modelContext.fetch(
+            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
+        )) ?? []
+        for (index, item) in remaining.enumerated() {
+            item.position = index
         }
     }
 
@@ -571,6 +581,7 @@ private struct HomeView: View {
     }
 
     private func addToQueue(_ stored: StoredEpisode) {
+        guard stored.isInCurrent, !stored.isPlayed else { return }
         let episodeID = stored.stableID
         let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == episodeID })
         guard (try? modelContext.fetch(descriptor).isEmpty) == true else { return }
