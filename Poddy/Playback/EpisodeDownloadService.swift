@@ -2,12 +2,36 @@ import Foundation
 
 enum EpisodeDownloadService {
     static func download(from remoteURL: URL) async throws -> URL {
+        guard let scheme = remoteURL.scheme?.lowercased(),
+              scheme == "https" || scheme == "http" else {
+            throw URLError(.unsupportedURL)
+        }
+
         let (temporaryURL, response) = try await URLSession.shared.download(from: remoteURL)
-        if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+        defer {
+            // URLSession's temporary download is only valid for a short time.
+            // Remove it on every exit path unless it has already been moved.
+            try? FileManager.default.removeItem(at: temporaryURL)
+        }
+
+        if let http = response as? HTTPURLResponse,
+           !(200...299).contains(http.statusCode) {
             throw URLError(.badServerResponse)
         }
 
+        if let mimeType = response.mimeType?.lowercased(),
+           mimeType == "text/html" || mimeType == "application/json" ||
+           mimeType == "text/xml" || mimeType == "application/xml" {
+            throw URLError(.cannotDecodeContentData)
+        }
+
         let fileManager = FileManager.default
+        let attributes = try fileManager.attributesOfItem(atPath: temporaryURL.path)
+        let fileSize = (attributes[.size] as? NSNumber)?.int64Value ?? 0
+        guard fileSize > 0 else {
+            throw URLError(.zeroByteResource)
+        }
+
         let supportDirectory = try fileManager.url(
             for: .applicationSupportDirectory,
             in: .userDomainMask,
@@ -17,13 +41,31 @@ enum EpisodeDownloadService {
         let downloadsDirectory = supportDirectory.appendingPathComponent("PoddyDownloads", isDirectory: true)
         try fileManager.createDirectory(at: downloadsDirectory, withIntermediateDirectories: true)
 
-        let ext = remoteURL.pathExtension.isEmpty ? "audio" : remoteURL.pathExtension
-        let destination = downloadsDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(ext)
-        if fileManager.fileExists(atPath: destination.path) {
-            try fileManager.removeItem(at: destination)
-        }
+        let fileExtension = preferredExtension(for: remoteURL, response: response)
+        let destination = downloadsDirectory
+            .appendingPathComponent(UUID().uuidString)
+            .appendingPathExtension(fileExtension)
+
         try fileManager.moveItem(at: temporaryURL, to: destination)
         return destination
+    }
+
+    private static func preferredExtension(for url: URL, response: URLResponse) -> String {
+        let pathExtension = url.pathExtension.lowercased()
+        if !pathExtension.isEmpty, pathExtension.count <= 8 {
+            return pathExtension
+        }
+
+        switch response.mimeType?.lowercased() {
+        case "audio/mpeg", "audio/mp3": return "mp3"
+        case "audio/mp4", "audio/x-m4a", "audio/m4a": return "m4a"
+        case "audio/aac": return "aac"
+        case "audio/ogg", "application/ogg": return "ogg"
+        case "audio/opus": return "opus"
+        case "audio/wav", "audio/x-wav": return "wav"
+        case "audio/flac": return "flac"
+        default: return "audio"
+        }
     }
 
     /// Removes the local audio file and clears its persisted download metadata.
@@ -35,8 +77,7 @@ enum EpisodeDownloadService {
                 do {
                     try FileManager.default.removeItem(at: fileURL)
                 } catch {
-                    // Keep the path so the UI can still report the file as downloaded
-                    // and the user can retry cleanup later.
+                    // Preserve metadata if cleanup failed so the caller can retry.
                     return
                 }
             }
