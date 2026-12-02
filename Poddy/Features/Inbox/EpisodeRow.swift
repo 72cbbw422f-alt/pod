@@ -14,6 +14,7 @@ struct EpisodeRow: View {
     let onSave: () -> Void
     var onAddToPlaylist: () -> Void = {}
     var removeActionTitle: String = "Arkivera avsnitt"
+    var canQueue: Bool = true
     let onRemove: () -> Void
 
     var body: some View {
@@ -69,6 +70,7 @@ struct EpisodeRow: View {
             if isExpanded {
                 HStack(spacing: 0) {
                     actionButton("text.line.first.and.arrowtriangle.forward", title: "Kö", action: onQueue)
+                        .disabled(!canQueue)
                     actionButton("arrow.down.to.line", title: isDownloading ? "Hämtar" : (isDownloaded ? "Nedladdad" : "Hämta"), action: onDownload)
                         .disabled(isDownloading || isDownloaded)
                     actionButton(isSaved ? "bookmark.fill" : "bookmark", title: isSaved ? "Sparat" : "Spara", action: onSave)
