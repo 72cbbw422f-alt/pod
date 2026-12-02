@@ -19,18 +19,18 @@ struct EpisodeRow: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 13) {
+            HStack(spacing: 12) {
                 PodcastArtwork(
                     symbol: episode.artworkSymbol,
                     tint: episode.artworkTint,
                     artworkURL: episode.artworkURL,
-                    size: 62
+                    size: 58
                 )
 
                 Button(action: onToggle) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(episode.title)
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(PoddyTheme.ink)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
@@ -95,7 +95,7 @@ struct EpisodeRow: View {
                     }
                 } label: {
                     Image(systemName: "ellipsis")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(PoddyTheme.secondaryInk)
                         .frame(width: 32, height: 38)
                         .contentShape(Rectangle())
@@ -103,7 +103,7 @@ struct EpisodeRow: View {
                 .accessibilityLabel("Fler åtgärder för \(episode.title)")
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 14)
+            .padding(.vertical, 13)
 
             if isExpanded {
                 HStack(spacing: 0) {
@@ -197,6 +197,10 @@ struct PodcastArtwork: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(PoddyTheme.separator, lineWidth: 0.8)
+        }
         .accessibilityHidden(true)
     }
 
