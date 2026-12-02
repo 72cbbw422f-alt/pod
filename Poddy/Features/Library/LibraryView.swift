@@ -113,8 +113,11 @@ struct LibraryView: View {
                                     .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
-                                                                .overlay(alignment: .bottom) {
-                                    Rectangle().fill(PoddyTheme.separator).frame(height: 1).padding(.leading, 80)
+                                .overlay(alignment: .bottom) {
+                                    Rectangle()
+                                        .fill(PoddyTheme.separator)
+                                        .frame(height: 1)
+                                        .padding(.leading, 80)
                                 }
                                 .contextMenu {
                                     Button { Task { await refresh(feedURL: subscription.feedURL) } } label: {
