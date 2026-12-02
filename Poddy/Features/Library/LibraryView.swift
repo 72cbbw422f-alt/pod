@@ -210,27 +210,34 @@ struct LibraryView: View {
         .accessibilityLabel("Bibliotekets avdelningar")
     }
 
+    @ViewBuilder
     private func shortcutButton(_ title: String, symbol: String, destination route: LibraryDestination?, selected: Bool = false) -> some View {
-        Button {
-            guard let route else { return }
-            destination = route
-        } label: {
-            HStack(spacing: 7) {
-                Image(systemName: symbol)
-                    .font(.system(size: 12, weight: .semibold))
-                Text(title)
-                    .font(.system(size: 12, weight: .semibold))
-            }
-            .foregroundStyle(selected ? .white : PoddyTheme.ink)
-            .font(.system(size: 10, weight: .semibold))
-            .lineLimit(1)
-            .minimumScaleFactor(0.82)
-            .frame(maxWidth: .infinity, minHeight: 39)
-            .background(selected ? PoddyTheme.accent : PoddyTheme.surface, in: Capsule())
-            .overlay(Capsule().stroke(selected ? Color.clear : PoddyTheme.separator, lineWidth: 1))
+        let label = HStack(spacing: 6) {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .semibold))
+            Text(title)
+                .font(.system(size: 10, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.82)
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .foregroundStyle(selected ? .white : PoddyTheme.ink)
+        .frame(maxWidth: .infinity, minHeight: 39)
+        .background(selected ? PoddyTheme.accent : PoddyTheme.surface, in: Capsule())
+        .overlay(Capsule().stroke(selected ? Color.clear : PoddyTheme.separator, lineWidth: 1))
+
+        if selected {
+            label
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isSelected)
+        } else {
+            Button {
+                guard let route else { return }
+                destination = route
+            } label: {
+                label
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     private func newEpisodeCount(for subscription: PodcastSubscription) -> Int {
