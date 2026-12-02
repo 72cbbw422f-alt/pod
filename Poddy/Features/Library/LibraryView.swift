@@ -450,7 +450,7 @@ private struct PodcastDetailView: View {
             // The user may remove the episode from Aktiva or unsubscribe while
             // the network request is running. Do not attach an orphaned download.
             guard stored.isInCurrent,
-                  subscriptions.contains(where: { $0.feedURL == stored.podcastFeedURL }) else {
+                  isStillSubscribed(to: stored) else {
                 try? FileManager.default.removeItem(at: localURL)
                 return
             }
@@ -482,6 +482,14 @@ private struct PodcastDetailView: View {
         } catch {
             refreshMessage = error.localizedDescription
         }
+    }
+
+    private func isStillSubscribed(to stored: StoredEpisode) -> Bool {
+        let feedURL = stored.podcastFeedURL
+        let descriptor = FetchDescriptor<PodcastSubscription>(
+            predicate: #Predicate { $0.feedURL == feedURL }
+        )
+        return (try? modelContext.fetch(descriptor).isEmpty == false) ?? false
     }
 
     private func hasValidDownload(_ stored: StoredEpisode) -> Bool {
