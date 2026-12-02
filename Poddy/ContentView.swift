@@ -5,6 +5,7 @@ struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var selectedEpisode: Episode?
     @State private var selectedTab = 0
+    @State private var discoverResetToken = 0
     @State private var showingPlayer = false
     @State private var isMiniPlayerHidden = false
     @State private var lastSavedPosition: TimeInterval = 0
@@ -18,7 +19,7 @@ struct ContentView: View {
             InboxView(onPlay: play)
                 .tabItem { Label("Inkorg", systemImage: "tray.full") }
                 .tag(1)
-            DiscoverView(onAddPodcast: addPodcastFromDirectory)
+            DiscoverView(onAddPodcast: addPodcastFromDirectory, resetToken: discoverResetToken)
                 .tabItem { Label("Upptäck", systemImage: "safari") }
                 .tag(2)
             LibraryView(onPlay: play)
@@ -30,6 +31,9 @@ struct ContentView: View {
         }
         .tint(PoddyTheme.accent)
         .background(PoddyTheme.canvas.ignoresSafeArea())
+        .onChange(of: selectedTab) { _, newTab in
+            if newTab == 2 { discoverResetToken += 1 }
+        }
         .overlay(alignment: .bottom) {
             if let selectedEpisode, !isMiniPlayerHidden {
                 MiniPlayerView(episode: selectedEpisode, playback: playback, onOpen: { showingPlayer = true }, onDismiss: {
@@ -696,6 +700,7 @@ private struct HomeView: View {
 }
 private struct DiscoverView: View {
     let onAddPodcast: (String) async throws -> Void
+    let resetToken: Int
     @State private var query = ""
     @State private var results: [PodcastDirectoryResult] = []
     @State private var isSearching = false
@@ -1011,12 +1016,33 @@ private struct DiscoverView: View {
             .sheet(item: $selectedResult) { result in
                 PodcastDirectoryDetailView(result: result, onAddPodcast: onAddPodcast)
             }
+            .onChange(of: resetToken) { _, _ in
+                resetToDiscoverHome()
+            }
         }
     }
 
- 
+    private func resetToDiscoverHome() {
+        activeSearchID = UUID()
+        isSearching = false
+        query = ""
+        results = []
+        message = nil
+        selectedResult = nil
+    }
+
     private func editorialCard(_ title: String, artwork: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        Button {
+            let term: String
+            switch artwork {
+            case "EditorialCourt": term = "rättegång brott"
+            case "EditorialDocumentary": term = "P3 Dokumentär"
+            case "EditorialTracks": term = "Spår podcast"
+            default: term = title.replacingOccurrences(of: "\\n", with: " ")
+            }
+            query = term
+            Task { await search() }
+        } label: {
             ZStack(alignment: .bottomLeading) {
                 Image(artwork)
                     .resizable()
@@ -1041,7 +1067,10 @@ private struct DiscoverView: View {
                 RoundedRectangle(cornerRadius: 17, style: .continuous)
                     .stroke(PoddyTheme.separator, lineWidth: 0.8)
             }
+            .contentShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
         }
+        .buttonStyle(.plain)
+        .accessibilityHint("Sök poddar inom \(title.replacingOccurrences(of: "\\n", with: " "))")
     }
 
     private func categoryTile(_ title: String, searchTerm: String, symbol: String, color: Color) -> some View {
