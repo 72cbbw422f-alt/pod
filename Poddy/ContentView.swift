@@ -83,6 +83,13 @@ struct ContentView: View {
         isMiniPlayerHidden = false
         removeFromQueue(episode)
         if let stored = storedEpisode(for: episode) {
+            // Replaying an item from history makes it active again, but does not
+            // put it back in the inbox because playback has already started.
+            if stored.isPlayed {
+                stored.isPlayed = false
+                stored.isInCurrent = true
+                stored.playbackPosition = 0
+            }
             stored.isInInbox = false
             try? modelContext.save()
         }
