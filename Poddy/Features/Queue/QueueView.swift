@@ -49,16 +49,16 @@ struct QueueView: View {
                                                 .font(.system(size: 16, weight: .medium))
                                                 .foregroundStyle(PoddyTheme.secondaryInk.opacity(0.75))
                                         }
-                                        .padding(11)
-                                        .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                            .stroke(PoddyTheme.separator, lineWidth: 0.8))
-                                        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                        .padding(.vertical, 10)
+                                        .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
                                     .listRowSeparator(.hidden)
                                     .listRowBackground(PoddyTheme.canvas)
-                                    .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
+                                    .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 16))
+                                    .overlay(alignment: .bottom) {
+                                        Rectangle().fill(PoddyTheme.separator).frame(height: 1).padding(.leading, 86)
+                                    }
                                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                         Button(role: .destructive) {
                                             modelContext.delete(item)
