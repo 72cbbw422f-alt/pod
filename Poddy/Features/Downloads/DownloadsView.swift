@@ -130,24 +130,12 @@ struct DownloadsView: View {
                     }
                 }
             } else {
-                VStack(spacing: 12) {
-                    Image(systemName: "arrow.down.circle")
-                        .font(.system(size: 27, weight: .regular))
-                        .foregroundStyle(PoddyTheme.accent)
-                        .frame(width: 62, height: 62)
-                        .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
-                    Text("Inga nedladdningar")
-                        .font(PoddyTheme.titleFont(21))
-                        .foregroundStyle(PoddyTheme.ink)
-                    Text("Avsnitt du hämtar sparas här och kan spelas även när du saknar internet.")
-                        .font(.system(size: 14))
-                        .foregroundStyle(PoddyTheme.secondaryInk)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: 280)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(28)
+                PoddyEmptyState(
+                    symbol: "arrow.down.circle",
+                    title: "Inga nedladdningar",
+                    message: "Avsnitt du hämtar sparas här och kan spelas även när du saknar internet."
+                )
+                .frame(maxWidth: .infinity, minHeight: 300)
                 .listRowBackground(PoddyTheme.canvas)
                 .listRowSeparator(.hidden)
             }
