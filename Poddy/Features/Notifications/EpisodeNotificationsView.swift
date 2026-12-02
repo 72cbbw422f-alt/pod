@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct EpisodeNotificationsView: View {
-    @Query(sort: \\StoredEpisode.firstSeenAt, order: .reverse) private var allEpisodes: [StoredEpisode]
+    @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var allEpisodes: [StoredEpisode]
     let onPlay: (Episode) -> Void
 
     private var notifications: [StoredEpisode] {
@@ -39,7 +39,7 @@ struct EpisodeNotificationsView: View {
                         .foregroundStyle(PoddyTheme.secondaryInk)
 
                     LazyVStack(spacing: 0) {
-                        ForEach(notifications, id: \\.stableID) { stored in
+                        ForEach(notifications, id: \.stableID) { stored in
                             Button {
                                 onPlay(makeEpisode(stored))
                             } label: {
