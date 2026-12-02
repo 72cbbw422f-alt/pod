@@ -648,7 +648,30 @@ private struct DiscoverView: View {
     @State private var message: String?
     @State private var activeSearchID = UUID()
     @State private var selectedResult: PodcastDirectoryResult?
+    @Query(sort: \\StoredEpisode.firstSeenAt, order: .reverse) private var listeningHistory: [StoredEpisode]
     private let topics = ["Populära", "Nyheter", "True Crime", "Historia"]
+
+    private var personalizedSuggestions: [(title: String, query: String, detail: String)] {
+        let listened = listeningHistory.filter { $0.isPlayed || $0.playbackPosition > 60 }
+        guard !listened.isEmpty else { return [] }
+        let profileText = listened.prefix(80).map {
+            "\\($0.podcastTitle) \\($0.title) \\($0.summary)"
+        }.joined(separator: " ").folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+        let candidates: [(String, String, String, [String])] = [
+            ("True Crime", "true crime", "Fler berättelser och dokumentärer", ["true crime", "krim", "mord", "brott", "rättegang", "rättegång", "polis", "spår"]),
+            ("Historia", "historia", "Historier från förr och nu", ["historia", "historisk", "histories", "krig", "viking", "romarriket", "andra världskriget"]),
+            ("Samhälle", "samhälle", "Samtal om människor och samtid", ["samhälle", "politik", "nyheter", "debatt", "dokumentär", "p3"]),
+            ("Vetenskap", "vetenskap", "Upptäck nya perspektiv och idéer", ["vetenskap", "forskning", "science", "rymden", "psykologi", "teknik"]),
+            ("Hälsa", "hälsa", "Kropp, välmående och relationer", ["hälsa", "träning", "meditation", "välmående", "kost", "relationer"])
+        ]
+        return candidates.compactMap { item in
+            let matches = item.3.filter { profileText.contains($0) }.count
+            return matches > 0 ? (item.0, item.1, item.2, matches) : nil
+        }
+        .sorted { $0.3 > $1.3 }
+        .prefix(3)
+        .map { (title: $0.0, query: $0.1, detail: $0.2) }
+    }
 
     var body: some View {
         NavigationStack {
@@ -705,6 +728,54 @@ private struct DiscoverView: View {
 
                     if let message {
                         Text(message).font(.system(size: 12)).foregroundStyle(PoddyTheme.secondaryInk)
+                    }
+
+                    if results.isEmpty && !personalizedSuggestions.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack(alignment: .firstTextBaseline) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Baserat på vad du lyssnat på")
+                                        .font(PoddyTheme.sectionFont())
+                                        .foregroundStyle(PoddyTheme.ink)
+                                    Text("Personliga spår från din lyssningshistorik")
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                }
+                                Spacer()
+                                Image(systemName: "sparkles")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.accent)
+                            }
+                            ForEach(personalizedSuggestions, id: \\.query) { suggestion in
+                                Button {
+                                    query = suggestion.query
+                                    Task { await search() }
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: "waveform.path")
+                                            .font(.system(size: 17, weight: .semibold))
+                                            .foregroundStyle(PoddyTheme.accent)
+                                            .frame(width: 42, height: 42)
+                                            .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(suggestion.title)
+                                                .font(.system(size: 14, weight: .semibold))
+                                                .foregroundStyle(PoddyTheme.ink)
+                                            Text(suggestion.detail)
+                                                .font(.system(size: 11))
+                                                .foregroundStyle(PoddyTheme.secondaryInk)
+                                        }
+                                        Spacer()
+                                        Image(systemName: "arrow.up.right")
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundStyle(PoddyTheme.accent)
+                                    }
+                                    .padding(.vertical, 7)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
                     }
 
                     if results.isEmpty && !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isSearching {
