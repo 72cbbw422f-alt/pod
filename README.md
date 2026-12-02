@@ -43,14 +43,13 @@ The inbox is the primary home of Poddy. New episodes arrive here and can be hand
 
 ## Initial navigation
 
-1. **Inbox** — the default landing screen.
-2. **Queue** — the listening order.
-3. **Saved** — episodes bookmarked for later.
-4. **Library** — podcast subscriptions.
-5. **Discover** — search and find podcasts.
-6. **Settings** — playback, downloads, import/export, and app preferences.
+1. **Hem** — the editorial overview and continue-listening surface.
+2. **Upptäck** — search and discover podcasts.
+3. **Inkorg** — the episode triage workflow.
+4. **Bibliotek** — podcast subscriptions and show archives.
+5. **Mer** — queue, saved episodes, listening history, downloads, playlists, and global settings.
 
-Listening history is available from the clock icon in the Saved screen.
+The compact mini-player sits above the tab bar. The full player can be minimised with a downward drag.
 
 The player should be globally accessible from a compact mini-player and expand into a full Now Playing screen.
 
@@ -96,7 +95,7 @@ Pull-request CI may build and run tests, but it must not package or publish a te
 ## Current prototype status
 
 The current SwiftUI prototype includes:
-- OPML import for nested podcast subscription lists (including Overcast exports), URL validation and duplicate-feed handling; OPML export and share sheet.
+- OPML import for nested podcast subscription lists (including Overcast exports), URL validation and duplicate-feed handling; global Settings now exposes OPML import/export and share-sheet export.
 - Inbox-first tab navigation and the approved light visual direction.
 - AVPlayer-backed playback controller, mini-player, and full player controls.
 - RSS 2.0 and Atom feed parsing, including common audio enclosure/link forms.
@@ -114,10 +113,10 @@ The current SwiftUI prototype includes:
 - XcodeGen project configuration and an unsigned iOS Simulator build workflow.
 
 Important limitations still being addressed:
-- The supplied production mascot image has not yet been added to the asset catalog.
+- The exact supplied production mascot image has been located in the user's Library, but the repository's current app-icon and logo assets still need to be replaced with that original binary asset. Do not substitute a generic symbol.
 - Automatic/background refresh scheduling is not complete. OPML subscription import/export is implemented and requires CI and device validation. Episode downloads now save media files in the app's Application Support directory and playback prefers the local file when present. Queue playback and downloads still require device/offline validation.
 - Voice Boost and Smart Speed are not yet connected to real audio processing. The current technical direction is documented in [Playback audio architecture](docs/PLAYBACK_AUDIO_ARCHITECTURE.md); AVPlayer remains the transport while an MTAudioProcessingTap prototype and OS compatibility are evaluated.
-- The latest GitHub Actions run successfully built the iOS Simulator target, ran all unit tests, archived the unsigned iOS app, and packaged an unsigned IPA. This verifies compilation and automated tests, not real-device playback, background audio, AirPlay, or offline behavior.
+- Pull-request CI is configured to build the iOS Simulator target and run unit tests only. Archive, IPA packaging and artifact upload are restricted to a manual workflow dispatch after the relevant user review gate.
 
 ## Building locally
 
@@ -130,4 +129,4 @@ xcodebuild -project Poddy.xcodeproj -scheme Poddy -sdk iphonesimulator -destinat
 
 ## Versioning
 
-The current project version is **0.1.0 (build 2)**. The latest verified unsigned artifact is `Poddy-0.1.0-build2-unsigned` (GitHub Actions run 46306366198). Every distributed IPA build must receive a distinct, incremented build/version identifier so test installations can be distinguished reliably. Every distributed IPA build must receive a distinct, incremented build/version identifier so test installations can be distinguished reliably.
+The current source configuration is **1.0 (build 15)**. No new IPA is to be packaged until the complete iPhone design has been reviewed and explicitly approved. Every distributed IPA build must receive a distinct, incremented build number so test installations can be distinguished reliably.
