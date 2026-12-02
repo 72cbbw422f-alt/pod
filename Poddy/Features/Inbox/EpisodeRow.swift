@@ -68,73 +68,45 @@ struct EpisodeRow: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Spela \(episode.title)")
 
-                Menu {
-                    if canQueue {
-                        Button(action: onQueue) {
-                            Label("Lägg i kön", systemImage: "text.line.first.and.arrowtriangle.forward")
-                        }
-                    }
-
-                    Button(action: onSave) {
-                        Label(isSaved ? "Ta bort från sparade" : "Spara avsnitt",
-                              systemImage: isSaved ? "bookmark.slash" : "bookmark")
-                    }
-
-                    if canAddToPlaylist {
-                        Button(action: onAddToPlaylist) {
-                            Label("Lägg i lista", systemImage: "text.badge.plus")
-                        }
-                    }
-                    if canDownload {
-                        Button(action: onDownload) {
-                            Label(isDownloading ? "Hämtar…" : (isDownloaded ? "Redan nedladdat" : "Hämta avsnitt"),
-                                  systemImage: "arrow.down.to.line")
-                        }
-                        .disabled(isDownloading || isDownloaded)
-                    }
-                    if canMarkPlayed {
-                        Button(action: onMarkPlayed) {
-                            Label(episode.isPlayed ? "Markera som olyssnat" : "Markera som lyssnat",
-                                  systemImage: "checkmark.circle")
-                        }
-                    }
-                    if canRemove {
-                        Button(role: .destructive, action: onRemove) {
-                            Label(removeActionTitle, systemImage: "tray.and.arrow.down")
-                        }
-                    }
-                } label: {
-                    Image(systemName: "ellipsis")
+                Button(action: onToggle) {
+                    Image(systemName: isExpanded ? "chevron.up" : "ellipsis")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(PoddyTheme.secondaryInk)
                         .frame(width: 32, height: 38)
                         .contentShape(Rectangle())
                 }
-                .accessibilityLabel("Fler åtgärder för \(episode.title)")
-            }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isExpanded ? "Dölj åtgärder" : "Visa åtgärder för \\(episode.title)")            }
             .padding(.horizontal, 10)
             .padding(.vertical, 15)
 
             if isExpanded {
                 HStack(spacing: 0) {
+                    actionButton("play.fill", title: "Spela", action: onPlay)
                     if canQueue {
                         actionButton("text.line.first.and.arrowtriangle.forward", title: "Kö", action: onQueue)
                     }
                     if canDownload {
-                        actionButton("arrow.down.to.line", title: isDownloading ? "Hämtar" : (isDownloaded ? "Nedladdad" : "Hämta"), action: onDownload)
+                        actionButton(isDownloaded ? "checkmark.circle.fill" : "arrow.down.to.line",
+                                     title: isDownloading ? "Hämtar…" : (isDownloaded ? "Nedladdad" : "Hämta"),
+                                     action: onDownload)
                             .disabled(isDownloading || isDownloaded)
                     }
-                    actionButton(isSaved ? "bookmark.fill" : "bookmark", title: isSaved ? "Sparat" : "Spara", action: onSave)
+                    actionButton(isSaved ? "bookmark.fill" : "bookmark",
+                                 title: isSaved ? "Sparat" : "Spara", action: onSave)
                     if canAddToPlaylist {
                         actionButton("text.badge.plus", title: "Spellista", action: onAddToPlaylist)
                     }
                     if canMarkPlayed {
-                        actionButton("checkmark.circle", title: "Lyssnat", action: onMarkPlayed)
+                        actionButton("checkmark.circle", title: episode.isPlayed ? "Olyssnat" : "Lyssnat", action: onMarkPlayed)
+                    }
+                    if canRemove {
+                        actionButton("archivebox", title: "Arkivera", action: onRemove, destructive: true)
                     }
                 }
-                .padding(.horizontal, 10)
-                .padding(.top, 11)
-                .padding(.bottom, 12)
+                .padding(.horizontal, 7)
+                .padding(.top, 12)
+                .padding(.bottom, 13)
                 .overlay(alignment: .top) {
                     Rectangle().fill(PoddyTheme.separator).frame(height: 1)
                         .padding(.horizontal, 12)
@@ -166,18 +138,19 @@ struct EpisodeRow: View {
         .animation(.easeInOut(duration: 0.18), value: isExpanded)
     }
 
-    private func actionButton(_ symbol: String, title: String, action: @escaping () -> Void) -> some View {
+    private func actionButton(_ symbol: String, title: String, action: @escaping () -> Void, destructive: Bool = false) -> some View {
         Button(action: action) {
             VStack(spacing: 5) {
                 Image(systemName: symbol)
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(PoddyTheme.accent)
+                    .foregroundStyle(destructive ? Color.red : PoddyTheme.accent)
                 Text(title)
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(PoddyTheme.secondaryInk)
+                    .foregroundStyle(destructive ? Color.red : PoddyTheme.secondaryInk)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, minHeight: 43)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
