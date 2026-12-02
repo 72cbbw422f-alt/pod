@@ -73,7 +73,7 @@ jobs:
           cd build/ipa
           ditto -c -k --sequesterRsrc --keepParent Payload "Poddy-${VERSION}-build${BUILD}-unsigned.ipa"
       - name: Upload unsigned IPA
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh'
         uses: actions/upload-artifact@v4
         with:
           name: Poddy-${{ env.VERSION }}-build${{ env.BUILD }}-unsigned
