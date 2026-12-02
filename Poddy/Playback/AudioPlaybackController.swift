@@ -26,6 +26,7 @@ final class AudioPlaybackController: ObservableObject {
     private var interruptionObserver: NSObjectProtocol?
     private var routeChangeObserver: NSObjectProtocol?
     private var shouldResumeAfterInterruption = false
+    private var shouldAutoplayWhenReady = false
     private var voiceBoostTap: VoiceBoostAudioTap?
     private var voiceBoostInstallGeneration = 0
 
@@ -40,6 +41,7 @@ final class AudioPlaybackController: ObservableObject {
     func load(url: URL, title: String, artist: String, startAt: TimeInterval = 0) {
         errorMessage = nil
         statusObservation = nil
+        shouldAutoplayWhenReady = true
         player.pause()
         isPlaying = false
         currentTime = max(0, startAt)
@@ -58,15 +60,29 @@ final class AudioPlaybackController: ObservableObject {
                     let seconds = item.duration.seconds
                     self.duration = seconds.isFinite && seconds > 0 ? seconds : 0
                     let safeStart = self.duration > 0 ? min(max(0, startAt), self.duration) : max(0, startAt)
-                    if safeStart > 0 {
-                        self.player.seek(to: CMTime(seconds: safeStart, preferredTimescale: 600))
-                    }
                     self.updateNowPlaying(title: title, artist: artist)
+                    let startPlayback = {
+                        guard self.player.currentItem === item else { return }
+                        if self.shouldAutoplayWhenReady {
+                            self.shouldAutoplayWhenReady = false
+                            self.play()
+                        }
+                    }
+                    if safeStart > 0 {
+                        self.player.seek(
+                            to: CMTime(seconds: safeStart, preferredTimescale: 600),
+                            toleranceBefore: .zero,
+                            toleranceAfter: .zero
+                        ) { _ in
+                            Task { @MainActor in startPlayback() }
+                        }
+                    } else {
+                        startPlayback()
+                    }
                 }
             }
         }
         updateNowPlaying(title: title, artist: artist)
-        play()
     }
 
     func togglePlayback() {
@@ -74,6 +90,10 @@ final class AudioPlaybackController: ObservableObject {
     }
 
     func play() {
+        if player.currentItem?.status == .unknown {
+            shouldAutoplayWhenReady = true
+            return
+        }
         do {
             try AVAudioSession.sharedInstance().setActive(true)
         } catch {
@@ -86,6 +106,7 @@ final class AudioPlaybackController: ObservableObject {
     }
 
     func pause() {
+        shouldAutoplayWhenReady = false
         player.pause()
         isPlaying = false
         updatePlaybackState()
