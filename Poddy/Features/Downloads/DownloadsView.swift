@@ -25,7 +25,11 @@ struct DownloadsView: View {
         List {
             if !episodes.isEmpty {
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("OFFLINE PÅ ENHETEN")
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(1.2)
+                            .foregroundStyle(PoddyTheme.accent)
                         HStack(alignment: .firstTextBaseline) {
                             Text("Använt utrymme")
                                 .font(.subheadline.weight(.medium))
@@ -52,8 +56,9 @@ struct DownloadsView: View {
 
                 Section("Nedladdade avsnitt") {
                     ForEach(episodes) { episode in
-                        VStack(alignment: .leading, spacing: 5) {
-                            HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 9) {
+                            HStack(alignment: .center, spacing: 12) {
+                                PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: episode.artworkURL, size: 54)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(episode.title)
                                         .font(.headline)
@@ -82,9 +87,11 @@ struct DownloadsView: View {
                                     .foregroundStyle(PoddyTheme.secondaryInk)
                             }
                         }
-                        .padding(.vertical, 7)
-                        .listRowBackground(PoddyTheme.surface)
+                        .padding(12)
+                        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
                         .swipeActions {
                             Button(role: .destructive) {
                                 deleteDownload(for: episode)
