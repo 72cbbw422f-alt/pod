@@ -230,9 +230,13 @@ struct GlobalSettingsView: View {
         }
     }
 
-    private func handleImport(_ result: Result<URL, Error>) {
+    private func handleImport(_ result: Result<[URL], Error>) {
         switch result {
-        case .success(let url):
+        case .success(let urls):
+            guard let url = urls.first else {
+                showStatus("Ingen fil valdes.", isError: true)
+                return
+            }
             isImporting = true
             Task { @MainActor in
                 let hasAccess = url.startAccessingSecurityScopedResource()
