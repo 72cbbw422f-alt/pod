@@ -26,7 +26,19 @@ struct SavedEpisodesView: View {
                         Text("Spara avsnitt från inkorgen så hittar du dem enkelt här.")
                     }
                 } else {
-                    List {
+                    VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("DINA BOKMÄRKEN")
+                                .font(.system(size: 10, weight: .bold))
+                                .tracking(1.2)
+                                .foregroundStyle(PoddyTheme.accent)
+                            Text("\(episodes.count) sparade avsnitt")
+                                .font(PoddyTheme.titleFont(27))
+                                .foregroundStyle(PoddyTheme.ink)
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.top, 14)
+                        List {
                         ForEach(episodes) { stored in
                             EpisodeRow(
                                 episode: makeEpisode(stored),
@@ -81,6 +93,7 @@ struct SavedEpisodesView: View {
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
+                    }
                 }
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
