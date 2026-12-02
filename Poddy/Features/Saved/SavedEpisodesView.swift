@@ -20,11 +20,25 @@ struct SavedEpisodesView: View {
         NavigationStack {
             Group {
                 if episodes.isEmpty {
-                    ContentUnavailableView {
-                        Label("Inget sparat ännu", systemImage: "bookmark")
-                    } description: {
-                        Text("Spara avsnitt från inkorgen så hittar du dem enkelt här.")
+                    VStack(spacing: 14) {
+                        Image(systemName: "bookmark")
+                            .font(.system(size: 29, weight: .medium))
+                            .foregroundStyle(PoddyTheme.accent)
+                            .frame(width: 76, height: 76)
+                            .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        VStack(spacing: 6) {
+                            Text("Inget sparat ännu")
+                                .font(PoddyTheme.sectionFont())
+                                .foregroundStyle(PoddyTheme.ink)
+                            Text("Spara avsnitt från inkorgen så hittar du dem enkelt här.")
+                                .font(.system(size: 13))
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.horizontal, 30)
                 } else {
                     VStack(alignment: .leading, spacing: 10) {
                         VStack(alignment: .leading, spacing: 5) {
