@@ -44,6 +44,7 @@ struct SavedEpisodesView: View {
                                     try? modelContext.save()
                                 },
                                 onAddToPlaylist: { playlistEpisodeID = stored.stableID },
+                                canQueue: stored.isInCurrent && !stored.isPlayed,
                                 onRemove: {
                                     stored.isSaved = false
                                     try? modelContext.save()
@@ -59,6 +60,7 @@ struct SavedEpisodesView: View {
                                     Label("Lägg i kön", systemImage: "text.line.first.and.arrowtriangle.forward")
                                 }
                                 .tint(PoddyTheme.accent)
+                                .disabled(!stored.isInCurrent || stored.isPlayed)
 
                                 Button {
                                     markPlayed(stored)
@@ -168,6 +170,7 @@ struct SavedEpisodesView: View {
     }
 
     private func addToQueue(_ stored: StoredEpisode) {
+        guard stored.isInCurrent && !stored.isPlayed else { return }
         let episodeID = stored.stableID
         let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == episodeID })
         guard (try? modelContext.fetch(descriptor).isEmpty) == true else { return }
