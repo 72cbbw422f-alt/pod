@@ -25,23 +25,6 @@ struct PodcastSettingsView: View {
                     .padding(.top, 10)
 
                     VStack(alignment: .leading, spacing: 10) {
-                        settingsHeading("BIBLIOTEK")
-                        VStack(spacing: 0) {
-                            Toggle(isOn: $subscription.isPinned) {
-                                settingsLabel(
-                                    symbol: "pin",
-                                    title: "Fäst podcast högst upp",
-                                    subtitle: "Visa podden före övriga i biblioteket"
-                                )
-                            }
-                            .tint(PoddyTheme.accent)
-                            .padding(15)
-                        }
-                        .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(PoddyTheme.separator, lineWidth: 0.8))
-                    }
-
-                    VStack(alignment: .leading, spacing: 10) {
                         settingsHeading("NYA AVSNITT")
                         VStack(spacing: 0) {
                             preferenceToggle($subscription.followsNewEpisodes, symbol: "tray.and.arrow.down", title: "Följ nya avsnitt", subtitle: "Lägg nya publiceringar i inkorgen")
@@ -67,7 +50,7 @@ struct PodcastSettingsView: View {
                                 Spacer()
                                 Picker("Avsnittsgräns", selection: $subscription.episodeLimit) {
                                     Text("Obegränsat").tag(0)
-                                    ForEach([5, 10, 20, 50], id: \\.self) { count in Text("\\(count)").tag(count) }
+                                    ForEach([5, 10, 20, 50], id: \.self) { count in Text("\(count)").tag(count) }
                                 }
                                 .labelsHidden()
                                 .pickerStyle(.menu)
@@ -140,8 +123,8 @@ struct PodcastSettingsView: View {
             settingsLabel(symbol: "timer", title: title, subtitle: "Sekunder")
             Spacer()
             Picker(title, selection: value) {
-                ForEach([0.0, 5.0, 10.0, 15.0, 20.0, 30.0, 45.0, 60.0], id: \\.self) { seconds in
-                    Text("\\(Int(seconds)) s").tag(seconds)
+                ForEach([0.0, 5.0, 10.0, 15.0, 20.0, 30.0, 45.0, 60.0], id: \.self) { seconds in
+                    Text("\(Int(seconds)) s").tag(seconds)
                 }
             }
             .labelsHidden()
