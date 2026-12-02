@@ -79,7 +79,9 @@ struct MoreView: View {
                 case .history:
                     PlayedEpisodesView(onPlay: onPlay)
                 case .downloads:
-                    DownloadsView(onPlay: onPlay)
+                    NavigationStack {
+                        DownloadsView(onPlay: onPlay)
+                    }
                 case .playlists:
                     PlaylistsView(onPlay: onPlay)
                 case .settings:
