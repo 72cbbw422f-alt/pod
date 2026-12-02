@@ -96,7 +96,6 @@ struct EpisodeNotificationsView: View {
             .padding(.bottom, 32)
         }
         .background(PoddyTheme.canvas.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
     }
 
     private func makeEpisode(_ stored: StoredEpisode) -> Episode {
