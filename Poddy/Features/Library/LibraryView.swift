@@ -50,35 +50,14 @@ struct LibraryView: View {
                         .overlay(Capsule().stroke(PoddyTheme.separator, lineWidth: 1))
                     }
                     if subscriptions.isEmpty {
-                        VStack(spacing: 14) {
-                            Image(systemName: "books.vertical")
-                                .font(.system(size: 30, weight: .medium))
-                                .foregroundStyle(PoddyTheme.accent)
-                                .frame(width: 76, height: 76)
-                                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                            VStack(spacing: 6) {
-                                Text("Ditt bibliotek är tomt")
-                                    .font(PoddyTheme.sectionFont())
-                                    .foregroundStyle(PoddyTheme.ink)
-                                Text("Lägg till dina favoritpoddar så samlas avsnitten här.")
-                                    .font(.system(size: 13))
-                                    .foregroundStyle(PoddyTheme.secondaryInk)
-                                    .multilineTextAlignment(.center)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            Button { showingAddFeed = true } label: {
-                                Label("Lägg till podcast", systemImage: "plus")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 18)
-                                    .padding(.vertical, 12)
-                                    .background(PoddyTheme.accent, in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .padding(.top, 3)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 300)
-                        .padding(.horizontal, 28)
+                        PoddyEmptyState(
+                            symbol: "books.vertical",
+                            title: "Ditt bibliotek är tomt",
+                            message: "Lägg till dina favoritpoddar så samlas avsnitten här.",
+                            actionTitle: "Lägg till podcast",
+                            action: { showingAddFeed = true }
+                        )
+                        .frame(minHeight: 300)
                     } else {
                         if filteredSubscriptions.isEmpty {
                             VStack(spacing: 10) {
