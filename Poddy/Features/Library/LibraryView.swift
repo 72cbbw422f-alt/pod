@@ -198,8 +198,8 @@ struct LibraryView: View {
 
     private var libraryShortcuts: some View {
         LazyVGrid(
-            columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3),
-            spacing: 8
+            columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 2),
+            spacing: 10
         ) {
             shortcutButton("Poddar", symbol: "mic", destination: nil, selected: true)
             shortcutButton("Inkorg", symbol: "tray.full", destination: .inbox, count: inboxCount)
@@ -226,11 +226,11 @@ struct LibraryView: View {
     private func shortcutButton(_ title: String, symbol: String, destination route: LibraryDestination?, selected: Bool = false, count: Int = 0) -> some View {
         let label = HStack(spacing: 6) {
             Image(systemName: symbol)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: 14, weight: .semibold))
             Text(title)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 13, weight: .semibold))
                 .lineLimit(1)
-                .minimumScaleFactor(0.82)
+                .minimumScaleFactor(0.88)
             if count > 0 {
                 Text(count > 99 ? "99+" : "\(count)")
                     .font(.system(size: 9, weight: .bold, design: .rounded).monospacedDigit())
@@ -241,9 +241,9 @@ struct LibraryView: View {
             }
         }
         .foregroundStyle(selected ? .white : PoddyTheme.ink)
-        .frame(maxWidth: .infinity, minHeight: 42)
-        .background(selected ? PoddyTheme.accent : PoddyTheme.surface, in: Capsule())
-        .overlay(Capsule().stroke(selected ? Color.clear : PoddyTheme.separator, lineWidth: 1))
+        .frame(maxWidth: .infinity, minHeight: 54)
+        .background(selected ? PoddyTheme.accent : PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(selected ? Color.clear : PoddyTheme.separator, lineWidth: 1))
 
         if selected {
             label
