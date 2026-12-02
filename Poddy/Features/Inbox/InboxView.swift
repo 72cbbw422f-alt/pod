@@ -221,7 +221,7 @@ struct InboxView: View {
         // Apply the batch in memory and persist once, rather than issuing one
         // SwiftData save per row while the query-backed list is changing.
         let batch = episodes
-        let episodeIDs = Set(batch.map(\\.stableID))
+        let episodeIDs = Set(batch.map(\.stableID))
         batch.forEach { stored in
             stored.isPlayed = true
             stored.isInInbox = false
@@ -256,7 +256,7 @@ struct InboxView: View {
             .filter { episodeIDs.contains($0.episodeID) }
             .forEach { modelContext.delete($0) }
         let remaining = (try? modelContext.fetch(
-            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
+            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
         )) ?? []
         for (index, item) in remaining.enumerated() {
             item.position = index
