@@ -79,6 +79,11 @@ struct PlayedEpisodesView: View {
                 stored.isSaved.toggle()
                 try? modelContext.save()
             },
+            canQueue: false,
+            canDownload: false,
+            canMarkPlayed: false,
+            canAddToPlaylist: false,
+            canRemove: false,
             onRemove: {}
         )
         .listRowSeparator(.hidden)
