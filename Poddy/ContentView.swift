@@ -752,6 +752,7 @@ private struct DiscoverView: View {
         return subscriptions.contains { $0.feedURL == feedURL }
     }
     private let topics = ["Populära", "Nyheter", "True Crime", "Historia"]
+    private var visibleResults: [PodcastDirectoryResult] { results.filter { !isSubscribed($0) } }
 
     private var personalizedSuggestions: [(title: String, query: String, detail: String)] {
         let listened = listeningHistory.filter { $0.isPlayed || $0.playbackPosition > 60 }
@@ -988,10 +989,10 @@ private struct DiscoverView: View {
                             HStack {
                                 Text("SÖKRESULTAT").font(.system(size: 10, weight: .bold)).tracking(1.25).foregroundStyle(PoddyTheme.secondaryInk)
                                 Spacer()
-                                Text("\(results.count) träffar").font(.system(size: 11)).foregroundStyle(PoddyTheme.secondaryInk)
+                                Text("\(visibleResults.count) träffar").font(.system(size: 11)).foregroundStyle(PoddyTheme.secondaryInk)
                             }
                             LazyVStack(spacing: 10) {
-                                ForEach(results) { result in
+                                ForEach(visibleResults) { result in
                                     Button {
                                         selectedResult = result
                                     } label: {
@@ -1038,6 +1039,23 @@ private struct DiscoverView: View {
                                         .contentShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
                                     }
                                     .buttonStyle(.plain)
+                                    .overlay(alignment: .trailing) {
+                                        if result.feedURL != nil {
+                                            Button {
+                                                Task { await quickSubscribe(result) }
+                                            } label: {
+                                                Image(systemName: addingID == result.id ? "hourglass" : "plus")
+                                                    .font(.system(size: 13, weight: .bold))
+                                                    .foregroundStyle(.white)
+                                                    .frame(width: 32, height: 32)
+                                                    .background(PoddyTheme.accent, in: Circle())
+                                            }
+                                            .buttonStyle(.plain)
+                                            .disabled(addingID != nil)
+                                            .padding(.trailing, 16)
+                                            .accessibilityLabel("Prenumerera på \(result.title)")
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1160,6 +1178,20 @@ private struct DiscoverView: View {
         case "Teknik": return PoddyTheme.turquoise
         case "Vetenskap": return Color(red: 0.35, green: 0.55, blue: 0.75)
         default: return PoddyTheme.accent
+        }
+    }
+
+    @MainActor private func quickSubscribe(_ result: PodcastDirectoryResult) async {
+        guard let feedURL = result.feedURL, addingID == nil else { return }
+        addingID = result.id
+        message = nil
+        defer { addingID = nil }
+        do {
+            try await onAddPodcast(feedURL)
+            results.removeAll { $0.id == result.id }
+            message = "\\(result.title) har lagts till i ditt bibliotek."
+        } catch {
+            message = "Kunde inte prenumerera på \\(result.title): \\(error.localizedDescription)"
         }
     }
 
