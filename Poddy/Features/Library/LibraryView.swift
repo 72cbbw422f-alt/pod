@@ -452,7 +452,8 @@ private struct PodcastDetailView: View {
             try modelContext.save()
             refreshMessage = "Nedladdat och tillagt bland aktiva"
         } catch {
-            refreshMessage = "Tillagt bland aktiva, men nedladdningen misslyckades"
+            // Keep the episode active so the user can retry when Wi-Fi is available.
+            refreshMessage = "Tillagt bland aktiva. " + error.localizedDescription
         }
     }
     @MainActor private func retryDownload(_ stored: StoredEpisode) async {
@@ -467,7 +468,7 @@ private struct PodcastDetailView: View {
             try modelContext.save()
             refreshMessage = "Nedladdningen är klar"
         } catch {
-            refreshMessage = "Nedladdningen misslyckades – försök igen"
+            refreshMessage = error.localizedDescription
         }
     }
 
