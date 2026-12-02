@@ -34,10 +34,13 @@ enum PodcastLibraryService {
             let stableID = "\(feed.id)#\(episode.id)"
             let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == stableID })
             let existingEpisode = try context.fetch(episodeDescriptor).first
+            // Only classify an unseen episode as a new release when its
+            // publication date is strictly newer than the last successful refresh.
+            // Do not use a fixed look-back window: listeners may go offline for
+            // several days and must still receive every release published meanwhile.
             let isNewRelease = existingEpisode == nil
-                && previousRefreshAt != nil
-                && episode.publishedAt.map {
-                    $0 >= previousRefreshAt!.addingTimeInterval(-24 * 60 * 60)
+                && previousRefreshAt.map { lastRefresh in
+                    episode.publishedAt.map { $0 > lastRefresh } == true
                 } == true
             let stored = existingEpisode ?? StoredEpisode(
                 stableID: stableID,
