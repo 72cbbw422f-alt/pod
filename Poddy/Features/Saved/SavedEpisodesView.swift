@@ -62,6 +62,7 @@ struct SavedEpisodesView: View {
                                 },
                                 onAddToPlaylist: { playlistEpisodeID = stored.stableID },
                                 canQueue: stored.isInCurrent && !stored.isPlayed,
+                                canDownload: false,
                                 onRemove: {
                                     stored.isSaved = false
                                     try? modelContext.save()
