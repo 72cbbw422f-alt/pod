@@ -28,6 +28,10 @@ enum EpisodeDownloadService {
         // Enforce the preference for the whole transfer, not only at its start.
         // If Wi-Fi drops mid-download, URLSession must not silently fall back to cellular.
         configuration.allowsCellularAccess = allowsCellular
+        // A slow podcast host should not time out a large episode after one minute,
+        // but a stalled request should still be bounded.
+        configuration.timeoutIntervalForRequest = 60
+        configuration.timeoutIntervalForResource = 7 * 24 * 60 * 60
         let session = URLSession(configuration: configuration)
         defer { session.finishTasksAndInvalidate() }
 
@@ -63,6 +67,12 @@ enum EpisodeDownloadService {
         )
         let downloadsDirectory = supportDirectory.appendingPathComponent("PoddyDownloads", isDirectory: true)
         try fileManager.createDirectory(at: downloadsDirectory, withIntermediateDirectories: true)
+        // Offline audio can be large and is reproducible from the podcast feed.
+        // Keep it out of device backups to avoid inflating iCloud/iTunes backups.
+        var directoryValues = URLResourceValues()
+        directoryValues.isExcludedFromBackup = true
+        var mutableDirectoryURL = downloadsDirectory
+        try mutableDirectoryURL.setResourceValues(directoryValues)
 
         let fileExtension = preferredExtension(for: remoteURL, response: response)
         let destination = downloadsDirectory
