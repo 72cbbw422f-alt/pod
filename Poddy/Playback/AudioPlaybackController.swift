@@ -91,7 +91,11 @@ final class AudioPlaybackController: ObservableObject {
     }
 
     func play() {
-        if player.currentItem?.status == .unknown {
+        guard let item = player.currentItem, item.status != .failed else {
+            isPlaying = false
+            return
+        }
+        if item.status == .unknown {
             shouldAutoplayWhenReady = true
             return
         }
