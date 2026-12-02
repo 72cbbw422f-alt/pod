@@ -469,6 +469,26 @@ private struct PodcastDetailView: View {
                         .pickerStyle(.segmented)
     }
 
+    private var orderedEpisodes: [StoredEpisode] {
+        let source: [StoredEpisode]
+        let sortOrder: String
+        if selectedSection == "current" {
+            source = episodes.filter { $0.isInCurrent }
+            sortOrder = subscription.currentSortOrder
+        } else {
+            source = episodes
+            sortOrder = subscription.allSortOrder
+        }
+        return source.sorted { leftEpisode, rightEpisode in
+            let leftDate = leftEpisode.publishedAt ?? leftEpisode.firstSeenAt
+            let rightDate = rightEpisode.publishedAt ?? rightEpisode.firstSeenAt
+            if sortOrder == "oldest" {
+                return leftDate < rightDate
+            }
+            return leftDate > rightDate
+        }
+    }
+
     @ViewBuilder
     private var episodeContent: some View {
                         if episodes.isEmpty {
@@ -479,11 +499,7 @@ private struct PodcastDetailView: View {
                                             message: "Välj ett avsnitt under Alla med plusknappen för att lägga det bland dina aktiva avsnitt och i inkorgen.")
                         } else {
                             LazyVStack(spacing: 0) {
-                                ForEach((selectedSection == "current" ? episodes.filter { $0.isInCurrent } : episodes).sorted { lhs, rhs in
-                                    let left = lhs.publishedAt ?? lhs.firstSeenAt
-                                    let right = rhs.publishedAt ?? rhs.firstSeenAt
-                                    return (selectedSection == "current" ? subscription.currentSortOrder : subscription.allSortOrder) == "oldest" ? left < right : left > right
-                                }, id: \.stableID) { stored in
+                                ForEach(orderedEpisodes, id: \.stableID) { stored in
                                     HStack(spacing: 13) {
                                         episodeArtwork(stored.artworkURL)
                                             .opacity(stored.isInCurrent ? 1 : 0.58)
