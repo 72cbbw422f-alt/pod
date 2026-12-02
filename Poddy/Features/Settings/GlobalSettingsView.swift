@@ -195,7 +195,10 @@ struct GlobalSettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .fileImporter(
             isPresented: $showingImporter,
-            allowedContentTypes: [opmlType, .xml],
+            // OPML files are frequently exported with a dynamic or vendor-specific
+            // UTI. Allow document files through the picker and validate the XML
+            // structure with OPMLParser after selection.
+            allowedContentTypes: [.data],
             allowsMultipleSelection: false,
             onCompletion: handleImport
         )
