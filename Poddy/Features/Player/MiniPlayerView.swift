@@ -16,7 +16,7 @@ struct MiniPlayerView: View {
     }
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 10) {
             Button(action: onOpen) {
                 PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, artworkURL: episode.artworkURL, size: 48)
                     .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
@@ -40,19 +40,45 @@ struct MiniPlayerView: View {
             }
             .buttonStyle(.plain)
 
+            Button { playback.skip(by: -15) } label: {
+                Image(systemName: "gobackward.15")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(PoddyTheme.ink)
+                    .frame(width: 34, height: 40)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Spola tillbaka 15 sekunder")
+
             Button { playback.togglePlayback() } label: {
                 Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 17, weight: .bold))
+                    .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(.white)
-                    .frame(width: 38, height: 38)
+                    .frame(width: 40, height: 40)
                     .background(PoddyTheme.accent, in: Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(playback.isPlaying ? "Pausa" : "Spela")
+
+            Button { playback.skip(by: 30) } label: {
+                Image(systemName: "goforward.30")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(PoddyTheme.ink)
+                    .frame(width: 34, height: 40)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Spola fram 30 sekunder")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
-        .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(
+            LinearGradient(
+                colors: [Color(red: 1.0, green: 0.91, blue: 0.84), Color(red: 1.0, green: 0.84, blue: 0.72)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            ),
+            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+        )
         .overlay(alignment: .bottomLeading) {
             GeometryReader { proxy in
                 Capsule()
@@ -81,7 +107,7 @@ struct MiniPlayerView: View {
                     onDismiss()
                 }
         )
-        .accessibilityHint("Svep nedåt för att dölja minispelaren")
+        .accessibilityHint("Svep nedåt var som helst på spelaren för att dölja den")
         .accessibilityAction(named: Text("Dölj minispelaren"), onDismiss)
     }
 }
