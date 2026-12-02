@@ -648,14 +648,14 @@ private struct DiscoverView: View {
     @State private var message: String?
     @State private var activeSearchID = UUID()
     @State private var selectedResult: PodcastDirectoryResult?
-    @Query(sort: \\StoredEpisode.firstSeenAt, order: .reverse) private var listeningHistory: [StoredEpisode]
+    @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var listeningHistory: [StoredEpisode]
     private let topics = ["Populära", "Nyheter", "True Crime", "Historia"]
 
     private var personalizedSuggestions: [(title: String, query: String, detail: String)] {
         let listened = listeningHistory.filter { $0.isPlayed || $0.playbackPosition > 60 }
         guard !listened.isEmpty else { return [] }
         let profileText = listened.prefix(80).map {
-            "\\($0.podcastTitle) \\($0.title) \\($0.summary)"
+            "\($0.podcastTitle) \($0.title) \($0.summary)"
         }.joined(separator: " ").folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
         let candidates: [(String, String, String, [String])] = [
             ("True Crime", "true crime", "Fler berättelser och dokumentärer", ["true crime", "krim", "mord", "brott", "rättegang", "rättegång", "polis", "spår"]),
@@ -746,7 +746,7 @@ private struct DiscoverView: View {
                                     .font(.system(size: 15, weight: .semibold))
                                     .foregroundStyle(PoddyTheme.accent)
                             }
-                            ForEach(personalizedSuggestions, id: \\.query) { suggestion in
+                            ForEach(personalizedSuggestions, id: \.query) { suggestion in
                                 Button {
                                     query = suggestion.query
                                     Task { await search() }
@@ -1002,7 +1002,7 @@ private struct DiscoverView: View {
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Sök poddar inom \\(title)")
+        .accessibilityHint("Sök poddar inom \(title)")
     }
     private var artworkFallback: some View {
         RoundedRectangle(cornerRadius: 12).fill(PoddyTheme.subtleSurface)
