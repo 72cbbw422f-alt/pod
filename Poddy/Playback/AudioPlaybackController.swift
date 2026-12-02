@@ -31,6 +31,11 @@ final class AudioPlaybackController: ObservableObject {
     private var voiceBoostInstallGeneration = 0
 
     init() {
+        // UserDefaults may contain stale or malformed values from an older build.
+        if !playbackRate.isFinite || !(0.5...3.0).contains(playbackRate) {
+            playbackRate = 1.0
+            UserDefaults.standard.set(playbackRate, forKey: "poddy.playbackRate")
+        }
         configureAudioSession()
         configureRemoteCommands()
         addPeriodicTimeObserver()
@@ -44,7 +49,8 @@ final class AudioPlaybackController: ObservableObject {
         shouldAutoplayWhenReady = true
         player.pause()
         isPlaying = false
-        currentTime = max(0, startAt)
+        let requestedStart = startAt.isFinite ? max(0, startAt) : 0
+        currentTime = requestedStart
         duration = 0
         let item = AVPlayerItem(url: url)
         player.replaceCurrentItem(with: item)
@@ -60,7 +66,7 @@ final class AudioPlaybackController: ObservableObject {
                 } else if item.status == .readyToPlay {
                     let seconds = item.duration.seconds
                     self.duration = seconds.isFinite && seconds > 0 ? seconds : 0
-                    let safeStart = self.duration > 0 ? min(max(0, startAt), self.duration) : max(0, startAt)
+                    let safeStart = self.duration > 0 ? min(requestedStart, self.duration) : requestedStart
                     self.updateNowPlaying(title: title, artist: artist)
                     if safeStart > 0 {
                         self.player.seek(
@@ -157,7 +163,7 @@ final class AudioPlaybackController: ObservableObject {
     }
 
     func setRate(_ rate: Float) {
-        playbackRate = min(max(rate, 0.5), 3.0)
+        playbackRate = rate.isFinite ? min(max(rate, 0.5), 3.0) : 1.0
         UserDefaults.standard.set(playbackRate, forKey: "poddy.playbackRate")
         if isPlaying { player.rate = playbackRate }
         updatePlaybackState()
