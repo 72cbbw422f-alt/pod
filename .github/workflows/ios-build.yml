@@ -21,6 +21,8 @@ jobs:
         run: brew install xcodegen
       - name: Generate Xcode project
         run: xcodegen generate
+      - name: Prepare app icon
+        run: sips -s format png Poddy/Assets.xcassets/AppIcon.appiconset/PoddyAppIcon.jpg --out Poddy/Assets.xcassets/AppIcon.appiconset/PoddyAppIcon.png
       - name: Build for iOS Simulator
         run: |
           xcodebuild \
