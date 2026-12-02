@@ -257,8 +257,8 @@ private struct PlaylistDetailView: View {
                                 .foregroundStyle(isQueued(episode) ? PoddyTheme.turquoise : PoddyTheme.accent)
                         }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel(isQueued(episode) ? "Redan i spelkön" : "Lägg i spelkö")
-                        .disabled(isQueued(episode))
+                        .accessibilityLabel(isQueued(episode) ? "Redan i kön" : "Lägg i kön")
+                        .disabled(isQueued(episode) || !canQueue(episode))
                         Button(role: .destructive) { remove(episode) } label: {
                             Image(systemName: "minus.circle")
                         }
@@ -278,7 +278,8 @@ private struct PlaylistDetailView: View {
                     Button { addAllToQueue() } label: {
                         Image(systemName: "text.badge.plus")
                     }
-                    .accessibilityLabel("Lägg alla avsnitt i spelkön")
+                    .accessibilityLabel("Lägg aktiva avsnitt i kön")
+                    .disabled(!episodes.contains(where: canQueue))
                 }
                 Button { showingAddEpisodes = true } label: { Image(systemName: "plus") }
                     .accessibilityLabel("Lägg till avsnitt")
@@ -340,12 +341,16 @@ private struct PlaylistDetailView: View {
         )
     }
 
+    private func canQueue(_ episode: StoredEpisode) -> Bool {
+        episode.isInCurrent && !episode.isPlayed
+    }
+
     private func isQueued(_ episode: StoredEpisode) -> Bool {
         queuedItems.contains { $0.episodeID == episode.stableID }
     }
 
     private func addToQueue(_ episode: StoredEpisode) {
-        guard !isQueued(episode) else { return }
+        guard canQueue(episode), !isQueued(episode) else { return }
         let nextPosition = (queuedItems.map(\.position).max() ?? -1) + 1
         modelContext.insert(QueuedEpisode(episodeID: episode.stableID, position: nextPosition))
         try? modelContext.save()
@@ -354,7 +359,7 @@ private struct PlaylistDetailView: View {
     private func addAllToQueue() {
         var nextPosition = (queuedItems.map(\.position).max() ?? -1) + 1
         let queuedIDs = Set(queuedItems.map(\.episodeID))
-        for episode in episodes where !queuedIDs.contains(episode.stableID) {
+        for episode in episodes where canQueue(episode) && !queuedIDs.contains(episode.stableID) {
             modelContext.insert(QueuedEpisode(episodeID: episode.stableID, position: nextPosition))
             nextPosition += 1
         }
