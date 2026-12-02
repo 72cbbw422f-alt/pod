@@ -129,10 +129,10 @@ enum PodcastLibraryService {
               updatedSettings.authorizationStatus == .provisional else { return }
         let content = UNMutableNotificationContent()
         content.title = subscription.title
-        content.body = count == 1 ? "Ett nytt avsnitt finns i din inkorg." : "\\(count) nya avsnitt finns i din inkorg."
+        content.body = count == 1 ? "Ett nytt avsnitt finns i din inkorg." : "\(count) nya avsnitt finns i din inkorg."
         content.sound = .default
         let request = UNNotificationRequest(
-            identifier: "poddy.new.\\(subscription.feedURL.hashValue).\\(UUID().uuidString)",
+            identifier: "poddy.new.\(subscription.feedURL.hashValue).\(UUID().uuidString)",
             content: content,
             trigger: nil
         )
