@@ -102,6 +102,7 @@ struct QueueView: View {
                 removeOrphanedQueueItems()
             }
             .navigationTitle("")
+            .tint(PoddyTheme.accent)
             .toolbar {
                 if !queuedItems.isEmpty {
                     EditButton()
