@@ -447,6 +447,13 @@ private struct PodcastDetailView: View {
                 return
             }
             let localURL = try await EpisodeDownloadService.download(from: url)
+            // The user may remove the episode from Aktiva or unsubscribe while
+            // the network request is running. Do not attach an orphaned download.
+            guard stored.isInCurrent,
+                  subscriptions.contains(where: { $0.feedURL == stored.podcastFeedURL }) else {
+                try? FileManager.default.removeItem(at: localURL)
+                return
+            }
             stored.downloadedAudioPath = localURL.path
             stored.downloadedAt = .now
             try modelContext.save()
@@ -463,6 +470,11 @@ private struct PodcastDetailView: View {
         defer { downloadingIDs.remove(stored.stableID) }
         do {
             let localURL = try await EpisodeDownloadService.download(from: url)
+            guard stored.isInCurrent,
+                  subscriptions.contains(where: { $0.feedURL == stored.podcastFeedURL }) else {
+                try? FileManager.default.removeItem(at: localURL)
+                return
+            }
             stored.downloadedAudioPath = localURL.path
             stored.downloadedAt = .now
             try modelContext.save()
