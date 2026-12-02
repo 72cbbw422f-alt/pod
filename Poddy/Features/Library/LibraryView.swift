@@ -355,8 +355,14 @@ private struct PodcastDetailView: View {
     @State private var isDescriptionExpanded = false
 
     private var episodes: [StoredEpisode] {
-        allEpisodes.filter { $0.podcastFeedURL == subscription.feedURL }
-            .sorted { ($0.publishedAt ?? $0.firstSeenAt) > ($1.publishedAt ?? $1.firstSeenAt) }
+        let matchingEpisodes: [StoredEpisode] = allEpisodes.filter { episode in
+            episode.podcastFeedURL == subscription.feedURL
+        }
+        return matchingEpisodes.sorted { left, right in
+            let leftDate: Date = left.publishedAt ?? left.firstSeenAt
+            let rightDate: Date = right.publishedAt ?? right.firstSeenAt
+            return leftDate > rightDate
+        }
     }
 
     var body: some View {
