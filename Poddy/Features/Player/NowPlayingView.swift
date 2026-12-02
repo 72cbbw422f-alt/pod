@@ -19,7 +19,7 @@ struct NowPlayingView: View {
                 .frame(width: 42, height: 5)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 8)
-                .contentShape(Rectangle().size(width: 120, height: 34))
+                .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 10)
                         .onEnded { value in
