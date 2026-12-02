@@ -226,9 +226,9 @@ struct LibraryView: View {
     private func shortcutButton(_ title: String, symbol: String, destination route: LibraryDestination?, selected: Bool = false, count: Int = 0) -> some View {
         let label = HStack(spacing: 6) {
             Image(systemName: symbol)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
             Text(title)
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.82)
             if count > 0 {
@@ -241,7 +241,7 @@ struct LibraryView: View {
             }
         }
         .foregroundStyle(selected ? .white : PoddyTheme.ink)
-        .frame(maxWidth: .infinity, minHeight: 39)
+        .frame(maxWidth: .infinity, minHeight: 42)
         .background(selected ? PoddyTheme.accent : PoddyTheme.surface, in: Capsule())
         .overlay(Capsule().stroke(selected ? Color.clear : PoddyTheme.separator, lineWidth: 1))
 
