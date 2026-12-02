@@ -127,9 +127,23 @@ struct ContentView: View {
             stored.isInInbox = false
             try? modelContext.save()
         }
-        let startAt = storedEpisode(for: episode)?.playbackPosition ?? 0
+        let stored = storedEpisode(for: episode)
+        let startAt = stored?.playbackPosition ?? 0
         lastSavedPosition = startAt
-        playback.load(url: url, title: episode.title, artist: episode.podcast, startAt: startAt)
+        let feedURL = stored?.podcastFeedURL
+        let subscription: PodcastSubscription? = {
+            guard let feedURL else { return nil }
+            let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
+            return try? modelContext.fetch(descriptor).first
+        }()
+        playback.load(
+            url: url,
+            title: episode.title,
+            artist: episode.podcast,
+            startAt: startAt,
+            introSkipSeconds: subscription?.introSkipSeconds ?? 0,
+            outroSkipSeconds: subscription?.outroSkipSeconds ?? 0
+        )
     }
 
     private func removeFromQueue(_ episode: Episode) {
