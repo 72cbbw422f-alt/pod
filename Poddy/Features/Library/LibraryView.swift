@@ -630,6 +630,7 @@ private struct AddPodcastView: View {
             }.padding(22).background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Avbryt") { dismiss() } } }
         }
+        .tint(PoddyTheme.accent)
     }
 
     @MainActor private func addFeed() async {
