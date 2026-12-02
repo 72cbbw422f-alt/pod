@@ -121,7 +121,7 @@ struct NowPlayingView: View {
             if let error = playback.errorMessage {
                 Text(error).font(.footnote).foregroundStyle(.red)
             } else if episode.audioURL == nil {
-                Text("Det här demoavsnittet saknar ljudadress.")
+                Text("Ljud saknas för det här avsnittet.")
                     .font(.footnote)
                     .foregroundStyle(PoddyTheme.playerSecondaryInk)
             }
