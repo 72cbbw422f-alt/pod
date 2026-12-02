@@ -31,6 +31,10 @@ final class AudioPlaybackController: ObservableObject {
     private var shouldAutoplayWhenReady = false
     private var voiceBoostTap: VoiceBoostAudioTap?
     private var voiceBoostInstallGeneration = 0
+    private var introSkipSeconds: TimeInterval = 0
+    private var outroSkipSeconds: TimeInterval = 0
+    private var didApplyIntroSkip = false
+    private var didApplyOutroSkip = false
 
     init() {
         // UserDefaults may contain stale or malformed values from an older build.
@@ -45,8 +49,12 @@ final class AudioPlaybackController: ObservableObject {
         observeAudioSessionEvents()
     }
 
-    func load(url: URL, title: String, artist: String, startAt: TimeInterval = 0) {
+    func load(url: URL, title: String, artist: String, startAt: TimeInterval = 0, introSkipSeconds: TimeInterval = 0, outroSkipSeconds: TimeInterval = 0) {
         errorMessage = nil
+        self.introSkipSeconds = introSkipSeconds.isFinite ? min(max(0, introSkipSeconds), 120) : 0
+        self.outroSkipSeconds = outroSkipSeconds.isFinite ? min(max(0, outroSkipSeconds), 120) : 0
+        didApplyIntroSkip = false
+        didApplyOutroSkip = false
         statusObservation = nil
         shouldAutoplayWhenReady = true
         player.pause()
@@ -68,7 +76,9 @@ final class AudioPlaybackController: ObservableObject {
                 } else if item.status == .readyToPlay {
                     let seconds = item.duration.seconds
                     self.duration = seconds.isFinite && seconds > 0 ? seconds : 0
-                    let safeStart = self.duration > 0 ? min(requestedStart, self.duration) : requestedStart
+                    let resumePosition = requestedStart <= 2 && self.introSkipSeconds > 0 ? max(requestedStart, self.introSkipSeconds) : requestedStart
+                    let safeStart = self.duration > 0 ? min(resumePosition, self.duration) : resumePosition
+                    self.didApplyIntroSkip = self.introSkipSeconds <= 0 || requestedStart > 2 || safeStart >= self.duration
                     self.updateNowPlaying(title: title, artist: artist)
                     if safeStart > 0 {
                         self.player.seek(
@@ -333,6 +343,11 @@ final class AudioPlaybackController: ObservableObject {
                 let seconds = time.seconds
                 guard seconds.isFinite, seconds >= 0 else { return }
                 self.currentTime = seconds
+                if !self.didApplyOutroSkip, self.outroSkipSeconds > 0, self.duration > 0,
+                   self.duration - seconds <= self.outroSkipSeconds, seconds < self.duration {
+                    self.didApplyOutroSkip = true
+                    self.seek(to: max(0, self.duration - 0.1))
+                }
                 self.updatePlaybackState()
             }
         }
