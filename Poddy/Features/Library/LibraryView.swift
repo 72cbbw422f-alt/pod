@@ -1,6 +1,11 @@
 import SwiftUI
 import SwiftData
 
+private enum LibraryDestination: String, Identifiable {
+    case inbox, saved, history, downloads, playlists, queue
+    var id: String { rawValue }
+}
+
 struct LibraryView: View {
     let onPlay: (Episode) -> Void
     @Environment(\.modelContext) private var modelContext
@@ -10,6 +15,7 @@ struct LibraryView: View {
     @State private var isRefreshing = false
     @State private var refreshMessage: String?
     @State private var searchText = ""
+    @State private var destination: LibraryDestination?
     private let columns = [GridItem(.adaptive(minimum: 168, maximum: 240), spacing: 20)]
 
     var body: some View {
@@ -27,6 +33,8 @@ struct LibraryView: View {
                                 .foregroundStyle(PoddyTheme.ink).frame(width: 42, height: 42).background(PoddyTheme.surface, in: Circle())
                         }.disabled(isRefreshing || subscriptions.isEmpty)
                     }
+                    libraryShortcuts
+
                     Text("PODDAR I DITT BIBLIOTEK")
                         .font(.system(size: 10, weight: .bold))
                         .tracking(1.2)
@@ -155,16 +163,6 @@ struct LibraryView: View {
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink {
-                        MoreView(onPlay: onPlay)
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .font(.system(size: 19, weight: .semibold))
-                            .foregroundStyle(PoddyTheme.accent)
-                    }
-                    .accessibilityLabel("Fler delar av biblioteket")
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showingAddFeed = true } label: {
                         Image(systemName: "plus").font(.system(size: 16, weight: .semibold))
@@ -177,7 +175,61 @@ struct LibraryView: View {
                     try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
                 }
             }
+            .sheet(item: $destination) { route in
+                switch route {
+                case .inbox:
+                    InboxView(onPlay: onPlay)
+                case .saved:
+                    SavedEpisodesView(onPlay: onPlay)
+                case .history:
+                    PlayedEpisodesView(onPlay: onPlay)
+                case .downloads:
+                    NavigationStack { DownloadsView(onPlay: onPlay) }
+                case .playlists:
+                    PlaylistsView(onPlay: onPlay)
+                case .queue:
+                    QueueView(onPlay: onPlay)
+                }
+            }
         }
+    }
+
+    private var libraryShortcuts: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 9) {
+                shortcutButton("Poddar", symbol: "mic", destination: nil, selected: true)
+                shortcutButton("Inkorg", symbol: "tray.full", destination: .inbox)
+                shortcutButton("Sparade", symbol: "bookmark", destination: .saved)
+                shortcutButton("Historik", symbol: "clock.arrow.circlepath", destination: .history)
+                shortcutButton("Nedladdat", symbol: "arrow.down.circle", destination: .downloads)
+                shortcutButton("Spellistor", symbol: "music.note.list", destination: .playlists)
+                shortcutButton("Kö", symbol: "text.line.first.and.arrowtriangle.forward", destination: .queue)
+            }
+            .padding(.vertical, 2)
+        }
+        .contentMargins(.trailing, 2)
+        .accessibilityLabel("Bibliotekets avdelningar")
+    }
+
+    private func shortcutButton(_ title: String, symbol: String, destination route: LibraryDestination?, selected: Bool = false) -> some View {
+        Button {
+            guard let route else { return }
+            destination = route
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: symbol)
+                    .font(.system(size: 12, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+            }
+            .foregroundStyle(selected ? .white : PoddyTheme.ink)
+            .padding(.horizontal, 13)
+            .padding(.vertical, 10)
+            .background(selected ? PoddyTheme.accent : PoddyTheme.surface, in: Capsule())
+            .overlay(Capsule().stroke(selected ? Color.clear : PoddyTheme.separator, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func newEpisodeCount(for subscription: PodcastSubscription) -> Int {
