@@ -592,6 +592,11 @@ private struct PodcastDetailView: View {
                                             .accessibilityLabel(isQueued(stored) ? "Finns redan i spelkön" : "Lägg i spelkön")
                                         }
                                     }
+                                    .padding(.vertical, 12)
+                                    .contentShape(Rectangle())
+                                    .overlay(alignment: .bottom) {
+                                        Rectangle().fill(PoddyTheme.separator).frame(height: 1).padding(.leading, 70)
+                                    }
                                     if expandedEpisodeID == stored.stableID {
                                         HStack(spacing: 0) {
                                             detailAction("play.fill", "Spela") { onPlay(makeEpisode(stored)) }
@@ -628,11 +633,6 @@ private struct PodcastDetailView: View {
                                             Rectangle().fill(PoddyTheme.separator).frame(height: 1)
                                         }
                                         .transition(.opacity.combined(with: .move(edge: .top)))
-                                    }
-                                    .padding(.vertical, 12)
-                                    .contentShape(Rectangle())
-                                    .overlay(alignment: .bottom) {
-                                        Rectangle().fill(PoddyTheme.separator).frame(height: 1).padding(.leading, 70)
                                     }
                                 }
                             }
