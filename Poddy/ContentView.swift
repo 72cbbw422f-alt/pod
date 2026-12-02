@@ -596,7 +596,6 @@ private struct HomeView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Öppna notiser för nya avsnitt")
-                }
             }
         }
         .padding(.top, 2)
