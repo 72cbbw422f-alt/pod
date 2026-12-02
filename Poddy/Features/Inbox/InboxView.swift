@@ -49,46 +49,7 @@ struct InboxView: View {
                     header
                     filterButtons
 
-                    if episodes.isEmpty {
-                        emptyState
-                    } else {
-                        LazyVStack(spacing: 0) {
-                            ForEach(episodes) { stored in
-                                EpisodeRow(
-                                    episode: makeEpisode(stored),
-                                    isExpanded: expandedEpisodeID == stored.stableID,
-                                    isSaved: stored.isSaved,
-                                    isDownloaded: hasDownload(stored),
-                                    isDownloading: downloadingEpisodeIDs.contains(stored.stableID),
-                                    onToggle: {
-                                        withAnimation(.snappy(duration: 0.2)) {
-                                            expandedEpisodeID = expandedEpisodeID == stored.stableID ? nil : stored.stableID
-                                        }
-                                    },
-                                    onPlay: { onPlay(makeEpisode(stored)) },
-                                    onQueue: { addToQueue(stored) },
-                                    canQueue: stored.isInCurrent && !stored.isPlayed,
-                                    onDownload: { download(stored) },
-                                    onMarkPlayed: { markPlayed(stored) },
-                                    onSave: {
-                                        stored.isSaved.toggle()
-                                        if stored.isSaved { stored.isInInbox = false }
-                                        try? modelContext.save()
-                                    },
-                                    onAddToPlaylist: { playlistEpisodeID = stored.stableID },
-                                    removeActionTitle: selectedFilter == .saved ? "Ta bort från sparade" : "Arkivera avsnitt",
-                                    onRemove: {
-                                        if selectedFilter == .saved {
-                                            stored.isSaved = false
-                                            try? modelContext.save()
-                                        } else {
-                                            archive(stored)
-                                        }
-                                    }
-                                )
-                            }
-                        }
-                    }
+                    episodeList
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 20)
@@ -116,6 +77,54 @@ struct InboxView: View {
                 Text(downloadError ?? "Ett okänt fel inträffade.")
             }
         }
+    }
+
+    @ViewBuilder
+    private var episodeList: some View {
+        if episodes.isEmpty {
+            emptyState
+        } else {
+            LazyVStack(spacing: 0) {
+                ForEach(episodes) { stored in
+                    inboxRow(for: stored)
+                }
+            }
+        }
+    }
+
+    private func inboxRow(for stored: StoredEpisode) -> some View {
+        EpisodeRow(
+            episode: makeEpisode(stored),
+            isExpanded: expandedEpisodeID == stored.stableID,
+            isSaved: stored.isSaved,
+            isDownloaded: hasDownload(stored),
+            isDownloading: downloadingEpisodeIDs.contains(stored.stableID),
+            onToggle: {
+                withAnimation(.snappy(duration: 0.2)) {
+                    expandedEpisodeID = expandedEpisodeID == stored.stableID ? nil : stored.stableID
+                }
+            },
+            onPlay: { onPlay(makeEpisode(stored)) },
+            onQueue: { addToQueue(stored) },
+            canQueue: stored.isInCurrent && !stored.isPlayed,
+            onDownload: { download(stored) },
+            onMarkPlayed: { markPlayed(stored) },
+            onSave: {
+                stored.isSaved.toggle()
+                if stored.isSaved { stored.isInInbox = false }
+                try? modelContext.save()
+            },
+            onAddToPlaylist: { playlistEpisodeID = stored.stableID },
+            removeActionTitle: selectedFilter == .saved ? "Ta bort från sparade" : "Arkivera avsnitt",
+            onRemove: {
+                if selectedFilter == .saved {
+                    stored.isSaved = false
+                    try? modelContext.save()
+                } else {
+                    archive(stored)
+                }
+            }
+        )
     }
 
     private var header: some View {
