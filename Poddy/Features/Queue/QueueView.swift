@@ -45,9 +45,9 @@ struct QueueView: View {
                                                     .foregroundStyle(PoddyTheme.secondaryInk)
                                             }
                                             Spacer(minLength: 4)
-                                            Image(systemName: "line.3.horizontal")
-                                                .font(.system(size: 16, weight: .medium))
-                                                .foregroundStyle(PoddyTheme.secondaryInk.opacity(0.75))
+                                            Image(systemName: "play.circle")
+                                                .font(.system(size: 19, weight: .regular))
+                                                .foregroundStyle(PoddyTheme.accent.opacity(0.9))
                                         }
                                         .padding(.vertical, 10)
                                         .contentShape(Rectangle())
@@ -80,6 +80,9 @@ struct QueueView: View {
                                 Text("Avsnitten spelas i den ordning du väljer.")
                                     .font(.system(size: 13, weight: .medium))
                                     .foregroundStyle(PoddyTheme.secondaryInk)
+                                Text("Tryck på Ändra för att dra avsnitten till rätt ordning.")
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(PoddyTheme.secondaryInk.opacity(0.82))
                                 Text("\(queuedItems.count) AVSNITT  ·  \(queueDurationLabel.uppercased())")
                                     .font(.system(size: 10, weight: .bold))
                                     .tracking(1)
