@@ -59,6 +59,26 @@ final class RSSFeedParserTests: XCTestCase {
         XCTAssertNotNil(feed.episodes[0].publishedAt)
     }
 
+    func testParsesISO8601DateWithFractionalSeconds() throws {
+        let feedURL = URL(string: "https://example.com/fractional-date.xml")!
+        let xml = """
+        <feed xmlns="http://www.w3.org/2005/Atom">
+          <title>Datumspodden</title>
+          <entry>
+            <title>Avsnitt med millisekunder</title>
+            <id>fractional-date</id>
+            <published>2026-11-29T08:30:15.250Z</published>
+          </entry>
+        </feed>
+        """
+        let feed = try RSSFeedParser(feedURL: feedURL).parse(data: Data(xml.utf8))
+
+        XCTAssertEqual(
+            feed.episodes.first?.publishedAt,
+            ISO8601DateFormatter().date(from: "2026-11-29T08:30:15Z")?.addingTimeInterval(0.25)
+        )
+    }
+
     func testDuplicateEpisodeIdentifiersAreImportedOnlyOnce() throws {
         let feedURL = URL(string: "https://example.com/duplicate.xml")!
         let xml = """
