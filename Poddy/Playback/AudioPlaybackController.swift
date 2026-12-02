@@ -170,9 +170,11 @@ final class AudioPlaybackController: ObservableObject {
     }
 
     func seek(to seconds: TimeInterval) {
-        guard seconds.isFinite else { return }
+        guard seconds.isFinite,
+              let item = player.currentItem,
+              item.status == .readyToPlay else { return }
         let nonNegative = max(0, seconds)
-        let bounded = duration > 0 ? min(nonNegative, duration) : nonNegative
+        let bounded = duration.isFinite && duration > 0 ? min(nonNegative, duration) : nonNegative
         let target = CMTime(seconds: bounded, preferredTimescale: 600)
         player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
     }
@@ -323,8 +325,12 @@ final class AudioPlaybackController: ObservableObject {
         let interval = CMTime(seconds: 0.5, preferredTimescale: 600)
         timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
             Task { @MainActor in
-                guard let self else { return }
-                self.currentTime = time.seconds.isFinite ? time.seconds : 0
+                guard let self,
+                      let item = self.player.currentItem,
+                      item.status == .readyToPlay else { return }
+                let seconds = time.seconds
+                guard seconds.isFinite, seconds >= 0 else { return }
+                self.currentTime = seconds
                 self.updatePlaybackState()
             }
         }
