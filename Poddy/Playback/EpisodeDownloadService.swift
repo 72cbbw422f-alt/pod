@@ -1,7 +1,23 @@
 import Foundation
+import Network
 
 enum EpisodeDownloadService {
+    private enum DownloadPolicyError: LocalizedError {
+        case wifiRequired
+
+        var errorDescription: String? {
+            "Nedladdning via mobildata är avstängd. Anslut till Wi-Fi eller ändra inställningen i Poddy."
+        }
+    }
+
     static func download(from remoteURL: URL) async throws -> URL {
+        if !UserDefaults.standard.bool(forKey: "poddy.downloadsOverCellular") {
+            let path = await currentNetworkPath()
+            guard path.status == .satisfied, path.usesInterfaceType(.wifi) else {
+                throw DownloadPolicyError.wifiRequired
+            }
+        }
+
         guard let scheme = remoteURL.scheme?.lowercased(),
               scheme == "https" || scheme == "http" else {
             throw URLError(.unsupportedURL)
@@ -47,6 +63,19 @@ enum EpisodeDownloadService {
 
         try fileManager.moveItem(at: temporaryURL, to: destination)
         return destination
+    }
+
+
+    private static func currentNetworkPath() async -> NWPath {
+        await withCheckedContinuation { continuation in
+            let monitor = NWPathMonitor()
+            monitor.pathUpdateHandler = { path in
+                monitor.pathUpdateHandler = nil
+                monitor.cancel()
+                continuation.resume(returning: path)
+            }
+            monitor.start(queue: DispatchQueue.global(qos: .utility))
+        }
     }
 
     private static func isClearlyNotAudio(_ mimeType: String) -> Bool {
