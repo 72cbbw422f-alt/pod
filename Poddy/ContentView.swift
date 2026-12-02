@@ -124,6 +124,7 @@ struct ContentView: View {
         while let next = (try? modelContext.fetch(descriptor))?.first {
             let episodeID = next.episodeID
             modelContext.delete(next)
+            normalizeQueuePositions()
             try? modelContext.save()
             let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == episodeID })
             guard let stored = try? modelContext.fetch(episodeDescriptor).first else { continue }
