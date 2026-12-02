@@ -94,8 +94,9 @@ struct SavedEpisodesView: View {
                                 }
                             }
                             }
-                            .listStyle(.plain)
-                            .scrollContentBackground(.hidden)
+                        }
+                        .listStyle(.plain)
+                        .scrollContentBackground(.hidden)
                     }
                 }
             }
