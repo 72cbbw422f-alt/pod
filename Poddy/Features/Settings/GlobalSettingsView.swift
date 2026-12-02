@@ -48,6 +48,10 @@ struct GlobalSettingsView: View {
                         .frame(width: 68, height: 68)
                         .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
                     VStack(alignment: .leading, spacing: 5) {
+                        Text("PODDY")
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(1.3)
+                            .foregroundStyle(PoddyTheme.accent)
                         Text("Inställningar")
                             .font(PoddyTheme.titleFont(30))
                             .foregroundStyle(PoddyTheme.ink)
