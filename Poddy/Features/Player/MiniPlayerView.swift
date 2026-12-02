@@ -77,7 +77,7 @@ struct MiniPlayerView: View {
                     state = max(0, value.translation.height)
                 }
                 .onEnded { value in
-                    guard value.translation.height > 55 || value.predictedEndTranslation.height > 110 else { return }
+                    guard value.translation.height > 28 || value.predictedEndTranslation.height > 65 else { return }
                     onDismiss()
                 }
         )
