@@ -177,7 +177,7 @@ struct LibraryView: View {
 
     private func normalizeQueuePositions() {
         let remaining = (try? modelContext.fetch(
-            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
+            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
         )) ?? []
         for (index, item) in remaining.enumerated() {
             item.position = index
