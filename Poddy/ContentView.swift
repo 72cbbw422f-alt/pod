@@ -87,9 +87,10 @@ struct ContentView: View {
             // put it back in the inbox because playback has already started.
             if stored.isPlayed {
                 stored.isPlayed = false
-                stored.isInCurrent = true
                 stored.playbackPosition = 0
             }
+            // Explicit playback from a playlist or archive activates the episode.
+            stored.isInCurrent = true
             stored.isInInbox = false
             try? modelContext.save()
         }
