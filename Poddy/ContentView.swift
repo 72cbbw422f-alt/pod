@@ -1059,7 +1059,7 @@ private struct SettingsView: View {
                 } header: {
                     sectionHeader("NEDLADDNINGAR")
                 } footer: {
-                    Text("När mobildata är avstängt väntar Poddy på Wi-Fi innan en nedladdning startar.")
+                    Text("När mobildata är avstängt startar nedladdningar bara när Wi-Fi är anslutet. Om du saknar Wi-Fi kan du slå på mobildata här.")
                 }
 
                 Section {
