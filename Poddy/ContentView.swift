@@ -864,8 +864,8 @@ private struct DiscoverView: View {
                 RoundedRectangle(cornerRadius: 17, style: .continuous)
                     .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
                 Image(systemName: symbol)
-                    .font(.system(size: 36, weight: .light))
-                    .foregroundStyle(.white.opacity(0.78))
+                    .font(.system(size: 32, weight: .light))
+                    .foregroundStyle(.white.opacity(0.72))
                 VStack {
                     Spacer()
                     Text(title)
@@ -877,7 +877,7 @@ private struct DiscoverView: View {
                         .padding(.bottom, 12)
                 }
             }
-            .frame(width: 132, height: 145)
+            .frame(width: 112, height: 128)
         }
     }
 
