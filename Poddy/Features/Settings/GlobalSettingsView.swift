@@ -35,6 +35,7 @@ struct GlobalSettingsView: View {
     @State private var isImporting = false
     @State private var statusMessage: String?
     @State private var statusIsError = false
+    @State private var importProgress = ""
 
     private var opmlType: UTType { UTType(filenameExtension: "opml") ?? .xml }
 
@@ -198,7 +199,7 @@ struct GlobalSettingsView: View {
             // OPML files are frequently exported with a dynamic or vendor-specific
             // UTI. Allow document files through the picker and validate the XML
             // structure with OPMLParser after selection.
-            allowedContentTypes: [.data],
+            allowedContentTypes: [.item, .content, .data, .xml, opmlType],
             allowsMultipleSelection: false,
             onCompletion: handleImport
         )
@@ -256,6 +257,7 @@ struct GlobalSettingsView: View {
             // callback is active. Keep it alive until the asynchronous import ends.
             let hasAccess = url.startAccessingSecurityScopedResource()
             isImporting = true
+            showStatus("Filen har valts. Läser OPML-innehållet…", isError: false)
             Task { @MainActor in
                 defer {
                     if hasAccess { url.stopAccessingSecurityScopedResource() }
@@ -266,7 +268,9 @@ struct GlobalSettingsView: View {
                     let feeds = try OPMLParser.parse(data: data)
                     var imported = 0
                     var failures: [String] = []
-                    for feed in feeds {
+                    for (index, feed) in feeds.enumerated() {
+                        importProgress = "Importerar \(index + 1) av \(feeds.count): \(feed.title)"
+                        showStatus(importProgress, isError: false)
                         do {
                             try await PodcastLibraryService.addOrRefresh(
                                 from: feed.feedURL.absoluteString,
@@ -274,7 +278,7 @@ struct GlobalSettingsView: View {
                             )
                             imported += 1
                         } catch {
-                            failures.append(feed.title)
+                            failures.append("\(feed.title): \(error.localizedDescription)")
                         }
                     }
                     try modelContext.save()
@@ -309,10 +313,13 @@ struct GlobalSettingsView: View {
             }
         }
 
+        if let fileData { return fileData }
+        // Some Files providers expose a readable security-scoped URL but fail coordinated reads.
+        // Retry directly while the caller still holds the security scope.
+        if let directData = try? Data(contentsOf: url), !directData.isEmpty { return directData }
         if let coordinationError { throw coordinationError }
         if let readError { throw readError }
-        guard let fileData else { throw OPMLTransferError.invalidDocument }
-        return fileData
+        throw OPMLTransferError.invalidDocument
     }
 
     private func handleExport(_ result: Result<URL, Error>) {
