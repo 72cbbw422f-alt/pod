@@ -773,9 +773,9 @@ private struct DiscoverView: View {
                             }
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 11) {
-                                    editorialCard("Rättegångs\npodden", symbol: "scalemass.fill", colors: [Color(red: 0.10, green: 0.13, blue: 0.17), Color(red: 0.40, green: 0.29, blue: 0.20)])
-                                    editorialCard("P3\nDOKUMENTÄR", symbol: "waveform", colors: [Color(red: 0.04, green: 0.19, blue: 0.22), Color(red: 0.10, green: 0.36, blue: 0.39)])
-                                    editorialCard("SPÅR", symbol: "sparkle", colors: [Color(red: 0.08, green: 0.19, blue: 0.22), Color(red: 0.22, green: 0.39, blue: 0.40)])
+                                    editorialCard("Rättegångs\npodden", artwork: "EditorialCourt")
+                                    editorialCard("P3\nDOKUMENTÄR", artwork: "EditorialDocumentary")
+                                    editorialCard("SPÅR", artwork: "EditorialTracks")
                                 }
                             }
                         }
@@ -858,26 +858,28 @@ private struct DiscoverView: View {
     }
 
  
-    private func editorialCard(_ title: String, symbol: String, colors: [Color]) -> some View {
+    private func editorialCard(_ title: String, artwork: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 17, style: .continuous)
-                    .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-                Image(systemName: symbol)
-                    .font(.system(size: 32, weight: .light))
-                    .foregroundStyle(.white.opacity(0.72))
-                VStack {
-                    Spacer()
-                    Text(title)
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .padding(.horizontal, 8)
-                        .padding(.bottom, 12)
-                }
+            ZStack(alignment: .bottomLeading) {
+                Image(artwork)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 132, height: 154)
+                    .clipped()
+                LinearGradient(
+                    colors: [.clear, .black.opacity(0.72)],
+                    startPoint: .center,
+                    endPoint: .bottom
+                )
+                Text(title)
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2)
+                    .padding(11)
             }
-            .frame(width: 112, height: 128)
+            .frame(width: 132, height: 154)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
     }
 
