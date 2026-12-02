@@ -9,7 +9,9 @@ final class AudioPlaybackController: ObservableObject {
     @Published private(set) var isPlaying = false
     @Published private(set) var currentTime: TimeInterval = 0
     @Published private(set) var duration: TimeInterval = 0
-    @Published private(set) var playbackRate: Float = {\n        (UserDefaults.standard.object(forKey: "poddy.playbackRate") as? NSNumber)?.floatValue ?? 1.0\n    }()
+    @Published private(set) var playbackRate: Float = {
+        (UserDefaults.standard.object(forKey: "poddy.playbackRate") as? NSNumber)?.floatValue ?? 1.0
+    }()
     @Published private(set) var errorMessage: String?
     @Published private(set) var playbackFinishedCount = 0
     @Published private(set) var voiceBoostEnabled = UserDefaults.standard.bool(forKey: "poddy.voiceBoostEnabled")
