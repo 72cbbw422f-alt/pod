@@ -7,7 +7,6 @@ struct NowPlayingView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @State private var chapters: [PlayerChapter] = []
-    @State private var chaptersError: String?
 
     private let speeds: [Float] = [0.5, 0.8, 1.0, 1.2, 1.5, 1.8, 2.0, 2.5, 3.0]
 
@@ -68,6 +67,8 @@ struct NowPlayingView: View {
                     in: 0...max(playback.duration, 1)
                 )
                 .tint(PoddyTheme.accent)
+                .disabled(playback.duration <= 0 || !playback.duration.isFinite)
+                .accessibilityLabel("Uppspelningsposition")
                 HStack {
                     Text(timeLabel(playback.currentTime))
                     Spacer()
@@ -81,6 +82,8 @@ struct NowPlayingView: View {
                 Button { playback.skip(by: -15) } label: {
                     Image(systemName: "gobackward.15").font(.system(size: 30))
                 }
+                .disabled(playback.duration <= 0)
+                .accessibilityLabel("Spola tillbaka 15 sekunder")
                 Button { playback.togglePlayback() } label: {
                     Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 25, weight: .bold))
@@ -88,9 +91,12 @@ struct NowPlayingView: View {
                         .frame(width: 78, height: 78)
                         .background(PoddyTheme.accent, in: Circle())
                 }
+                .accessibilityLabel(playback.isPlaying ? "Pausa" : "Spela")
                 Button { playback.skip(by: 30) } label: {
                     Image(systemName: "goforward.30").font(.system(size: 30))
                 }
+                .disabled(playback.duration <= 0)
+                .accessibilityLabel("Spola fram 30 sekunder")
             }
             .buttonStyle(.plain)
             .foregroundStyle(PoddyTheme.playerInk)
