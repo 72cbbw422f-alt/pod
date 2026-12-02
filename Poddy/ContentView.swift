@@ -116,6 +116,9 @@ struct ContentView: View {
             try? modelContext.save()
             let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == episodeID })
             guard let stored = try? modelContext.fetch(episodeDescriptor).first else { continue }
+            // Queue membership is only valid while an episode remains explicitly active.
+            // Re-check at playback time because its state may have changed after enqueueing.
+            guard stored.isInCurrent, !stored.isPlayed else { continue }
             let episode = makeEpisode(stored)
             guard episode.audioURL != nil else { continue }
             play(episode)
