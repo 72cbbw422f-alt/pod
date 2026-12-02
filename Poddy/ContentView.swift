@@ -170,10 +170,15 @@ struct ContentView: View {
     }
 
     private func persistPlaybackPosition(_ time: TimeInterval, force: Bool) {
-        guard force || abs(time - lastSavedPosition) >= 5 else { return }
+        guard time.isFinite else { return }
+        let nonNegativeTime = max(0, time)
+        let safeTime = playback.duration.isFinite && playback.duration > 0
+            ? min(nonNegativeTime, playback.duration)
+            : nonNegativeTime
+        guard force || abs(safeTime - lastSavedPosition) >= 5 else { return }
         guard let episode = selectedEpisode, let stored = storedEpisode(for: episode) else { return }
-        stored.playbackPosition = max(0, time)
-        lastSavedPosition = time
+        stored.playbackPosition = safeTime
+        lastSavedPosition = safeTime
         try? modelContext.save()
     }
 }
