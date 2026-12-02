@@ -72,7 +72,6 @@ struct QueueView: View {
     }
 
     private func removeOrphanedQueueItems() {
-        let availableIDs = Set(storedEpisodes.map(\.stableID))
         let orphanedItems = queuedItems.filter { item in
             guard let stored = storedEpisodes.first(where: { $0.stableID == item.episodeID }) else { return true }
             return !stored.isInCurrent || stored.isPlayed
