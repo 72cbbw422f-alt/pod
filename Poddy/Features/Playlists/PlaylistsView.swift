@@ -312,25 +312,54 @@ private struct PlaylistDetailView: View {
         .sheet(isPresented: $showingAddEpisodes) {
             NavigationStack {
                 List {
-                    ForEach(allEpisodes.sorted { $0.firstSeenAt > $1.firstSeenAt }) { episode in
-                        let isIncluded = memberships.contains { $0.episodeID == episode.stableID }
-                        Button { toggle(episode, included: isIncluded) } label: {
-                            HStack(spacing: 12) {
-                                PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: episode.artworkURL, size: 48)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(episode.title).foregroundStyle(PoddyTheme.ink).lineLimit(2)
-                                    Text(episode.podcastTitle).font(.caption).foregroundStyle(PoddyTheme.secondaryInk)
+                    Section {
+                        ForEach(allEpisodes.sorted { $0.firstSeenAt > $1.firstSeenAt }) { episode in
+                            let isIncluded = memberships.contains { $0.episodeID == episode.stableID }
+                            Button { toggle(episode, included: isIncluded) } label: {
+                                HStack(spacing: 12) {
+                                    PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: episode.artworkURL, size: 48)
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(episode.title)
+                                            .font(.system(size: 14, weight: .semibold))
+                                            .foregroundStyle(PoddyTheme.ink)
+                                            .lineLimit(2)
+                                        Text(episode.podcastTitle)
+                                            .font(.system(size: 11, weight: .medium))
+                                            .foregroundStyle(PoddyTheme.secondaryInk)
+                                            .lineLimit(1)
+                                    }
+                                    Spacer(minLength: 8)
+                                    Image(systemName: isIncluded ? "checkmark.circle.fill" : "plus.circle")
+                                        .font(.system(size: 20, weight: .medium))
+                                        .foregroundStyle(isIncluded ? PoddyTheme.turquoise : PoddyTheme.secondaryInk)
                                 }
-                                Spacer()
-                                Image(systemName: isIncluded ? "checkmark.circle.fill" : "plus.circle")
-                                    .foregroundStyle(isIncluded ? PoddyTheme.turquoise : PoddyTheme.secondaryInk)
+                                .padding(.vertical, 5)
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
                         }
-                        .listRowBackground(PoddyTheme.surface)
+                    } header: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("VÄLJ FRÅN BIBLIOTEKET")
+                                .font(.system(size: 10, weight: .bold))
+                                .tracking(1.2)
+                                .foregroundStyle(PoddyTheme.accent)
+                            Text("Markera avsnitt att lägga till")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                        }
+                        .textCase(nil)
+                        .padding(.top, 8)
+                        .padding(.bottom, 5)
                     }
                 }
+                .listStyle(.plain)
                 .scrollContentBackground(.hidden)
                 .background(PoddyTheme.canvas)
+                .tint(PoddyTheme.accent)
                 .navigationTitle("Lägg till avsnitt")
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
