@@ -22,7 +22,10 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
       - name: Prepare app icon
-        run: sips -s format png Poddy/Assets.xcassets/AppIcon.appiconset/PoddyAppIcon.jpg --out Poddy/Assets.xcassets/AppIcon.appiconset/PoddyAppIcon.png
+        run: |
+          ICON_DIR="Poddy/Assets.xcassets/AppIcon.appiconset"
+          sips -z 1024 1024 "$ICON_DIR/PoddyAppIcon.png" --out "$ICON_DIR/PoddyAppIcon-1024.png"
+          mv "$ICON_DIR/PoddyAppIcon-1024.png" "$ICON_DIR/PoddyAppIcon.png"
       - name: Build for iOS Simulator
         run: |
           xcodebuild \
