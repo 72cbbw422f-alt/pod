@@ -10,8 +10,7 @@ struct MoreView: View {
     @State private var destination: MoreDestination?
 
     var body: some View {
-        NavigationStack {
-            ScrollView(showsIndicators: false) {
+        ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 26) {
                     VStack(alignment: .leading, spacing: 5) {
                         Text("Mer")
@@ -70,9 +69,8 @@ struct MoreView: View {
                 }
                 .padding(.horizontal, 20)
             }
-            .background(PoddyTheme.canvas.ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
-            .sheet(item: $destination) { route in
+        .background(PoddyTheme.canvas.ignoresSafeArea())
+        .sheet(item: $destination) { route in
                 switch route {
                 case .queue:
                     QueueView(onPlay: onPlay)
@@ -90,7 +88,6 @@ struct MoreView: View {
                     }
                 }
             }
-        }
     }
 
     private var rowDivider: some View {
