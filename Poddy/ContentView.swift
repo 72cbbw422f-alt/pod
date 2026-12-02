@@ -12,28 +12,20 @@ struct ContentView: View {
     @StateObject private var playback = AudioPlaybackController()
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            HomeView(onPlay: play)
-                .tabItem { Label("Hem", systemImage: "house.fill") }
-                .tag(0)
-            InboxView(onPlay: play)
-                .tabItem { Label("Inkorg", systemImage: "tray.full") }
-                .tag(1)
-            DiscoverView(onAddPodcast: addPodcastFromDirectory, resetToken: discoverResetToken)
-                .tabItem { Label("Upptäck", systemImage: "safari") }
-                .tag(2)
-            LibraryView(onPlay: play)
-                .tabItem { Label("Bibliotek", systemImage: "books.vertical") }
-                .tag(3)
-            QueueView(onPlay: play)
-                .tabItem { Label("Kö", systemImage: "text.line.first.and.arrowtriangle.forward") }
-                .tag(4)
+        VStack(spacing: 0) {
+            Group {
+                switch selectedTab {
+                case 0: HomeView(onPlay: play)
+                case 1: InboxView(onPlay: play)
+                case 2: DiscoverView(onAddPodcast: addPodcastFromDirectory, resetToken: discoverResetToken)
+                case 3: LibraryView(onPlay: play)
+                default: QueueView(onPlay: play)
+                }
+            }
+            customTabBar
         }
         .tint(PoddyTheme.accent)
         .background(PoddyTheme.canvas.ignoresSafeArea())
-        .onChange(of: selectedTab) { _, newTab in
-            if newTab == 2 { discoverResetToken += 1 }
-        }
         .overlay(alignment: .bottom) {
             if let selectedEpisode, !isMiniPlayerHidden {
                 MiniPlayerView(episode: selectedEpisode, playback: playback, onOpen: { showingPlayer = true }, onDismiss: {
@@ -63,6 +55,45 @@ struct ContentView: View {
             let stopAfterEpisode = playback.consumeQueueStopAfterCurrentEpisode()
             if !stopAfterEpisode { playNextQueuedEpisode() }
         }
+    }
+
+    private var customTabBar: some View {
+        HStack(spacing: 0) {
+            tabButton("Hem", symbol: "house.fill", index: 0)
+            tabButton("Inkorg", symbol: "tray.full", index: 1)
+            tabButton("Upptäck", symbol: "safari", index: 2)
+            tabButton("Bibliotek", symbol: "books.vertical", index: 3)
+            tabButton("Kö", symbol: "text.line.first.and.arrowtriangle.forward", index: 4)
+        }
+        .padding(.top, 9)
+        .padding(.bottom, 5)
+        .background(.regularMaterial)
+        .overlay(alignment: .top) { Rectangle().fill(PoddyTheme.separator).frame(height: 0.7) }
+    }
+
+    private func tabButton(_ title: String, symbol: String, index: Int) -> some View {
+        Button {
+            if selectedTab == index {
+                if index == 2 { discoverResetToken += 1 }
+            } else {
+                selectedTab = index
+                if index == 2 { discoverResetToken += 1 }
+            }
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .font(.system(size: 21, weight: selectedTab == index ? .semibold : .regular))
+                    .frame(height: 25)
+                Text(title)
+                    .font(.system(size: 10, weight: selectedTab == index ? .semibold : .medium))
+            }
+            .foregroundStyle(selectedTab == index ? PoddyTheme.accent : PoddyTheme.secondaryInk)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selectedTab == index ? .isSelected : [])
     }
 
     @MainActor private func addPodcastFromDirectory(_ feedURL: String) async throws {
