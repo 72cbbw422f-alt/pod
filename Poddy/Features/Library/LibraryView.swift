@@ -307,6 +307,8 @@ struct LibraryView: View {
                 stored.isInInbox = false
                 stored.isInCurrent = false
                 stored.isAutomaticInboxEpisode = false
+                // Unsubscribing removes offline audio for this feed as well.
+                EpisodeDownloadService.removeDownload(for: stored)
             }
             if let queued = try? modelContext.fetch(FetchDescriptor<QueuedEpisode>()) {
                 queued.filter { episodeIDs.contains($0.episodeID) }.forEach { modelContext.delete($0) }
