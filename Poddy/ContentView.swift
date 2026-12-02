@@ -767,13 +767,6 @@ private struct DiscoverView: View {
                             }
                             .frame(height: 205)
                             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                            HStack(spacing: 7) {
-                                Capsule().fill(PoddyTheme.accent).frame(width: 18, height: 6)
-                                Circle().fill(PoddyTheme.separator).frame(width: 6, height: 6)
-                                Circle().fill(PoddyTheme.separator).frame(width: 6, height: 6)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 12)
                         }
 
                         VStack(alignment: .leading, spacing: 13) {
