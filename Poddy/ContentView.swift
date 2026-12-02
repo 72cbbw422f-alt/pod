@@ -199,7 +199,7 @@ private struct HomeView: View {
                                 .clipped()
                                 LinearGradient(colors: [.clear, .black.opacity(0.78)], startPoint: .center, endPoint: .bottom)
                                 VStack(alignment: .leading, spacing: 7) {
-                                    Text(featured.isInInbox ? "I INKORGEN" : (featured.playbackPosition > 5 && !featured.isPlayed ? "FORTSÄTT LYSSNA" : "CURRENT"))
+                                    Text(featured.isInInbox ? "I INKORGEN" : (featured.playbackPosition > 5 && !featured.isPlayed ? "FORTSÄTT LYSSNA" : "AKTIVT AVSNITT"))
                                         .font(.system(size: 10, weight: .heavy))
                                         .tracking(1)
                                         .padding(.horizontal, 10).padding(.vertical, 6)
