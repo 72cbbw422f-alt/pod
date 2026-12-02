@@ -53,6 +53,7 @@ final class AudioPlaybackController: ObservableObject {
             Task { @MainActor in
                 guard let self, self.player.currentItem === item else { return }
                 if item.status == .failed {
+                    self.shouldAutoplayWhenReady = false
                     self.isPlaying = false
                     self.errorMessage = item.error?.localizedDescription ?? "Avsnittet kunde inte spelas."
                     self.updatePlaybackState()
