@@ -75,7 +75,7 @@ struct LibraryView: View {
                                 }
                                 .padding(.bottom, 4)
                             }
-                        LazyVStack(spacing: 10) {
+                        LazyVStack(spacing: 0) {
                             ForEach(filteredSubscriptions) { subscription in
                                 NavigationLink {
                                     PodcastDetailView(subscription: subscription, onPlay: onPlay)
@@ -110,13 +110,13 @@ struct LibraryView: View {
                                         Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
                                             .foregroundStyle(PoddyTheme.secondaryInk)
                                     }
-                                    .padding(12)
-                                    .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous)
-                                        .stroke(PoddyTheme.separator, lineWidth: 0.8))
-                                    .contentShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+                                    .padding(.vertical, 13)
+                                    .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
+                                                                .overlay(alignment: .bottom) {
+                                    Rectangle().fill(PoddyTheme.separator).frame(height: 1).padding(.leading, 80)
+                                }
                                 .contextMenu {
                                     Button { Task { await refresh(feedURL: subscription.feedURL) } } label: {
                                         Label("Uppdatera", systemImage: "arrow.clockwise")
