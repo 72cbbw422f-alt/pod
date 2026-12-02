@@ -188,6 +188,7 @@ struct LibraryView: View {
             }
             if let queued = try? modelContext.fetch(FetchDescriptor<QueuedEpisode>()) {
                 queued.filter { episodeIDs.contains($0.episodeID) }.forEach { modelContext.delete($0) }
+                normalizeQueuePositions()
             }
         }
         modelContext.delete(subscription)
@@ -330,6 +331,7 @@ private struct PodcastDetailView: View {
                                         for item in queuedItems where item.episodeID == stored.stableID {
                                             modelContext.delete(item)
                                         }
+                                        normalizeQueuePositions()
                                         try? modelContext.save()
                                     } label: {
                                         Image(systemName: "checkmark.circle.fill")
@@ -338,7 +340,7 @@ private struct PodcastDetailView: View {
                                     }
                                     .buttonStyle(.plain)
                                     .accessibilityLabel("Ta bort från aktiva och radera nedladdning")
-                                    if stored.downloadedAudioPath != nil {
+                                    if hasValidDownload(stored) {
                                         Image(systemName: "arrow.down.circle.fill")
                                             .font(.system(size: 17, weight: .semibold))
                                             .foregroundStyle(PoddyTheme.turquoise)
@@ -466,6 +468,20 @@ private struct PodcastDetailView: View {
             refreshMessage = "Nedladdningen är klar"
         } catch {
             refreshMessage = "Nedladdningen misslyckades – försök igen"
+        }
+    }
+
+    private func hasValidDownload(_ stored: StoredEpisode) -> Bool {
+        guard let path = stored.downloadedAudioPath else { return false }
+        return FileManager.default.fileExists(atPath: path)
+    }
+
+    private func normalizeQueuePositions() {
+        let remaining = (try? modelContext.fetch(
+            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
+        )) ?? []
+        for (index, item) in remaining.enumerated() {
+            item.position = index
         }
     }
 
