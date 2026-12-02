@@ -21,22 +21,32 @@ enum PodcastLibraryService {
         let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
         let existingSubscription = try context.fetch(descriptor).first
         let subscription = existingSubscription ?? PodcastSubscription(feedURL: feedURL, title: feed.title)
+        let previousRefreshAt = existingSubscription?.lastRefreshedAt
         subscription.title = feed.title
         subscription.summary = feed.summary
         subscription.artworkURL = feed.artworkURL?.absoluteString
         if subscription.modelContext == nil { context.insert(subscription) }
 
-        // Import and refresh the complete RSS archive without silently placing
-        // new releases in the listener's Inbox or Current queue. Selection is explicit.
+        // First subscription imports the full back catalogue without inbox noise.
+        // On later refreshes, genuinely recent, previously unseen dated episodes
+        // become inbox notifications. They do not enter Current until selected.
         for episode in feed.episodes {
-            let stableID = "\\(feed.id)#\\(episode.id)"
+            let stableID = "\(feed.id)#\(episode.id)"
             let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == stableID })
-            let stored = try context.fetch(episodeDescriptor).first ?? StoredEpisode(
+            let existingEpisode = try context.fetch(episodeDescriptor).first
+            let isNewRelease = existingEpisode == nil
+                && previousRefreshAt != nil
+                && episode.publishedAt.map {
+                    $0 >= previousRefreshAt!.addingTimeInterval(-24 * 60 * 60)
+                } == true
+            let stored = existingEpisode ?? StoredEpisode(
                 stableID: stableID,
                 podcastFeedURL: feed.id,
                 podcastTitle: feed.title,
                 artworkURL: feed.artworkURL?.absoluteString,
-                title: episode.title
+                title: episode.title,
+                isInInbox: isNewRelease,
+                isAutomaticInboxEpisode: isNewRelease
             )
 
             stored.podcastFeedURL = feed.id
@@ -52,20 +62,14 @@ enum PodcastLibraryService {
             if stored.modelContext == nil { context.insert(stored) }
         }
 
-        // Remove the old automatic-inbox behavior from all stored episodes for
-        // this show, including entries no longer present in the latest RSS window.
-        // Manually selected episodes remain in Current.
+        // Preserve existing inbox and Current choices across refreshes.
+        // Manual inbox selections are also active; automatic discoveries remain
+        // inbox-only until the listener explicitly adds them to Current.
         let storedFeedEpisodes = try context.fetch(FetchDescriptor<StoredEpisode>(
             predicate: #Predicate { $0.podcastFeedURL == feedURL }
         ))
-        for stored in storedFeedEpisodes {
-            if stored.isAutomaticInboxEpisode {
-                stored.isInInbox = false
-                stored.isInCurrent = false
-                stored.isAutomaticInboxEpisode = false
-            } else if stored.isInInbox {
-                stored.isInCurrent = true
-            }
+        for stored in storedFeedEpisodes where stored.isInInbox && !stored.isAutomaticInboxEpisode {
+            stored.isInCurrent = true
         }
 
         subscription.lastRefreshedAt = .now
