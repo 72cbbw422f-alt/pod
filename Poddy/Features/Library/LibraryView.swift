@@ -19,7 +19,7 @@ struct LibraryView: View {
                     HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading, spacing: 5) {
                             Text("Bibliotek").font(PoddyTheme.titleFont(34)).foregroundStyle(PoddyTheme.ink)
-                            Text("\(subscriptions.count) poddar").font(.system(size: 13, weight: .semibold)).foregroundStyle(PoddyTheme.secondaryInk)
+                            Text("\(subscriptions.count) poddar").font(.system(size: 12, weight: .medium)).foregroundStyle(PoddyTheme.secondaryInk)
                         }
                         Spacer()
                         Button { Task { await refreshAllFeeds() } } label: {
@@ -27,6 +27,13 @@ struct LibraryView: View {
                                 .foregroundStyle(PoddyTheme.ink).frame(width: 42, height: 42).background(PoddyTheme.surface, in: Circle())
                         }.disabled(isRefreshing || subscriptions.isEmpty)
                     }
+                    HStack(spacing: 8) {
+                        libraryTab("Poddar", selected: true)
+                        libraryTab("Avsnitt", selected: false)
+                        libraryTab("Nedladdat", selected: false)
+                    }
+                    .padding(.top, 1)
+
                     if !subscriptions.isEmpty {
                         HStack(spacing: 10) {
                             Image(systemName: "magnifyingglass").foregroundStyle(PoddyTheme.secondaryInk)
@@ -74,32 +81,32 @@ struct LibraryView: View {
                                     PodcastDetailView(subscription: subscription, onPlay: onPlay)
                                 } label: {
                                     HStack(spacing: 15) {
-                                        ZStack(alignment: .bottomTrailing) {
-                                            RoundedRectangle(cornerRadius: 15).fill(PoddyTheme.subtleSurface)
+                                        ZStack {
+                                            RoundedRectangle(cornerRadius: 14).fill(PoddyTheme.subtleSurface)
                                             if let raw = subscription.artworkURL, let url = URL(string: raw) {
                                                 AsyncImage(url: url) { phase in
                                                     if let image = phase.image { image.resizable().scaledToFill() }
                                                     else { artworkPlaceholder }
-                                                }.clipShape(RoundedRectangle(cornerRadius: 15))
+                                                }
+                                                .clipShape(RoundedRectangle(cornerRadius: 14))
                                             } else { artworkPlaceholder }
-                                            Text("\(episodeCount(for: subscription))")
-                                                .font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
-                                                .padding(.horizontal, 7).padding(.vertical, 4)
-                                                .background(PoddyTheme.accent, in: Capsule()).padding(5)
                                         }
-                                        .frame(width: 76, height: 76)
-                                        .clipShape(RoundedRectangle(cornerRadius: 15))
+                                        .frame(width: 66, height: 66)
+                                        .clipShape(RoundedRectangle(cornerRadius: 14))
                                         VStack(alignment: .leading, spacing: 5) {
                                             Text(subscription.title).font(.system(size: 15, weight: .semibold))
                                                 .foregroundStyle(PoddyTheme.ink).lineLimit(2)
-                                            Text("\(episodeCount(for: subscription)) avsnitt · Uppdaterad \(subscription.lastRefreshedAt?.formatted(date: .omitted, time: .shortened) ?? "aldrig")")
+                                            Text("\(episodeCount(for: subscription)) avsnitt · \(newEpisodeCount(for: subscription)) nya")
                                                 .font(.system(size: 11)).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
-                                            if !subscription.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                                Text(RSSFeedParser.cleanHTML(subscription.summary)).font(.system(size: 11))
-                                                    .foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
-                                            }
                                         }
                                         Spacer(minLength: 4)
+                                        if newEpisodeCount(for: subscription) > 0 {
+                                            Text("\(newEpisodeCount(for: subscription))")
+                                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                                .foregroundStyle(.white)
+                                                .frame(minWidth: 24, minHeight: 24)
+                                                .background(PoddyTheme.accent, in: Circle())
+                                        }
                                         Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
                                             .foregroundStyle(PoddyTheme.secondaryInk)
                                     }
@@ -153,6 +160,19 @@ struct LibraryView: View {
                 }
             }
         }
+    }
+
+    private func libraryTab(_ title: String, selected: Bool) -> some View {
+        Text(title)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(selected ? .white : PoddyTheme.secondaryInk)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background(selected ? PoddyTheme.accent : PoddyTheme.surface, in: Capsule())
+    }
+
+    private func newEpisodeCount(for subscription: PodcastSubscription) -> Int {
+        allEpisodes.filter { $0.podcastFeedURL == subscription.feedURL && $0.isInInbox && !$0.isPlayed }.count
     }
 
     private func episodeCount(for subscription: PodcastSubscription) -> Int {
