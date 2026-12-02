@@ -78,7 +78,8 @@ struct EpisodeRow: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isExpanded ? "Dölj åtgärder" : "Visa åtgärder för \\(episode.title)")            }
+                .accessibilityLabel(isExpanded ? "Dölj åtgärder" : "Visa åtgärder för \(episode.title)")
+            }
             .padding(.horizontal, 10)
             .padding(.vertical, 15)
 
