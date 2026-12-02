@@ -221,12 +221,14 @@ struct InboxView: View {
         // Apply the batch in memory and persist once, rather than issuing one
         // SwiftData save per row while the query-backed list is changing.
         let batch = episodes
+        let episodeIDs = Set(batch.map(\\.stableID))
         batch.forEach { stored in
             stored.isPlayed = true
             stored.isInInbox = false
             stored.playbackPosition = 0
             EpisodeDownloadService.removeDownload(for: stored)
         }
+        removeQueuedEpisodes(withIDs: episodeIDs)
         expandedEpisodeID = nil
         try? modelContext.save()
     }
@@ -242,8 +244,23 @@ struct InboxView: View {
         stored.isInInbox = false
         stored.playbackPosition = 0
         EpisodeDownloadService.removeDownload(for: stored)
+        removeQueuedEpisodes(withIDs: [stored.stableID])
         if expandedEpisodeID == stored.stableID { expandedEpisodeID = nil }
         try? modelContext.save()
+    }
+
+    private func removeQueuedEpisodes(withIDs episodeIDs: Set<String>) {
+        guard !episodeIDs.isEmpty else { return }
+        let queuedItems = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
+        queuedItems
+            .filter { episodeIDs.contains($0.episodeID) }
+            .forEach { modelContext.delete($0) }
+        let remaining = (try? modelContext.fetch(
+            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
+        )) ?? []
+        for (index, item) in remaining.enumerated() {
+            item.position = index
+        }
     }
 
     private func archive(_ stored: StoredEpisode) {
