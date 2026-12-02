@@ -21,7 +21,8 @@ struct QueueView: View {
                 } else {
                     List {
                         Section {
-                            ForEach(Array(queuedItems.enumerated()), id: \.element.episodeID) { index, item in
+                            ForEach(queuedItems) { item in
+                                let index = queuedItems.firstIndex(where: { $0.episodeID == item.episodeID }) ?? 0
                                 if let stored = storedEpisodes.first(where: { $0.stableID == item.episodeID }) {
                                     Button { onPlay(makeEpisode(stored)) } label: {
                                         HStack(spacing: 12) {
