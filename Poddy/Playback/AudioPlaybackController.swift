@@ -15,6 +15,7 @@ final class AudioPlaybackController: ObservableObject {
     @Published private(set) var voiceBoostEnabled = UserDefaults.standard.bool(forKey: "poddy.voiceBoostEnabled")
     @Published private(set) var sleepTimerRemaining: TimeInterval?
     @Published private(set) var sleepTimerEndsWithEpisode = false
+    @Published private(set) var shouldStopQueueAfterCurrentEpisode = false
 
     private var sleepTimerTask: Task<Void, Never>?
     private var sleepTimerDeadline: Date?
@@ -176,6 +177,12 @@ final class AudioPlaybackController: ObservableObject {
         clearSleepTimer()
     }
 
+    func consumeQueueStopAfterCurrentEpisode() -> Bool {
+        let shouldStop = shouldStopQueueAfterCurrentEpisode
+        shouldStopQueueAfterCurrentEpisode = false
+        return shouldStop
+    }
+
     var sleepTimerLabel: String {
         if sleepTimerEndsWithEpisode { return "Avsnittsslut" }
         guard let remaining = sleepTimerRemaining else { return "Av" }
@@ -205,7 +212,11 @@ final class AudioPlaybackController: ObservableObject {
                 self.currentTime = self.duration
                 self.updatePlaybackState()
                 self.playbackFinishedCount += 1
-                if self.sleepTimerEndsWithEpisode { self.clearSleepTimer() }
+                if self.sleepTimerEndsWithEpisode {
+                    // Do not advance to the next queued episode when the sleep timer expires.
+                    self.shouldStopQueueAfterCurrentEpisode = true
+                    self.clearSleepTimer()
+                }
             }
         }
     }
