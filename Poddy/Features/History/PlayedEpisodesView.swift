@@ -31,8 +31,23 @@ struct PlayedEpisodesView: View {
             }
         } else {
             List {
-                ForEach(episodes) { stored in
-                    historyRow(for: stored)
+                Section {
+                    ForEach(episodes) { stored in
+                        historyRow(for: stored)
+                    }
+                } header: {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("LYSSNINGSHISTORIK")
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(1.2)
+                            .foregroundStyle(PoddyTheme.accent)
+                        Text("\(episodes.count) avsnitt")
+                            .font(PoddyTheme.titleFont(27))
+                            .foregroundStyle(PoddyTheme.ink)
+                    }
+                    .textCase(nil)
+                    .padding(.top, 12)
+                    .padding(.bottom, 8)
                 }
             }
             .listStyle(.plain)
