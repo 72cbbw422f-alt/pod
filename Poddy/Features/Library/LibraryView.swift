@@ -353,6 +353,7 @@ private struct PodcastDetailView: View {
     @State private var expandedEpisodeID: String?
     @State private var playlistEpisodeID: String?
     @State private var isDescriptionExpanded = false
+    @State private var infoEpisode: StoredEpisode?
 
     private var episodes: [StoredEpisode] {
         let matchingEpisodes: [StoredEpisode] = allEpisodes.filter { episode in
@@ -395,6 +396,9 @@ private struct PodcastDetailView: View {
         }
         .sheet(isPresented: $showingPodcastSettings) {
             PodcastSettingsView(subscription: subscription)
+        }
+        .sheet(item: $infoEpisode) { stored in
+            EpisodeInformationSheet(episode: stored, onMarkPlayed: { markPlayed(stored) })
         }
         .confirmationDialog("Lägg avsnitt i lista", isPresented: Binding(
             get: { playlistEpisodeID != nil },
@@ -523,6 +527,14 @@ private struct PodcastDetailView: View {
                                         }
                                         .buttonStyle(.plain)
                                         .opacity(stored.isInCurrent ? 1 : 0.58)
+                                        Button { infoEpisode = stored } label: {
+                                            Image(systemName: "info.circle")
+                                                .font(.system(size: 20, weight: .regular))
+                                                .foregroundStyle(PoddyTheme.turquoise)
+                                                .frame(width: 32, height: 38)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityLabel("Information om \(stored.title)")
                                         Spacer(minLength: 2)
                                         if selectedSection == "current" || stored.isInCurrent {
                                             Button { onPlay(makeEpisode(stored)) } label: {
@@ -609,6 +621,10 @@ private struct PodcastDetailView: View {
     private func expandedEpisodeActions(for stored: StoredEpisode) -> some View {
         HStack(spacing: 0) {
             detailAction("play.fill", "Spela") { onPlay(makeEpisode(stored)) }
+            detailAction(stored.isPlayed ? "arrow.uturn.backward.circle" : "checkmark.circle",
+                         stored.isPlayed ? "Ospelat" : "Spelad") {
+                markPlayed(stored)
+            }
             if stored.isInCurrent {
                 detailAction("text.line.first.and.arrowtriangle.forward", "Kö") { addToQueue(stored) }
                 detailAction(
@@ -771,6 +787,21 @@ private struct PodcastDetailView: View {
         return !matches.isEmpty
     }
 
+    private func markPlayed(_ stored: StoredEpisode) {
+        stored.isPlayed.toggle()
+        if stored.isPlayed {
+            stored.isInInbox = false
+            stored.isInCurrent = false
+            stored.playbackPosition = 0
+            EpisodeDownloadService.removeDownload(for: stored)
+            for item in queuedItems where item.episodeID == stored.stableID {
+                modelContext.delete(item)
+            }
+            normalizeQueuePositions()
+        }
+        try? modelContext.save()
+    }
+
     private func hasValidDownload(_ stored: StoredEpisode) -> Bool {
         guard let path = stored.downloadedAudioPath else { return false }
         return FileManager.default.fileExists(atPath: path)
@@ -868,5 +899,60 @@ private struct AddPodcastView: View {
         defer { isLoading = false }
         do { try await onAdd(feedURL); dismiss() }
         catch { errorMessage = error.localizedDescription }
+    }
+}
+
+
+private struct EpisodeInformationSheet: View {
+    let episode: StoredEpisode
+    let onMarkPlayed: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 15) {
+                    Text(episode.podcastTitle.uppercased())
+                        .font(.system(size: 10, weight: .bold)).tracking(1.1)
+                        .foregroundStyle(PoddyTheme.accent)
+                    Text(episode.title)
+                        .font(PoddyTheme.titleFont(25)).foregroundStyle(PoddyTheme.ink)
+                    HStack(spacing: 12) {
+                        if let date = episode.publishedAt {
+                            Label(date.formatted(date: .abbreviated, time: .omitted), systemImage: "calendar")
+                        }
+                        if let duration = episode.duration, duration > 0 {
+                            Label("\(Int(duration / 60)) min", systemImage: "clock")
+                        }
+                    }
+                    .font(.caption).foregroundStyle(PoddyTheme.secondaryInk)
+                    if !episode.summary.isEmpty {
+                        Text(RSSFeedParser.cleanHTML(episode.summary))
+                            .font(.body).foregroundStyle(PoddyTheme.secondaryInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text("Ingen avsnittsbeskrivning finns tillgänglig.")
+                            .font(.subheadline).foregroundStyle(PoddyTheme.secondaryInk)
+                    }
+                    Button {
+                        onMarkPlayed()
+                        dismiss()
+                    } label: {
+                        Label(episode.isPlayed ? "Markera som ospelad" : "Markera som spelad",
+                              systemImage: episode.isPlayed ? "arrow.uturn.backward.circle" : "checkmark.circle")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 15)
+                            .background(PoddyTheme.accent, in: Capsule())
+                    }
+                }
+                .padding(22)
+            }
+            .background(PoddyTheme.canvas.ignoresSafeArea())
+            .navigationTitle("Avsnittsinformation")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Stäng") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 }
