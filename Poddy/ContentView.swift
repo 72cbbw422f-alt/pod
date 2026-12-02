@@ -655,8 +655,8 @@ private struct DiscoverView: View {
         let listened = listeningHistory.filter { $0.isPlayed || $0.playbackPosition > 60 }
         guard !listened.isEmpty else { return [] }
 
-        // Score topics per episode, rather than counting repeated words in one description.
-        // This keeps one unusually long RSS summary from dominating the profile.
+        // A topic should be supported by more than one show when possible.
+        // This prevents a single podcast with many episodes from defining the whole profile.
         let candidates: [(String, String, String, [String])] = [
             ("True Crime", "true crime", "brott, utredningar och dokumentärer", ["true crime", "krim", "mord", "brott", "rättegång", "polis", "spår"]),
             ("Historia", "historia", "historia, historiska händelser och människor", ["historia", "historisk", "krig", "viking", "romarriket", "andra världskriget"]),
@@ -665,23 +665,27 @@ private struct DiscoverView: View {
             ("Hälsa", "hälsa", "hälsa, träning och välmående", ["hälsa", "träning", "meditation", "välmående", "kost", "relationer"])
         ]
 
-        let scored = candidates.compactMap { candidate -> (title: String, query: String, detail: String, score: Int)? in
+        let scored = candidates.compactMap { candidate -> (title: String, query: String, detail: String, podcastCount: Int, episodeCount: Int)? in
             let matchingEpisodes = listened.filter { episode in
-                let text = "\(episode.podcastTitle) \(episode.title) \(episode.summary)"
+                let searchableText = "\(episode.podcastTitle) \(episode.title) \(episode.summary)"
                     .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
                 return candidate.3.contains { keyword in
-                    text.contains(keyword.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current))
+                    searchableText.contains(keyword.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current))
                 }
-            }.count
-            guard matchingEpisodes > 0 else { return nil }
-            return (candidate.0, candidate.1,
-                    "Matchar ämnen i \(matchingEpisodes) av dina lyssnade avsnitt",
-                    matchingEpisodes)
+            }
+            guard !matchingEpisodes.isEmpty else { return nil }
+
+            let matchingPodcasts = Set(matchingEpisodes.map(\.podcastFeedURL)).count
+            let detail = matchingPodcasts == 1
+                ? "Hittat i 1 podd och \(matchingEpisodes.count) avsnitt"
+                : "Hittat i \(matchingPodcasts) poddar och \(matchingEpisodes.count) avsnitt"
+            return (candidate.0, candidate.1, detail, matchingPodcasts, matchingEpisodes.count)
         }
 
         return scored.sorted {
-            if $0.score == $1.score { return $0.title < $1.title }
-            return $0.score > $1.score
+            if $0.podcastCount != $1.podcastCount { return $0.podcastCount > $1.podcastCount }
+            if $0.episodeCount != $1.episodeCount { return $0.episodeCount > $1.episodeCount }
+            return $0.title < $1.title
         }
         .prefix(3)
         .map { (title: $0.title, query: $0.query, detail: $0.detail) }
