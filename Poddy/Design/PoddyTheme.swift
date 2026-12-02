@@ -2,14 +2,14 @@ import SwiftUI
 
 /// Poddy Studio Edition — warm editorial surfaces, crisp graphite typography and coral actions.
 enum PoddyTheme {
-    static let canvas = Color(red: 0.957, green: 0.945, blue: 0.918)       // warm ivory
-    static let surface = Color(red: 0.985, green: 0.978, blue: 0.961)      // porcelain
+    static let canvas = Color(red: 0.992, green: 0.961, blue: 0.937)       // warm porcelain
+    static let surface = Color(red: 1.000, green: 0.985, blue: 0.972)      // warm white
     static let elevatedSurface = Color.white
-    static let subtleSurface = Color(red: 0.925, green: 0.910, blue: 0.875)
-    static let ink = Color(red: 0.125, green: 0.145, blue: 0.165)         // graphite
-    static let secondaryInk = Color(red: 0.405, green: 0.425, blue: 0.435)
-    static let accent = Color(red: 0.965, green: 0.420, blue: 0.075)      // Poddy orange
-    static let accentSoft = Color(red: 0.965, green: 0.420, blue: 0.075).opacity(0.13)
+    static let subtleSurface = Color(red: 0.953, green: 0.910, blue: 0.875)
+    static let ink = Color(red: 0.105, green: 0.115, blue: 0.130)         // graphite
+    static let secondaryInk = Color(red: 0.405, green: 0.385, blue: 0.375)
+    static let accent = Color(red: 0.980, green: 0.410, blue: 0.145)      // Poddy coral orange
+    static let accentSoft = Color(red: 0.980, green: 0.410, blue: 0.145).opacity(0.13)
     static let turquoise = Color(red: 0.235, green: 0.650, blue: 0.680)
     static let turquoiseSoft = Color(red: 0.235, green: 0.650, blue: 0.680).opacity(0.12)
     static let separator = Color(red: 0.16, green: 0.18, blue: 0.19).opacity(0.10)
