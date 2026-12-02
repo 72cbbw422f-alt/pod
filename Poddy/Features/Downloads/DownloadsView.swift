@@ -54,7 +54,7 @@ struct DownloadsView: View {
                     .listRowSeparator(.hidden)
                 }
 
-                Section("Nedladdade avsnitt") {
+                Section {
                     ForEach(episodes) { episode in
                         HStack(spacing: 12) {
                             PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: episode.artworkURL, size: 58)
@@ -107,6 +107,12 @@ struct DownloadsView: View {
                             }
                         }
                     }
+                } header: {
+                    Text("NEDLADDADE AVSNITT")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.2)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                        .textCase(nil)
                 }
 
                 Section {
