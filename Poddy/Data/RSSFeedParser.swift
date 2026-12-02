@@ -276,6 +276,9 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
             formatter.dateFormat = format
             if let date = formatter.date(from: value) { return date }
         }
-        return ISO8601DateFormatter().date(from: value)
+        let isoFormatter = ISO8601DateFormatter()
+        if let date = isoFormatter.date(from: value) { return date }
+        isoFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return isoFormatter.date(from: value)
     }
 }
