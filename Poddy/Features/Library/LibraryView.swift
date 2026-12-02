@@ -11,6 +11,8 @@ struct LibraryView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
     @Query private var allEpisodes: [StoredEpisode]
+    @Query(sort: QueuedEpisode.position, order: .forward) private var queuedItems: [QueuedEpisode]
+    @Query(sort: PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
     @State private var showingAddFeed = false
     @State private var isRefreshing = false
     @State private var refreshMessage: String?
@@ -196,22 +198,32 @@ struct LibraryView: View {
 
     private var libraryShortcuts: some View {
         LazyVGrid(
-            columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4),
+            columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3),
             spacing: 8
         ) {
             shortcutButton("Poddar", symbol: "mic", destination: nil, selected: true)
-            shortcutButton("Inkorg", symbol: "tray.full", destination: .inbox)
-            shortcutButton("Sparade", symbol: "bookmark", destination: .saved)
-            shortcutButton("Historik", symbol: "clock.arrow.circlepath", destination: .history)
-            shortcutButton("Nedladdat", symbol: "arrow.down.circle", destination: .downloads)
-            shortcutButton("Spellistor", symbol: "music.note.list", destination: .playlists)
-            shortcutButton("Kö", symbol: "text.line.first.and.arrowtriangle.forward", destination: .queue)
+            shortcutButton("Inkorg", symbol: "tray.full", destination: .inbox, count: inboxCount)
+            shortcutButton("Sparade", symbol: "bookmark", destination: .saved, count: savedCount)
+            shortcutButton("Historik", symbol: "clock.arrow.circlepath", destination: .history, count: historyCount)
+            shortcutButton("Nedladdat", symbol: "arrow.down.circle", destination: .downloads, count: downloadCount)
+            shortcutButton("Spellistor", symbol: "music.note.list", destination: .playlists, count: playlists.count)
+            shortcutButton("Kö", symbol: "text.line.first.and.arrowtriangle.forward", destination: .queue, count: queuedItems.count)
         }
         .accessibilityLabel("Bibliotekets avdelningar")
     }
 
+    private var inboxCount: Int { allEpisodes.filter { $0.isInInbox && !$0.isPlayed }.count }
+    private var savedCount: Int { allEpisodes.filter(\.isSaved).count }
+    private var historyCount: Int { allEpisodes.filter(\.isPlayed).count }
+    private var downloadCount: Int {
+        allEpisodes.filter { stored in
+            guard let path = stored.downloadedAudioPath else { return false }
+            return FileManager.default.fileExists(atPath: path)
+        }.count
+    }
+
     @ViewBuilder
-    private func shortcutButton(_ title: String, symbol: String, destination route: LibraryDestination?, selected: Bool = false) -> some View {
+    private func shortcutButton(_ title: String, symbol: String, destination route: LibraryDestination?, selected: Bool = false, count: Int = 0) -> some View {
         let label = HStack(spacing: 6) {
             Image(systemName: symbol)
                 .font(.system(size: 11, weight: .semibold))
@@ -219,6 +231,14 @@ struct LibraryView: View {
                 .font(.system(size: 10, weight: .semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.82)
+            if count > 0 {
+                Text(count > 99 ? "99+" : "\(count)")
+                    .font(.system(size: 9, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(selected ? PoddyTheme.accent : PoddyTheme.secondaryInk)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(selected ? Color.white : PoddyTheme.subtleSurface, in: Capsule())
+            }
         }
         .foregroundStyle(selected ? .white : PoddyTheme.ink)
         .frame(maxWidth: .infinity, minHeight: 39)
