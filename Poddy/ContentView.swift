@@ -1037,14 +1037,35 @@ private struct SettingsView: View {
     @State private var isImportingOPML = false
     @State private var transferMessage: String?
     @State private var shareURL: URL?
+    @AppStorage("poddy.downloadsOverCellular") private var downloadsOverCellular = false
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
+                    Toggle(isOn: $downloadsOverCellular) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Tillåt mobildata")
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(PoddyTheme.ink)
+                            Text(downloadsOverCellular
+                                 ? "Avsnitt kan laddas ner via Wi-Fi och mobildata."
+                                 : "Nedladdningar sker endast via Wi-Fi.")
+                                .font(.caption)
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                        }
+                    }
+                    .tint(PoddyTheme.accent)
+                } header: {
+                    sectionHeader("NEDLADDNINGAR")
+                } footer: {
+                    Text("När mobildata är avstängt väntar Poddy på Wi-Fi innan en nedladdning startar.")
+                }
+
+                Section {
                     settingsRow("Uppspelningshastighet", detail: "Ändras direkt i spelaren", symbol: "speedometer")
                     settingsRow("Voice Boost", detail: "För tydligare tal", symbol: "waveform")
-                    settingsRow("Smart Speed", detail: "Kommer senare", symbol: "forward.end", isComingSoon: true)
+                    settingsRow("Smart hastighet", detail: "Kommer senare", symbol: "forward.end", isComingSoon: true)
                 } header: {
                     sectionHeader("UPPSPELNING")
                 }
