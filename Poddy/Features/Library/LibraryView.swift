@@ -407,6 +407,7 @@ private struct PodcastDetailView: View {
         }
     }
 
+    @ViewBuilder
     private var podcastHeader: some View {
                         HStack(alignment: .center, spacing: 17) {
                             artwork
@@ -432,6 +433,7 @@ private struct PodcastDetailView: View {
                         }
     }
 
+    @ViewBuilder
     private var podcastDescription: some View {
                         if !subscription.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             VStack(alignment: .leading, spacing: 5) {
@@ -453,6 +455,7 @@ private struct PodcastDetailView: View {
                         }
     }
 
+    @ViewBuilder
     private var libraryHeadingAndPicker: some View {
                         Text("AVSNITTSBIBLIOTEK")
                             .font(.system(size: 10, weight: .bold))
@@ -466,6 +469,7 @@ private struct PodcastDetailView: View {
                         .pickerStyle(.segmented)
     }
 
+    @ViewBuilder
     private var episodeContent: some View {
                         if episodes.isEmpty {
                             PoddyEmptyState(symbol: "waveform", title: "Inga avsnitt ännu",
@@ -619,6 +623,7 @@ private struct PodcastDetailView: View {
                         }
     }
 
+    @ViewBuilder
     private var refreshStatus: some View {
                         if let refreshMessage {
                             Text(refreshMessage).font(.footnote).foregroundStyle(PoddyTheme.secondaryInk)
