@@ -38,11 +38,7 @@ struct SavedEpisodesView: View {
                                 onPlay: { onPlay(makeEpisode(stored)) },
                                 onQueue: { addToQueue(stored) },
                                 onDownload: {},
-                                onMarkPlayed: {
-                                    stored.isPlayed = true
-                                    stored.isInInbox = false
-                                    try? modelContext.save()
-                                },
+                                onMarkPlayed: { markPlayed(stored) },
                                 onSave: {
                                     stored.isSaved.toggle()
                                     try? modelContext.save()
@@ -65,9 +61,7 @@ struct SavedEpisodesView: View {
                                 .tint(PoddyTheme.accent)
 
                                 Button {
-                                    stored.isPlayed = true
-                                    stored.isInInbox = false
-                                    try? modelContext.save()
+                                    markPlayed(stored)
                                 } label: {
                                     Label("Lyssnat", systemImage: "checkmark")
                                 }
@@ -108,6 +102,30 @@ struct SavedEpisodesView: View {
                     .accessibilityLabel("Lyssningshistorik")
                 }
             }
+        }
+    }
+
+    private func markPlayed(_ stored: StoredEpisode) {
+        stored.isPlayed = true
+        stored.isInInbox = false
+        stored.playbackPosition = 0
+        EpisodeDownloadService.removeDownload(for: stored)
+
+        let episodeID = stored.stableID
+        let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == episodeID })
+        if let queued = try? modelContext.fetch(descriptor) {
+            queued.forEach { modelContext.delete($0) }
+        }
+        normalizeQueuePositions()
+        try? modelContext.save()
+    }
+
+    private func normalizeQueuePositions() {
+        let queued = (try? modelContext.fetch(
+            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
+        )) ?? []
+        for (index, item) in queued.enumerated() {
+            item.position = index
         }
     }
 
@@ -156,6 +174,7 @@ struct SavedEpisodesView: View {
         let allItems = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
         let nextPosition = (allItems.map(\.position).max() ?? -1) + 1
         modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
+        stored.isInInbox = false
         try? modelContext.save()
     }
 }
