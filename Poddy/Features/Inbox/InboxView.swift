@@ -8,7 +8,7 @@ private enum InboxFilter: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .new: return "Inkorg"
+        case .new: return "Nya"
         case .saved: return "Sparade"
         case .played: return "Lyssnade"
         }
@@ -135,26 +135,23 @@ struct InboxView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 7) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
+            HStack(alignment: .center, spacing: 12) {
                 Button { showingSettings = true } label: {
                     Image(systemName: "gearshape")
-                        .font(.system(size: 17, weight: .medium))
+                        .font(.system(size: 18, weight: .medium))
                         .foregroundStyle(PoddyTheme.ink)
                         .frame(width: 38, height: 38)
                         .background(PoddyTheme.surface, in: Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Inställningar")
-                Text("Inkorg")
-                    .font(PoddyTheme.titleFont(34))
-                    .tracking(-1.1)
-                    .foregroundStyle(PoddyTheme.ink)
-                Text("\(newCount)")
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                    .foregroundStyle(PoddyTheme.accent)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(PoddyTheme.accentSoft, in: Capsule())
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Inkorg")
+                        .font(PoddyTheme.titleFont(34))
+                        .tracking(-1.1)
+                        .foregroundStyle(PoddyTheme.ink)
+                    Capsule().fill(PoddyTheme.accent).frame(width: 34, height: 4)
+                }
                 Spacer()
                 if selectedFilter == .new && !episodes.isEmpty {
                     Menu {
@@ -178,9 +175,6 @@ struct InboxView: View {
                     .accessibilityLabel("Inkorgsalternativ")
                 }
             }
-            Text(selectedFilter == .new ? "Nya avsnitt från poddar du följer." : selectedFilter == .saved ? "Avsnitt du vill spara till senare." : "Avsnitt du har lyssnat klart på.")
-                .font(.system(size: 14))
-                .foregroundStyle(PoddyTheme.secondaryInk)
         }
     }
 
