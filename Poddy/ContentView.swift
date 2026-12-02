@@ -1189,9 +1189,9 @@ private struct DiscoverView: View {
         do {
             try await onAddPodcast(feedURL)
             results.removeAll { $0.id == result.id }
-            message = "\\(result.title) har lagts till i ditt bibliotek."
+            message = "\(result.title) har lagts till i ditt bibliotek."
         } catch {
-            message = "Kunde inte prenumerera på \\(result.title): \\(error.localizedDescription)"
+            message = "Kunde inte prenumerera på \(result.title): \(error.localizedDescription)"
         }
     }
 
