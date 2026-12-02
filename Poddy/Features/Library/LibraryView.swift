@@ -50,17 +50,54 @@ struct LibraryView: View {
                         .overlay(Capsule().stroke(PoddyTheme.separator, lineWidth: 1))
                     }
                     if subscriptions.isEmpty {
-                        ContentUnavailableView {
-                            Label("Ditt bibliotek", systemImage: "books.vertical")
-                        } description: {
-                            Text("Lägg till dina favoritpoddar så samlas de här.")
-                        } actions: {
-                            Button("Lägg till podcast") { showingAddFeed = true }.buttonStyle(.borderedProminent).tint(PoddyTheme.accent)
-                        }.frame(maxWidth: .infinity, minHeight: 300)
+                        VStack(spacing: 14) {
+                            Image(systemName: "books.vertical")
+                                .font(.system(size: 30, weight: .medium))
+                                .foregroundStyle(PoddyTheme.accent)
+                                .frame(width: 76, height: 76)
+                                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                            VStack(spacing: 6) {
+                                Text("Ditt bibliotek är tomt")
+                                    .font(PoddyTheme.sectionFont())
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Text("Lägg till dina favoritpoddar så samlas avsnitten här.")
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Button { showingAddFeed = true } label: {
+                                Label("Lägg till podcast", systemImage: "plus")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 18)
+                                    .padding(.vertical, 12)
+                                    .background(PoddyTheme.accent, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.top, 3)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 300)
+                        .padding(.horizontal, 28)
                     } else {
                         if filteredSubscriptions.isEmpty {
-                            ContentUnavailableView.search(text: searchText)
-                                .frame(maxWidth: .infinity, minHeight: 220)
+                            VStack(spacing: 10) {
+                                Image(systemName: "magnifyingglass")
+                                    .font(.system(size: 25, weight: .medium))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                Text("Inga poddar hittades")
+                                    .font(PoddyTheme.sectionFont())
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Text("Prova ett annat sökord eller rensa sökningen.")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                    .multilineTextAlignment(.center)
+                                Button("Rensa sökning") { searchText = "" }
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.accent)
+                                    .padding(.top, 2)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 220)
                         } else {
                             if !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                                 HStack(spacing: 6) {
