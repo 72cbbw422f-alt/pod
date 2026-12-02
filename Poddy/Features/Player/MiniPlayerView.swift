@@ -9,7 +9,10 @@ struct MiniPlayerView: View {
     @GestureState private var dragOffset: CGFloat = 0
 
     private var progress: CGFloat {
-        min(max(playback.currentTime / max(playback.duration, 1), 0), 1)
+        guard playback.currentTime.isFinite,
+              playback.duration.isFinite,
+              playback.duration > 0 else { return 0 }
+        return CGFloat(min(max(playback.currentTime / playback.duration, 0), 1))
     }
 
     var body: some View {
