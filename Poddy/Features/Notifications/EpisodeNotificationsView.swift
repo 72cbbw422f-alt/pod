@@ -15,15 +15,17 @@ struct EpisodeNotificationsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Inkorg")
-                        .font(PoddyTheme.titleFont(32))
+                    Text("Nya avsnitt")
+                        .font(.system(size: 32, weight: .bold, design: .rounded))
+                        .tracking(-0.9)
                         .foregroundStyle(PoddyTheme.ink)
-                    Text("Avsnitt du har valt att lägga i Inkorgen och ännu inte lyssnat klart på.")
-                        .font(.subheadline)
+                    Text("Här hittar du avsnitten du har valt att spara i inkorgen.")
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(PoddyTheme.secondaryInk)
                 }
+                .padding(.top, 3)
 
                 if notifications.isEmpty {
                     PoddyEmptyState(
@@ -33,10 +35,18 @@ struct EpisodeNotificationsView: View {
                     )
                     .padding(.top, 36)
                 } else {
-                    Text("\(notifications.count) I INKORGEN")
-                        .font(.system(size: 10, weight: .bold))
-                        .tracking(1.1)
-                        .foregroundStyle(PoddyTheme.secondaryInk)
+                    HStack(spacing: 7) {
+                        Text("I INKORGEN")
+                            .font(.system(size: 9, weight: .heavy))
+                            .tracking(1)
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                        Text("\(notifications.count)")
+                            .font(.system(size: 10, weight: .bold).monospacedDigit())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(PoddyTheme.accent, in: Capsule())
+                    }
 
                     LazyVStack(spacing: 0) {
                         ForEach(notifications, id: \.stableID) { stored in
@@ -72,7 +82,7 @@ struct EpisodeNotificationsView: View {
                                         .font(.system(size: 27))
                                         .foregroundStyle(PoddyTheme.accent)
                                 }
-                                .padding(.vertical, 12)
+                                .padding(.vertical, 13)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -86,8 +96,7 @@ struct EpisodeNotificationsView: View {
             .padding(.bottom, 32)
         }
         .background(PoddyTheme.canvas.ignoresSafeArea())
-        .navigationTitle("Inkorg")
-        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .navigationBar)
     }
 
     private func makeEpisode(_ stored: StoredEpisode) -> Episode {
