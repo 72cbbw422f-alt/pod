@@ -195,19 +195,18 @@ struct LibraryView: View {
     }
 
     private var libraryShortcuts: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 9) {
-                shortcutButton("Poddar", symbol: "mic", destination: nil, selected: true)
-                shortcutButton("Inkorg", symbol: "tray.full", destination: .inbox)
-                shortcutButton("Sparade", symbol: "bookmark", destination: .saved)
-                shortcutButton("Historik", symbol: "clock.arrow.circlepath", destination: .history)
-                shortcutButton("Nedladdat", symbol: "arrow.down.circle", destination: .downloads)
-                shortcutButton("Spellistor", symbol: "music.note.list", destination: .playlists)
-                shortcutButton("Kö", symbol: "text.line.first.and.arrowtriangle.forward", destination: .queue)
-            }
-            .padding(.vertical, 2)
+        LazyVGrid(
+            columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4),
+            spacing: 8
+        ) {
+            shortcutButton("Poddar", symbol: "mic", destination: nil, selected: true)
+            shortcutButton("Inkorg", symbol: "tray.full", destination: .inbox)
+            shortcutButton("Sparade", symbol: "bookmark", destination: .saved)
+            shortcutButton("Historik", symbol: "clock.arrow.circlepath", destination: .history)
+            shortcutButton("Nedladdat", symbol: "arrow.down.circle", destination: .downloads)
+            shortcutButton("Spellistor", symbol: "music.note.list", destination: .playlists)
+            shortcutButton("Kö", symbol: "text.line.first.and.arrowtriangle.forward", destination: .queue)
         }
-        .contentMargins(.trailing, 2)
         .accessibilityLabel("Bibliotekets avdelningar")
     }
 
@@ -223,8 +222,10 @@ struct LibraryView: View {
                     .font(.system(size: 12, weight: .semibold))
             }
             .foregroundStyle(selected ? .white : PoddyTheme.ink)
-            .padding(.horizontal, 13)
-            .padding(.vertical, 10)
+            .font(.system(size: 10, weight: .semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.82)
+            .frame(maxWidth: .infinity, minHeight: 39)
             .background(selected ? PoddyTheme.accent : PoddyTheme.surface, in: Capsule())
             .overlay(Capsule().stroke(selected ? Color.clear : PoddyTheme.separator, lineWidth: 1))
         }
