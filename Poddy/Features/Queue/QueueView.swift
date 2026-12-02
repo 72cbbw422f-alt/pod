@@ -20,37 +20,63 @@ struct QueueView: View {
                     )
                 } else {
                     List {
-                        ForEach(queuedItems) { item in
-                            if let stored = storedEpisodes.first(where: { $0.stableID == item.episodeID }) {
-                                EpisodeRow(
-                                    episode: makeEpisode(stored),
-                                    isExpanded: false,
-                                    isSaved: stored.isSaved,
-                                    isDownloaded: stored.downloadedAudioPath.map { FileManager.default.fileExists(atPath: $0) } ?? false,
-                                    isDownloading: false,
-                                    onToggle: {},
-                                    onPlay: { onPlay(makeEpisode(stored)) },
-                                    onQueue: {},
-                                    onDownload: {},
-                                    onMarkPlayed: {},
-                                    onSave: {},
-                                    onRemove: {}
-                                )
-                                .listRowSeparator(.hidden)
-                                .listRowBackground(PoddyTheme.elevatedSurface)
-                                .listRowInsets(EdgeInsets(top: 5, leading: 18, bottom: 5, trailing: 18))
-                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                    Button(role: .destructive) {
-                                        modelContext.delete(item)
-                                        normalizePositions()
-                                        try? modelContext.save()
-                                    } label: {
-                                        Label("Ta bort", systemImage: "trash")
+                        Section {
+                            ForEach(Array(queuedItems.enumerated()), id: \.element.id) { index, item in
+                                if let stored = storedEpisodes.first(where: { $0.stableID == item.episodeID }) {
+                                    Button { onPlay(makeEpisode(stored)) } label: {
+                                        HStack(spacing: 12) {
+                                            Text("\(index + 1)")
+                                                .font(.system(size: 13, weight: .bold, design: .rounded))
+                                                .foregroundStyle(PoddyTheme.secondaryInk)
+                                                .frame(width: 18)
+                                            PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: stored.artworkURL, size: 54)
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                Text(stored.title)
+                                                    .font(.system(size: 14, weight: .semibold))
+                                                    .foregroundStyle(PoddyTheme.ink)
+                                                    .lineLimit(2)
+                                                Text(stored.podcastTitle)
+                                                    .font(.system(size: 11, weight: .medium))
+                                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                                    .lineLimit(1)
+                                                Text(stored.duration.map { Int($0 / 60) > 0 ? "\(Int($0 / 60)) min" : "<1 min" } ?? "Avsnitt")
+                                                    .font(.system(size: 10))
+                                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                            }
+                                            Spacer(minLength: 4)
+                                            Image(systemName: "line.3.horizontal")
+                                                .font(.system(size: 16, weight: .medium))
+                                                .foregroundStyle(PoddyTheme.secondaryInk.opacity(0.75))
+                                        }
+                                        .padding(11)
+                                        .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                            .stroke(PoddyTheme.separator, lineWidth: 0.8))
+                                        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .listRowSeparator(.hidden)
+                                    .listRowBackground(PoddyTheme.canvas)
+                                    .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
+                                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                        Button(role: .destructive) {
+                                            modelContext.delete(item)
+                                            normalizePositions()
+                                            try? modelContext.save()
+                                        } label: {
+                                            Label("Ta bort", systemImage: "trash")
+                                        }
                                     }
                                 }
                             }
+                            .onMove(perform: moveItems)
+                        } header: {
+                            Text("\(queuedItems.count) avsnitt i kön · \(queueDurationLabel)")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                                .textCase(nil)
+                                .padding(.bottom, 5)
                         }
-                        .onMove(perform: moveItems)
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
@@ -69,6 +95,16 @@ struct QueueView: View {
                 }
             }
         }
+    }
+
+    private var queueDurationLabel: String {
+        let seconds = queuedItems.reduce(0.0) { total, item in
+            total + (storedEpisodes.first(where: { $0.stableID == item.episodeID })?.duration ?? 0)
+        }
+        let minutes = Int(seconds / 60)
+        let hours = minutes / 60
+        let remainingMinutes = minutes % 60
+        return hours > 0 ? "\(hours) t \(remainingMinutes) min" : "\(remainingMinutes) min"
     }
 
     private func removeOrphanedQueueItems() {
