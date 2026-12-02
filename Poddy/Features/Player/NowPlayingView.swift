@@ -28,7 +28,7 @@ struct NowPlayingView: View {
                             dismiss()
                         }
                 )
-                .accessibilityLabel("Dra nedåt för att minimera spelaren")
+                .accessibilityLabel("Dra nedåt var som helst på spelaren för att minimera")
                 .accessibilityAction(named: Text("Minimera spelaren")) { dismiss() }
 
             ZStack {
@@ -133,6 +133,14 @@ struct NowPlayingView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 24)
+                    .onEnded { value in
+                        guard value.translation.height > 70,
+                              abs(value.translation.width) < 90 else { return }
+                        dismiss()
+                    }
+            )
             .background(LinearGradient(colors: [PoddyTheme.playerSurface, PoddyTheme.playerCanvas, Color(red: 0.045, green: 0.055, blue: 0.075)], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea())
         }
         .background(PoddyTheme.playerCanvas.ignoresSafeArea())
