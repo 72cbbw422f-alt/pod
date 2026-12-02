@@ -229,7 +229,7 @@ struct InboxView: View {
             stored.isPlayed = true
             stored.isInInbox = false
             stored.playbackPosition = 0
-            EpisodeDownloadService.removeDownload(for: stored)
+            removeDownloadIfConfigured(for: stored)
         }
         removeQueuedEpisodes(withIDs: episodeIDs)
         expandedEpisodeID = nil
@@ -242,11 +242,18 @@ struct InboxView: View {
         try? modelContext.save()
     }
 
+    private func removeDownloadIfConfigured(for stored: StoredEpisode) {
+        guard !stored.isSaved,
+              let subscription = subscriptions.first(where: { $0.feedURL == stored.podcastFeedURL }),
+              subscription.deleteAfterListening else { return }
+        EpisodeDownloadService.removeDownload(for: stored)
+    }
+
     private func markPlayed(_ stored: StoredEpisode) {
         stored.isPlayed = true
         stored.isInInbox = false
         stored.playbackPosition = 0
-        EpisodeDownloadService.removeDownload(for: stored)
+        removeDownloadIfConfigured(for: stored)
         removeQueuedEpisodes(withIDs: [stored.stableID])
         if expandedEpisodeID == stored.stableID { expandedEpisodeID = nil }
         try? modelContext.save()
