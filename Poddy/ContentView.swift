@@ -159,7 +159,12 @@ struct ContentView: View {
         stored.isPlayed = true
         stored.isInInbox = false
         stored.playbackPosition = 0
-        EpisodeDownloadService.removeDownload(for: stored)
+        let feedURL = stored.podcastFeedURL
+        let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
+        if let subscription = try? modelContext.fetch(descriptor).first,
+           subscription.deleteAfterListening, !stored.isSaved {
+            EpisodeDownloadService.removeDownload(for: stored)
+        }
         try? modelContext.save()
     }
 
