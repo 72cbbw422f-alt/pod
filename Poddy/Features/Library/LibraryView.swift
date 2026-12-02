@@ -11,8 +11,8 @@ struct LibraryView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
     @Query private var allEpisodes: [StoredEpisode]
-    @Query(sort: \\QueuedEpisode.position, order: .forward) private var queuedItems: [QueuedEpisode]
-    @Query(sort: \\PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
+    @Query(sort: \QueuedEpisode.position, order: .forward) private var queuedItems: [QueuedEpisode]
+    @Query(sort: \PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
     @State private var showingAddFeed = false
     @State private var isRefreshing = false
     @State private var refreshMessage: String?
