@@ -41,6 +41,9 @@ struct PlayedEpisodesView: View {
                             .font(.system(size: 10, weight: .bold))
                             .tracking(1.2)
                             .foregroundStyle(PoddyTheme.accent)
+                        Text("Dina senaste lyssningar")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
                         Text("\(episodes.count) avsnitt")
                             .font(PoddyTheme.titleFont(27))
                             .tracking(-0.65)
@@ -79,7 +82,7 @@ struct PlayedEpisodesView: View {
         )
         .listRowSeparator(.hidden)
         .listRowBackground(PoddyTheme.canvas)
-        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+        .listRowInsets(EdgeInsets(top: 7, leading: 16, bottom: 7, trailing: 16))
         .swipeActions(edge: .leading, allowsFullSwipe: false) {
             Button {
                 restoreToInbox(stored)
