@@ -14,19 +14,31 @@ struct NowPlayingView: View {
         GeometryReader { geometry in
             ScrollView {
                 VStack(spacing: 26) {
-            HStack {
-                Button { dismiss() } label: {
-                    Image(systemName: "chevron.down")
-                        .font(.headline)
-                        .foregroundStyle(PoddyTheme.playerInk)
-                }
-                Spacer()
+            Capsule()
+                .fill(PoddyTheme.playerSecondaryInk.opacity(0.55))
+                .frame(width: 42, height: 5)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 8)
+                .contentShape(Rectangle().size(width: 120, height: 34))
+                .gesture(
+                    DragGesture(minimumDistance: 10)
+                        .onEnded { value in
+                            guard value.translation.height > 42,
+                                  abs(value.translation.width) < 70 else { return }
+                            dismiss()
+                        }
+                )
+                .accessibilityLabel("Dra nedåt för att minimera spelaren")
+                .accessibilityAction(named: Text("Minimera spelaren")) { dismiss() }
+
+            ZStack {
                 Text("NU SPELAS")
                     .font(.caption.weight(.bold))
                     .tracking(1.5)
                     .foregroundStyle(PoddyTheme.playerSecondaryInk)
-                Spacer()
-                Menu {
+                HStack {
+                    Spacer()
+                    Menu {
                     Button(action: addToQueue) {
                         Label(isQueuedInPlaybackQueue ? "Finns redan i kön" : (canAddToQueue ? "Lägg i kön" : "Välj avsnitt först"), systemImage: isQueuedInPlaybackQueue ? "checkmark" : "text.line.first.and.arrowtriangle.forward")
                     }
@@ -40,8 +52,9 @@ struct NowPlayingView: View {
                         .contentShape(Rectangle())
                 }
                 .accessibilityLabel("Fler spelaralternativ")
+                }
             }
-            .padding(.top, 14)
+            .padding(.top, 6)
 
             Spacer(minLength: 4)
 
