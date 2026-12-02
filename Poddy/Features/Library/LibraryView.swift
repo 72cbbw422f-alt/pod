@@ -175,6 +175,15 @@ struct LibraryView: View {
             .foregroundStyle(PoddyTheme.accent).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private func normalizeQueuePositions() {
+        let remaining = (try? modelContext.fetch(
+            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
+        )) ?? []
+        for (index, item) in remaining.enumerated() {
+            item.position = index
+        }
+    }
+
     private func unsubscribe(_ subscription: PodcastSubscription) {
         let feedURL = subscription.feedURL
         let descriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.podcastFeedURL == feedURL })
