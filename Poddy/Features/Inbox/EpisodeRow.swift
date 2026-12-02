@@ -163,12 +163,6 @@ struct EpisodeRow: View {
                     }
                 }
         )
-        .if(canMarkPlayed) { view in
-            view.accessibilityAction(named: Text("Markera som lyssnat"), onMarkPlayed)
-        }
-        .if(canRemove) { view in
-            view.accessibilityAction(named: Text(removeActionTitle), onRemove)
-        }
         .animation(.easeInOut(duration: 0.18), value: isExpanded)
     }
 
