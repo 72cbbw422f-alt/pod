@@ -598,45 +598,56 @@ private struct PodcastDetailView: View {
                                         Rectangle().fill(PoddyTheme.separator).frame(height: 1).padding(.leading, 70)
                                     }
                                     if expandedEpisodeID == stored.stableID {
-                                        HStack(spacing: 0) {
-                                            detailAction("play.fill", "Spela") { onPlay(makeEpisode(stored)) }
-                                            if stored.isInCurrent {
-                                                detailAction("text.line.first.and.arrowtriangle.forward", "Kö") { addToQueue(stored) }
-                                                detailAction(hasValidDownload(stored) ? "checkmark.circle.fill" : "arrow.down.to.line",
-                                                             hasValidDownload(stored) ? "Nedladdad" : "Hämta") {
-                                                    Task { await retryDownload(stored) }
-                                                }
-                                                detailAction(stored.isSaved ? "bookmark.fill" : "bookmark",
-                                                             stored.isSaved ? "Sparat" : "Spara") {
-                                                    stored.isSaved.toggle()
-                                                    try? modelContext.save()
-                                                }
-                                                detailAction("text.badge.plus", "Spellista") {
-                                                    playlistEpisodeID = stored.stableID
-                                                }
-                                                detailAction("archivebox", "Ta bort", destructive: true) {
-                                                    stored.isInCurrent = false
-                                                    stored.isInInbox = false
-                                                    stored.isAutomaticInboxEpisode = false
-                                                    EpisodeDownloadService.removeDownload(for: stored)
-                                                    for item in queuedItems where item.episodeID == stored.stableID { modelContext.delete(item) }
-                                                    normalizeQueuePositions()
-                                                    try? modelContext.save()
-                                                    expandedEpisodeID = nil
-                                                }
-                                            } else {
-                                                detailAction("plus.circle.fill", "Lägg till") { Task { await addToCurrent(stored) } }
-                                            }
-                                        }
-                                        .padding(.vertical, 10)
-                                        .overlay(alignment: .top) {
-                                            Rectangle().fill(PoddyTheme.separator).frame(height: 1)
-                                        }
-                                        .transition(.opacity.combined(with: .move(edge: .top)))
+                                        expandedEpisodeActions(for: stored)
                                     }
                                 }
                             }
                         }
+    }
+
+    @ViewBuilder
+    private func expandedEpisodeActions(for stored: StoredEpisode) -> some View {
+        HStack(spacing: 0) {
+            detailAction("play.fill", "Spela") { onPlay(makeEpisode(stored)) }
+            if stored.isInCurrent {
+                detailAction("text.line.first.and.arrowtriangle.forward", "Kö") { addToQueue(stored) }
+                detailAction(
+                    hasValidDownload(stored) ? "checkmark.circle.fill" : "arrow.down.to.line",
+                    hasValidDownload(stored) ? "Nedladdad" : "Hämta"
+                ) {
+                    Task { await retryDownload(stored) }
+                }
+                detailAction(stored.isSaved ? "bookmark.fill" : "bookmark",
+                             stored.isSaved ? "Sparat" : "Spara") {
+                    stored.isSaved.toggle()
+                    try? modelContext.save()
+                }
+                detailAction("text.badge.plus", "Spellista") {
+                    playlistEpisodeID = stored.stableID
+                }
+                detailAction("archivebox", "Ta bort", destructive: true) {
+                    stored.isInCurrent = false
+                    stored.isInInbox = false
+                    stored.isAutomaticInboxEpisode = false
+                    EpisodeDownloadService.removeDownload(for: stored)
+                    for item in queuedItems where item.episodeID == stored.stableID {
+                        modelContext.delete(item)
+                    }
+                    normalizeQueuePositions()
+                    try? modelContext.save()
+                    expandedEpisodeID = nil
+                }
+            } else {
+                detailAction("plus.circle.fill", "Lägg till") {
+                    Task { await addToCurrent(stored) }
+                }
+            }
+        }
+        .padding(.vertical, 10)
+        .overlay(alignment: .top) {
+            Rectangle().fill(PoddyTheme.separator).frame(height: 1)
+        }
+        .transition(.opacity.combined(with: .move(edge: .top)))
     }
 
     @ViewBuilder
