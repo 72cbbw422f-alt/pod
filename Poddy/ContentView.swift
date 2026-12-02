@@ -1297,19 +1297,36 @@ private struct SettingsView: View {
         case .failure(let error):
             transferMessage = "Kunde inte öppna filen: \(error.localizedDescription)"
         case .success(let urls):
-            guard let url = urls.first else { return }
-            Task { await importOPML(from: url) }
+            guard let url = urls.first else {
+                transferMessage = "Ingen fil valdes."
+                return
+            }
+            // Start security-scoped access before leaving the document picker callback.
+            let didAccess = url.startAccessingSecurityScopedResource()
+            Task { @MainActor in
+                await importOPML(from: url, hasSecurityScopedAccess: didAccess)
+            }
         }
     }
 
-    @MainActor private func importOPML(from url: URL) async {
+    @MainActor private func importOPML(from url: URL, hasSecurityScopedAccess didAccess: Bool) async {
         isImportingOPML = true
-        defer { isImportingOPML = false }
-        let didAccess = url.startAccessingSecurityScopedResource()
-        defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
+        defer {
+            isImportingOPML = false
+            if didAccess { url.stopAccessingSecurityScopedResource() }
+        }
 
         do {
-            let data = try Data(contentsOf: url)
+            var coordinationError: NSError?
+            var readError: Error?
+            var fileData: Data?
+            NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) { coordinatedURL in
+                do { fileData = try Data(contentsOf: coordinatedURL) }
+                catch { readError = error }
+            }
+            if let coordinationError { throw coordinationError }
+            if let readError { throw readError }
+            guard let data = fileData else { throw OPMLTransferError.invalidDocument }
             let entries = try OPMLParser.parse(data: data)
             var imported = 0
             var failed = 0
