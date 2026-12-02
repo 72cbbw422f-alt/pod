@@ -242,11 +242,13 @@ private struct PlaylistDetailView: View {
         List {
             Section {
                 if episodes.isEmpty {
-                    ContentUnavailableView(
-                        "Listan är tom",
-                        systemImage: "music.note.list",
-                        description: Text("Lägg till avsnitt från ditt bibliotek.")
+                    PoddyEmptyState(
+                        symbol: "music.note.list",
+                        title: "Listan är tom",
+                        message: "Lägg till avsnitt från ditt bibliotek."
                     )
+                    .listRowBackground(PoddyTheme.canvas)
+                    .listRowSeparator(.hidden)
                 } else {
                     ForEach(episodes) { episode in
                     HStack(spacing: 12) {
