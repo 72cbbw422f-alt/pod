@@ -15,6 +15,10 @@ struct EpisodeRow: View {
     var onAddToPlaylist: () -> Void = {}
     var removeActionTitle: String = "Arkivera avsnitt"
     var canQueue: Bool = true
+    var canDownload: Bool = true
+    var canMarkPlayed: Bool = true
+    var canAddToPlaylist: Bool = true
+    var canRemove: Bool = true
     let onRemove: () -> Void
 
     var body: some View {
@@ -65,33 +69,39 @@ struct EpisodeRow: View {
                 .accessibilityLabel("Spela \(episode.title)")
 
                 Menu {
-                    Button(action: onQueue) {
-                        Label("Lägg i kön", systemImage: "text.line.first.and.arrowtriangle.forward")
+                    if canQueue {
+                        Button(action: onQueue) {
+                            Label("Lägg i kön", systemImage: "text.line.first.and.arrowtriangle.forward")
+                        }
                     }
-                    .disabled(!canQueue)
 
                     Button(action: onSave) {
                         Label(isSaved ? "Ta bort från sparade" : "Spara avsnitt",
                               systemImage: isSaved ? "bookmark.slash" : "bookmark")
                     }
 
-                    Button(action: onAddToPlaylist) {
-                        Label("Lägg i lista", systemImage: "text.badge.plus")
+                    if canAddToPlaylist {
+                        Button(action: onAddToPlaylist) {
+                            Label("Lägg i lista", systemImage: "text.badge.plus")
+                        }
                     }
-
-                    Button(action: onDownload) {
-                        Label(isDownloading ? "Hämtar…" : (isDownloaded ? "Redan nedladdat" : "Hämta avsnitt"),
-                              systemImage: "arrow.down.to.line")
+                    if canDownload {
+                        Button(action: onDownload) {
+                            Label(isDownloading ? "Hämtar…" : (isDownloaded ? "Redan nedladdat" : "Hämta avsnitt"),
+                                  systemImage: "arrow.down.to.line")
+                        }
+                        .disabled(isDownloading || isDownloaded)
                     }
-                    .disabled(isDownloading || isDownloaded)
-
-                    Button(action: onMarkPlayed) {
-                        Label(episode.isPlayed ? "Markera som olyssnat" : "Markera som lyssnat",
-                              systemImage: "checkmark.circle")
+                    if canMarkPlayed {
+                        Button(action: onMarkPlayed) {
+                            Label(episode.isPlayed ? "Markera som olyssnat" : "Markera som lyssnat",
+                                  systemImage: "checkmark.circle")
+                        }
                     }
-
-                    Button(role: .destructive, action: onRemove) {
-                        Label(removeActionTitle, systemImage: "tray.and.arrow.down")
+                    if canRemove {
+                        Button(role: .destructive, action: onRemove) {
+                            Label(removeActionTitle, systemImage: "tray.and.arrow.down")
+                        }
                     }
                 } label: {
                     Image(systemName: "ellipsis")
@@ -107,13 +117,20 @@ struct EpisodeRow: View {
 
             if isExpanded {
                 HStack(spacing: 0) {
-                    actionButton("text.line.first.and.arrowtriangle.forward", title: "Kö", action: onQueue)
-                        .disabled(!canQueue)
-                    actionButton("arrow.down.to.line", title: isDownloading ? "Hämtar" : (isDownloaded ? "Nedladdad" : "Hämta"), action: onDownload)
-                        .disabled(isDownloading || isDownloaded)
+                    if canQueue {
+                        actionButton("text.line.first.and.arrowtriangle.forward", title: "Kö", action: onQueue)
+                    }
+                    if canDownload {
+                        actionButton("arrow.down.to.line", title: isDownloading ? "Hämtar" : (isDownloaded ? "Nedladdad" : "Hämta"), action: onDownload)
+                            .disabled(isDownloading || isDownloaded)
+                    }
                     actionButton(isSaved ? "bookmark.fill" : "bookmark", title: isSaved ? "Sparat" : "Spara", action: onSave)
-                    actionButton("text.badge.plus", title: "Spellista", action: onAddToPlaylist)
-                    actionButton("checkmark.circle", title: "Lyssnat", action: onMarkPlayed)
+                    if canAddToPlaylist {
+                        actionButton("text.badge.plus", title: "Spellista", action: onAddToPlaylist)
+                    }
+                    if canMarkPlayed {
+                        actionButton("checkmark.circle", title: "Lyssnat", action: onMarkPlayed)
+                    }
                 }
                 .padding(.horizontal, 10)
                 .padding(.top, 11)
@@ -139,15 +156,19 @@ struct EpisodeRow: View {
                     let horizontal = value.translation.width
                     let vertical = value.translation.height
                     guard abs(horizontal) > 72, abs(horizontal) > abs(vertical) * 1.3 else { return }
-                    if horizontal > 0 {
+                    if horizontal > 0, canMarkPlayed {
                         onMarkPlayed()
-                    } else {
+                    } else if horizontal < 0, canRemove {
                         onRemove()
                     }
                 }
         )
-        .accessibilityAction(named: Text("Markera som lyssnat"), onMarkPlayed)
-        .accessibilityAction(named: Text(removeActionTitle), onRemove)
+        .if(canMarkPlayed) { view in
+            view.accessibilityAction(named: Text("Markera som lyssnat"), onMarkPlayed)
+        }
+        .if(canRemove) { view in
+            view.accessibilityAction(named: Text(removeActionTitle), onRemove)
+        }
         .animation(.easeInOut(duration: 0.18), value: isExpanded)
     }
 
