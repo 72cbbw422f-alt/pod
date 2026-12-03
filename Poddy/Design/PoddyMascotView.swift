@@ -17,10 +17,13 @@ struct PoddyMascotView: View {
     var size: CGFloat = 88
 
     var body: some View {
-        Image("PoddyMascotClean")
+        Image("PoddyPoses")
             .resizable()
-            .scaledToFit()
-            .frame(width: size, height: size)
+            .interpolation(.high)
+            .frame(width: size * 9, height: size)
+            .offset(x: -size * CGFloat(pose.rawValue))
+            .frame(width: size, height: size, alignment: .leading)
+            .clipped()
             .accessibilityHidden(true)
     }
 }
