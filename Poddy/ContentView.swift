@@ -20,7 +20,19 @@ struct ContentView: View {
                 case 0: HomeView(onPlay: play)
                 case 1: InboxView(onPlay: play)
                 case 2: DiscoverView(onAddPodcast: addPodcastFromDirectory, resetToken: discoverResetToken)
-                case 3: LibraryView(onPlay: play)
+                case 3: LibraryView(
+                    onPlay: play,
+                    isPlayingEpisode: { episode in
+                        selectedEpisode?.persistentID == episode.persistentID && playback.isPlaying
+                    },
+                    onTogglePlayback: { episode in
+                        if selectedEpisode?.persistentID == episode.persistentID {
+                            playback.togglePlayback()
+                        } else {
+                            play(episode)
+                        }
+                    }
+                )
                 default: QueueView(onPlay: play)
                 }
             }
