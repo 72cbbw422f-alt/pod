@@ -153,7 +153,7 @@ struct InboxView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Inställningar")
-                Image("PoddyMascot")
+                Image("PoddyMascotClean")
                     .resizable()
                     .scaledToFit()
                     .frame(width: 42, height: 42)
