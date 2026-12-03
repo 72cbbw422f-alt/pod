@@ -10,6 +10,8 @@ struct PodcastSettingsView: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 22) {
+                    HStack(alignment: .center, spacing: 12) {
+                    PoddyMascotView(pose: .settings, size: 72)
                     VStack(alignment: .leading, spacing: 5) {
                         Text("PODDINSTÄLLNINGAR")
                             .font(.system(size: 10, weight: .bold))
@@ -23,6 +25,7 @@ struct PodcastSettingsView: View {
                             .foregroundStyle(PoddyTheme.secondaryInk)
                     }
                     .padding(.top, 10)
+                    }
 
                     VStack(alignment: .leading, spacing: 10) {
                         settingsHeading("NYA AVSNITT")
