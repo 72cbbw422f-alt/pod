@@ -29,6 +29,8 @@ struct GlobalSettingsView: View {
 
     @AppStorage("poddy.playbackRate") private var playbackRate: Double = 1.0
     @AppStorage("poddy.voiceBoostEnabled") private var voiceBoostEnabled = false
+    @AppStorage("poddy.defaultIntroSkipSeconds") private var defaultIntroSkipSeconds = 0.0
+    @AppStorage("poddy.defaultOutroSkipSeconds") private var defaultOutroSkipSeconds = 0.0
 
     @State private var showingImporter = false
     @State private var showingExporter = false
@@ -187,6 +189,28 @@ struct GlobalSettingsView: View {
                         }
                         .tint(PoddyTheme.accent)
                         .padding(15)
+
+                        Rectangle().fill(PoddyTheme.separator).frame(height: 1)
+                            .padding(.leading, 70)
+
+                        defaultSkipPicker(
+                            title: "Hoppa över intro som standard",
+                            subtitle: "Används när podden saknar egen inställning",
+                            value: $defaultIntroSkipSeconds
+                        )
+                        .padding(.horizontal, 15)
+                        .padding(.vertical, 11)
+
+                        Rectangle().fill(PoddyTheme.separator).frame(height: 1)
+                            .padding(.leading, 70)
+
+                        defaultSkipPicker(
+                            title: "Hoppa över outro som standard",
+                            subtitle: "Används när podden saknar egen inställning",
+                            value: $defaultOutroSkipSeconds
+                        )
+                        .padding(.horizontal, 15)
+                        .padding(.vertical, 11)
                     }
                     .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous)
@@ -228,6 +252,33 @@ struct GlobalSettingsView: View {
             defaultFilename: "Poddy-prenumerationer",
             onCompletion: handleExport
         )
+    }
+
+    private func defaultSkipPicker(title: String, subtitle: String, value: Binding<Double>) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "forward.end")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(PoddyTheme.accent)
+                .frame(width: 42, height: 42)
+                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(PoddyTheme.ink)
+                Text(subtitle)
+                    .font(.system(size: 10))
+                    .foregroundStyle(PoddyTheme.secondaryInk)
+            }
+            Spacer(minLength: 4)
+            Picker(title, selection: value) {
+                ForEach([0.0, 5.0, 10.0, 15.0, 20.0, 30.0, 45.0, 60.0], id: \.self) { seconds in
+                    Text("\(Int(seconds)) s").tag(seconds)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .tint(PoddyTheme.accent)
+        }
     }
 
     private func settingsRow(symbol: String, title: String, subtitle: String) -> some View {
