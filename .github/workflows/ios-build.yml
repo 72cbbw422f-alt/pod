@@ -19,6 +19,7 @@ jobs:
         uses: actions/checkout@v4
       - name: Prepare individual Poddy mascot assets
         run: |
+          brew install imagemagick
           SOURCE="Poddy/Assets.xcassets/PoddyPoses.imageset/PoddyPoses.png"
           read WIDTH HEIGHT < <(sips -g pixelWidth -g pixelHeight "$SOURCE" | awk '/pixelWidth/ {w=$2} /pixelHeight/ {h=$2} END {print w, h}')
           if [ "$HEIGHT" -ne 64 ] || [ "$WIDTH" -lt 576 ]; then
