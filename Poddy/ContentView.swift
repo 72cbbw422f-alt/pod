@@ -1352,6 +1352,17 @@ private struct PodcastDirectoryDetailView: View {
                         }
                         Spacer(minLength: 0)
                     }
+                    Button(action: addPodcast) {
+                        HStack {
+                            if isAdding { ProgressView().tint(.white) }
+                            else { Image(systemName: "plus.circle.fill") }
+                            Text(isAdding ? "Lägger till podden…" : "Prenumerera")
+                        }
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 14)
+                        .background(PoddyTheme.accent, in: Capsule())
+                    }
+                    .disabled(isAdding || result.feedURL == nil)
                     if let previewFeed {
                         Text(previewFeed.summary)
                             .font(.system(size: 13))
@@ -1387,17 +1398,6 @@ private struct PodcastDirectoryDetailView: View {
                     if let errorMessage {
                         Text(errorMessage).font(.footnote).foregroundStyle(.red)
                     }
-                    Button(action: addPodcast) {
-                        HStack {
-                            if isAdding { ProgressView().tint(.white) }
-                            else { Image(systemName: "plus.circle.fill") }
-                            Text(isAdding ? "Lägger till podden…" : "Lägg till i bibliotek")
-                        }
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 16)
-                        .background(PoddyTheme.accent, in: Capsule())
-                    }
-                    .disabled(isAdding || result.feedURL == nil)
                     if result.feedURL == nil {
                         Text("Den här podden har ingen tillgänglig RSS-adress.")
                             .font(.footnote).foregroundStyle(PoddyTheme.secondaryInk)
