@@ -17,9 +17,7 @@ struct PoddyMascotView: View {
     var size: CGFloat = 88
 
     private var assetName: String {
-        // Until all nine individually rendered pose assets are committed,
-        // use the clean transparent master rather than referencing missing assets.
-        "PoddyMascotClean"
+        pose.rawValue
     }
 
     var body: some View {
