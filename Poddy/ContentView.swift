@@ -682,7 +682,7 @@ private struct HomeView: View {
         HStack(alignment: .center, spacing: 14) {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 7) {
-                    PoddyMascotView(pose: .inbox, size: 46)
+                    PoddyMascotView(pose: .newPodcasts, size: 82)
                     Text("PODDY")
                         .font(.system(size: 14, weight: .heavy, design: .rounded))
                         .tracking(2.0)
@@ -867,7 +867,7 @@ private struct DiscoverView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 27) {
                     HStack(alignment: .center, spacing: 12) {
-                        PoddyMascotView(pose: .discover, size: 48)
+                        PoddyMascotView(pose: .discover, size: 82)
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Upptäck")
                                 .font(.system(size: 36, weight: .bold, design: .rounded))
