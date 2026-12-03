@@ -149,7 +149,15 @@ struct DownloadsView: View {
             // as playable offline episodes when their local file is gone.
             removeMissingFiles()
         }
-        .navigationTitle("Nedladdningar")
+         .navigationTitle("Nedladdningar")
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 8) {
+                        PoddyMascotView(pose: .downloads, size: 30)
+                        Text("Nedladdningar").font(.headline)
+                    }
+                }
+            }
         .confirmationDialog(
             "Radera alla nedladdningar?",
             isPresented: $showingDeleteAllConfirmation,
