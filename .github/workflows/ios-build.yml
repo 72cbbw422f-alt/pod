@@ -17,40 +17,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Prepare individual Poddy mascot assets
+      - name: Validate mascot source assets
         run: |
-          brew install imagemagick
-          SOURCE="Poddy/Assets.xcassets/PoddyPoses.imageset/PoddyPoses.png"
-          read WIDTH HEIGHT < <(sips -g pixelWidth -g pixelHeight "$SOURCE" | awk '/pixelWidth/ {w=$2} /pixelHeight/ {h=$2} END {print w, h}')
-          if [ "$HEIGHT" -ne 64 ] || [ "$WIDTH" -lt 576 ]; then
-            echo "::error::Unexpected Poddy sprite sheet dimensions: ${WIDTH}x${HEIGHT}; expected a 9-frame horizontal strip."
-            exit 1
-          fi
-          names=(discover inbox library queue settings downloads saved history newPodcasts)
-          tile_width=$((WIDTH / 9))
-          for index in {0..8}; do
-            x=$((index * tile_width))
-            frame_width=$tile_width
-            if [ "$index" -eq 8 ]; then frame_width=$((WIDTH - x)); fi
-            name="${names[$index]}"
-            asset="Poddy/Assets.xcassets/Poddy-$name.imageset"
-            mkdir -p "$asset"
-            magick "$SOURCE" -crop "${frame_width}x${HEIGHT}+${x}+0" +repage -strip "$asset/Poddy-$name.png"
-            cat > "$asset/Contents.json" <<JSON
-          {
-            "images" : [
-              {
-                "filename" : "Poddy-$name.png",
-                "idiom" : "universal"
-              }
-            ],
-            "info" : {
-              "author" : "xcode",
-              "version" : 1
-            }
-          }
-          JSON
-          done
+          test -f "Poddy/Assets.xcassets/PoddyMascotClean.imageset/PoddyMascotClean.svg"
+          echo "Using the clean transparent mascot SVG as a safe fallback until the nine pose PNGs are committed."
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project
