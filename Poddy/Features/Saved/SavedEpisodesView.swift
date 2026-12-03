@@ -107,6 +107,16 @@ struct SavedEpisodesView: View {
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .navigationTitle("Sparat")
+            .toolbar {
+                if episodes.isEmpty {
+                    ToolbarItem(placement: .principal) {
+                        HStack(spacing: 8) {
+                            PoddyMascotView(pose: .saved, size: 58)
+                            Text("Sparat").font(.headline)
+                        }
+                    }
+                }
+            }
             .confirmationDialog("Lägg avsnitt i lista", isPresented: Binding(
                 get: { playlistEpisodeID != nil },
                 set: { if !$0 { playlistEpisodeID = nil } }
