@@ -1,6 +1,6 @@
 import Foundation
 
-struct ParsedPodcastEpisode: Identifiable, Hashable {
+struct ParsedPodcastEpisode: Identifiable, Hashable, Sendable {
     let id: String
     let title: String
     let summary: String
@@ -10,7 +10,7 @@ struct ParsedPodcastEpisode: Identifiable, Hashable {
     let duration: TimeInterval?
 }
 
-struct ParsedPodcastFeed: Identifiable, Hashable {
+struct ParsedPodcastFeed: Identifiable, Hashable, Sendable {
     let id: String
     let title: String
     let summary: String
