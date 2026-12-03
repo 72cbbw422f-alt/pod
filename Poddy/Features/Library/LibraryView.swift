@@ -2,12 +2,12 @@ import SwiftUI
 import SwiftData
 
 private enum LibraryDestination: String, Identifiable {
-    case inbox, inProgress, saved, history, downloads, playlists, queue
+    case inbox, inorogress, saved, history, downloads, playlists, queue
     var id: String { rawValue }
 }
 
 struct LibraryView: View {
-    let onPlay: (Episode) -> Void
+    let onolay: (Episode) -> Void
     var isPlayingEpisode: (Episode) -> Bool = { _ in false }
     var onTogglePlayback: (Episode) -> Void = { _ in }
     @Environment(\.modelContext) private var modelContext
