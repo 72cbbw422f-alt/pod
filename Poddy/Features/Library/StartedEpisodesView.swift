@@ -3,11 +3,12 @@ import SwiftData
 
 struct StartedEpisodesView: View {
     let onPlay: (Episode) -> Void
-    @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var allEpisodes: [StoredEpisode]
-
-    private var episodes: [StoredEpisode] {
-        allEpisodes.filter { !$0.isPlayed && $0.playbackPosition > 5 }
-    }
+    @Query(
+        filter: #Predicate<StoredEpisode> { !$0.isPlayed && $0.playbackPosition > 5 },
+        sort: \StoredEpisode.firstSeenAt,
+        order: .reverse
+    )
+    private var episodes: [StoredEpisode]
 
     var body: some View {
         NavigationStack {
