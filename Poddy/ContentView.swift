@@ -1148,7 +1148,7 @@ private struct DiscoverView: View {
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $selectedResult) { result in
-                PodcastDirectoryDetailView(result: result, onAddPodcast: onAddPodcast, onPlay: onPlay)
+                PodcastDirectoryDetailView(result: result, isAlreadySubscribed: isSubscribed(result), onAddPodcast: onAddPodcast, onPlay: onPlay)
             }
             .onChange(of: resetToken) { _, _ in
                 resetToDiscoverHome()
@@ -1326,6 +1326,7 @@ private struct DiscoverView: View {
 
 private struct PodcastDirectoryDetailView: View {
     let result: PodcastDirectoryResult
+    let isAlreadySubscribed: Bool
     let onAddPodcast: (String) async throws -> Void
     let onPlay: (Episode) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -1360,13 +1361,13 @@ private struct PodcastDirectoryDetailView: View {
                         HStack {
                             if isAdding { ProgressView().tint(.white) }
                             else { Image(systemName: "plus.circle.fill") }
-                            Text(isAdding ? "Lägger till podden…" : "Prenumerera")
+                            Text(isAdding ? "Lägger till podden…" : (isAlreadySubscribed ? "Redan i biblioteket" : "Prenumerera"))
                         }
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 14)
-                        .background(PoddyTheme.accent, in: Capsule())
+                        .background(isAlreadySubscribed ? PoddyTheme.turquoise : PoddyTheme.accent, in: Capsule())
                     }
-                    .disabled(isAdding || result.feedURL == nil)
+                    .disabled(isAdding || isAlreadySubscribed || result.feedURL == nil)
                     if let previewFeed {
                         Text(previewFeed.summary)
                             .font(.system(size: 13))
