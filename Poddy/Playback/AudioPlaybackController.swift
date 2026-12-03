@@ -25,6 +25,7 @@ final class AudioPlaybackController: ObservableObject {
     private var completionObserver: NSObjectProtocol?
     private var timeObserver: Any?
     private var statusObservation: NSKeyValueObservation?
+    private var itemNotificationObservers: [NSObjectProtocol] = []
     private var interruptionObserver: NSObjectProtocol?
     private var routeChangeObserver: NSObjectProtocol?
     private var shouldResumeAfterInterruption = false
@@ -62,8 +63,11 @@ final class AudioPlaybackController: ObservableObject {
         let requestedStart = startAt.isFinite ? max(0, startAt) : 0
         currentTime = requestedStart
         duration = 0
+        clearItemNotificationObservers()
         let item = AVPlayerItem(url: url)
+        item.preferredForwardBufferDuration = 0
         player.replaceCurrentItem(with: item)
+        observeItemFailures(item)
         installVoiceBoost(on: item)
         statusObservation = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
             Task { @MainActor in
@@ -257,6 +261,64 @@ final class AudioPlaybackController: ObservableObject {
         sleepTimerDeadline = nil
         sleepTimerRemaining = nil
         sleepTimerEndsWithEpisode = false
+    }
+
+    /// Observe failures and stalls separately from normal end-of-item.
+    /// This keeps the selected episode intact and exposes the actual AVPlayer
+    /// failure instead of silently dropping the mini-player state.
+    private func observeItemFailures(_ item: AVPlayerItem) {
+        let center = NotificationCenter.default
+        let stalled = center.addObserver(
+            forName: .AVPlayerItemPlaybackStalled,
+            object: item,
+            queue: .main
+        ) { [weak self, weak item] _ in
+            Task { @MainActor in
+                guard let self, let item, self.player.currentItem === item else { return }
+                self.errorMessage = "Uppspelningen har stannat tillfälligt. Poddy försöker återuppta ljudet."
+            }
+        }
+
+        let failed = center.addObserver(
+            forName: .AVPlayerItemFailedToPlayToEndTime,
+            object: item,
+            queue: .main
+        ) { [weak self, weak item] notification in
+            let underlying = notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
+            Task { @MainActor in
+                guard let self, let item, self.player.currentItem === item else { return }
+                self.isPlaying = false
+                self.errorMessage = underlying?.localizedDescription
+                    ?? item.error?.localizedDescription
+                    ?? "Uppspelningen avbröts innan avsnittet var färdigt."
+                self.updatePlaybackState()
+            }
+        }
+
+        let errorLog = center.addObserver(
+            forName: .AVPlayerItemNewErrorLogEntry,
+            object: item,
+            queue: .main
+        ) { [weak self, weak item] _ in
+            Task { @MainActor in
+                guard let self, let item, self.player.currentItem === item,
+                      let event = item.errorLog()?.events.last else { return }
+                // Keep diagnostics concise; the full server URL can contain tokens.
+                let code = event.errorStatusCode
+                let comment = event.errorComment?.trimmingCharacters(in: .whitespacesAndNewlines)
+                self.errorMessage = comment?.isEmpty == false
+                    ? "Ljudfel (\(code)): \(comment!)"
+                    : "Ljudfel från uppspelningskällan (\(code))."
+            }
+        }
+        itemNotificationObservers = [stalled, failed, errorLog]
+    }
+
+    private func clearItemNotificationObservers() {
+        for observer in itemNotificationObservers {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        itemNotificationObservers.removeAll()
     }
 
     private func observePlaybackCompletion() {
