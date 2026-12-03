@@ -363,6 +363,7 @@ final class AudioPlaybackController: ObservableObject {
                 guard let self else { return }
                 if type == .began {
                     self.shouldResumeAfterInterruption = self.isPlaying
+                    self.errorMessage = "iOS avbröt ljudet. Poddy väntar på att ljudsessionen ska återupptas."
                     self.pause()
                 } else if type == .ended {
                     let optionsRaw = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
@@ -371,6 +372,8 @@ final class AudioPlaybackController: ObservableObject {
                     self.shouldResumeAfterInterruption = false
                     if shouldResume {
                         self.play()
+                    } else {
+                        self.errorMessage = "Ljudavbrottet är över. Tryck på play för att fortsätta."
                     }
                 }
             }
@@ -386,6 +389,7 @@ final class AudioPlaybackController: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 if reason == .oldDeviceUnavailable {
+                    self.errorMessage = "Ljudutrustningen kopplades från. Uppspelningen pausades."
                     self.pause()
                 }
             }
