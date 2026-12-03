@@ -1097,8 +1097,12 @@ private struct DiscoverView: View {
                                                 .font(.system(size: 10, weight: .semibold)).foregroundStyle(PoddyTheme.accent)
                                             }
                                             Spacer(minLength: 0)
-                                            Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
-                                                .foregroundStyle(PoddyTheme.secondaryInk)
+                                            if result.feedURL == nil {
+                                                Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
+                                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                            } else {
+                                                Color.clear.frame(width: 32, height: 32)
+                                            }
                                         }
                                         .padding(11)
                                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1277,23 +1281,32 @@ private struct DiscoverView: View {
             guard var components = URLComponents(string: "https://itunes.apple.com/search") else {
                 throw PodcastDirectoryError.invalidEndpoint
             }
-            components.queryItems = [
-                URLQueryItem(name: "term", value: term),
-                URLQueryItem(name: "media", value: "podcast"),
-                URLQueryItem(name: "entity", value: "podcast"),
-                URLQueryItem(name: "limit", value: "30"),
-                URLQueryItem(name: "country", value: "se")
-            ]
-            guard let requestURL = components.url else { throw PodcastDirectoryError.invalidEndpoint }
-            var request = URLRequest(url: requestURL)
-            request.timeoutInterval = 15
-            request.cachePolicy = .reloadIgnoringLocalCacheData
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard activeSearchID == searchID else { return }
-            guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
-                throw PodcastDirectoryError.requestFailed
+            // Search the Swedish catalogue first, then retry the broader Apple
+            // catalogue if it returns no matches. Some Swedish publishers are
+            // indexed inconsistently between storefronts.
+            var found: [PodcastDirectoryResult] = []
+            for country: String? in ["se", nil] {
+                guard activeSearchID == searchID else { return }
+                var items = [
+                    URLQueryItem(name: "term", value: term),
+                    URLQueryItem(name: "entity", value: "podcast"),
+                    URLQueryItem(name: "limit", value: "50")
+                ]
+                if let country { items.append(URLQueryItem(name: "country", value: country)) }
+                components.queryItems = items
+                guard let requestURL = components.url else { throw PodcastDirectoryError.invalidEndpoint }
+                var request = URLRequest(url: requestURL)
+                request.timeoutInterval = 15
+                request.cachePolicy = .reloadIgnoringLocalCacheData
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard activeSearchID == searchID else { return }
+                guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
+                    throw PodcastDirectoryError.requestFailed
+                }
+                found = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data).results
+                if !found.isEmpty { break }
             }
-            results = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data).results
+            results = found
             if results.isEmpty { message = "Inga poddar hittades. Prova ett annat sökord." }
         } catch is CancellationError { return }
         catch {
