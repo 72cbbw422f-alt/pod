@@ -110,6 +110,14 @@ struct QueueView: View {
                 removeOrphanedQueueItems()
             }
             .navigationTitle("")
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 8) {
+                        PoddyMascotView(pose: .queue, size: 30)
+                        Text("Kö").font(.headline)
+                    }
+                }
+            }
             .tint(PoddyTheme.accent)
             .toolbar {
                 if !queuedItems.isEmpty {
