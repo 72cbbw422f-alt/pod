@@ -153,7 +153,7 @@ struct DownloadsView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     HStack(spacing: 8) {
-                        PoddyMascotView(pose: .downloads, size: 30)
+                        PoddyMascotView(pose: .downloads, size: 58)
                         Text("Nedladdningar").font(.headline)
                     }
                 }
