@@ -248,8 +248,6 @@ private struct HomeView: View {
     @Query(sort: \QueuedEpisode.position, order: .forward) private var queue: [QueuedEpisode]
     @State private var isFeaturedDescriptionExpanded = false
     @State private var expandedHomeEpisodeID: String?
-    @State private var didRunAutomaticRefresh = false
-
     private var inbox: [StoredEpisode] { allEpisodes.filter { $0.isInInbox && !$0.isPlayed } }
     private var inProgress: [StoredEpisode] {
         allEpisodes.filter { $0.isInCurrent && !$0.isPlayed && $0.playbackPosition > 5 }
@@ -597,27 +595,10 @@ private struct HomeView: View {
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
-            .task {
-                await refreshSubscriptionsIfNeeded()
-            }
-        }
-    }
+            // Keep startup interaction responsive. Feed refresh remains available
+            // from the library; importing large archives here can block SwiftData
+            // work on the main actor while the home screen is opening.
 
-    @MainActor private func refreshSubscriptionsIfNeeded() async {
-        guard !didRunAutomaticRefresh else { return }
-        didRunAutomaticRefresh = true
-        let refreshInterval: TimeInterval = 30 * 60
-        for subscription in subscriptions {
-            if let lastRefresh = subscription.lastRefreshedAt,
-               Date.now.timeIntervalSince(lastRefresh) < refreshInterval {
-                continue
-            }
-            do {
-                try await PodcastLibraryService.addOrRefresh(from: subscription.feedURL, in: modelContext)
-            } catch {
-                // A failed feed should not block updates for the remaining subscriptions.
-                continue
-            }
         }
     }
 
