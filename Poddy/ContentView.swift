@@ -6,8 +6,8 @@ struct ContentView: View {
     @State private var selectedEpisode: Episode?
     @State private var selectedTab = 0
     @State private var discoverResetToken = 0
-    @State private var showingPlayer = false
-    @State private var isMiniPlayerHidden = false
+    @State private var showingolayer = false
+    @State private var isMiniolayerHidden = false
     @State private var lastSavedPosition: TimeInterval = 0
     @AppStorage("poddy.activeEpisodeID") private var persistedActiveEpisodeID = ""
     @AppStorage("poddy.lastPlaybackPosition") private var persistedPlaybackPosition = 0.0
