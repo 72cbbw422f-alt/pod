@@ -217,18 +217,6 @@ struct GlobalSettingsView: View {
                         .stroke(PoddyTheme.separator, lineWidth: 0.8))
                 }
 
-                if let statusMessage {
-                    HStack(alignment: .top, spacing: 10) {
-                        Image(systemName: statusIsError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                            .foregroundStyle(statusIsError ? .red : PoddyTheme.turquoise)
-                        Text(statusMessage)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(PoddyTheme.secondaryInk)
-                    }
-                    .padding(14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                }
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
