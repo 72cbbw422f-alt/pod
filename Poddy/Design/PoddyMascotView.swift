@@ -14,19 +14,13 @@ enum PoddyPose: Int {
 
 struct PoddyMascotView: View {
     let pose: PoddyPose
-    var size: CGFloat = 48
-
-    private var column: Int { pose.rawValue % 3 }
-    private var row: Int { pose.rawValue / 3 }
+    var size: CGFloat = 88
 
     var body: some View {
-        Image("PoddyPoses")
+        Image("PoddyMascotClean")
             .resizable()
-            .interpolation(.high)
-            .frame(width: size * 3, height: size * 3)
-            .offset(x: -CGFloat(column) * size, y: -CGFloat(row) * size)
+            .scaledToFit()
             .frame(width: size, height: size)
-            .clipped()
             .accessibilityHidden(true)
     }
 }
