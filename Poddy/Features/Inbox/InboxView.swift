@@ -49,6 +49,14 @@ struct InboxView: View {
         allEpisodes.filter { $0.isInInbox && !$0.isPlayed }.count
     }
 
+    private var savedCount: Int {
+        allEpisodes.filter { $0.isSaved }.count
+    }
+
+    private var inProgressCount: Int {
+        allEpisodes.filter { !$0.isPlayed && $0.playbackPosition > 5 }.count
+    }
+
     let onPlay: (Episode) -> Void
 
     var body: some View {
@@ -201,8 +209,9 @@ struct InboxView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Text(filter.title)
-                        if filter == .new && newCount > 0 {
-                            Text("\(newCount)")
+                        let count = filter == .new ? newCount : filter == .saved ? savedCount : inProgressCount
+                        if count > 0 {
+                            Text("\(count)")
                                 .font(.system(size: 10, weight: .bold, design: .rounded))
                         }
                     }
