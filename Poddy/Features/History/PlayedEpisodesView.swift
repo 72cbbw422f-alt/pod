@@ -17,7 +17,15 @@ struct PlayedEpisodesView: View {
         NavigationStack {
             historyContent
             .background(PoddyTheme.canvas.ignoresSafeArea())
-            .navigationTitle("Historik")
+             .navigationTitle("Historik")
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 8) {
+                        PoddyMascotView(pose: .history, size: 30)
+                        Text("Historik").font(.headline)
+                    }
+                }
+            }
         }
     }
 
