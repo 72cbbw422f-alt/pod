@@ -161,7 +161,7 @@ struct InboxView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Inställningar")
-                PoddyMascotView(pose: .inbox, size: 42)
+                PoddyMascotView(pose: .inbox, size: 82)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Inkorg")
                         .font(PoddyTheme.titleFont(34))
