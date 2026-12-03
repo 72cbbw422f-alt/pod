@@ -28,6 +28,8 @@ struct SavedEpisodesView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     VStack(alignment: .leading, spacing: 10) {
+                        HStack(alignment: .center, spacing: 12) {
+                        PoddyMascotView(pose: .saved, size: 72)
                         VStack(alignment: .leading, spacing: 5) {
                             Text("DINA BOKMÄRKEN")
                                 .font(.system(size: 10, weight: .bold))
@@ -43,6 +45,7 @@ struct SavedEpisodesView: View {
                         }
                         .padding(.horizontal, 20)
                         .padding(.top, 16)
+                        }
                         List {
                             ForEach(episodes) { stored in
                             EpisodeRow(
