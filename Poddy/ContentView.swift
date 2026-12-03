@@ -247,7 +247,7 @@ struct ContentView: View {
     /// Restore the selected episode after iOS has recreated the app process.
     /// Restore the mini-player paused; never unexpectedly start audio on launch.
     @MainActor private func restorePlaybackSessionIfNeeded() {
-        guard selectedEpisode == nil,
+        guard case nil = selectedEpisode,
               !persistedActiveEpisodeID.isEmpty else { return }
         let id = persistedActiveEpisodeID
         let descriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == id })
