@@ -389,6 +389,12 @@ private struct PlaylistDetailView: View {
                 .tint(PoddyTheme.accent)
                 .navigationTitle("Lägg till avsnitt")
                 .toolbar {
+                    ToolbarItem(placement: .principal) {
+                        HStack(spacing: 8) {
+                            PoddyMascotView(pose: .library, size: 54)
+                            Text("Lägg till avsnitt").font(.headline)
+                        }
+                    }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Klar") { showingAddEpisodes = false }
                     }
