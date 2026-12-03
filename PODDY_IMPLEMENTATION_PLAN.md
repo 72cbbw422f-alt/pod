@@ -20,7 +20,7 @@ Aktuell arbetsordning: först en ren visuell färdigställning av iPhone-appen. 
 - [x] Separat sortering för Current och All.
 - [x] Automatisk nedladdning per podcast (grundflöde implementerat; granska gräns- och felhantering).
 - [x] Automatisk radering efter lyssning och avsnittsgräns (inställningar finns; verifiera konsekvent beteende).
-- [ ] Hoppa över intro/outro med individuella tidsinställningar (inställningarna finns, men måste kopplas till uppspelningen).
+- [x] Hoppa över intro/outro med individuella tidsinställningar (kopplat till uppspelningen; kräver praktiskt test med korta/långa avsnitt och återupptagning).
 - [ ] Välj målspellistor: Inkorgen, Queue och Ej påbörjade.
 
 ## 3. Inkorgen
@@ -41,7 +41,7 @@ Aktuell arbetsordning: först en ren visuell färdigställning av iPhone-appen. 
 - [ ] Synkroniserad status mellan spellistor och avsnitt.
 - [ ] Stabil spelare och minispelare.
 - [ ] Uppspelningshastigheter, Smart Speed och Voice Boost.
-- [ ] Intro/outro-inställningar används av spelaren.
+- [x] Intro/outro-inställningar skickas från respektive podcast till spelaren (praktisk verifiering återstår).
 
 ## 5. Design och användarupplevelse
 - [ ] Gå igenom samtliga vyer mot godkänd Poddy-design (pågår; komplett designgranskning återstår).
