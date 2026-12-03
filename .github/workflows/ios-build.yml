@@ -17,6 +17,36 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Prepare individual Poddy mascot assets
+        run: |
+          brew install imagemagick
+          SOURCE="Poddy/Assets.xcassets/PoddyPoses.imageset/PoddyPoses.png"
+          names=(discover inbox library queue settings downloads saved history newPodcasts)
+          for index in {0..8}; do
+            row=$((index / 3))
+            col=$((index % 3))
+            x=$((col * 418))
+            y=$((row * 418))
+            name="${names[$index]}"
+            asset="Poddy/Assets.xcassets/Poddy-$name.imageset"
+            mkdir -p "$asset"
+            # Crop a clean 418x380 tile, excluding the next row's overlapping pixels.
+            magick "$SOURCE" -crop "418x380+$x+$y" +repage -background none -gravity north -extent 418x418 "$asset/Poddy-$name.png"
+            cat > "$asset/Contents.json" <<JSON
+          {
+            "images" : [
+              {
+                "filename" : "Poddy-$name.png",
+                "idiom" : "universal"
+              }
+            ],
+            "info" : {
+              "author" : "xcode",
+              "version" : 1
+            }
+          }
+          JSON
+          done
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project
