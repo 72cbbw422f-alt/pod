@@ -26,7 +26,15 @@ struct InboxView: View {
     @Query private var subscriptions: [PodcastSubscription]
 
     @State private var selectedFilter: InboxFilter = .new
-    @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse)
+    // Only fetch episodes that can appear in one of the inbox filters.
+    // Large imported archives should not force the inbox to materialize the full history.
+    @Query(
+        filter: #Predicate<StoredEpisode> {
+            $0.isInInbox || $0.isSaved || $0.playbackPosition > 5
+        },
+        sort: \StoredEpisode.firstSeenAt,
+        order: .reverse
+    )
     private var allEpisodes: [StoredEpisode]
 
     private var episodes: [StoredEpisode] {
