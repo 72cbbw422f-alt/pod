@@ -4,7 +4,7 @@ import SwiftData
 private enum InboxFilter: String, CaseIterable {
     case new
     case saved
-    case inorogress
+    case inProgress
 
     var title: String {
         switch self {
@@ -162,9 +162,6 @@ struct InboxView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Inställningar")
                 PoddyMascotView(pose: .inbox, size: 42)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 42, height: 42)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Inkorg")
                         .font(PoddyTheme.titleFont(34))
