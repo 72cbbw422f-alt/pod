@@ -6,8 +6,8 @@ struct ContentView: View {
     @State private var selectedEpisode: Episode?
     @State private var selectedTab = 0
     @State private var discoverResetToken = 0
-    @State private var showingolayer = false
-    @State private var isMiniolayerHidden = false
+    @State private var showingPlayer = false
+    @State private var isMiniPlayerHidden = false
     @State private var lastSavedPosition: TimeInterval = 0
     @AppStorage("poddy.activeEpisodeID") private var persistedActiveEpisodeID = ""
     @AppStorage("poddy.lastPlaybackPosition") private var persistedPlaybackPosition = 0.0
@@ -682,11 +682,7 @@ private struct HomeView: View {
         HStack(alignment: .center, spacing: 14) {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 7) {
-                    PoddyMascotView(pose: .history, size: 46)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 46, height: 46)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    PoddyMascotView(pose: .inbox, size: 46)
                     Text("PODDY")
                         .font(.system(size: 14, weight: .heavy, design: .rounded))
                         .tracking(2.0)
@@ -872,9 +868,6 @@ private struct DiscoverView: View {
                 VStack(alignment: .leading, spacing: 27) {
                     HStack(alignment: .center, spacing: 12) {
                         PoddyMascotView(pose: .discover, size: 48)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 48, height: 48)
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Upptäck")
                                 .font(.system(size: 36, weight: .bold, design: .rounded))
