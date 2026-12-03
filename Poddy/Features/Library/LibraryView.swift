@@ -360,6 +360,7 @@ struct LibraryView: View {
 
 private struct PodcastDetailView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
     @Query private var allEpisodes: [StoredEpisode]
     @Query private var queuedItems: [QueuedEpisode]
     @Query(sort: \PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
@@ -484,7 +485,10 @@ private struct PodcastDetailView: View {
         }
         .buttonStyle(.plain)
         .confirmationDialog("Avsluta prenumerationen?", isPresented: $showingUnsubscribeConfirmation, titleVisibility: .visible) {
-            Button("Avsluta prenumeration", role: .destructive) { onUnsubscribe() }
+            Button("Avsluta prenumeration", role: .destructive) {
+                onUnsubscribe()
+                dismiss()
+            }
             Button("Behåll prenumerationen", role: .cancel) {}
         } message: {
             Text("Podden tas bort från biblioteket och framtida uppdateringar stoppas. Din lyssningshistorik och sparade avsnitt behålls.")
