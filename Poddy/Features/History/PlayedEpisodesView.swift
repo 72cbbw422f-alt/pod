@@ -21,7 +21,7 @@ struct PlayedEpisodesView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     HStack(spacing: 8) {
-                        PoddyMascotView(pose: .history, size: 30)
+                        PoddyMascotView(pose: .history, size: 58)
                         Text("Historik").font(.headline)
                     }
                 }
