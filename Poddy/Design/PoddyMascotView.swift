@@ -16,14 +16,19 @@ struct PoddyMascotView: View {
     let pose: PoddyPose
     var size: CGFloat = 88
 
+    private let frameCount: CGFloat = 10
+
     var body: some View {
-        Image("PoddyPoses")
-            .resizable()
-            .interpolation(.high)
-            .frame(width: size * 9, height: size)
-            .offset(x: -size * CGFloat(pose.rawValue))
-            .frame(width: size, height: size, alignment: .leading)
-            .clipped()
-            .accessibilityHidden(true)
+        GeometryReader { geometry in
+            Image("PoddyPoses")
+                .resizable()
+                .interpolation(.high)
+                .frame(width: geometry.size.width * frameCount, height: geometry.size.height)
+                .offset(x: -geometry.size.width * CGFloat(pose.rawValue), y: 0)
+                .frame(width: geometry.size.width, height: geometry.size.height, alignment: .leading)
+                .clipped()
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }
