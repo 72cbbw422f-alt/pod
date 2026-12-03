@@ -12,6 +12,8 @@ struct StartedEpisodesView: View {
         order: .reverse
     )
     private var episodes: [StoredEpisode]
+    @State private var episodeToRemove: StoredEpisode?
+    @State private var showingRemoveConfirmation = false
 
     var body: some View {
         NavigationStack {
@@ -51,6 +53,21 @@ struct StartedEpisodesView: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(isPlaying ? "Pausa avsnittet" : "Spela avsnittet")
+                            Menu {
+                                Button(role: .destructive) {
+                                    episodeToRemove = stored
+                                    showingRemoveConfirmation = true
+                                } label: {
+                                    Label("Ta bort från Påbörjade", systemImage: "minus.circle")
+                                }
+                            } label: {
+                                Image(systemName: "ellipsis")
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                    .frame(width: 32, height: 38)
+                                    .contentShape(Rectangle())
+                            }
+                            .accessibilityLabel("Fler alternativ för avsnittet")
                         }
                         .padding(.vertical, 4)
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -70,6 +87,19 @@ struct StartedEpisodesView: View {
             .navigationTitle("Påbörjade")
         }
         .tint(PoddyTheme.accent)
+        .alert("Ta bort från Påbörjade?", isPresented: $showingRemoveConfirmation) {
+            Button("Avbryt", role: .cancel) { episodeToRemove = nil }
+            Button("Ta bort", role: .destructive) {
+                if let episodeToRemove {
+                    // Keep the episode and subscription; only clear its resume position.
+                    episodeToRemove.playbackPosition = 0
+                    try? modelContext.save()
+                }
+                episodeToRemove = nil
+            }
+        } message: {
+            Text("Avsnittet finns kvar i biblioteket. Lyssningspositionen nollställs så att det försvinner från Påbörjade.")
+        }
     }
 
     private func makeEpisode(_ stored: StoredEpisode) -> Episode {
