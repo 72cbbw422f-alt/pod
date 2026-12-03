@@ -377,7 +377,6 @@ private struct PodcastDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 podcastHeader
-                subscriptionAction
                 podcastDescription
                 libraryHeadingAndPicker
                 episodeContent
@@ -435,6 +434,7 @@ private struct PodcastDetailView: View {
                                     .font(.system(size: 10, weight: .bold))
                                     .tracking(1.1)
                                     .foregroundStyle(PoddyTheme.accent)
+                                subscriptionAction
                                 if let refreshed = subscription.lastRefreshedAt {
                                     Text("Uppdaterad \(refreshed.formatted(date: .abbreviated, time: .shortened))")
                                         .font(.caption)
@@ -449,11 +449,13 @@ private struct PodcastDetailView: View {
         Button(role: .destructive) {
             showingUnsubscribeConfirmation = true
         } label: {
-            Label("Avsluta prenumeration", systemImage: "minus.circle")
-                .font(.system(size: 13, weight: .semibold))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
+            Label("Avprenumerera", systemImage: "minus.circle")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.red)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
                 .background(PoddyTheme.surface, in: Capsule())
+                .overlay(Capsule().stroke(PoddyTheme.separator, lineWidth: 0.8))
         }
         .buttonStyle(.plain)
         .confirmationDialog("Avsluta prenumerationen?", isPresented: $showingUnsubscribeConfirmation, titleVisibility: .visible) {
