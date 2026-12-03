@@ -822,7 +822,7 @@ private struct DiscoverView: View {
         return subscriptions.contains { $0.feedURL == feedURL }
     }
     private let topics = ["Populära", "Nyheter", "True Crime", "Historia"]
-    private var visibleResults: [PodcastDirectoryResult] { results.filter { !isSubscribed($0) } }
+    private var visibleResults: [PodcastDirectoryResult] { results }
 
     private var personalizedSuggestions: [(title: String, query: String, detail: String)] {
         let listened = listeningHistory.filter { $0.isPlayed || $0.playbackPosition > 60 }
@@ -1118,7 +1118,7 @@ private struct DiscoverView: View {
                                     }
                                     .buttonStyle(.plain)
                                     .overlay(alignment: .trailing) {
-                                        if result.feedURL != nil {
+                                        if result.feedURL != nil && !isSubscribed(result) {
                                             Button {
                                                 Task { await quickSubscribe(result) }
                                             } label: {
