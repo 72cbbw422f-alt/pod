@@ -871,7 +871,7 @@ private struct DiscoverView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 27) {
                     HStack(alignment: .center, spacing: 12) {
-                        Image("PoddyMascot")
+                        Image("PoddyMascotClean")
                             .resizable()
                             .scaledToFit()
                             .frame(width: 48, height: 48)
