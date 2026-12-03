@@ -153,13 +153,17 @@ struct InboxView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Inställningar")
+                Image("PoddyMascot")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 42, height: 42)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Inkorg")
                         .font(PoddyTheme.titleFont(34))
                         .tracking(-1.1)
                         .foregroundStyle(PoddyTheme.ink)
                     Capsule().fill(PoddyTheme.accent).frame(width: 34, height: 4)
-                                    }
+                }
                 Spacer()
                 if selectedFilter == .new && !episodes.isEmpty {
                     Menu {
