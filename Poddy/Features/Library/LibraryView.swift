@@ -35,7 +35,7 @@ struct LibraryView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
                     HStack(alignment: .center, spacing: 11) {
-                        Image("PoddyMascot")
+                        Image("PoddyMascotClean")
                             .resizable()
                             .scaledToFit()
                             .frame(width: 44, height: 44)
