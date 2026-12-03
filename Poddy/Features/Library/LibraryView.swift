@@ -110,6 +110,7 @@ struct LibraryView: View {
                             }
                         LazyVStack(spacing: 0) {
                             ForEach(filteredSubscriptions) { subscription in
+                                let newCount = newEpisodeCount(for: subscription)
                                 NavigationLink {
                                     PodcastDetailView(subscription: subscription, onPlay: onPlay, onUnsubscribe: { unsubscribe(subscription) })
                                 } label: {
@@ -128,12 +129,12 @@ struct LibraryView: View {
                                         VStack(alignment: .leading, spacing: 5) {
                                             Text(subscription.title).font(.system(size: 15, weight: .semibold))
                                                 .foregroundStyle(PoddyTheme.ink).lineLimit(2)
-                                            Text("\(episodeCount(for: subscription)) avsnitt · \(newEpisodeCount(for: subscription)) nya")
+                                            Text("\(newCount) nya avsnitt")
                                                 .font(.system(size: 11)).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
                                         }
                                         Spacer(minLength: 4)
-                                        if newEpisodeCount(for: subscription) > 0 {
-                                            Text("\(newEpisodeCount(for: subscription))")
+                                        if newCount > 0 {
+                                            Text("\(newCount)")
                                                 .font(.system(size: 11, weight: .bold, design: .rounded))
                                                 .foregroundStyle(.white)
                                                 .frame(minWidth: 24, minHeight: 24)
