@@ -5,7 +5,7 @@ struct StartedEpisodesView: View {
     let onPlay: (Episode) -> Void
     let isPlayingEpisode: (Episode) -> Bool
     let onTogglePlayback: (Episode) -> Void
-    @Environment(\\.modelContext) private var modelContext
+    @Environment(\.modelContext) private var modelContext
     @Query(
         filter: #Predicate<StoredEpisode> { !$0.isPlayed && $0.playbackPosition > 5 },
         sort: \StoredEpisode.firstSeenAt,
