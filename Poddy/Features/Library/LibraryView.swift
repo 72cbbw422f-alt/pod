@@ -192,7 +192,7 @@ struct LibraryView: View {
                 case .inbox:
                     InboxView(onPlay: onPlay)
                 case .inProgress:
-                    StartedEpisodesView(onPlay: onPlay)
+                    StartedEpisodesView(onPlay: onPlay, isPlayingEpisode: isPlayingEpisode, onTogglePlayback: onTogglePlayback)
                 case .saved:
                     SavedEpisodesView(onPlay: onPlay)
                 case .history:
