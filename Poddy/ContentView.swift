@@ -55,7 +55,7 @@ struct ContentView: View {
         .tint(PoddyTheme.accent)
         .background(PoddyTheme.canvas.ignoresSafeArea())
         .overlay(alignment: .bottom) {
-            if let selectedEpisode, !isMiniPlayerHidden {
+            if let selectedEpisode, (!isMiniPlayerHidden || playback.isPlaying) {
                 MiniPlayerView(episode: selectedEpisode, playback: playback, onOpen: { showingPlayer = true }, onDismiss: {
                     withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
                         isMiniPlayerHidden = true
