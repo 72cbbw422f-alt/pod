@@ -682,7 +682,7 @@ private struct HomeView: View {
         HStack(alignment: .center, spacing: 14) {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 7) {
-                    Image("PoddyLogo")
+                    Image("PoddyMascotClean")
                         .resizable()
                         .scaledToFit()
                         .frame(width: 46, height: 46)
