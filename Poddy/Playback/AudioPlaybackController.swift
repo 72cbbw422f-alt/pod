@@ -154,6 +154,10 @@ final class AudioPlaybackController: ObservableObject {
         item.audioMix = nil
         voiceBoostTap = nil
 
+        // Voice Boost is opt-in. Do not load audio tracks or create an
+        // MTAudioProcessingTap during normal playback when the feature is off.
+        guard voiceBoostEnabled else { return }
+
         Task { [weak self, weak item] in
             guard let self, let item else { return }
             let tap = await VoiceBoostAudioTap.install(on: item, enabled: self.voiceBoostEnabled)
