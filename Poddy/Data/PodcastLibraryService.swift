@@ -186,6 +186,11 @@ enum PodcastLibraryService {
             throw RSSFeedError.invalidResponse
         }
 
-        return try RSSFeedParser(feedURL: url).parse(data: data)
+        // XML parsing and HTML cleanup can be CPU-heavy for large archives.
+        // Run that work away from the main actor so importing a large feed does
+        // not freeze navigation, scrolling, or playback controls.
+        return try await Task.detached(priority: .userInitiated) {
+            try RSSFeedParser(feedURL: url).parse(data: data)
+        }.value
     }
 }
