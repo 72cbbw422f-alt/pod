@@ -257,10 +257,17 @@ struct ContentView: View {
             return
         }
         let episode = makeEpisode(stored)
-        guard let url = episode.audioURL,
-              FileManager.default.fileExists(atPath: url.path) else {
-            // A missing offline file may still have a valid feed URL; makeEpisode
-            // already falls back to it. Clear only if neither source is usable.
+        guard let url = episode.audioURL else {
+            persistedActiveEpisodeID = ""
+            persistedPlaybackPosition = 0
+            return
+        }
+        // Local downloads must still exist; remote feed URLs are valid playback
+        // sources even though FileManager.fileExists(atPath:) is false for them.
+        let hasPlayableSource = url.isFileURL
+            ? FileManager.default.fileExists(atPath: url.path)
+            : (url.scheme == "https" || url.scheme == "http")
+        guard hasPlayableSource else {
             persistedActiveEpisodeID = ""
             persistedPlaybackPosition = 0
             return
