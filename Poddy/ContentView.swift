@@ -17,7 +17,19 @@ struct ContentView: View {
         VStack(spacing: 0) {
             Group {
                 switch selectedTab {
-                case 0: HomeView(onPlay: play)
+                case 0: HomeView(
+                    onPlay: play,
+                    isPlayingEpisode: { episode in
+                        selectedEpisode?.persistentID == episode.persistentID && playback.isPlaying
+                    },
+                    onTogglePlayback: { episode in
+                        if selectedEpisode?.persistentID == episode.persistentID {
+                            playback.togglePlayback()
+                        } else {
+                            play(episode)
+                        }
+                    }
+                )
                 case 1: InboxView(onPlay: play)
                 case 2: DiscoverView(onAddPodcast: addPodcastFromDirectory, resetToken: discoverResetToken)
                 case 3: LibraryView(
@@ -297,6 +309,8 @@ struct ContentView: View {
 private struct HomeView: View {
     @Environment(\.modelContext) private var modelContext
     let onPlay: (Episode) -> Void
+    let isPlayingEpisode: (Episode) -> Bool
+    let onTogglePlayback: (Episode) -> Void
     @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var allEpisodes: [StoredEpisode]
     @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
     @Query(sort: \QueuedEpisode.position, order: .forward) private var queue: [QueuedEpisode]
@@ -372,8 +386,10 @@ private struct HomeView: View {
                             }
                             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                             .overlay(alignment: .bottomTrailing) {
-                                Button { onPlay(makeEpisode(featured)) } label: {
-                                    Image(systemName: "play.fill")
+                                let featuredEpisode = makeEpisode(featured)
+                                let featuredIsPlaying = isPlayingEpisode(featuredEpisode)
+                                Button { onTogglePlayback(featuredEpisode) } label: {
+                                    Image(systemName: featuredIsPlaying ? "pause.fill" : "play.fill")
                                         .font(.system(size: 15, weight: .bold))
                                         .foregroundStyle(.white)
                                         .frame(width: 46, height: 46)
@@ -381,7 +397,7 @@ private struct HomeView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .padding(17)
-                                .accessibilityLabel("Spela \(featured.title)")
+                                .accessibilityLabel(featuredIsPlaying ? "Pausa \(featured.title)" : "Spela \(featured.title)")
                             }
                     }
 
@@ -455,13 +471,15 @@ private struct HomeView: View {
                                             .contentShape(Rectangle())
                                         }
                                         .buttonStyle(.plain)
-                                        Button { onPlay(makeEpisode(stored)) } label: {
-                                            Image(systemName: "play.circle.fill")
+                                        let rowEpisode = makeEpisode(stored)
+                                        let rowIsPlaying = isPlayingEpisode(rowEpisode)
+                                        Button { onTogglePlayback(rowEpisode) } label: {
+                                            Image(systemName: rowIsPlaying ? "pause.circle.fill" : "play.circle.fill")
                                                 .font(.system(size: 28))
                                                 .foregroundStyle(PoddyTheme.accent)
                                         }
                                         .buttonStyle(.plain)
-                                        .accessibilityLabel("Spela \(stored.title)")
+                                        .accessibilityLabel(rowIsPlaying ? "Pausa \(stored.title)" : "Spela \(stored.title)")
                                         Button {
                                             withAnimation(.easeInOut(duration: 0.18)) {
                                                 expandedHomeEpisodeID = expandedHomeEpisodeID == stored.stableID ? nil : stored.stableID
@@ -478,7 +496,7 @@ private struct HomeView: View {
                                     .padding(.vertical, 7)
                                     if expandedHomeEpisodeID == stored.stableID {
                                         HStack(spacing: 0) {
-                                            homeEpisodeAction("play.fill", "Spela") { onPlay(makeEpisode(stored)) }
+                                            homeEpisodeAction(isPlayingEpisode(rowEpisode) ? "pause.fill" : "play.fill", isPlayingEpisode(rowEpisode) ? "Pausa" : "Spela") { onTogglePlayback(rowEpisode) }
                                             homeEpisodeAction("text.line.first.and.arrowtriangle.forward", "Kö") { addToQueue(stored) }
                                             homeEpisodeAction(stored.isSaved ? "bookmark.fill" : "bookmark", stored.isSaved ? "Sparat" : "Spara") { toggleSaved(stored) }
                                             homeEpisodeAction(stored.isPlayed ? "arrow.uturn.backward.circle" : "checkmark.circle", stored.isPlayed ? "Ospelat" : "Spelad") {
