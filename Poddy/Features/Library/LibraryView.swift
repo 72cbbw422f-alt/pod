@@ -34,7 +34,11 @@ struct LibraryView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
-                    HStack(alignment: .firstTextBaseline) {
+                    HStack(alignment: .center, spacing: 11) {
+                        Image("PoddyMascot")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 44, height: 44)
                         VStack(alignment: .leading, spacing: 5) {
                             Text("Bibliotek").font(PoddyTheme.titleFont(34)).tracking(-1.1).foregroundStyle(PoddyTheme.ink)
                             Text("\(subscriptions.count) PODDAR").font(.system(size: 10, weight: .bold)).tracking(1.1).foregroundStyle(PoddyTheme.secondaryInk)
