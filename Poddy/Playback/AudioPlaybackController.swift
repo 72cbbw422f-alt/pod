@@ -2,6 +2,7 @@ import AVFoundation
 import MediaPlayer
 import Combine
 import Foundation
+import UIKit
 
 @MainActor
 final class AudioPlaybackController: ObservableObject {
@@ -38,6 +39,8 @@ final class AudioPlaybackController: ObservableObject {
     private var outroSkipSeconds: TimeInterval = 0
     private var didApplyIntroSkip = false
     private var didApplyOutroSkip = false
+    private var artworkTask: Task<Void, Never>?
+    private var artworkRequestID = UUID()
 
     init() {
         // UserDefaults may contain stale or malformed values from an older build.
@@ -53,8 +56,11 @@ final class AudioPlaybackController: ObservableObject {
         observeAudioSessionEvents()
     }
 
-    func load(url: URL, title: String, artist: String, startAt: TimeInterval = 0, introSkipSeconds: TimeInterval = 0, outroSkipSeconds: TimeInterval = 0, autoplay: Bool = true) {
+    func load(url: URL, title: String, artist: String, artworkURL: String? = nil, startAt: TimeInterval = 0, introSkipSeconds: TimeInterval = 0, outroSkipSeconds: TimeInterval = 0, autoplay: Bool = true) {
         errorMessage = nil
+        artworkTask?.cancel()
+        artworkRequestID = UUID()
+        let artworkID = artworkRequestID
         self.introSkipSeconds = introSkipSeconds.isFinite ? min(max(0, introSkipSeconds), 120) : 0
         self.outroSkipSeconds = outroSkipSeconds.isFinite ? min(max(0, outroSkipSeconds), 120) : 0
         didApplyIntroSkip = false
@@ -85,7 +91,7 @@ final class AudioPlaybackController: ObservableObject {
                     let resumePosition = requestedStart <= 2 && self.introSkipSeconds > 0 ? max(requestedStart, self.introSkipSeconds) : requestedStart
                     let safeStart = self.duration > 0 ? min(resumePosition, self.duration) : resumePosition
                     self.didApplyIntroSkip = self.introSkipSeconds <= 0 || requestedStart > 2 || safeStart >= self.duration
-                    self.updateNowPlaying(title: title, artist: artist)
+                    self.updateNowPlaying(title: title, artist: artist, artworkURL: artworkURL, requestID: artworkID)
                     if safeStart > 0 {
                         self.player.seek(
                             to: CMTime(seconds: safeStart, preferredTimescale: 600),
@@ -107,7 +113,7 @@ final class AudioPlaybackController: ObservableObject {
                 }
             }
         }
-        updateNowPlaying(title: title, artist: artist)
+        updateNowPlaying(title: title, artist: artist, artworkURL: artworkURL, requestID: artworkID)
     }
 
     func togglePlayback() {
@@ -503,7 +509,7 @@ final class AudioPlaybackController: ObservableObject {
         MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? playbackRate : 0
     }
 
-    private func updateNowPlaying(title: String, artist: String) {
+    private func updateNowPlaying(title: String, artist: String, artworkURL: String?, requestID: UUID) {
         MPNowPlayingInfoCenter.default().nowPlayingInfo = [
             MPMediaItemPropertyTitle: title,
             MPMediaItemPropertyArtist: artist,
@@ -512,5 +518,27 @@ final class AudioPlaybackController: ObservableObject {
             MPNowPlayingInfoPropertyDefaultPlaybackRate: playbackRate,
             MPMediaItemPropertyPlaybackDuration: duration
         ]
+
+        guard let artworkURL, let url = URL(string: artworkURL),
+              url.scheme == "https" || url.scheme == "http" else { return }
+        artworkTask = Task { [weak self] in
+            do {
+                var request = URLRequest(url: url)
+                request.cachePolicy = .returnCacheDataElseLoad
+                request.timeoutInterval = 12
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard !Task.isCancelled,
+                      (response as? HTTPURLResponse).map({ (200...299).contains($0.statusCode) }) == true,
+                      let image = UIImage(data: data),
+                      let self,
+                      self.artworkRequestID == requestID else { return }
+                let artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+                var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
+                info[MPMediaItemPropertyArtwork] = artwork
+                MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+            } catch {
+                // Keep standard lock-screen controls available if artwork cannot load.
+            }
+        }
     }
 }
