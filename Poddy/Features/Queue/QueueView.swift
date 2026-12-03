@@ -113,7 +113,7 @@ struct QueueView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     HStack(spacing: 8) {
-                        PoddyMascotView(pose: .queue, size: 30)
+                        PoddyMascotView(pose: .queue, size: 72)
                         Text("Kö").font(.headline)
                     }
                 }
