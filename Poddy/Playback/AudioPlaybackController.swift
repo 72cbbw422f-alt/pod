@@ -65,7 +65,6 @@ final class AudioPlaybackController: ObservableObject {
         duration = 0
         clearItemNotificationObservers()
         let item = AVPlayerItem(url: url)
-        item.preferredForwardBufferDuration = 0
         player.replaceCurrentItem(with: item)
         observeItemFailures(item)
         installVoiceBoost(on: item)
