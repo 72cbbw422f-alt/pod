@@ -10,7 +10,7 @@ private enum InboxFilter: String, CaseIterable {
         switch self {
         case .new: return "Nya"
         case .saved: return "Sparade"
-        case .inorogress: return "Påbörjade"
+        case .inProgress: return "Påbörjade"
         }
     }
 }
@@ -207,10 +207,8 @@ struct InboxView: View {
                     HStack(spacing: 6) {
                         Text(filter.title)
                         let count = filter == .new ? newCount : filter == .saved ? savedCount : inProgressCount
-                        if count > 0 {
-                            Text("\(count)")
-                                .font(.system(size: 10, weight: .bold, design: .rounded))
-                        }
+                        Text("\(count)")
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
                     }
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(selectedFilter == filter ? .white : PoddyTheme.secondaryInk)
