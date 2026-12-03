@@ -51,7 +51,7 @@ struct MoreView: View {
                     }
 
                     HStack(spacing: 8) {
-                        Image("PoddyLogo")
+                        Image("PoddyMascotClean")
                             .resizable()
                             .scaledToFit()
                             .frame(width: 34, height: 34)
