@@ -1357,17 +1357,30 @@ private struct PodcastDirectoryDetailView: View {
                         }
                         Spacer(minLength: 0)
                     }
-                    Button(action: addPodcast) {
-                        HStack {
-                            if isAdding { ProgressView().tint(.white) }
-                            else { Image(systemName: "plus.circle.fill") }
-                            Text(isAdding ? "Lägger till podden…" : (isAlreadySubscribed ? "Redan i biblioteket" : "Prenumerera"))
+                    if isAlreadySubscribed {
+                        HStack(spacing: 8) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(PoddyTheme.turquoise)
+                            Text("Redan i biblioteket")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(PoddyTheme.secondaryInk)
                         }
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 14)
-                        .background(isAlreadySubscribed ? PoddyTheme.turquoise : PoddyTheme.accent, in: Capsule())
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 6)
+                        .accessibilityElement(children: .combine)
+                    } else {
+                        Button(action: addPodcast) {
+                            HStack {
+                                if isAdding { ProgressView().tint(.white) }
+                                else { Image(systemName: "plus.circle.fill") }
+                                Text(isAdding ? "Lägger till podden…" : "Prenumerera")
+                            }
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 14)
+                            .background(PoddyTheme.accent, in: Capsule())
+                        }
+                        .disabled(isAdding || result.feedURL == nil)
                     }
-                    .disabled(isAdding || isAlreadySubscribed || result.feedURL == nil)
                     if let previewFeed {
                         Text(previewFeed.summary)
                             .font(.system(size: 13))
@@ -1433,9 +1446,11 @@ private struct PodcastDirectoryDetailView: View {
                         Text("Den här podden har ingen tillgänglig RSS-adress.")
                             .font(.footnote).foregroundStyle(PoddyTheme.secondaryInk)
                     }
-                    Text("När du lägger till podden hämtar Poddy dess RSS-flöde och visar avsnitten i ditt bibliotek.")
-                        .font(.system(size: 13)).foregroundStyle(PoddyTheme.secondaryInk)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if !isAlreadySubscribed {
+                        Text("När du lägger till podden hämtar Poddy dess RSS-flöde och visar avsnitten i ditt bibliotek.")
+                            .font(.system(size: 13)).foregroundStyle(PoddyTheme.secondaryInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .padding(22)
             }
