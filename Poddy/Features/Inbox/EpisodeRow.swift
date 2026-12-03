@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import Foundation
+import ImageIO
 
 struct EpisodeRow: View {
     let episode: Episode
@@ -161,7 +162,12 @@ struct EpisodeRow: View {
 }
 
 struct PodcastArtwork: View {
-    private static let imageCache = NSCache<NSURL, UIImage>()
+    private static let imageCache: NSCache<NSURL, UIImage> = {
+        let cache = NSCache<NSURL, UIImage>()
+        cache.countLimit = 300
+        cache.totalCostLimit = 64 * 1024 * 1024
+        return cache
+    }()
     let symbol: String
     let tint: String
     var artworkURL: String? = nil
@@ -210,11 +216,24 @@ struct PodcastArtwork: View {
                 var request = URLRequest(url: url)
                 request.cachePolicy = .returnCacheDataElseLoad
                 request.timeoutInterval = 15
+                request.networkServiceType = .responsiveData
                 let (data, response) = try await URLSession.shared.data(for: request)
                 guard !Task.isCancelled,
                       (response as? HTTPURLResponse).map({ (200...299).contains($0.statusCode) }) == true,
-                      let image = UIImage(data: data) else { return }
-                Self.imageCache.setObject(image, forKey: key)
+                      let source = CGImageSourceCreateWithData(data as CFData, nil),
+                      let cgImage = CGImageSourceCreateThumbnailAtIndex(
+                        source,
+                        0,
+                        [
+                            kCGImageSourceCreateThumbnailFromImageAlways: true,
+                            kCGImageSourceShouldCacheImmediately: true,
+                            kCGImageSourceThumbnailMaxPixelSize: 512
+                        ] as CFDictionary
+                      ) else { return }
+                let image = UIImage(cgImage: cgImage)
+                let cost = cgImage.bytesPerRow * cgImage.height
+                Self.imageCache.setObject(image, forKey: key, cost: cost)
+                guard !Task.isCancelled else { return }
                 cachedImage = image
             } catch {
                 // Keep the lightweight placeholder; a later appearance can retry.
