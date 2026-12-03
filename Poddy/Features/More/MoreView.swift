@@ -51,7 +51,7 @@ struct MoreView: View {
                     }
 
                     HStack(spacing: 8) {
-                        PoddyMascotView(pose: .settings, size: 34)
+                        PoddyMascotView(pose: .settings, size: 58)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Poddy")
                                 .font(.system(size: 12, weight: .bold, design: .rounded))
