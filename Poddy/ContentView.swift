@@ -170,6 +170,7 @@ struct ContentView: View {
             url: url,
             title: episode.title,
             artist: episode.podcast,
+            artworkURL: episode.artworkURL,
             startAt: startAt,
             introSkipSeconds: subscription?.introSkipSeconds ?? 0,
             outroSkipSeconds: subscription?.outroSkipSeconds ?? 0
@@ -300,6 +301,7 @@ struct ContentView: View {
         isMiniPlayerHidden = false
         lastSavedPosition = max(0, persistedPlaybackPosition)
         playback.load(url: url, title: episode.title, artist: episode.podcast,
+                      artworkURL: episode.artworkURL,
                       startAt: lastSavedPosition, autoplay: false)
     }
 }
