@@ -46,7 +46,7 @@ struct GlobalSettingsView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 22) {
                 HStack(spacing: 14) {
-                    Image("PoddyMascot")
+                    Image("PoddyMascotClean")
                         .resizable()
                         .scaledToFit()
                         .frame(width: 68, height: 68)
