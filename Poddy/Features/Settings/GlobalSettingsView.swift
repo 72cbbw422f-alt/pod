@@ -47,10 +47,6 @@ struct GlobalSettingsView: View {
             VStack(alignment: .leading, spacing: 22) {
                 HStack(spacing: 14) {
                     PoddyMascotView(pose: .settings, size: 68)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 68, height: 68)
-                        .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
                     VStack(alignment: .leading, spacing: 5) {
                         Text("PODDY")
                             .font(.system(size: 10, weight: .bold))
