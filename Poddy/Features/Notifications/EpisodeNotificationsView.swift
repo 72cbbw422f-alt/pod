@@ -16,7 +16,9 @@ struct EpisodeNotificationsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .center, spacing: 12) {
+                    PoddyMascotView(pose: .newPodcasts, size: 78)
+                    VStack(alignment: .leading, spacing: 6) {
                     Text("Nya avsnitt")
                         .font(.system(size: 32, weight: .bold, design: .rounded))
                         .tracking(-0.9)
@@ -26,6 +28,7 @@ struct EpisodeNotificationsView: View {
                         .foregroundStyle(PoddyTheme.secondaryInk)
                 }
                 .padding(.top, 3)
+                    }
 
                 if notifications.isEmpty {
                     PoddyEmptyState(
