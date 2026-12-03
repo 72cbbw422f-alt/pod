@@ -318,6 +318,12 @@ private struct PlaylistDetailView: View {
         .background(PoddyTheme.canvas)
         .navigationTitle(playlist.name)
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                HStack(spacing: 8) {
+                    PoddyMascotView(pose: .library, size: 58)
+                    Text(playlist.name).font(.headline).lineLimit(1)
+                }
+            }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if !episodes.isEmpty {
                     Button { addAllToQueue() } label: {
