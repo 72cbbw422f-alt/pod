@@ -12,14 +12,17 @@ struct MoreView: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 26) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("Mer")
-                            .font(.system(size: 34, weight: .bold, design: .rounded))
-                            .tracking(-1)
-                            .foregroundStyle(PoddyTheme.ink)
-                        Text("Ditt lyssnande, samlat på ett ställe.")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(PoddyTheme.secondaryInk)
+                    HStack(alignment: .center, spacing: 14) {
+                        PoddyMascotView(pose: .settings, size: 92)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("Mer")
+                                .font(.system(size: 34, weight: .bold, design: .rounded))
+                                .tracking(-1)
+                                .foregroundStyle(PoddyTheme.ink)
+                            Text("Ditt lyssnande, samlat på ett ställe.")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                        }
                     }
                     .padding(.top, 18)
 
@@ -50,19 +53,8 @@ struct MoreView: View {
                             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(PoddyTheme.separator, lineWidth: 1))
                     }
 
-                    HStack(spacing: 8) {
-                        PoddyMascotView(pose: .settings, size: 58)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Poddy")
-                                .font(.system(size: 12, weight: .bold, design: .rounded))
-                                .foregroundStyle(PoddyTheme.ink)
-                            Text("Lite mer plats för det du gillar att lyssna på.")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(PoddyTheme.secondaryInk)
-                        }
-                    }
-                    .padding(.top, 1)
-                    .padding(.bottom, 28)
+                    Spacer(minLength: 18)
+                        .frame(height: 10)
                 }
                 .padding(.horizontal, 20)
             }
