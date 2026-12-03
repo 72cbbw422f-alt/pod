@@ -10,7 +10,15 @@ struct LibraryView: View {
     let onPlay: (Episode) -> Void
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
-    @Query private var allEpisodes: [StoredEpisode]
+    // Exclude the untouched back catalogue from the overview query. The archive
+    // remains in SwiftData and is fetched only when a podcast is opened.
+    @Query(
+        filter: #Predicate<StoredEpisode> {
+            $0.isInInbox || $0.isInCurrent || $0.isSaved || $0.isPlayed ||
+            $0.playbackPosition > 5 || $0.downloadedAudioPath != nil
+        }
+    )
+    private var allEpisodes: [StoredEpisode]
     @Query(sort: \QueuedEpisode.position, order: .forward) private var queuedItems: [QueuedEpisode]
     @Query(sort: \PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
     @State private var showingAddFeed = false
@@ -268,7 +276,11 @@ struct LibraryView: View {
     }
 
     private func episodeCount(for subscription: PodcastSubscription) -> Int {
-        allEpisodes.filter { $0.podcastFeedURL == subscription.feedURL }.count
+        let feedURL = subscription.feedURL
+        let descriptor = FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.podcastFeedURL == feedURL }
+        )
+        return (try? modelContext.fetchCount(descriptor)) ?? 0
     }
 
     private var filteredSubscriptions: [PodcastSubscription] {
@@ -351,6 +363,15 @@ private struct PodcastDetailView: View {
     let subscription: PodcastSubscription
     let onPlay: (Episode) -> Void
     let onUnsubscribe: () -> Void
+
+    init(subscription: PodcastSubscription, onPlay: @escaping (Episode) -> Void, onUnsubscribe: @escaping () -> Void) {
+        self.subscription = subscription
+        self.onPlay = onPlay
+        self.onUnsubscribe = onUnsubscribe
+        let feedURL = subscription.feedURL
+        _allEpisodes = Query(filter: #Predicate<StoredEpisode> { $0.podcastFeedURL == feedURL })
+    }
+
     @State private var isRefreshing = false
     @State private var refreshMessage: String?
     @State private var downloadingIDs: Set<String> = []
@@ -363,10 +384,7 @@ private struct PodcastDetailView: View {
     @State private var showingUnsubscribeConfirmation = false
 
     private var episodes: [StoredEpisode] {
-        let matchingEpisodes: [StoredEpisode] = allEpisodes.filter { episode in
-            episode.podcastFeedURL == subscription.feedURL
-        }
-        return matchingEpisodes.sorted { left, right in
+        return allEpisodes.sorted { left, right in
             let leftDate: Date = left.publishedAt ?? left.firstSeenAt
             let rightDate: Date = right.publishedAt ?? right.firstSeenAt
             return leftDate > rightDate
