@@ -4,13 +4,13 @@ import SwiftData
 private enum InboxFilter: String, CaseIterable {
     case new
     case saved
-    case inProgress
+    case inorogress
 
     var title: String {
         switch self {
         case .new: return "Nya"
         case .saved: return "Sparade"
-        case .inProgress: return "Påbörjade"
+        case .inorogress: return "Påbörjade"
         }
     }
 }
