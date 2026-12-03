@@ -31,7 +31,7 @@ struct ContentView: View {
                     }
                 )
                 case 1: InboxView(onPlay: play)
-                case 2: DiscoverView(onAddPodcast: addPodcastFromDirectory, resetToken: discoverResetToken)
+                case 2: DiscoverView(onAddPodcast: addPodcastFromDirectory, onPlay: play, resetToken: discoverResetToken)
                 case 3: LibraryView(
                     onPlay: play,
                     isPlayingEpisode: { episode in
@@ -805,6 +805,7 @@ private struct HomeView: View {
 }
 private struct DiscoverView: View {
     let onAddPodcast: (String) async throws -> Void
+    let onPlay: (Episode) -> Void
     let resetToken: Int
     @State private var query = ""
     @State private var results: [PodcastDirectoryResult] = []
@@ -1145,7 +1146,7 @@ private struct DiscoverView: View {
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $selectedResult) { result in
-                PodcastDirectoryDetailView(result: result, onAddPodcast: onAddPodcast)
+                PodcastDirectoryDetailView(result: result, onAddPodcast: onAddPodcast, onPlay: onPlay)
             }
             .onChange(of: resetToken) { _, _ in
                 resetToDiscoverHome()
@@ -1324,6 +1325,7 @@ private struct DiscoverView: View {
 private struct PodcastDirectoryDetailView: View {
     let result: PodcastDirectoryResult
     let onAddPodcast: (String) async throws -> Void
+    let onPlay: (Episode) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var isAdding = false
     @State private var errorMessage: String?
@@ -1378,17 +1380,43 @@ private struct PodcastDirectoryDetailView: View {
                                 .foregroundStyle(PoddyTheme.secondaryInk)
                         }
                         ForEach(Array(previewFeed.episodes.prefix(30))) { episode in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(episode.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(PoddyTheme.ink)
-                                if let date = episode.publishedAt {
-                                    Text(date.formatted(date: .abbreviated, time: .omitted))
-                                        .font(.system(size: 11)).foregroundStyle(PoddyTheme.secondaryInk)
+                            HStack(alignment: .center, spacing: 10) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(episode.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(PoddyTheme.ink)
+                                    if let date = episode.publishedAt {
+                                        Text(date.formatted(date: .abbreviated, time: .omitted))
+                                            .font(.system(size: 11)).foregroundStyle(PoddyTheme.secondaryInk)
+                                    }
+                                    if !episode.summary.isEmpty {
+                                        Text(episode.summary).font(.system(size: 12)).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(3)
+                                    }
                                 }
-                                if !episode.summary.isEmpty {
-                                    Text(episode.summary).font(.system(size: 12)).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(3)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                if let audioURL = episode.audioURL {
+                                    Button {
+                                        onPlay(Episode(
+                                            persistentID: "\(result.feedURL ?? "")#\(episode.id)",
+                                            podcast: result.title,
+                                            title: episode.title,
+                                            subtitle: episode.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Avsnitt",
+                                            duration: episode.duration ?? 0,
+                                            artworkSymbol: "waveform",
+                                            artworkTint: "orange",
+                                            artworkURL: result.artworkURL?.absoluteString,
+                                            audioURL: audioURL,
+                                            chapterURL: episode.chapterURL
+                                        ))
+                                    } label: {
+                                        Image(systemName: "play.fill")
+                                            .font(.system(size: 13, weight: .bold))
+                                            .foregroundStyle(.white)
+                                            .frame(width: 40, height: 40)
+                                            .background(PoddyTheme.accent, in: Circle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Spela \(episode.title)")
                                 }
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.vertical, 9)
                             .overlay(alignment: .bottom) { Rectangle().fill(PoddyTheme.separator).frame(height: 1) }
                         }
