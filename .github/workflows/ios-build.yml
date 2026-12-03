@@ -19,19 +19,22 @@ jobs:
         uses: actions/checkout@v4
       - name: Prepare individual Poddy mascot assets
         run: |
-          brew install imagemagick
           SOURCE="Poddy/Assets.xcassets/PoddyPoses.imageset/PoddyPoses.png"
+          read WIDTH HEIGHT < <(sips -g pixelWidth -g pixelHeight "$SOURCE" | awk '/pixelWidth/ {w=$2} /pixelHeight/ {h=$2} END {print w, h}')
+          if [ "$HEIGHT" -ne 64 ] || [ "$WIDTH" -lt 576 ]; then
+            echo "::error::Unexpected Poddy sprite sheet dimensions: ${WIDTH}x${HEIGHT}; expected a 9-frame horizontal strip."
+            exit 1
+          fi
           names=(discover inbox library queue settings downloads saved history newPodcasts)
+          tile_width=$((WIDTH / 9))
           for index in {0..8}; do
-            row=$((index / 3))
-            col=$((index % 3))
-            x=$((col * 418))
-            y=$((row * 418))
+            x=$((index * tile_width))
+            frame_width=$tile_width
+            if [ "$index" -eq 8 ]; then frame_width=$((WIDTH - x)); fi
             name="${names[$index]}"
             asset="Poddy/Assets.xcassets/Poddy-$name.imageset"
             mkdir -p "$asset"
-            # Crop a clean 418x380 tile, excluding the next row's overlapping pixels.
-            magick "$SOURCE" -crop "418x380+$x+$y" +repage -background none -gravity north -extent 418x418 "$asset/Poddy-$name.png"
+            magick "$SOURCE" -crop "${frame_width}x${HEIGHT}+${x}+0" +repage -strip "$asset/Poddy-$name.png"
             cat > "$asset/Contents.json" <<JSON
           {
             "images" : [
