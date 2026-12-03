@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
+import UIKit
 
 struct OPMLDocument: FileDocument {
     static var readableContentTypes: [UTType] { [.xml, UTType(filenameExtension: "opml") ?? .xml] }
@@ -213,15 +214,13 @@ struct GlobalSettingsView: View {
         .tint(PoddyTheme.accent)
         .navigationTitle("Inställningar")
         .navigationBarTitleDisplayMode(.inline)
-        .fileImporter(
-            isPresented: $showingImporter,
-            // OPML files are frequently exported with a dynamic or vendor-specific
-            // UTI. Allow document files through the picker and validate the XML
-            // structure with OPMLParser after selection.
-            allowedContentTypes: [.item, .content, .data, .xml, opmlType],
-            allowsMultipleSelection: false,
-            onCompletion: handleImport
-        )
+        .sheet(isPresented: $showingImporter) {
+            OPMLDocumentPicker { result in
+                showingImporter = false
+                if let result { handleImport(result) }
+            }
+            .ignoresSafeArea()
+        }
         .fileExporter(
             isPresented: $showingExporter,
             document: exportDocument,
@@ -353,5 +352,33 @@ struct GlobalSettingsView: View {
     private func showStatus(_ message: String, isError: Bool) {
         statusMessage = message
         statusIsError = isError
+    }
+}
+
+/// Uses the system document picker in copy mode so the selected file is handed
+/// to the app as a local copy rather than a provider security-scoped URL.
+private struct OPMLDocumentPicker: UIViewControllerRepresentable {
+    let onCompletion: (Result<[URL], Error>?) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onCompletion: onCompletion) }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        // OPML exporters do not all assign the same type identifier.
+        // Accept data files and validate their XML/OPML contents in-app.
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data], asCopy: true)
+        picker.allowsMultipleSelection = false
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        private let onCompletion: (Result<[URL], Error>?) -> Void
+        init(onCompletion: @escaping (Result<[URL], Error>?) -> Void) { self.onCompletion = onCompletion }
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            onCompletion(.success(urls))
+        }
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { onCompletion(nil) }
     }
 }
