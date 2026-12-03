@@ -3,6 +3,9 @@ import SwiftData
 
 struct StartedEpisodesView: View {
     let onPlay: (Episode) -> Void
+    let isPlayingEpisode: (Episode) -> Bool
+    let onTogglePlayback: (Episode) -> Void
+    @Environment(\\.modelContext) private var modelContext
     @Query(
         filter: #Predicate<StoredEpisode> { !$0.isPlayed && $0.playbackPosition > 5 },
         sort: \StoredEpisode.firstSeenAt,
@@ -21,28 +24,43 @@ struct StartedEpisodesView: View {
                     )
                 } else {
                     ForEach(episodes) { stored in
-                        Button {
-                            onPlay(makeEpisode(stored))
-                        } label: {
-                            HStack(spacing: 12) {
-                                PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: stored.artworkURL, size: 54)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(stored.podcastTitle)
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(PoddyTheme.secondaryInk)
-                                    Text(stored.title)
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(PoddyTheme.ink)
-                                        .lineLimit(2)
-                                    if let duration = stored.duration, duration > 0 {
-                                        ProgressView(value: min(1, max(0, stored.playbackPosition / duration)))
-                                            .tint(PoddyTheme.accent)
-                                    }
+                        let episode = makeEpisode(stored)
+                        let isPlaying = isPlayingEpisode(episode)
+                        HStack(spacing: 12) {
+                            PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: stored.artworkURL, size: 54)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(stored.podcastTitle)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                Text(stored.title)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                    .lineLimit(2)
+                                if let duration = stored.duration, duration > 0 {
+                                    ProgressView(value: min(1, max(0, stored.playbackPosition / duration)))
+                                        .tint(PoddyTheme.accent)
                                 }
                             }
-                            .padding(.vertical, 4)
+                            Spacer(minLength: 4)
+                            Button { onTogglePlayback(episode) } label: {
+                                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 38, height: 38)
+                                    .background(PoddyTheme.accent, in: Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(isPlaying ? "Pausa avsnittet" : "Spela avsnittet")
                         }
-                        .buttonStyle(.plain)
+                        .padding(.vertical, 4)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) {
+                                stored.playbackPosition = 0
+                                try? modelContext.save()
+                            } label: {
+                                Label("Ta bort", systemImage: "trash")
+                            }
+                        }
                         .listRowBackground(PoddyTheme.canvas)
                     }
                 }
