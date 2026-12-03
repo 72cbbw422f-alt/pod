@@ -85,6 +85,14 @@ struct StartedEpisodesView: View {
             .scrollContentBackground(.hidden)
             .background(PoddyTheme.canvas)
             .navigationTitle("Påbörjade")
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 8) {
+                        PoddyMascotView(pose: .queue, size: 58)
+                        Text("Påbörjade").font(.headline)
+                    }
+                }
+            }
         }
         .tint(PoddyTheme.accent)
         .alert("Ta bort från Påbörjade?", isPresented: $showingRemoveConfirmation) {
