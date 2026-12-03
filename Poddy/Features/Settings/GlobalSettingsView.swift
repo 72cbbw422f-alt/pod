@@ -110,6 +110,25 @@ struct GlobalSettingsView: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(PoddyTheme.secondaryInk)
                     .padding(.horizontal, 3)
+
+                    if let statusMessage {
+                        HStack(alignment: .top, spacing: 9) {
+                            if isImporting {
+                                ProgressView().tint(PoddyTheme.accent)
+                            } else {
+                                Image(systemName: statusIsError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                                    .foregroundStyle(statusIsError ? .red : PoddyTheme.turquoise)
+                            }
+                            Text(statusMessage)
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(statusIsError ? .red : PoddyTheme.secondaryInk)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
                 }
 
                 VStack(alignment: .leading, spacing: 13) {
@@ -253,11 +272,10 @@ struct GlobalSettingsView: View {
                 showStatus("Ingen fil valdes.", isError: true)
                 return
             }
-            // Acquire the security-scoped access while the document picker
-            // callback is active. Keep it alive until the asynchronous import ends.
+            // Keep the security-scoped URL alive for the complete read/import operation.
             let hasAccess = url.startAccessingSecurityScopedResource()
             isImporting = true
-            showStatus("Filen har valts. Läser OPML-innehållet…", isError: false)
+            showStatus("Filen valdes. Läser innehållet…", isError: false)
             Task { @MainActor in
                 defer {
                     if hasAccess { url.stopAccessingSecurityScopedResource() }
@@ -265,6 +283,7 @@ struct GlobalSettingsView: View {
                 }
                 do {
                     let data = try Self.readImportedFile(at: url)
+                    showStatus("Filen kunde läsas. Kontrollerar podcastflöden…", isError: false)
                     let feeds = try OPMLParser.parse(data: data)
                     var imported = 0
                     var failures: [String] = []
@@ -283,12 +302,12 @@ struct GlobalSettingsView: View {
                     }
                     try modelContext.save()
                     if failures.isEmpty {
-                        showStatus("\(imported) prenumerationer importerades.", isError: false)
+                        showStatus("Klart! \(imported) prenumerationer importerades.", isError: false)
                     } else {
-                        showStatus("\(imported) importerades. Kunde inte lägga till: \(failures.joined(separator: ", ")).", isError: true)
+                        showStatus("\(imported) importerades. Misslyckades: \(failures.joined(separator: ", ")).", isError: true)
                     }
                 } catch {
-                    showStatus(error.localizedDescription, isError: true)
+                    showStatus("Importen misslyckades: \(error.localizedDescription)", isError: true)
                 }
             }
         case .failure(let error):
