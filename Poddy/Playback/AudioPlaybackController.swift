@@ -363,8 +363,10 @@ final class AudioPlaybackController: ObservableObject {
                 guard let self else { return }
                 if type == .began {
                     self.shouldResumeAfterInterruption = self.isPlaying
-                    self.errorMessage = "iOS avbröt ljudet. Poddy väntar på att ljudsessionen ska återupptas."
-                    self.pause()
+                    self.errorMessage = "iOS avbröt ljudsessionen. Poddy inväntar besked om automatisk återstart."
+                    // AVPlayer/iOS handles the interruption pause. Do not call
+                    // pause() here: doing so can turn a system interruption into
+                    // an explicit user pause and interfere with resumption.
                 } else if type == .ended {
                     let optionsRaw = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
                     let options = AVAudioSession.InterruptionOptions(rawValue: optionsRaw)
