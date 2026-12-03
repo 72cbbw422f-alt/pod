@@ -54,13 +54,24 @@ enum PodcastLibraryService {
         subscription.artworkURL = feed.artworkURL?.absoluteString
         if subscription.modelContext == nil { context.insert(subscription) }
 
+        // Fetch this feed's archive once. Fetching one SwiftData record per
+        // episode makes large OPML imports increasingly expensive (N database
+        // round-trips per feed) and can make the UI feel unresponsive.
+        let archiveDescriptor = FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.podcastFeedURL == feedURL }
+        )
+        let existingFeedEpisodes = try context.fetch(archiveDescriptor)
+        var episodesByStableID = Dictionary(
+            existingFeedEpisodes.map { ($0.stableID, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+
         // First subscription imports the full back catalogue without inbox noise.
         // Later, only unseen releases newer than the last successful refresh enter the inbox.
         var newReleaseIDs: [String] = []
         for episode in feed.episodes {
             let stableID = "\(feed.id)#\(episode.id)"
-            let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == stableID })
-            let existingEpisode = try context.fetch(episodeDescriptor).first
+            let existingEpisode = episodesByStableID[stableID]
             // Only classify an unseen episode as a new release when its
             // publication date is strictly newer than the last successful refresh.
             // Do not use a fixed look-back window: listeners may go offline for
@@ -91,16 +102,16 @@ enum PodcastLibraryService {
             stored.publishedAt = episode.publishedAt
             stored.duration = episode.duration
 
-            if stored.modelContext == nil { context.insert(stored) }
+            if existingEpisode == nil {
+                context.insert(stored)
+                episodesByStableID[stableID] = stored
+            }
         }
 
         // Preserve existing inbox and Current choices across refreshes.
         // Manual inbox selections are also active; automatic discoveries remain
         // inbox-only until the listener explicitly adds them to Current.
-        let storedFeedEpisodes = try context.fetch(FetchDescriptor<StoredEpisode>(
-            predicate: #Predicate { $0.podcastFeedURL == feedURL }
-        ))
-        for stored in storedFeedEpisodes where stored.isInInbox && !stored.isAutomaticInboxEpisode {
+        for stored in existingFeedEpisodes where stored.isInInbox && !stored.isAutomaticInboxEpisode {
             stored.isInCurrent = true
         }
 
