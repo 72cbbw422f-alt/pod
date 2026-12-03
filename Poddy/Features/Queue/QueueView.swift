@@ -5,7 +5,12 @@ struct QueueView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \QueuedEpisode.position, order: .forward)
     private var queuedItems: [QueuedEpisode]
-    @Query private var storedEpisodes: [StoredEpisode]
+    // The queue can only contain active, unplayed episodes. Avoid loading
+    // the entire imported archive just to resolve a handful of queue entries.
+    @Query(
+        filter: #Predicate<StoredEpisode> { $0.isInCurrent && !$0.isPlayed }
+    )
+    private var storedEpisodes: [StoredEpisode]
 
     let onPlay: (Episode) -> Void
 
