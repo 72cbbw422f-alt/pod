@@ -11,6 +11,8 @@ struct ContentView: View {
     @State private var lastSavedPosition: TimeInterval = 0
     @AppStorage("poddy.activeEpisodeID") private var persistedActiveEpisodeID = ""
     @AppStorage("poddy.lastPlaybackPosition") private var persistedPlaybackPosition = 0.0
+    @AppStorage("poddy.defaultIntroSkipSeconds") private var defaultIntroSkipSeconds = 0.0
+    @AppStorage("poddy.defaultOutroSkipSeconds") private var defaultOutroSkipSeconds = 0.0
     @StateObject private var playback = AudioPlaybackController()
 
     var body: some View {
@@ -172,8 +174,8 @@ struct ContentView: View {
             artist: episode.podcast,
             artworkURL: episode.artworkURL,
             startAt: startAt,
-            introSkipSeconds: subscription?.introSkipSeconds ?? 0,
-            outroSkipSeconds: subscription?.outroSkipSeconds ?? 0
+            introSkipSeconds: subscription?.introSkipSeconds ?? defaultIntroSkipSeconds,
+            outroSkipSeconds: subscription?.outroSkipSeconds ?? defaultOutroSkipSeconds
         )
     }
 
