@@ -25,6 +25,8 @@ final class AudioPlaybackController: ObservableObject {
     private var completionObserver: NSObjectProtocol?
     private var timeObserver: Any?
     private var statusObservation: NSKeyValueObservation?
+    private var timeControlObservation: NSKeyValueObservation?
+    private var isRecoveringFromStall = false
     private var itemNotificationObservers: [NSObjectProtocol] = []
     private var interruptionObserver: NSObjectProtocol?
     private var routeChangeObserver: NSObjectProtocol?
@@ -46,6 +48,7 @@ final class AudioPlaybackController: ObservableObject {
         configureAudioSession()
         configureRemoteCommands()
         addPeriodicTimeObserver()
+        observePlayerTimeControl()
         observePlaybackCompletion()
         observeAudioSessionEvents()
     }
@@ -398,8 +401,38 @@ final class AudioPlaybackController: ObservableObject {
         }
     }
 
+    /// Keep the UI state aligned with AVPlayer's real transport state.
+    /// The previous optimistic isPlaying flag could remain true while AVPlayer
+    /// was actually waiting for media, hiding the reason audio had stopped.
+    private func observePlayerTimeControl() {
+        timeControlObservation = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] player, _ in
+            Task { @MainActor in
+                guard let self else { return }
+                switch player.timeControlStatus {
+                case .playing:
+                    self.isPlaying = true
+                    if self.isRecoveringFromStall {
+                        self.isRecoveringFromStall = false
+                        self.errorMessage = nil
+                    }
+                case .waitingToPlayAtSpecifiedRate:
+                    self.isPlaying = false
+                    self.isRecoveringFromStall = true
+                    let reason = player.reasonForWaitingToPlay.map { String(describing: $0) }
+                    self.errorMessage = reason.map { "Poddy väntar på ljudet (\($0))." }
+                        ?? "Poddy väntar på att ljuduppspelningen ska fortsätta."
+                case .paused:
+                    self.isPlaying = false
+                @unknown default:
+                    self.isPlaying = false
+                }
+                self.updatePlaybackState()
+            }
+        }
+    }
+
     private func addPeriodicTimeObserver() {
-        let interval = CMTime(seconds: 0.5, preferredTimescale: 600)
+        let interval = CMTime(seconds: 1.0, preferredTimescale: 600)
         timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
             Task { @MainActor in
                 guard let self,
