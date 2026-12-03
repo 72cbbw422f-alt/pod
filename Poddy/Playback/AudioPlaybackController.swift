@@ -49,14 +49,14 @@ final class AudioPlaybackController: ObservableObject {
         observeAudioSessionEvents()
     }
 
-    func load(url: URL, title: String, artist: String, startAt: TimeInterval = 0, introSkipSeconds: TimeInterval = 0, outroSkipSeconds: TimeInterval = 0) {
+    func load(url: URL, title: String, artist: String, startAt: TimeInterval = 0, introSkipSeconds: TimeInterval = 0, outroSkipSeconds: TimeInterval = 0, autoplay: Bool = true) {
         errorMessage = nil
         self.introSkipSeconds = introSkipSeconds.isFinite ? min(max(0, introSkipSeconds), 120) : 0
         self.outroSkipSeconds = outroSkipSeconds.isFinite ? min(max(0, outroSkipSeconds), 120) : 0
         didApplyIntroSkip = false
         didApplyOutroSkip = false
         statusObservation = nil
-        shouldAutoplayWhenReady = true
+        shouldAutoplayWhenReady = autoplay
         player.pause()
         isPlaying = false
         let requestedStart = startAt.isFinite ? max(0, startAt) : 0
