@@ -50,7 +50,7 @@ jobs:
               test
           fi
       - name: Archive unsigned iOS app
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh'
         run: |
           xcodebuild \
             -project Poddy.xcodeproj \
@@ -61,7 +61,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             archive
       - name: Package unsigned iOS app
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh'
         run: |
           APP_INFO="build/Poddy.xcarchive/Products/Applications/Poddy.app/Info.plist"
           VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_INFO")
@@ -73,7 +73,7 @@ jobs:
           cd build/ipa
           ditto -c -k --sequesterRsrc --keepParent Payload "Poddy-${VERSION}-build${BUILD}-unsigned.ipa"
       - name: Upload unsigned IPA
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh'
         uses: actions/upload-artifact@v4
         with:
           name: Poddy-${{ env.VERSION }}-build${{ env.BUILD }}-unsigned
