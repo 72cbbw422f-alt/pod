@@ -9,6 +9,8 @@ struct ContentView: View {
     @State private var showingPlayer = false
     @State private var isMiniPlayerHidden = false
     @State private var lastSavedPosition: TimeInterval = 0
+    @AppStorage("poddy.activeEpisodeID") private var persistedActiveEpisodeID = ""
+    @AppStorage("poddy.lastPlaybackPosition") private var persistedPlaybackPosition = 0.0
     @StateObject private var playback = AudioPlaybackController()
 
     var body: some View {
@@ -52,9 +54,12 @@ struct ContentView: View {
         .onChange(of: playback.playbackFinishedCount) { _, _ in
             persistPlaybackPosition(playback.currentTime, force: true)
             markCurrentEpisodePlayed()
+            persistedActiveEpisodeID = ""
+            persistedPlaybackPosition = 0
             let stopAfterEpisode = playback.consumeQueueStopAfterCurrentEpisode()
             if !stopAfterEpisode { playNextQueuedEpisode() }
         }
+        .task { restorePlaybackSessionIfNeeded() }
     }
 
     private var customTabBar: some View {
@@ -113,6 +118,7 @@ struct ContentView: View {
         }
 
         selectedEpisode = episode
+        if let id = episode.persistentID { persistedActiveEpisodeID = id }
         isMiniPlayerHidden = false
         removeFromQueue(episode)
         if let stored = storedEpisode(for: episode) {
@@ -234,7 +240,36 @@ struct ContentView: View {
         guard let episode = selectedEpisode, let stored = storedEpisode(for: episode) else { return }
         stored.playbackPosition = safeTime
         lastSavedPosition = safeTime
+        persistedPlaybackPosition = safeTime
         try? modelContext.save()
+    }
+
+    /// Restore the selected episode after iOS has recreated the app process.
+    /// Restore the mini-player paused; never unexpectedly start audio on launch.
+    @MainActor private func restorePlaybackSessionIfNeeded() {
+        guard selectedEpisode == nil,
+              !persistedActiveEpisodeID.isEmpty else { return }
+        let id = persistedActiveEpisodeID
+        let descriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == id })
+        guard let stored = try? modelContext.fetch(descriptor).first else {
+            persistedActiveEpisodeID = ""
+            persistedPlaybackPosition = 0
+            return
+        }
+        let episode = makeEpisode(stored)
+        guard let url = episode.audioURL,
+              FileManager.default.fileExists(atPath: url.path) else {
+            // A missing offline file may still have a valid feed URL; makeEpisode
+            // already falls back to it. Clear only if neither source is usable.
+            persistedActiveEpisodeID = ""
+            persistedPlaybackPosition = 0
+            return
+        }
+        selectedEpisode = episode
+        isMiniPlayerHidden = false
+        lastSavedPosition = max(0, persistedPlaybackPosition)
+        playback.load(url: url, title: episode.title, artist: episode.podcast,
+                      startAt: lastSavedPosition, autoplay: false)
     }
 }
 
