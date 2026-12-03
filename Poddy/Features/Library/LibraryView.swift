@@ -8,6 +8,8 @@ private enum LibraryDestination: String, Identifiable {
 
 struct LibraryView: View {
     let onPlay: (Episode) -> Void
+    var isPlayingEpisode: (Episode) -> Bool = { _ in false }
+    var onTogglePlayback: (Episode) -> Void = { _ in }
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
     // Exclude the untouched back catalogue from the overview query. The archive
@@ -112,7 +114,7 @@ struct LibraryView: View {
                             ForEach(filteredSubscriptions) { subscription in
                                 let newCount = newEpisodeCount(for: subscription)
                                 NavigationLink {
-                                    PodcastDetailView(subscription: subscription, onPlay: onPlay, onUnsubscribe: { unsubscribe(subscription) })
+                                    PodcastDetailView(subscription: subscription, onPlay: onPlay, isPlayingEpisode: isPlayingEpisode, onTogglePlayback: onTogglePlayback, onUnsubscribe: { unsubscribe(subscription) })
                                 } label: {
                                     HStack(spacing: 15) {
                                         ZStack {
@@ -363,11 +365,15 @@ private struct PodcastDetailView: View {
     @Query(sort: \PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
     let subscription: PodcastSubscription
     let onPlay: (Episode) -> Void
+    let isPlayingEpisode: (Episode) -> Bool
+    let onTogglePlayback: (Episode) -> Void
     let onUnsubscribe: () -> Void
 
-    init(subscription: PodcastSubscription, onPlay: @escaping (Episode) -> Void, onUnsubscribe: @escaping () -> Void) {
+    init(subscription: PodcastSubscription, onPlay: @escaping (Episode) -> Void, isPlayingEpisode: @escaping (Episode) -> Bool = { _ in false }, onTogglePlayback: @escaping (Episode) -> Void = { _ in }, onUnsubscribe: @escaping () -> Void) {
         self.subscription = subscription
         self.onPlay = onPlay
+        self.isPlayingEpisode = isPlayingEpisode
+        self.onTogglePlayback = onTogglePlayback
         self.onUnsubscribe = onUnsubscribe
         let feedURL = subscription.feedURL
         _allEpisodes = Query(filter: #Predicate<StoredEpisode> { $0.podcastFeedURL == feedURL })
@@ -585,14 +591,17 @@ private struct PodcastDetailView: View {
                                         .accessibilityLabel("Information om \(stored.title)")
                                         Spacer(minLength: 2)
                                         if selectedSection == "current" || stored.isInCurrent {
-                                            Button { onPlay(makeEpisode(stored)) } label: {
-                                                Image(systemName: "play.fill").font(.system(size: 13, weight: .bold))
+                                            let episode = makeEpisode(stored)
+                                            let isPlaying = isPlayingEpisode(episode)
+                                            Button { onTogglePlayback(episode) } label: {
+                                                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                                                    .font(.system(size: 13, weight: .bold))
                                                     .foregroundStyle(.white).frame(width: 36, height: 36)
                                                     .background(PoddyTheme.accent, in: Circle())
                                             }
                                             .buttonStyle(.plain)
-                                            .disabled(makeEpisode(stored).audioURL == nil)
-                                            .accessibilityLabel("Spela \(stored.title)")
+                                            .disabled(episode.audioURL == nil)
+                                            .accessibilityLabel(isPlaying ? "Pausa \(stored.title)" : "Spela \(stored.title)")
                                         }
                                         if selectedSection == "all" && stored.isInCurrent {
                                             Image(systemName: "checkmark.circle.fill")
