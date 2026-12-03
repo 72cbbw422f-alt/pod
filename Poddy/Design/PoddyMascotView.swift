@@ -16,8 +16,14 @@ struct PoddyMascotView: View {
     let pose: PoddyPose
     var size: CGFloat = 88
 
+    private var assetName: String {
+        // Until all nine individually rendered pose assets are committed,
+        // use the clean transparent master rather than referencing missing assets.
+        "PoddyMascotClean"
+    }
+
     var body: some View {
-        Image("Poddy-\(pose.rawValue)")
+        Image(assetName)
             .resizable()
             .interpolation(.high)
             .scaledToFit()
