@@ -498,7 +498,7 @@ private struct HomeView: View {
                                     .padding(.vertical, 7)
                                     if expandedHomeEpisodeID == stored.stableID {
                                         HStack(spacing: 0) {
-                                            homeEpisodeAction(isPlayingEpisode(rowEpisode) ? "pause.fill" : "play.fill", isPlayingEpisode(rowEpisode) ? "Pausa" : "Spela") { onTogglePlayback(rowEpisode) }
+                                            homeEpisodeAction(isPlayingEpisode(makeEpisode(stored)) ? "pause.fill" : "play.fill", isPlayingEpisode(makeEpisode(stored)) ? "Pausa" : "Spela") { onTogglePlayback(makeEpisode(stored)) }
                                             homeEpisodeAction("text.line.first.and.arrowtriangle.forward", "Kö") { addToQueue(stored) }
                                             homeEpisodeAction(stored.isSaved ? "bookmark.fill" : "bookmark", stored.isSaved ? "Sparat" : "Spara") { toggleSaved(stored) }
                                             homeEpisodeAction(stored.isPlayed ? "arrow.uturn.backward.circle" : "checkmark.circle", stored.isPlayed ? "Ospelat" : "Spelad") {
