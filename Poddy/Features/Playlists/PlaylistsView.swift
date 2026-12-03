@@ -20,6 +20,7 @@ struct PlaylistsView: View {
                             .tracking(1.3)
                             .foregroundStyle(PoddyTheme.accent)
                         HStack(alignment: .center, spacing: 12) {
+                            PoddyMascotView(pose: .library, size: 72)
                             VStack(alignment: .leading, spacing: 5) {
                                 Text("Dina listor")
                                     .font(PoddyTheme.titleFont(32))
