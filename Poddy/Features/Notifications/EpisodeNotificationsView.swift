@@ -7,7 +7,7 @@ struct EpisodeNotificationsView: View {
 
     private var notifications: [StoredEpisode] {
         allEpisodes
-            .filter { $0.isAutomaticInboxEpisode && $0.isInInbox && !$0.isPlayed }
+            .filter { $0.isInInbox && !$0.isPlayed }
             .sorted {
                 ($0.publishedAt ?? $0.firstSeenAt) > ($1.publishedAt ?? $1.firstSeenAt)
             }
