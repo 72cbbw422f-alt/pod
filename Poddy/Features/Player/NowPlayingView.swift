@@ -6,6 +6,8 @@ struct NowPlayingView: View {
     @ObservedObject var playback: AudioPlaybackController
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @Query private var allStoredEpisodes: [StoredEpisode]
+    @Query private var queuedEpisodes: [QueuedEpisode]
     @State private var chapters: [PlayerChapter] = []
 
     private let speeds: [Float] = [0.5, 0.8, 1.0, 1.2, 1.5, 1.8, 2.0, 2.5, 3.0]
@@ -298,8 +300,7 @@ struct NowPlayingView: View {
 
     private var storedEpisode: StoredEpisode? {
         guard let id = episode.persistentID else { return nil }
-        let descriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == id })
-        return try? modelContext.fetch(descriptor).first
+        return allStoredEpisodes.first(where: { $0.stableID == id })
     }
 
     private var canAddToQueue: Bool {
@@ -309,16 +310,13 @@ struct NowPlayingView: View {
 
     private var isQueuedInPlaybackQueue: Bool {
         guard let id = episode.persistentID else { return false }
-        let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == id })
-        return (try? modelContext.fetch(descriptor).isEmpty) == false
+        return queuedEpisodes.contains(where: { $0.episodeID == id })
     }
 
     private func addToQueue() {
         guard canAddToQueue, let id = episode.persistentID else { return }
-        let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == id })
-        guard (try? modelContext.fetch(descriptor).isEmpty) == true else { return }
-        let items = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
-        let nextPosition = (items.map(\.position).max() ?? -1) + 1
+        guard !isQueuedInPlaybackQueue else { return }
+        let nextPosition = (queuedEpisodes.map(\.position).max() ?? -1) + 1
         modelContext.insert(QueuedEpisode(episodeID: id, position: nextPosition))
         try? modelContext.save()
     }
