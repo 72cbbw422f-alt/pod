@@ -868,6 +868,10 @@ private struct DiscoverView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 27) {
                     HStack(alignment: .center, spacing: 12) {
+                        Image("PoddyMascot")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 48, height: 48)
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Upptäck")
                                 .font(.system(size: 36, weight: .bold, design: .rounded))
@@ -1285,7 +1289,8 @@ private struct DiscoverView: View {
             // catalogue if it returns no matches. Some Swedish publishers are
             // indexed inconsistently between storefronts.
             var found: [PodcastDirectoryResult] = []
-            for country: String? in ["se", nil] {
+            let countries: [String?] = ["se", nil]
+            for country in countries {
                 guard activeSearchID == searchID else { return }
                 var items = [
                     URLQueryItem(name: "term", value: term),
