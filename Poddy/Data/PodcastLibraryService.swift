@@ -8,6 +8,15 @@ enum PodcastLibraryService {
         try await loadFeed(from: rawValue)
     }
 
+    /// Imports a feed archive without triggering refresh side effects such as
+    /// notifications or automatic episode downloads. OPML import should only
+    /// populate the library; downloads remain an explicit listener action.
+    static func importArchive(from rawValue: String, in context: ModelContext) async throws -> String {
+        let feed = try await loadFeed(from: rawValue)
+        try save(feed, in: context)
+        return feed.id
+    }
+
     static func addOrRefresh(from rawValue: String, in context: ModelContext) async throws -> String {
         let feed = try await loadFeed(from: rawValue)
         let newReleaseIDs = try save(feed, in: context)
