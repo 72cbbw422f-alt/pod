@@ -41,6 +41,7 @@ struct PoddyApp: App {
 enum BackgroundFeedRefresh {
     static let taskIdentifier = "se.poddy.app.refresh"
     private static let minimumNextRefresh: TimeInterval = 60 * 60
+    private static let minimumFeedRefreshInterval: TimeInterval = 60 * 60
 
     static func register(modelContainer: ModelContainer) {
         BGTaskScheduler.shared.register(
@@ -71,14 +72,21 @@ enum BackgroundFeedRefresh {
         let refreshOperation = Task { @MainActor in
             let context = ModelContext(modelContainer)
             let subscriptions = (try? context.fetch(FetchDescriptor<PodcastSubscription>())) ?? []
-            var hadSuccessfulRefresh = false
+            let now = Date()
+            let dueSubscriptions = subscriptions.filter { subscription in
+                guard let lastRefresh = subscription.lastRefreshedAt else { return true }
+                return now.timeIntervalSince(lastRefresh) >= minimumFeedRefreshInterval
+            }
+            guard !dueSubscriptions.isEmpty else { return true }
 
-            for subscription in subscriptions {
+            var hadSuccessfulRefresh = false
+            for subscription in dueSubscriptions {
                 if Task.isCancelled { break }
                 do {
                     try await PodcastLibraryService.addOrRefresh(
                         from: subscription.feedURL,
-                        in: context
+                        in: context,
+                        allowNotificationAuthorization: false
                     )
                     hadSuccessfulRefresh = true
                 } catch {
