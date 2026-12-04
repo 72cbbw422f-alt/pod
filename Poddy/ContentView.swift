@@ -854,6 +854,7 @@ private struct DiscoverView: View {
     @State private var message: String?
     @State private var activeSearchID = UUID()
     @State private var selectedResult: PodcastDirectoryResult?
+    @State private var selectedCategory: DiscoverCategory?
     @State private var popularPodcasts: [ApplePodcastChartItem] = []
     @State private var newPodcasts: [ApplePodcastChartItem] = []
     @State private var isLoadingCharts = false
@@ -1031,36 +1032,6 @@ private struct DiscoverView: View {
                         chartSection("Populära poddar", subtitle: "Sveriges topplista just nu", podcasts: popularPodcasts, style: .ranked)
                         chartSection("Nya poddar", subtitle: "Nya röster att upptäcka", podcasts: newPodcasts, style: .new)
 
-                        VStack(alignment: .leading, spacing: 11) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Bläddra efter ämne")
-                                    .font(PoddyTheme.sectionFont())
-                                    .foregroundStyle(PoddyTheme.ink)
-                                Text("Välj ett spår och hitta något nytt att lyssna på")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(PoddyTheme.secondaryInk)
-                            }
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 9) {
-                                    ForEach(topics, id: \.self) { topic in
-                                        Button {
-                                            query = topic
-                                            Task { await search() }
-                                        } label: {
-                                            Text(topic)
-                                                .font(.system(size: 12, weight: .semibold))
-                                                .foregroundStyle(PoddyTheme.ink)
-                                                .padding(.horizontal, 15)
-                                                .padding(.vertical, 10)
-                                                .background(PoddyTheme.surface, in: Capsule())
-                                                .overlay(Capsule().stroke(PoddyTheme.separator, lineWidth: 1))
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
-                            }
-                        }
-
                         VStack(alignment: .leading, spacing: 0) {
                             ZStack(alignment: .bottomLeading) {
                                 Image("DiscoverHeroLandscape")
@@ -1122,10 +1093,10 @@ private struct DiscoverView: View {
                                 Spacer()
                             }
                             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                                categoryTile("Samhälle", searchTerm: "Samhälle", symbol: "building.2.fill", color: Color(red: 0.45, green: 0.38, blue: 0.59))
-                                categoryTile("Historia", searchTerm: "Historia", symbol: "hourglass", color: Color(red: 0.48, green: 0.34, blue: 0.24))
-                                categoryTile("Krim", searchTerm: "true crime", symbol: "scope", color: Color(red: 0.77, green: 0.25, blue: 0.12))
-                                categoryTile("Hälsa", searchTerm: "Hälsa", symbol: "leaf.fill", color: Color(red: 0.30, green: 0.47, blue: 0.28))
+                                categoryTile(DiscoverCategory(title: "Samhälle", genreID: 1315, subtitle: "Samtid, politik och kultur"), symbol: "building.2.fill", color: Color(red: 0.45, green: 0.38, blue: 0.59))
+                                categoryTile(DiscoverCategory(title: "Historia", genreID: 1308, subtitle: "Historiska händelser och personer"), symbol: "hourglass", color: Color(red: 0.48, green: 0.34, blue: 0.24))
+                                categoryTile(DiscoverCategory(title: "Krim", genreID: 1319, subtitle: "Brott, mysterier och utredningar"), symbol: "scope", color: Color(red: 0.77, green: 0.25, blue: 0.12))
+                                categoryTile(DiscoverCategory(title: "Hälsa", genreID: 1307, subtitle: "Hälsa, träning och välmående"), symbol: "leaf.fill", color: Color(red: 0.30, green: 0.47, blue: 0.28))
                             }
                         }
                     } else {
@@ -1215,6 +1186,14 @@ private struct DiscoverView: View {
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(item: $selectedCategory) { category in
+                PodcastCategoryBrowseView(
+                    category: category,
+                    isSubscribed: isSubscribed,
+                    onAddPodcast: onAddPodcast,
+                    onPlay: onPlay
+                )
+            }
             .sheet(item: $selectedResult) { result in
                 PodcastDirectoryDetailView(result: result, isAlreadySubscribed: isSubscribed(result), onAddPodcast: onAddPodcast, onPlay: onPlay)
             }
@@ -1408,17 +1387,16 @@ private struct DiscoverView: View {
         .accessibilityHint("Sök poddar inom \(title.replacingOccurrences(of: "\\n", with: " "))")
     }
 
-    private func categoryTile(_ title: String, searchTerm: String, symbol: String, color: Color) -> some View {
+    private func categoryTile(_ category: DiscoverCategory, symbol: String, color: Color) -> some View {
         Button {
-            query = searchTerm
-            Task { await search() }
+            selectedCategory = category
         } label: {
             HStack(spacing: 11) {
                 Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
                     .frame(width: 38, height: 38)
                     .background(.white.opacity(0.17), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
+                    Text(category.title).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
                     Text("Utforska ämnet").font(.system(size: 9, weight: .medium)).foregroundStyle(.white.opacity(0.78))
                 }
                 Spacer(minLength: 0)
@@ -1441,7 +1419,7 @@ private struct DiscoverView: View {
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Sök poddar inom \(title)")
+        .accessibilityHint("Öppna kategorin \(category.title)")
     }
     private var artworkFallback: some View {
         RoundedRectangle(cornerRadius: 12).fill(PoddyTheme.subtleSurface)
@@ -1517,6 +1495,119 @@ private struct DiscoverView: View {
         catch {
             guard activeSearchID == searchID else { return }
             message = "Sökningen kunde inte genomföras. Kontrollera anslutningen och försök igen."
+        }
+    }
+}
+
+private struct DiscoverCategory: Hashable, Identifiable {
+    let title: String
+    let genreID: Int
+    let subtitle: String
+    var id: Int { genreID }
+}
+
+private struct PodcastCategoryBrowseView: View {
+    let category: DiscoverCategory
+    let isSubscribed: (PodcastDirectoryResult) -> Bool
+    let onAddPodcast: (String) async throws -> Void
+    let onPlay: (Episode) -> Void
+    @State private var podcasts: [PodcastDirectoryResult] = []
+    @State private var isLoading = true
+    @State private var loadFailed = false
+    @State private var selectedPodcast: PodcastDirectoryResult?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(category.title)
+                        .font(.system(size: 30, weight: .bold, design: .rounded))
+                        .foregroundStyle(PoddyTheme.ink)
+                    Text(category.subtitle)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if isLoading {
+                    ProgressView("Hämtar poddar…")
+                        .frame(maxWidth: .infinity, minHeight: 180)
+                } else if loadFailed {
+                    ContentUnavailableView("Kunde inte hämta kategorin", systemImage: "wifi.slash", description: Text("Kontrollera anslutningen och försök igen."))
+                        .frame(minHeight: 220)
+                    Button("Försök igen") { Task { await loadCategory() } }
+                        .buttonStyle(.borderedProminent)
+                        .tint(PoddyTheme.accent)
+                } else if podcasts.isEmpty {
+                    ContentUnavailableView("Inga poddar hittades", systemImage: "mic.slash", description: Text("Det finns inga tillgängliga poddar i den här kategorin just nu."))
+                        .frame(minHeight: 220)
+                } else {
+                    LazyVStack(spacing: 12) {
+                        ForEach(podcasts) { podcast in
+                            Button { selectedPodcast = podcast } label: {
+                                HStack(spacing: 13) {
+                                    AsyncImage(url: podcast.artworkURL) { phase in
+                                        if let image = phase.image { image.resizable().scaledToFill() }
+                                        else { RoundedRectangle(cornerRadius: 13).fill(PoddyTheme.subtleSurface).overlay(Image(systemName: "waveform").foregroundStyle(PoddyTheme.accent)) }
+                                    }
+                                    .frame(width: 76, height: 76)
+                                    .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        Text(podcast.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(PoddyTheme.ink).lineLimit(2)
+                                        Text(podcast.artist).font(.system(size: 12)).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
+                                        Text(isSubscribed(podcast) ? "I biblioteket" : "Visa podd")
+                                            .font(.system(size: 10, weight: .semibold))
+                                            .foregroundStyle(PoddyTheme.accent)
+                                    }
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(PoddyTheme.secondaryInk)
+                                }
+                                .padding(11)
+                                .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            .padding(20)
+        }
+        .background(PoddyTheme.canvas.ignoresSafeArea())
+        .navigationTitle(category.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $selectedPodcast) { podcast in
+            PodcastDirectoryDetailView(result: podcast, isAlreadySubscribed: isSubscribed(podcast), onAddPodcast: onAddPodcast, onPlay: onPlay)
+        }
+        .task { await loadCategory() }
+    }
+
+    @MainActor private func loadCategory() async {
+        isLoading = true
+        loadFailed = false
+        defer { isLoading = false }
+        guard var components = URLComponents(string: "https://itunes.apple.com/search") else {
+            loadFailed = true
+            return
+        }
+        components.queryItems = [
+            URLQueryItem(name: "term", value: "podcast"),
+            URLQueryItem(name: "entity", value: "podcast"),
+            URLQueryItem(name: "genreId", value: String(category.genreID)),
+            URLQueryItem(name: "limit", value: "50"),
+            URLQueryItem(name: "country", value: "se")
+        ]
+        guard let url = components.url else { loadFailed = true; return }
+        do {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 18
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+                loadFailed = true
+                return
+            }
+            podcasts = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data).results
+        } catch {
+            loadFailed = true
         }
     }
 }
