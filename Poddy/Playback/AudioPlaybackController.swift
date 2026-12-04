@@ -16,12 +16,17 @@ final class AudioPlaybackController: ObservableObject {
     @Published private(set) var errorMessage: String?
     @Published private(set) var playbackFinishedCount = 0
     @Published private(set) var voiceBoostEnabled = UserDefaults.standard.bool(forKey: "poddy.voiceBoostEnabled")
-    @Published private(set) var sleepTimerRemaining: TimeInterval?
+    @Published private(set) var sleepTimerDeadline: Date?
     @Published private(set) var sleepTimerEndsWithEpisode = false
     @Published private(set) var shouldStopQueueAfterCurrentEpisode = false
 
     private var sleepTimerTask: Task<Void, Never>?
-    private var sleepTimerDeadline: Date?
+    private var sleepTimerGeneration = UUID()
+
+    var sleepTimerRemaining: TimeInterval? {
+        guard let sleepTimerDeadline else { return nil }
+        return max(0, sleepTimerDeadline.timeIntervalSinceNow)
+    }
 
     private var completionObserver: NSObjectProtocol?
     private var timeObserver: Any?
@@ -213,40 +218,38 @@ final class AudioPlaybackController: ObservableObject {
 
     func setSleepTimer(minutes: Int) {
         shouldStopQueueAfterCurrentEpisode = false
-        sleepTimerTask?.cancel()
+        cancelSleepTimerTask()
         sleepTimerEndsWithEpisode = false
-        // Keep the timer within a sensible range and avoid integer overflow
-        // if an invalid value is ever supplied by a caller.
+
+        // Publish the deadline once. The UI renders the countdown locally,
+        // rather than sending a controller-wide SwiftUI update every second.
         let safeMinutes = min(max(1, minutes), 24 * 60)
         let duration = TimeInterval(safeMinutes) * 60
-        sleepTimerDeadline = Date().addingTimeInterval(duration)
-        sleepTimerRemaining = duration
+        let deadline = Date().addingTimeInterval(duration)
+        let generation = sleepTimerGeneration
+        sleepTimerDeadline = deadline
+
         sleepTimerTask = Task { [weak self] in
-            while !Task.isCancelled {
-                do {
-                    try await Task.sleep(nanoseconds: 1_000_000_000)
-                } catch {
-                    return
-                }
-                guard let self, !Task.isCancelled,
-                      let deadline = self.sleepTimerDeadline else { return }
-                let remaining = deadline.timeIntervalSinceNow
-                self.sleepTimerRemaining = max(0, remaining)
-                if remaining <= 0 {
-                    self.pause()
-                    self.clearSleepTimer()
-                    return
-                }
+            do {
+                try await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
+            } catch {
+                return
             }
+
+            guard let self,
+                  !Task.isCancelled,
+                  self.sleepTimerGeneration == generation,
+                  self.sleepTimerDeadline == deadline else { return }
+
+            self.pause()
+            self.clearSleepTimer()
         }
     }
 
     func setSleepTimerForEndOfEpisode() {
         shouldStopQueueAfterCurrentEpisode = false
-        sleepTimerTask?.cancel()
-        sleepTimerTask = nil
+        cancelSleepTimerTask()
         sleepTimerDeadline = nil
-        sleepTimerRemaining = nil
         sleepTimerEndsWithEpisode = true
     }
 
@@ -267,11 +270,15 @@ final class AudioPlaybackController: ObservableObject {
         return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 
-    private func clearSleepTimer() {
+    private func cancelSleepTimerTask() {
+        sleepTimerGeneration = UUID()
         sleepTimerTask?.cancel()
         sleepTimerTask = nil
+    }
+
+    private func clearSleepTimer() {
+        cancelSleepTimerTask()
         sleepTimerDeadline = nil
-        sleepTimerRemaining = nil
         sleepTimerEndsWithEpisode = false
     }
 
