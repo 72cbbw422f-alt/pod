@@ -321,6 +321,9 @@ private struct HomeView: View {
     @State private var isFeaturedDescriptionExpanded = false
     @State private var expandedHomeEpisodeID: String?
     private var inbox: [StoredEpisode] { allEpisodes.filter { $0.isInInbox && !$0.isPlayed } }
+    private var unreadNotificationCount: Int {
+        inbox.filter { $0.firstSeenAt.timeIntervalSince1970 > lastViewedAt }.count
+    }
     private var inProgress: [StoredEpisode] {
         allEpisodes.filter { $0.isInCurrent && !$0.isPlayed && $0.playbackPosition > 5 }
             .sorted { $0.firstSeenAt > $1.firstSeenAt }
