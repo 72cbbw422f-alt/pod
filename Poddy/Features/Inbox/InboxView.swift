@@ -75,6 +75,7 @@ struct InboxView: View {
                 .frame(maxWidth: .infinity)
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
+            .onAppear { markInboxNotificationsRead() }
             .toolbar(.hidden, for: .navigationBar)
             .confirmationDialog("Lägg avsnitt i lista", isPresented: Binding(
                 get: { playlistEpisodeID != nil },
@@ -173,6 +174,11 @@ struct InboxView: View {
                 if selectedFilter == .new && !episodes.isEmpty {
                     Menu {
                         Button {
+                            markInboxNotificationsRead()
+                        } label: {
+                            Label("Markera notiser som lästa", systemImage: "envelope.open")
+                        }
+                        Button {
                             markAllAsPlayed()
                         } label: {
                             Label("Markera alla som lyssnade", systemImage: "checkmark.circle")
@@ -234,6 +240,15 @@ struct InboxView: View {
                     : "Avsnitt du har börjat lyssna på men inte avslutat visas här."
         )
         .padding(.top, 8)
+    }
+
+    private func markInboxNotificationsRead() {
+        // Opening the inbox acknowledges new-release notifications without
+        // changing listening state or removing episodes from the inbox.
+        let unread = allEpisodes.filter { $0.isInInbox && !$0.isNotificationRead }
+        guard !unread.isEmpty else { return }
+        unread.forEach { $0.isNotificationRead = true }
+        try? modelContext.save()
     }
 
     private func markAllAsPlayed() {
