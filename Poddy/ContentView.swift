@@ -312,6 +312,7 @@ struct ContentView: View {
 
 private struct HomeView: View {
     @Environment(\.modelContext) private var modelContext
+    @AppStorage("poddy.notifications.lastViewedAt") private var lastViewedAt = 0.0
     let onPlay: (Episode) -> Void
     let isPlayingEpisode: (Episode) -> Bool
     let onTogglePlayback: (Episode) -> Void
