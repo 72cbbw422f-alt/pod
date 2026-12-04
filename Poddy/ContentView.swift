@@ -859,7 +859,6 @@ private struct DiscoverView: View {
     @State private var newPodcasts: [ApplePodcastChartItem] = []
     @State private var isLoadingPopular = false
     @State private var isLoadingNew = false
-    @State private var hasStartedChartLoad = false
     @Query private var listeningHistory: [StoredEpisode]
     @Query private var subscriptions: [PodcastSubscription]
 
@@ -1185,21 +1184,21 @@ private struct DiscoverView: View {
     }
 
     @MainActor private func loadDiscoverCharts() async {
-        guard !hasStartedChartLoad else { return }
-        hasStartedChartLoad = true
-
-        // Each shelf completes independently so a slow endpoint cannot hold
-        // the other shelf in its loading state.
+        // Await both requests here. The previous fire-and-forget Tasks marked
+        // the load as started before either shelf had data, which prevented a
+        // retry after a temporary network/API failure.
+        guard !isLoadingPopular && !isLoadingNew else { return }
         isLoadingPopular = true
         isLoadingNew = true
-        Task { @MainActor in
-            popularPodcasts = await fetchAppleChart("top")
-            isLoadingPopular = false
-        }
-        Task { @MainActor in
-            newPodcasts = await fetchAppleChart("new-releases")
-            isLoadingNew = false
-        }
+
+        async let popularRequest = fetchAppleChart("top")
+        async let newRequest = fetchAppleChart("new-releases")
+        let (popular, newest) = await (popularRequest, newRequest)
+
+        popularPodcasts = popular
+        newPodcasts = newest
+        isLoadingPopular = false
+        isLoadingNew = false
     }
 
     private func fetchAppleChart(_ chart: String) async -> [ApplePodcastChartItem] {
@@ -1300,6 +1299,13 @@ private struct DiscoverView: View {
                 HStack(spacing: 9) {
                     Image(systemName: "wifi.slash").foregroundStyle(PoddyTheme.secondaryInk)
                     Text("Listan kunde inte hämtas just nu.").font(.system(size: 11, weight: .medium)).foregroundStyle(PoddyTheme.secondaryInk)
+                    Spacer(minLength: 4)
+                    Button("Försök igen") {
+                        Task { await loadDiscoverCharts() }
+                    }
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(PoddyTheme.accent)
+                    .disabled(isLoadingPopular || isLoadingNew)
                 }
                 .padding(.vertical, 12)
             }
