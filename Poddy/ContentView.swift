@@ -1262,7 +1262,7 @@ private struct DiscoverView: View {
     }
 
     private func fetchAppleChart(_ chart: String) async -> [ApplePodcastChartItem] {
-        guard let url = URL(string: "https://rss.applemarketingtools.com/api/v2/se/podcasts/\\(chart)/25/podcasts.json") else { return [] }
+        guard let url = URL(string: "https://rss.applemarketingtools.com/api/v2/se/podcasts/\(chart)/25/podcasts.json") else { return [] }
         do {
             var request = URLRequest(url: url)
             request.timeoutInterval = 15
