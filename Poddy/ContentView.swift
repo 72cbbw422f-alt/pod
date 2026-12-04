@@ -815,6 +815,9 @@ private struct DiscoverView: View {
     @State private var message: String?
     @State private var activeSearchID = UUID()
     @State private var selectedResult: PodcastDirectoryResult?
+    @State private var popularPodcasts: [ApplePodcastChartItem] = []
+    @State private var newPodcasts: [ApplePodcastChartItem] = []
+    @State private var isLoadingCharts = false
     @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var listeningHistory: [StoredEpisode]
     @Query private var subscriptions: [PodcastSubscription]
 
@@ -970,6 +973,9 @@ private struct DiscoverView: View {
                         ContentUnavailableView.search(text: query)
                             .frame(maxWidth: .infinity, minHeight: 180)
                     } else if results.isEmpty {
+                        chartSection("Populära poddar", subtitle: "Topplistan i Sverige", podcasts: popularPodcasts)
+                        chartSection("Nya poddar", subtitle: "Nya tillskott i katalogen", podcasts: newPodcasts)
+
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 9) {
                                 ForEach(topics, id: \.self) { topic in
@@ -1146,8 +1152,12 @@ private struct DiscoverView: View {
             .sheet(item: $selectedResult) { result in
                 PodcastDirectoryDetailView(result: result, isAlreadySubscribed: isSubscribed(result), onAddPodcast: onAddPodcast, onPlay: onPlay)
             }
+            .task { await loadDiscoverCharts() }
             .onChange(of: resetToken) { _, _ in
                 resetToDiscoverHome()
+                if popularPodcasts.isEmpty || newPodcasts.isEmpty {
+                    Task { await loadDiscoverCharts() }
+                }
             }
             .onChange(of: query) { _, value in
                 activeSearchID = UUID()
@@ -1173,6 +1183,82 @@ private struct DiscoverView: View {
         message = nil
         selectedResult = nil
     }
+
+    @MainActor private func loadDiscoverCharts() async {
+        guard !isLoadingCharts else { return }
+        isLoadingCharts = true
+        defer { isLoadingCharts = false }
+        async let popular = fetchAppleChart("top")
+        async let fresh = fetchAppleChart("new-releases")
+        let values = await (popular, fresh)
+        popularPodcasts = values.0
+        newPodcasts = values.1
+    }
+
+    private func fetchAppleChart(_ chart: String) async -> [ApplePodcastChartItem] {
+        guard let url = URL(string: "https://rss.applemarketingtools.com/api/v2/se/podcasts/\\(chart)/25/podcasts.json") else { return [] }
+        do {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 15
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return [] }
+            return try JSONDecoder().decode(ApplePodcastChartResponse.self, from: data).feed.results
+        } catch {
+            return []
+        }
+    }
+
+    private func chartSection(_ title: String, subtitle: String, podcasts: [ApplePodcastChartItem]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(PoddyTheme.sectionFont()).foregroundStyle(PoddyTheme.ink)
+                    Text(subtitle).font(.system(size: 11, weight: .medium)).foregroundStyle(PoddyTheme.secondaryInk)
+                }
+                Spacer()
+                if podcasts.isEmpty && isLoadingCharts { ProgressView().tint(PoddyTheme.accent) }
+            }
+            if !podcasts.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 13) {
+                        ForEach(podcasts.prefix(12)) { podcast in
+                            Button {
+                                query = podcast.name
+                                Task { await search() }
+                            } label: {
+                                VStack(alignment: .leading, spacing: 7) {
+                                    AsyncImage(url: podcast.artworkURL) { phase in
+                                        if let image = phase.image { image.resizable().scaledToFill() }
+                                        else { artworkFallback }
+                                    }
+                                    .frame(width: 126, height: 126)
+                                    .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+                                    Text(podcast.name)
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(PoddyTheme.ink)
+                                        .lineLimit(2)
+                                        .multilineTextAlignment(.leading)
+                                        .frame(width: 126, alignment: .leading)
+                                    Text(podcast.artistName)
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                        .lineLimit(1)
+                                        .frame(width: 126, alignment: .leading)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            } else if !isLoadingCharts {
+                Text("Topplistan kunde inte hämtas just nu.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(PoddyTheme.secondaryInk)
+            }
+        }
+    }
+
 
     private func editorialCard(_ title: String, artwork: String) -> some View {
         Button {
