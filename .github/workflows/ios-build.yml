@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, design/poddy-home-refresh]
+    branches: [main, design/poddy-home-refresh, diagnostics/persistence-readonly]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -54,7 +54,7 @@ jobs:
               test
           fi
       - name: Archive unsigned iOS app
-        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh'
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh' || github.ref == 'refs/heads/diagnostics/persistence-readonly'
         run: |
           xcodebuild \
             -project Poddy.xcodeproj \
