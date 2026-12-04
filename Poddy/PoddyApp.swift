@@ -18,7 +18,7 @@ struct PoddyApp: App {
         do {
             modelContainer = try ModelContainer(for: schema, configurations: [configuration])
         } catch {
-            fatalError("Could not create Poddy's data store: \\(error)")
+            fatalError("Could not create Poddy's data store: \(error)")
         }
 
         BackgroundFeedRefresh.register(modelContainer: modelContainer)
