@@ -292,10 +292,24 @@ struct InboxView: View {
 
     private func removeQueuedEpisodes(withIDs episodeIDs: Set<String>) {
         guard !episodeIDs.isEmpty else { return }
-        let queuedItems = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
-        queuedItems
-            .filter { episodeIDs.contains($0.episodeID) }
-            .forEach { modelContext.delete($0) }
+
+        // A single "mark played" action should not load and sort the entire
+        // listening queue when this episode was never queued.
+        if episodeIDs.count == 1, let episodeID = episodeIDs.first {
+            let descriptor = FetchDescriptor<QueuedEpisode>(
+                predicate: #Predicate { $0.episodeID == episodeID }
+            )
+            guard let queued = try? modelContext.fetch(descriptor),
+                  !queued.isEmpty else { return }
+            queued.forEach { modelContext.delete($0) }
+        } else {
+            let queuedItems = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
+            let matching = queuedItems.filter { episodeIDs.contains($0.episodeID) }
+            guard !matching.isEmpty else { return }
+            matching.forEach { modelContext.delete($0) }
+        }
+
+        // Reindex only when at least one queued episode was actually removed.
         let remaining = (try? modelContext.fetch(
             FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
         )) ?? []
