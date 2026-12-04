@@ -33,6 +33,13 @@ targets:
         INFOPLIST_KEY_UIStatusBarHidden: YES
         INFOPLIST_KEY_UIUserInterfaceStyle: Light
         INFOPLIST_KEY_UILaunchStoryboardName: LaunchScreen
+    info:
+      properties:
+        UIBackgroundModes:
+          - audio
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - se.poddy.app.refresh
     scheme:
       testTargets:
         - PoddyTests
