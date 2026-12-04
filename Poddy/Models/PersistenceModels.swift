@@ -47,6 +47,7 @@ final class StoredEpisode {
     var isInInbox: Bool
     var isInCurrent: Bool = false
     var isAutomaticInboxEpisode: Bool = false
+    var isNotificationRead: Bool = false
     var playbackPosition: Double
     var downloadedAudioPath: String?
     var downloadedAt: Date?
