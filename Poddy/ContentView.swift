@@ -3,6 +3,10 @@ import SwiftData
 
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
+    @Query(sort: \\PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
+    @State private var isRefreshingFeeds = false
+    @AppStorage("poddy.lastAutomaticFeedRefreshAt") private var lastAutomaticFeedRefreshAt = 0.0
     @State private var selectedEpisode: Episode?
     @State private var selectedTab = 0
     @State private var discoverResetToken = 0
@@ -85,7 +89,40 @@ struct ContentView: View {
             let stopAfterEpisode = playback.consumeQueueStopAfterCurrentEpisode()
             if !stopAfterEpisode { playNextQueuedEpisode() }
         }
-        .task { restorePlaybackSessionIfNeeded() }
+        .task {
+            restorePlaybackSessionIfNeeded()
+            await refreshSubscribedFeedsIfNeeded()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await refreshSubscribedFeedsIfNeeded() }
+        }
+    }
+
+    /// Refresh subscribed RSS feeds automatically on launch and when the app
+    /// returns to the foreground. A per-subscription timestamp avoids repeatedly
+    /// downloading the same feeds during frequent app switches.
+    @MainActor private func refreshSubscribedFeedsIfNeeded() async {
+        guard !isRefreshingFeeds else { return }
+        let now = Date()
+        let minimumInterval: TimeInterval = 30 * 60
+        let feedsToRefresh = subscriptions.filter { subscription in
+            guard let lastRefresh = subscription.lastRefreshedAt else { return true }
+            return now.timeIntervalSince(lastRefresh) >= minimumInterval
+        }
+        guard !feedsToRefresh.isEmpty else { return }
+
+        isRefreshingFeeds = true
+        defer { isRefreshingFeeds = false }
+        for subscription in feedsToRefresh {
+            do {
+                try await PodcastLibraryService.addOrRefresh(from: subscription.feedURL, in: modelContext)
+            } catch {
+                // Keep going: one unavailable podcast must not block other feeds.
+                continue
+            }
+        }
+        lastAutomaticFeedRefreshAt = Date().timeIntervalSince1970
     }
 
     private var customTabBar: some View {
