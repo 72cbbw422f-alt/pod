@@ -75,6 +75,17 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Add :UIBackgroundModes:1 string fetch' "$APP_INFO" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c 'Add :BGTaskSchedulerPermittedIdentifiers array' "$APP_INFO" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c 'Add :BGTaskSchedulerPermittedIdentifiers:0 string se.poddy.app.refresh' "$APP_INFO" 2>/dev/null || true
+          set_plist_value() {
+            KEY="$1"
+            TYPE="$2"
+            VALUE="$3"
+            /usr/libexec/PlistBuddy -c "Set :$KEY $VALUE" "$APP_INFO" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :$KEY $TYPE $VALUE" "$APP_INFO"
+          }
+          set_plist_value CFBundleDisplayName string Poddy
+          set_plist_value UILaunchStoryboardName string LaunchScreen
+          set_plist_value UIRequiresFullScreen bool true
+          set_plist_value UIStatusBarHidden bool true
+          set_plist_value UIUserInterfaceStyle string Light
           /usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 1.2' "$APP_INFO"
           /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 45' "$APP_INFO"
           /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' "$APP_INFO"
