@@ -2,16 +2,22 @@ import SwiftUI
 import SwiftData
 
 struct EpisodeNotificationsView: View {
+    @Environment(\.modelContext) private var modelContext
     @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var allEpisodes: [StoredEpisode]
     let onPlay: (Episode) -> Void
     @AppStorage("poddy.notifications.lastViewedAt") private var lastViewedAt = 0.0
 
     private var notifications: [StoredEpisode] {
-        allEpisodes
-            .filter { $0.isInInbox && !$0.isPlayed }
-            .sorted {
-                ($0.publishedAt ?? $0.firstSeenAt) > ($1.publishedAt ?? $1.firstSeenAt)
-            }
+        let unreadInboxEpisodes = allEpisodes.filter { episode in
+            episode.isInInbox && !episode.isPlayed
+        }
+        return unreadInboxEpisodes.sorted { lhs, rhs in
+            notificationDate(for: lhs) > notificationDate(for: rhs)
+        }
+    }
+
+    private func notificationDate(for episode: StoredEpisode) -> Date {
+        episode.publishedAt ?? episode.firstSeenAt
     }
 
     var body: some View {
