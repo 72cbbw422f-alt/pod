@@ -351,7 +351,7 @@ private struct HomeView: View {
     let onPlay: (Episode) -> Void
     let isPlayingEpisode: (Episode) -> Bool
     let onTogglePlayback: (Episode) -> Void
-    @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var allEpisodes: [StoredEpisode]
+    @Query(filter: #Predicate<StoredEpisode> { $0.isInInbox || $0.isInCurrent }, sort: \StoredEpisode.firstSeenAt, order: .reverse) private var allEpisodes: [StoredEpisode]
     @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
     @Query(sort: \QueuedEpisode.position, order: .forward) private var queue: [QueuedEpisode]
     @State private var isFeaturedDescriptionExpanded = false
@@ -854,8 +854,24 @@ private struct DiscoverView: View {
     @State private var popularPodcasts: [ApplePodcastChartItem] = []
     @State private var newPodcasts: [ApplePodcastChartItem] = []
     @State private var isLoadingCharts = false
-    @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var listeningHistory: [StoredEpisode]
+    @Query private var listeningHistory: [StoredEpisode]
     @Query private var subscriptions: [PodcastSubscription]
+
+    init(onAddPodcast: @escaping (String) async throws -> Void, onPlay: @escaping (Episode) -> Void, resetToken: Int) {
+        self.onAddPodcast = onAddPodcast
+        self.onPlay = onPlay
+        self.resetToken = resetToken
+
+        // Discovery recommendations only need a recent sample of listened-to
+        // episodes. Loading the entire 10k+ episode archive here causes expensive
+        // SwiftData observation and repeated text scoring whenever this view redraws.
+        var history = FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.isPlayed || $0.playbackPosition > 60 },
+            sortBy: [SortDescriptor(\\StoredEpisode.firstSeenAt, order: .reverse)]
+        )
+        history.fetchLimit = 200
+        _listeningHistory = Query(history)
+    }
 
     private func isSubscribed(_ result: PodcastDirectoryResult) -> Bool {
         guard let feedURL = result.feedURL else { return false }
