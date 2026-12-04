@@ -312,7 +312,6 @@ struct ContentView: View {
 
 private struct HomeView: View {
     @Environment(\.modelContext) private var modelContext
-    @AppStorage("poddy.notifications.lastViewedAt") private var lastViewedAt = 0.0
     let onPlay: (Episode) -> Void
     let isPlayingEpisode: (Episode) -> Bool
     let onTogglePlayback: (Episode) -> Void
@@ -323,7 +322,7 @@ private struct HomeView: View {
     @State private var expandedHomeEpisodeID: String?
     private var inbox: [StoredEpisode] { allEpisodes.filter { $0.isInInbox && !$0.isPlayed } }
     private var unreadNotificationCount: Int {
-        inbox.filter { $0.firstSeenAt.timeIntervalSince1970 > lastViewedAt }.count
+        inbox.filter { !$0.isNotificationRead }.count
     }
     private var inProgress: [StoredEpisode] {
         allEpisodes.filter { $0.isInCurrent && !$0.isPlayed && $0.playbackPosition > 5 }
