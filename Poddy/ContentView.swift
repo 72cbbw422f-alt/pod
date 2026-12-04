@@ -1033,8 +1033,6 @@ private struct DiscoverView: View {
                         chartSection("Populära poddar", subtitle: "Sveriges topplista just nu", podcasts: popularPodcasts, style: .ranked)
                         chartSection("Nya poddar", subtitle: "Nya röster att upptäcka", podcasts: newPodcasts, style: .new)
 
-                        // Editorial hero and Poddy tips are intentionally held back until the shared publishing backend is introduced after the Apple migration.
-
                         VStack(alignment: .leading, spacing: 13) {
                             HStack {
                                 Text("Utforska kategorier")
@@ -1308,44 +1306,6 @@ private struct DiscoverView: View {
         }
     }
 
-
-    private func editorialCard(_ title: String, artwork: String) -> some View {
-        Button {
-            selectedCategory = DiscoverCategory(
-                title: artwork == "EditorialDocumentary" ? "Samhälle" : "Krim",
-                genreID: artwork == "EditorialDocumentary" ? 1315 : 1319,
-                subtitle: artwork == "EditorialDocumentary" ? "Samtid, politik och kultur" : "Brott, mysterier och utredningar"
-            )
-        } label: {
-            ZStack(alignment: .bottomLeading) {
-                Image(artwork)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: 148, height: 170)
-                    .clipped()
-                LinearGradient(
-                    colors: [.clear, .black.opacity(0.72)],
-                    startPoint: .center,
-                    endPoint: .bottom
-                )
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("PODDYS UTVALDA").font(.system(size: 8, weight: .heavy)).tracking(1.0).foregroundStyle(.white.opacity(0.84))
-                    Text(title).font(.system(size: 16, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                        .multilineTextAlignment(.leading).lineLimit(2)
-                }
-                .padding(13)
-            }
-            .frame(width: 148, height: 170)
-            .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 19, style: .continuous)
-                    .stroke(PoddyTheme.separator, lineWidth: 0.8)
-            }
-            .contentShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Öppna en utvald poddkategori")
-    }
 
     private func categoryTile(_ category: DiscoverCategory, symbol: String, color: Color) -> some View {
         Button {
