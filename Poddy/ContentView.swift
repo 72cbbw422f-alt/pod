@@ -1576,9 +1576,9 @@ private struct PodcastCategoryBrowseView: View {
             return
         }
 
-        // Keep Apple's genre ID as the actual category filter. The descriptive
-        // term helps relevance on the first pass, while the generic fallback
-        // prevents a narrow phrase from hiding otherwise valid genre results.
+        // Keep every attempt scoped to the selected Apple genre. A generic
+        // "podcast" fallback can silently turn a category page into an
+        // unrelated all-category list when Apple's genre filter is ignored.
         let categoryTerm: String
         switch category.genreID {
         case 1301: categoryTerm = "arts culture podcast"
@@ -1598,9 +1598,7 @@ private struct PodcastCategoryBrowseView: View {
 
         let attempts: [(country: String?, term: String)] = [
             ("se", categoryTerm),
-            ("se", "podcast"),
-            (nil, categoryTerm),
-            (nil, "podcast")
+            (nil, categoryTerm)
         ]
         var receivedValidResponse = false
 
