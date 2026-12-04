@@ -1334,13 +1334,13 @@ private struct DiscoverView: View {
                 }
                 .padding(13)
             }
-            .frame(width: 138, height: 162)
+            .frame(width: 148, height: 170)
             .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 19, style: .continuous)
                     .stroke(PoddyTheme.separator, lineWidth: 0.8)
             }
-            .contentShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityHint("Sök poddar inom \(title.replacingOccurrences(of: "\\n", with: " "))")
