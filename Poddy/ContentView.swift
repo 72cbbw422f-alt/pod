@@ -120,6 +120,9 @@ struct ContentView: View {
                 // Keep going: one unavailable podcast must not block other feeds.
                 continue
             }
+            // Let SwiftUI process playback controls, scrolling and animations
+            // between feed transactions instead of monopolizing the main actor.
+            await Task.yield()
         }
     }
 
