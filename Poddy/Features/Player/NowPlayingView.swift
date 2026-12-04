@@ -6,11 +6,26 @@ struct NowPlayingView: View {
     @ObservedObject var playback: AudioPlaybackController
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
-    @Query private var allStoredEpisodes: [StoredEpisode]
+    @Query private var matchingStoredEpisodes: [StoredEpisode]
     @Query private var queuedEpisodes: [QueuedEpisode]
     @State private var chapters: [PlayerChapter] = []
 
     private let speeds: [Float] = [0.5, 0.8, 1.0, 1.2, 1.5, 1.8, 2.0, 2.5, 3.0]
+
+    init(episode: Episode, playback: AudioPlaybackController) {
+        self.episode = episode
+        self.playback = playback
+
+        if let persistentID = episode.persistentID {
+            _matchingStoredEpisodes = Query(
+                filter: #Predicate<StoredEpisode> { $0.stableID == persistentID }
+            )
+        } else {
+            _matchingStoredEpisodes = Query(
+                filter: #Predicate<StoredEpisode> { $0.stableID == "" }
+            )
+        }
+    }
 
     var body: some View {
         GeometryReader { geometry in
@@ -301,8 +316,7 @@ struct NowPlayingView: View {
     }
 
     private var storedEpisode: StoredEpisode? {
-        guard let id = episode.persistentID else { return nil }
-        return allStoredEpisodes.first(where: { $0.stableID == id })
+        matchingStoredEpisodes.first
     }
 
     private var canAddToQueue: Bool {
