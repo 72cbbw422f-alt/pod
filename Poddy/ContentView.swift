@@ -1033,72 +1033,7 @@ private struct DiscoverView: View {
                         chartSection("Populära poddar", subtitle: "Sveriges topplista just nu", podcasts: popularPodcasts, style: .ranked)
                         chartSection("Nya poddar", subtitle: "Nya röster att upptäcka", podcasts: newPodcasts, style: .new)
 
-                        VStack(alignment: .leading, spacing: 0) {
-                            ZStack(alignment: .bottomLeading) {
-                                Image("DiscoverHeroLandscape")
-                                    .resizable()
-                                    .scaledToFill()
-                                    .frame(maxWidth: .infinity)
-                                    .frame(height: 218)
-                                    .clipped()
-                                LinearGradient(
-                                    colors: [.black.opacity(0.66), .black.opacity(0.24), .clear],
-                                    startPoint: .leading, endPoint: .trailing
-                                )
-                                LinearGradient(
-                                    colors: [.clear, .black.opacity(0.25)],
-                                    startPoint: .center, endPoint: .bottom
-                                )
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Text("UTVALD BERÄTTELSE")
-                                        .font(.system(size: 9, weight: .heavy))
-                                        .tracking(1.15)
-                                        .foregroundStyle(.white.opacity(0.92))
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 6)
-                                        .background(.white.opacity(0.16), in: Capsule())
-                                    Text("Där ingen\nannan går")
-                                        .font(.system(size: 30, weight: .bold, design: .rounded))
-                                        .foregroundStyle(.white)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                    Text("En berättelse om mod, natur och överlevnad")
-                                        .font(.system(size: 13, weight: .medium))
-                                        .foregroundStyle(.white.opacity(0.88))
-                                        .lineLimit(2)
-                                }
-.padding(21)
-                            }
-                            .frame(height: 218)
-                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                        }
-
-                        VStack(alignment: .leading, spacing: 13) {
-                            HStack(alignment: .center, spacing: 12) {
-                                Image("PoddyTips")
-                                    .resizable()
-                                    .scaledToFit()
-                                    .frame(width: 82, height: 82)
-                                    .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
-                                    .accessibilityHidden(true)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("Poddy tipsar")
-                                        .font(PoddyTheme.sectionFont())
-                                        .foregroundStyle(PoddyTheme.ink)
-                                    Text("Utvalda poddar som är värda din tid")
-                                        .font(.system(size: 12, weight: .medium))
-                                        .foregroundStyle(PoddyTheme.secondaryInk)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                                Spacer(minLength: 0)
-                            }
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                LazyHStack(spacing: 11) {
-                                    editorialCard("Rättegångs\npodden", artwork: "EditorialCourt")
-                                    editorialCard("P3\nDOKUMENTÄR", artwork: "EditorialDocumentary")
-                                    editorialCard("SPÅR", artwork: "EditorialTracks")
-                                }
-                            }
-                        }
+                        // Editorial hero and Poddy tips are intentionally held back until the shared publishing backend is introduced after the Apple migration.
 
                         VStack(alignment: .leading, spacing: 13) {
                             HStack {
@@ -1686,6 +1621,7 @@ private struct PodcastCategoryBrowseView: View {
         components.queryItems = [
             URLQueryItem(name: "term", value: categoryTerm),
             URLQueryItem(name: "entity", value: "podcast"),
+            URLQueryItem(name: "genreId", value: String(category.genreID)),
             URLQueryItem(name: "limit", value: "50"),
             URLQueryItem(name: "country", value: "se")
         ]
@@ -1710,6 +1646,7 @@ private struct PodcastCategoryBrowseView: View {
             components.queryItems = [
                 URLQueryItem(name: "term", value: categoryTerm),
                 URLQueryItem(name: "entity", value: "podcast"),
+                URLQueryItem(name: "genreId", value: String(category.genreID)),
                 URLQueryItem(name: "limit", value: "50")
             ]
             guard let globalURL = components.url else {
