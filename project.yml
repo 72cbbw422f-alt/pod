@@ -20,8 +20,6 @@ targets:
     platform: iOS
     sources:
       - path: Poddy
-        excludes:
-          - Info.plist
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: se.poddy.app
@@ -34,12 +32,7 @@ targets:
         INFOPLIST_KEY_UIUserInterfaceStyle: Light
         INFOPLIST_KEY_UILaunchStoryboardName: LaunchScreen
     info:
-      properties:
-        UIBackgroundModes:
-          - audio
-          - fetch
-        BGTaskSchedulerPermittedIdentifiers:
-          - se.poddy.app.refresh
+      path: Poddy/Info.plist
     scheme:
       testTargets:
         - PoddyTests
