@@ -153,7 +153,14 @@ enum PodcastLibraryService {
               updatedSettings.authorizationStatus == .provisional else { return }
         let content = UNMutableNotificationContent()
         content.title = subscription.title
-        content.body = count == 1 ? "Ett nytt avsnitt finns i din inkorg." : "\(count) nya avsnitt finns i din inkorg."
+        let titles = episodeTitles.prefix(3)
+        if episodeTitles.count == 1, let title = episodeTitles.first {
+            content.body = "Nytt avsnitt: \(title)"
+        } else if !titles.isEmpty {
+            content.body = "Nya avsnitt: " + titles.joined(separator: " • ") + (episodeTitles.count > 3 ? " med flera" : "")
+        } else {
+            content.body = "Nya avsnitt finns i din inkorg."
+        }
         content.sound = .default
         let request = UNNotificationRequest(
             identifier: "poddy.new.\(subscription.feedURL.hashValue).\(UUID().uuidString)",
