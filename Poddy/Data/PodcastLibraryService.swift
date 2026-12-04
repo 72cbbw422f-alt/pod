@@ -24,7 +24,11 @@ enum PodcastLibraryService {
         let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
         if let subscription = try context.fetch(descriptor).first {
             if subscription.notificationsEnabled && !newReleaseIDs.isEmpty {
-                await notifyNewEpisodes(for: subscription, count: newReleaseIDs.count)
+                let titles = newReleaseIDs.compactMap { episodeID -> String? in
+                    let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == episodeID })
+                    return try? context.fetch(episodeDescriptor).first?.title
+                }
+                await notifyNewEpisodes(for: subscription, episodeTitles: titles)
             }
             if subscription.automaticDownloadsEnabled {
                 let limit = subscription.episodeLimit > 0 ? subscription.episodeLimit : newReleaseIDs.count
@@ -138,7 +142,7 @@ enum PodcastLibraryService {
     }
 
 
-    private static func notifyNewEpisodes(for subscription: PodcastSubscription, count: Int) async {
+    private static func notifyNewEpisodes(for subscription: PodcastSubscription, episodeTitles: [String]) async {
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
         if settings.authorizationStatus == .notDetermined {
