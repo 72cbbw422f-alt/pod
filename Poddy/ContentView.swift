@@ -1224,8 +1224,6 @@ private struct DiscoverView: View {
                 Spacer()
                 if podcasts.isEmpty && isLoadingCharts {
                     ProgressView().tint(PoddyTheme.accent)
-                } else if !podcasts.isEmpty {
-                    Text("VISA ALLA").font(.system(size: 9, weight: .heavy)).tracking(0.9).foregroundStyle(PoddyTheme.accent)
                 }
             }
             if !podcasts.isEmpty {
@@ -1254,7 +1252,7 @@ private struct DiscoverView: View {
                                                 .foregroundStyle(.white).padding(.horizontal, 9).padding(.vertical, 6)
                                                 .background(PoddyTheme.turquoise, in: Capsule()).padding(8)
                                         }
-                                        Image(systemName: "plus").font(.system(size: 11, weight: .bold))
+                                        Image(systemName: "magnifyingglass").font(.system(size: 11, weight: .bold))
                                             .foregroundStyle(.white).frame(width: 28, height: 28)
                                             .background(.black.opacity(0.48), in: Circle())
                                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).padding(8)
