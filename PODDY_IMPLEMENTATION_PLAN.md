@@ -47,7 +47,7 @@ Aktuell arbetsordning: först en ren visuell färdigställning av iPhone-appen. 
 - [ ] Gå igenom samtliga vyer mot godkänd Poddy-design (pågår; komplett designgranskning återstår).
 - [x] Minispelaren placeras högst upp i innehållsytan, ovanför vyns innehåll och fri från den nedre huvudnavigationen.
 - [x] Podcastbeskrivningar i podcastdetaljen visas i tre rader som standard med Läs mer/Visa mindre.
-- [ ] Upptäck byggs enligt ursprungspresentationen: sökfält, ämnesfilter, stor redaktionell hero, redaktionens tips och visuella kategorikort.
+- [x] Redaktionella ytor och manuellt kuraterade tips tas bort helt. Upptäck bygger på automatiska podcastkällor, topplistor, nyheter och genrebaserade kategorier.
 - [ ] Förinställda smarta listor i Overcast-stil: Påbörjade, Nedladdat, Pågående och Stjärnmärkta, med innehåll som härleds från avsnittens verkliga status.
 - [ ] Podcastdetaljens omslag, metadata och avsnittslista justeras mot Overcast-referensen.
 - [ ] Inkorg, bibliotek och kö får samma varma, luftiga Studio Edition-form med tydlig orange signaturfärg.
@@ -79,7 +79,7 @@ Aktuell arbetsordning: först en ren visuell färdigställning av iPhone-appen. 
 
 ## Godkända visuella referenser – 2 december 2026
 Den ursprungliga samlade Poddy-presentationen med fem iPhone-vyer är primär designkälla. De senare Overcast-bilderna kompletterar den med beteende- och detaljreferenser:
-1. Upptäck: varmvit redaktionell startsida med stor rubrik, sökfält, ämneschips, hero-banner, redaktionens tips och färgkodade kategorikort.
+1. Upptäck: varmvit, dynamisk startsida med sök, automatiskt uppdaterade topplistor, nya poddar och automatiskt hämtade genrekategorier.
 2. Podcastdetalj: omslag och metadata överst, kort beskrivning med Läs mer, därefter avsnittslista med tydliga uppspelnings- och köåtgärder.
 3. Inkorg: stor rubrik och antal, lugnt tomtillstånd med förklarande text.
 4. Bibliotek/Home-inspiration: mörk referens med smarta listor som Påbörjade, Downloaded, In Progress och Starred samt Current/All-växling. Översätts till Poddys ljusa varma formspråk, inte till mörk färgpalett.
@@ -90,7 +90,7 @@ Viktiga beteendekrav:
 - Avsnittsmenyn ska expandera inline direkt under valt avsnitt (inte vara en fristående popup); endast ett avsnitt expanderat åt gången.
 - Podcastbeskrivningen ska vara kort i standardläge med Läs mer.
 - Smarta standardlistor ska vara dynamiska och baseras på status/nedladdning/progress/stjärnmärkning, inte statiska exempel.
-- Upptäck ska återskapa den redaktionella uppbyggnaden i första presentationen.
+- Upptäck ska vara helt källdrivet och automatiskt uppdaterat; inga redaktionella eller manuellt kuraterade innehållsytor.
 - Huvudnavigationen ska följa originalpresentationens fyra flikar: Inkorg, Upptäck, Bibliotek, Kö. Ingen separat Hem- eller Mer-flik i huvudnavigationen.
 
 
@@ -99,8 +99,17 @@ Användaren har visat en Dribbble-referens med tre iPhone-skärmar (Content / or
 - Använd INTE den sterila, experimentella Dribbble-stilen med stora tomma ytor, asymmetrisk redaktionell layout eller dess grå/vita/orange färgsättning som övergripande designsystem.
 - Den bilden är en negativ referens/exkludering, inte en designinspiration att efterlikna.
 - Fortsätt följa den tidigare godkända Poddy-presentationen: varmvit/krämfärgad bas, orange signaturfärg, tydlig lättläst typografi, rundade podcastomslag och innehållskort, luftig men informationsrik layout, tydliga flikar Inkorg/Upptäck/Bibliotek/Kö samt separat mörk uppspelningsvy.
-- Upptäck ska specifikt följa den första Poddy-presentationens uppbyggnad med sök, ämnesfilter, stor podcastbanner, redaktionens tips och kategorikort.
+- Upptäck ska följa Poddys ljusa, varma formspråk men innehållet ska hämtas automatiskt från podcastkällor. Ingen hero med manuellt innehåll, inga redaktionella tips eller manuellt kuraterade listor.
 
 
 ## Arbetsläge – funktionell färdigställning inför build 28
 Användarens senaste prioritering är att få med så mycket som möjligt av den planerade funktionaliteten i samma bygge. Fortsätt därför med både funktioner, teknisk kvalitet och den godkända visuella riktningen. Prioritera fungerande flöden framför kosmetiska deljusteringar. Skjut endast upp sådant som kräver separat enhetstestning eller där implementationen riskerar uppspelning, befintliga data eller stabilitet. Inga funktioner som inte uttryckligen efterfrågats får läggas till.
+
+
+## Innehållsprincip – automatiskt och utan redaktionellt arbete
+- Redaktionellt innehåll, Poddys utvalda, manuella tipsartiklar och manuellt kuraterade listor ingår inte i produkten.
+- Upptäck ska fyllas av automatiska katalog- och RSS-källor: topplistor, nya poddar, sökresultat och genrebaserade kategorier.
+- Uppdatering av katalogdata ska ske automatiskt med cache och rimliga intervall så att appen är snabb och inte hämtar samma data i onödan.
+- Podcastens titel, beskrivning, omslag, avsnitt och publiceringsdatum ska hämtas från katalogen eller podcastens RSS-flöde när uppgifterna finns.
+- Lokala användardata – prenumerationer, lyssningsstatus, sparade avsnitt, kö och nedladdningar – ska hanteras automatiskt av appen och senare kunna synkroniseras via Apples ekosystem.
+- Undvik manuellt underhåll som kräver att användaren eller utvecklaren fyller på innehåll vecka för vecka.
