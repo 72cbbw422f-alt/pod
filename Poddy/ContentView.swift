@@ -1653,7 +1653,30 @@ private struct PodcastCategoryBrowseView: View {
                 loadFailed = true
                 return
             }
-            podcasts = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data).results
+            let swedishResults = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data).results
+            if !swedishResults.isEmpty {
+                podcasts = swedishResults
+                return
+            }
+
+            // Some shows are indexed in Apple's global catalogue but omitted
+            // from the Swedish storefront. Retry the same genre without country.
+            components.queryItems = [
+                URLQueryItem(name: "term", value: "podcast"),
+                URLQueryItem(name: "entity", value: "podcast"),
+                URLQueryItem(name: "genreId", value: String(category.genreID)),
+                URLQueryItem(name: "limit", value: "50")
+            ]
+            guard let globalURL = components.url else {
+                loadFailed = true
+                return
+            }
+            let (globalData, globalResponse) = try await URLSession.shared.data(from: globalURL)
+            guard (globalResponse as? HTTPURLResponse)?.statusCode == 200 else {
+                loadFailed = true
+                return
+            }
+            podcasts = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: globalData).results
         } catch {
             loadFailed = true
         }
