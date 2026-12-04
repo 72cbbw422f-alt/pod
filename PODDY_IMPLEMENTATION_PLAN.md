@@ -53,7 +53,7 @@ Aktuell arbetsordning: först en ren visuell färdigställning av iPhone-appen. 
 - [ ] Inkorg, bibliotek och kö får samma varma, luftiga Studio Edition-form med tydlig orange signaturfärg.
 - [ ] Modern, ljus och ren Apple-känsla.
 - [ ] Konsekvent typografi, avstånd, ikoner och komponenter.
-- [ ] Stabil laddning av podcastomslag och bilder.
+- [x] Egna SwiftUI-vektorillustrationer för samtliga 12 kategorier i Upptäck (kodad; byggverifiering återstår).\n- [ ] Stabil laddning av podcastomslag och bilder.
 - [ ] Tydlig visuell skillnad mellan Inkorgen, Current och All.
 - [x] Global inställningsingång och OPML-hantering; återstående podcastspecifika inställningar och nedladdningsregler är fortsatt öppna.
 - [x] Minispelaren kan svepas nedåt för att döljas.
