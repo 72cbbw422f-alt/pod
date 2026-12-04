@@ -6,7 +6,6 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \\PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
     @State private var isRefreshingFeeds = false
-    @AppStorage("poddy.lastAutomaticFeedRefreshAt") private var lastAutomaticFeedRefreshAt = 0.0
     @State private var selectedEpisode: Episode?
     @State private var selectedTab = 0
     @State private var discoverResetToken = 0
@@ -122,7 +121,6 @@ struct ContentView: View {
                 continue
             }
         }
-        lastAutomaticFeedRefreshAt = Date().timeIntervalSince1970
     }
 
     private var customTabBar: some View {
