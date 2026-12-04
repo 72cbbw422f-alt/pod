@@ -1446,19 +1446,41 @@ private struct DiscoverView: View {
     }
 
     @MainActor private func openChartPodcast(_ podcast: ApplePodcastChartItem) async {
-        guard let id = Int(podcast.id),
-              var components = URLComponents(string: "https://itunes.apple.com/lookup") else { return }
+        guard let id = Int(podcast.id) else {
+            message = "Podden kunde inte öppnas just nu."
+            return
+        }
+        // Open a detail page even if Apple's lookup endpoint is temporarily
+        // unavailable. Chart data already contains the essential identity and artwork.
+        let chartFallback = PodcastDirectoryResult(
+            id: id,
+            title: podcast.name,
+            artist: podcast.artistName,
+            feedURL: nil,
+            artworkURL: podcast.artworkURL,
+            genre: nil
+        )
+        guard var components = URLComponents(string: "https://itunes.apple.com/lookup") else {
+            selectedResult = chartFallback
+            return
+        }
         components.queryItems = [URLQueryItem(name: "id", value: String(id)), URLQueryItem(name: "country", value: "se")]
-        guard let url = components.url else { return }
+        guard let url = components.url else {
+            selectedResult = chartFallback
+            return
+        }
         do {
             var request = URLRequest(url: url)
             request.timeoutInterval = 15
             let (data, response) = try await URLSession.shared.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200,
-                  let result = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data).results.first else { return }
-            selectedResult = result
+            if (response as? HTTPURLResponse)?.statusCode == 200,
+               let result = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data).results.first {
+                selectedResult = result
+            } else {
+                selectedResult = chartFallback
+            }
         } catch {
-            message = "Kunde inte öppna podden just nu. Försök igen."
+            selectedResult = chartFallback
         }
     }
 
