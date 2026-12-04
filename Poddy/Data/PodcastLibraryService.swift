@@ -111,17 +111,32 @@ enum PodcastLibraryService {
                 isAutomaticInboxEpisode: isNewRelease
             )
 
-            stored.podcastFeedURL = feed.id
-            stored.podcastTitle = feed.title
-            stored.artworkURL = feed.artworkURL?.absoluteString
-            stored.title = episode.title
-            stored.summary = episode.summary
-            stored.audioURL = episode.audioURL?.absoluteString
-            stored.chapterURL = episode.chapterURL?.absoluteString
-            stored.publishedAt = episode.publishedAt
-            stored.duration = episode.duration
-
-            if existingEpisode == nil {
+            if let existingEpisode {
+                // RSS refreshes often return the same large back catalogue.
+                // Avoid marking thousands of unchanged SwiftData rows as dirty:
+                // that creates needless database writes and UI invalidations.
+                let artworkURL = feed.artworkURL?.absoluteString
+                let audioURL = episode.audioURL?.absoluteString
+                let chapterURL = episode.chapterURL?.absoluteString
+                if existingEpisode.podcastFeedURL != feed.id { existingEpisode.podcastFeedURL = feed.id }
+                if existingEpisode.podcastTitle != feed.title { existingEpisode.podcastTitle = feed.title }
+                if existingEpisode.artworkURL != artworkURL { existingEpisode.artworkURL = artworkURL }
+                if existingEpisode.title != episode.title { existingEpisode.title = episode.title }
+                if existingEpisode.summary != episode.summary { existingEpisode.summary = episode.summary }
+                if existingEpisode.audioURL != audioURL { existingEpisode.audioURL = audioURL }
+                if existingEpisode.chapterURL != chapterURL { existingEpisode.chapterURL = chapterURL }
+                if existingEpisode.publishedAt != episode.publishedAt { existingEpisode.publishedAt = episode.publishedAt }
+                if existingEpisode.duration != episode.duration { existingEpisode.duration = episode.duration }
+            } else {
+                stored.podcastFeedURL = feed.id
+                stored.podcastTitle = feed.title
+                stored.artworkURL = feed.artworkURL?.absoluteString
+                stored.title = episode.title
+                stored.summary = episode.summary
+                stored.audioURL = episode.audioURL?.absoluteString
+                stored.chapterURL = episode.chapterURL?.absoluteString
+                stored.publishedAt = episode.publishedAt
+                stored.duration = episode.duration
                 context.insert(stored)
                 episodesByStableID[stableID] = stored
             }
