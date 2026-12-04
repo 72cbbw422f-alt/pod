@@ -67,7 +67,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             archive
       - name: Package unsigned iOS app
-        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh'
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh' || github.ref == 'refs/heads/fix/playback-refresh-stability'
         run: |
           APP_INFO="build/Poddy.xcarchive/Products/Applications/Poddy.app/Info.plist"
           /usr/libexec/PlistBuddy -c 'Add :UIBackgroundModes array' "$APP_INFO" 2>/dev/null || true
