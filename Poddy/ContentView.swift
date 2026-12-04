@@ -1129,7 +1129,7 @@ private struct DiscoverView: View {
                                         .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
                                         .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous)
                                             .stroke(PoddyTheme.separator, lineWidth: 0.8))
-                                        .contentShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+                                        .contentShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
                                     }
                                     .buttonStyle(.plain)
                                     .overlay(alignment: .trailing) {
@@ -1320,7 +1320,7 @@ private struct DiscoverView: View {
                 Image(artwork)
                     .resizable()
                     .scaledToFill()
-                    .frame(width: 138, height: 162)
+                    .frame(width: 148, height: 170)
                     .clipped()
                 LinearGradient(
                     colors: [.clear, .black.opacity(0.72)],
@@ -1329,15 +1329,15 @@ private struct DiscoverView: View {
                 )
                 VStack(alignment: .leading, spacing: 5) {
                     Text("PODDYS UTVALDA").font(.system(size: 8, weight: .heavy)).tracking(1.0).foregroundStyle(.white.opacity(0.84))
-                    Text(title).font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                    Text(title).font(.system(size: 16, weight: .bold, design: .rounded)).foregroundStyle(.white)
                         .multilineTextAlignment(.leading).lineLimit(2)
                 }
                 .padding(13)
             }
             .frame(width: 138, height: 162)
-            .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 17, style: .continuous)
+                RoundedRectangle(cornerRadius: 19, style: .continuous)
                     .stroke(PoddyTheme.separator, lineWidth: 0.8)
             }
             .contentShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
