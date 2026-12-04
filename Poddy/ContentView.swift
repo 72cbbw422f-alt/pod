@@ -1149,6 +1149,19 @@ private struct DiscoverView: View {
             .onChange(of: resetToken) { _, _ in
                 resetToDiscoverHome()
             }
+            .onChange(of: query) { _, value in
+                activeSearchID = UUID()
+                isSearching = false
+                results = []
+                message = nil
+                let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty else { return }
+                Task {
+                    try? await Task.sleep(for: .milliseconds(450))
+                    guard query.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed else { return }
+                    await search()
+                }
+            }
         }
     }
 
