@@ -1039,18 +1039,18 @@ private struct DiscoverView: View {
                                 Spacer()
                             }
                             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                                categoryTile(DiscoverCategory(title: "Samhälle", genreID: 1315, subtitle: "Samtid, politik och kultur"), symbol: "building.2.fill", color: Color(red: 0.45, green: 0.38, blue: 0.59))
-                                categoryTile(DiscoverCategory(title: "Historia", genreID: 1308, subtitle: "Historiska händelser och personer"), symbol: "hourglass", color: Color(red: 0.48, green: 0.34, blue: 0.24))
-                                categoryTile(DiscoverCategory(title: "Krim", genreID: 1319, subtitle: "Brott, mysterier och utredningar"), symbol: "scope", color: Color(red: 0.77, green: 0.25, blue: 0.12))
-                                categoryTile(DiscoverCategory(title: "Hälsa", genreID: 1307, subtitle: "Hälsa, träning och välmående"), symbol: "leaf.fill", color: Color(red: 0.30, green: 0.47, blue: 0.28))
-                                categoryTile(DiscoverCategory(title: "Nyheter", genreID: 1312, subtitle: "Sverige och världen"), symbol: "newspaper.fill", color: Color(red: 0.25, green: 0.43, blue: 0.58))
-                                categoryTile(DiscoverCategory(title: "Vetenskap", genreID: 1314, subtitle: "Forskning och upptäckter"), symbol: "atom", color: Color(red: 0.23, green: 0.49, blue: 0.55))
+                                categoryTile(DiscoverCategory(title: "Samhälle", genreID: 1324, subtitle: "Samtid, politik och kultur"), symbol: "building.2.fill", color: Color(red: 0.45, green: 0.38, blue: 0.59))
+                                categoryTile(DiscoverCategory(title: "Historia", genreID: 1487, subtitle: "Historiska händelser och personer"), symbol: "hourglass", color: Color(red: 0.48, green: 0.34, blue: 0.24))
+                                categoryTile(DiscoverCategory(title: "Krim", genreID: 1488, subtitle: "Brott, mysterier och utredningar"), symbol: "scope", color: Color(red: 0.77, green: 0.25, blue: 0.12))
+                                categoryTile(DiscoverCategory(title: "Hälsa", genreID: 1512, subtitle: "Hälsa, träning och välmående"), symbol: "leaf.fill", color: Color(red: 0.30, green: 0.47, blue: 0.28))
+                                categoryTile(DiscoverCategory(title: "Nyheter", genreID: 1489, subtitle: "Sverige och världen"), symbol: "newspaper.fill", color: Color(red: 0.25, green: 0.43, blue: 0.58))
+                                categoryTile(DiscoverCategory(title: "Vetenskap", genreID: 1533, subtitle: "Forskning och upptäckter"), symbol: "atom", color: Color(red: 0.23, green: 0.49, blue: 0.55))
                                 categoryTile(DiscoverCategory(title: "Teknik", genreID: 1318, subtitle: "Digitalt, prylar och framtid"), symbol: "desktopcomputer", color: Color(red: 0.31, green: 0.38, blue: 0.62))
                                 categoryTile(DiscoverCategory(title: "Humor", genreID: 1303, subtitle: "Komik och underhållning"), symbol: "face.smiling.fill", color: Color(red: 0.70, green: 0.43, blue: 0.22))
                                 categoryTile(DiscoverCategory(title: "Kultur", genreID: 1301, subtitle: "Konst, böcker och kultur"), symbol: "theatermasks.fill", color: Color(red: 0.52, green: 0.35, blue: 0.55))
-                                categoryTile(DiscoverCategory(title: "Sport", genreID: 1316, subtitle: "Sport och prestation"), symbol: "sportscourt.fill", color: Color(red: 0.30, green: 0.48, blue: 0.34))
-                                categoryTile(DiscoverCategory(title: "Barn & familj", genreID: 1309, subtitle: "Berättelser för hela familjen"), symbol: "figure.2.and.child.holdinghands", color: Color(red: 0.66, green: 0.39, blue: 0.49))
-                                categoryTile(DiscoverCategory(title: "Företagande", genreID: 1302, subtitle: "Ekonomi, karriär och ledarskap"), symbol: "briefcase.fill", color: Color(red: 0.35, green: 0.42, blue: 0.49))
+                                categoryTile(DiscoverCategory(title: "Sport", genreID: 1545, subtitle: "Sport och prestation"), symbol: "sportscourt.fill", color: Color(red: 0.30, green: 0.48, blue: 0.34))
+                                categoryTile(DiscoverCategory(title: "Barn & familj", genreID: 1305, subtitle: "Berättelser för hela familjen"), symbol: "figure.2.and.child.holdinghands", color: Color(red: 0.66, green: 0.39, blue: 0.49))
+                                categoryTile(DiscoverCategory(title: "Företagande", genreID: 1321, subtitle: "Ekonomi, karriär och ledarskap"), symbol: "briefcase.fill", color: Color(red: 0.35, green: 0.42, blue: 0.49))
                             }
                         }
                     } else {
@@ -1370,15 +1370,15 @@ private struct DiscoverView: View {
     private func categoryForSuggestion(_ title: String) -> DiscoverCategory {
         switch title {
         case "Historia":
-            return DiscoverCategory(title: "Historia", genreID: 1308, subtitle: "Historiska händelser och personer")
+            return DiscoverCategory(title: "Historia", genreID: 1487, subtitle: "Historiska händelser och personer")
         case "Samhälle":
-            return DiscoverCategory(title: "Samhälle", genreID: 1315, subtitle: "Samtid, politik och kultur")
+            return DiscoverCategory(title: "Samhälle", genreID: 1324, subtitle: "Samtid, politik och kultur")
         case "Hälsa":
-            return DiscoverCategory(title: "Hälsa", genreID: 1307, subtitle: "Hälsa, träning och välmående")
+            return DiscoverCategory(title: "Hälsa", genreID: 1512, subtitle: "Hälsa, träning och välmående")
         case "Vetenskap":
-            return DiscoverCategory(title: "Vetenskap", genreID: 1314, subtitle: "Forskning, teknik och upptäckter")
+            return DiscoverCategory(title: "Vetenskap", genreID: 1533, subtitle: "Forskning, teknik och upptäckter")
         default:
-            return DiscoverCategory(title: "Krim", genreID: 1319, subtitle: "Brott, mysterier och utredningar")
+            return DiscoverCategory(title: "Krim", genreID: 1488, subtitle: "Brott, mysterier och utredningar")
         }
     }
 
@@ -1582,17 +1582,17 @@ private struct PodcastCategoryBrowseView: View {
         let categoryTerm: String
         switch category.genreID {
         case 1301: categoryTerm = "arts culture podcast"
-        case 1302: categoryTerm = "business entrepreneurship podcast"
+        case 1321: categoryTerm = "business entrepreneurship podcast"
         case 1303: categoryTerm = "comedy humor podcast"
-        case 1307: categoryTerm = "health fitness podcast"
-        case 1308: categoryTerm = "history podcast"
-        case 1309: categoryTerm = "kids family podcast"
-        case 1312: categoryTerm = "news current affairs podcast"
-        case 1314: categoryTerm = "science podcast"
-        case 1315: categoryTerm = "society culture podcast"
-        case 1316: categoryTerm = "sports podcast"
+        case 1512: categoryTerm = "health fitness podcast"
+        case 1487: categoryTerm = "history podcast"
+        case 1305: categoryTerm = "kids family podcast"
+        case 1489: categoryTerm = "news current affairs podcast"
+        case 1533: categoryTerm = "science podcast"
+        case 1324: categoryTerm = "society culture podcast"
+        case 1545: categoryTerm = "sports podcast"
         case 1318: categoryTerm = "technology podcast"
-        case 1319: categoryTerm = "true crime podcast"
+        case 1488: categoryTerm = "true crime podcast"
         default: categoryTerm = "\(category.title) podcast"
         }
 
