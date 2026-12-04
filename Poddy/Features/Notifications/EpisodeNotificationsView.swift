@@ -67,6 +67,8 @@ struct EpisodeNotificationsView: View {
                     LazyVStack(spacing: 0) {
                         ForEach(notifications, id: \.stableID) { stored in
                             Button {
+                                stored.isNotificationRead = true
+                                try? modelContext.save()
                                 onPlay(makeEpisode(stored))
                             } label: {
                                 HStack(spacing: 12) {
@@ -94,11 +96,14 @@ struct EpisodeNotificationsView: View {
                                             .foregroundStyle(PoddyTheme.secondaryInk)
                                     }
                                     Spacer(minLength: 4)
+                                    if !stored.isNotificationRead { Circle().fill(PoddyTheme.accent).frame(width: 8, height: 8) }
                                     Image(systemName: "play.circle.fill")
                                         .font(.system(size: 27))
                                         .foregroundStyle(PoddyTheme.accent)
                                 }
                                 .padding(.vertical, 13)
+                                .padding(.horizontal, 8)
+                                .background(stored.isNotificationRead ? Color.clear : PoddyTheme.accent.opacity(0.055), in: RoundedRectangle(cornerRadius: 14))
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -116,11 +121,15 @@ struct EpisodeNotificationsView: View {
     }
 
     private var unreadCount: Int {
-        notifications.filter { $0.firstSeenAt.timeIntervalSince1970 > lastViewedAt }.count
+        notifications.filter { !$0.isNotificationRead }.count
     }
 
     private func markAllAsRead() {
+        for episode in notifications where !episode.isNotificationRead {
+            episode.isNotificationRead = true
+        }
         lastViewedAt = Date().timeIntervalSince1970
+        try? modelContext.save()
     }
 
     private func makeEpisode(_ stored: StoredEpisode) -> Episode {
