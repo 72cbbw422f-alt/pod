@@ -2146,7 +2146,7 @@ private struct CategoryArtworkView: View {
                 line([CGPoint(x:w*0.6,y:h*0.34),CGPoint(x:w*0.74,y:h*0.34)],width:2)
                 for y in [CGFloat(0.57), CGFloat(0.68), CGFloat(0.79)] { line([CGPoint(x:w*0.28,y:h*y),CGPoint(x:w*0.73,y:h*y)],width:2,color:soft) }
             case 5: // Science: atom
-                for angle in [CGFloat(0),CGFloat.pi/3,CGFloat(2*pi/3)] {
+                for angle in [CGFloat(0),CGFloat.pi/3,CGFloat(2) * .pi / 3] {
                     var path = Path()
                     path.addEllipse(in:CGRect(x:w*0.12,y:h*0.31,width:w*0.76,height:h*0.38))
                     context.stroke(path.applying(CGAffineTransform(translationX: -w*0.5, y: -h*0.5).rotated(by: angle).translatedBy(x: w*0.5, y: h*0.5)),with:.color(white),lineWidth:1.8)
