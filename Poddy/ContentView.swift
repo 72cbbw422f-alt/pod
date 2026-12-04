@@ -4,7 +4,7 @@ import SwiftData
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
-    @Query(sort: \\PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
+    @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
     @State private var isRefreshingFeeds = false
     @State private var selectedEpisode: Episode?
     @State private var selectedTab = 0
