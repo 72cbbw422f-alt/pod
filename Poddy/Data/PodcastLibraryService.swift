@@ -86,7 +86,7 @@ enum PodcastLibraryService {
             // Large podcast archives can contain hundreds or thousands of episodes.
             // Yield periodically so SwiftUI can process input and render while the
             // main-actor ModelContext remains safely isolated.
-            if index > 0 && index.isMultiple(of: 32) {
+            if index > 0 && index.isMultiple(of: 8) {
                 await Task.yield()
             }
             let stableID = "\(feed.id)#\(episode.id)"
