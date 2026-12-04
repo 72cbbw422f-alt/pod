@@ -4,6 +4,7 @@ import SwiftData
 struct EpisodeNotificationsView: View {
     @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var allEpisodes: [StoredEpisode]
     let onPlay: (Episode) -> Void
+    @AppStorage("poddy.notifications.lastViewedAt") private var lastViewedAt = 0.0
 
     private var notifications: [StoredEpisode] {
         allEpisodes
@@ -29,6 +30,18 @@ struct EpisodeNotificationsView: View {
                 }
                 .padding(.top, 3)
                     }
+
+                if !notifications.isEmpty {
+                    HStack {
+                        Text("Du har \(unreadCount) olästa notiser")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                        Spacer()
+                        Button("Markera alla som lästa") { markAllAsRead() }
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(PoddyTheme.accent)
+                    }
+                }
 
                 if notifications.isEmpty {
                     PoddyEmptyState(
@@ -99,6 +112,15 @@ struct EpisodeNotificationsView: View {
             .padding(.bottom, 32)
         }
         .background(PoddyTheme.canvas.ignoresSafeArea())
+        .onAppear { markAllAsRead() }
+    }
+
+    private var unreadCount: Int {
+        notifications.filter { $0.firstSeenAt.timeIntervalSince1970 > lastViewedAt }.count
+    }
+
+    private func markAllAsRead() {
+        lastViewedAt = Date().timeIntervalSince1970
     }
 
     private func makeEpisode(_ stored: StoredEpisode) -> Episode {
