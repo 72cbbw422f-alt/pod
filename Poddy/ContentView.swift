@@ -1251,7 +1251,8 @@ private struct DiscoverView: View {
         guard let url = URL(string: "https://rss.applemarketingtools.com/api/v2/se/podcasts/\(chart)/25/podcasts.json") else { return [] }
         do {
             var request = URLRequest(url: url)
-            request.timeoutInterval = 15
+            request.timeoutInterval = 12
+            request.cachePolicy = .returnCacheDataElseLoad
             request.setValue("application/json", forHTTPHeaderField: "Accept")
             let (data, response) = try await URLSession.shared.data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { return [] }
@@ -1280,8 +1281,8 @@ private struct DiscoverView: View {
             }
             if !podcasts.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: 14) {
-                        ForEach(Array(podcasts.prefix(15).enumerated()), id: \.element.id) { index, podcast in
+                    LazyHStack(alignment: .top, spacing: 14) {
+                        ForEach(Array(podcasts.prefix(10).enumerated()), id: \.element.id) { index, podcast in
                             Button {
                                 Task { await openChartPodcast(podcast) }
                             } label: {
@@ -1644,10 +1645,25 @@ private struct PodcastCategoryBrowseView: View {
             loadFailed = true
             return
         }
+        let categoryTerm: String
+        switch category.genreID {
+        case 1301: categoryTerm = "arts culture podcast"
+        case 1302: categoryTerm = "business entrepreneurship podcast"
+        case 1303: categoryTerm = "comedy humor podcast"
+        case 1307: categoryTerm = "health fitness podcast"
+        case 1308: categoryTerm = "history podcast"
+        case 1309: categoryTerm = "kids family podcast"
+        case 1312: categoryTerm = "news current affairs podcast"
+        case 1314: categoryTerm = "science podcast"
+        case 1315: categoryTerm = "society culture podcast"
+        case 1316: categoryTerm = "sports podcast"
+        case 1318: categoryTerm = "technology podcast"
+        case 1319: categoryTerm = "true crime podcast"
+        default: categoryTerm = "\(category.title) podcast"
+        }
         components.queryItems = [
-            URLQueryItem(name: "term", value: "podcast"),
+            URLQueryItem(name: "term", value: categoryTerm),
             URLQueryItem(name: "entity", value: "podcast"),
-            URLQueryItem(name: "genreId", value: String(category.genreID)),
             URLQueryItem(name: "limit", value: "50"),
             URLQueryItem(name: "country", value: "se")
         ]
@@ -1670,9 +1686,8 @@ private struct PodcastCategoryBrowseView: View {
             // Some shows are indexed in Apple's global catalogue but omitted
             // from the Swedish storefront. Retry the same genre without country.
             components.queryItems = [
-                URLQueryItem(name: "term", value: "podcast"),
+                URLQueryItem(name: "term", value: categoryTerm),
                 URLQueryItem(name: "entity", value: "podcast"),
-                URLQueryItem(name: "genreId", value: String(category.genreID)),
                 URLQueryItem(name: "limit", value: "50")
             ]
             guard let globalURL = components.url else {
