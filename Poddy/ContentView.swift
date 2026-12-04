@@ -1311,29 +1311,34 @@ private struct DiscoverView: View {
         Button {
             selectedCategory = category
         } label: {
-            HStack(spacing: 11) {
-                Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: 38, height: 38)
-                    .background(.white.opacity(0.17), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(category.title).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
-                    Text("Utforska ämnet").font(.system(size: 9, weight: .medium)).foregroundStyle(.white.opacity(0.78))
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(category.title)
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                    Text("Utforska ämnet")
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.78))
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .bold)).foregroundStyle(.white.opacity(0.85))
+                CategoryArtworkView(title: category.title)
+                    .frame(width: 58, height: 58)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: 80)
+            .frame(height: 86)
             .background(
-                LinearGradient(colors: [color.opacity(0.94), color.opacity(0.72)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                LinearGradient(colors: [color.opacity(0.96), color.opacity(0.76)], startPoint: .topLeading, endPoint: .bottomTrailing),
                 in: RoundedRectangle(cornerRadius: 18, style: .continuous)
             )
             .overlay(alignment: .topTrailing) {
                 Circle()
-                    .stroke(.white.opacity(0.13), lineWidth: 1)
-                    .frame(width: 58, height: 58)
-                    .offset(x: 17, y: -22)
+                    .stroke(.white.opacity(0.12), lineWidth: 1)
+                    .frame(width: 74, height: 74)
+                    .offset(x: 24, y: -30)
             }
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -2057,5 +2062,137 @@ private struct PoddyWaveMark: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityHidden(true)
+    }
+}
+
+
+/// Bespoke vector illustrations for Discover categories. Drawn locally with
+/// SwiftUI primitives so they are crisp at every display scale and need no
+/// downloaded artwork, bundled raster assets or SF Symbol placeholders.
+private struct CategoryArtworkView: View {
+    let title: String
+
+    private var kind: Int {
+        switch title {
+        case "Samhälle": return 0
+        case "Historia": return 1
+        case "Krim": return 2
+        case "Hälsa": return 3
+        case "Nyheter": return 4
+        case "Vetenskap": return 5
+        case "Teknik": return 6
+        case "Humor": return 7
+        case "Kultur": return 8
+        case "Sport": return 9
+        case "Barn & familj": return 10
+        default: return 11
+        }
+    }
+
+    var body: some View {
+        Canvas { context, size in
+            let white = Color.white.opacity(0.94)
+            let soft = Color.white.opacity(0.34)
+            let w = size.width
+            let h = size.height
+            func line(_ points: [CGPoint], width: CGFloat = 2.2, color: Color = white) {
+                guard let first = points.first else { return }
+                var path = Path()
+                path.move(to: first)
+                for point in points.dropFirst() { path.addLine(to: point) }
+                context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+            }
+            func circle(_ x: CGFloat, _ y: CGFloat, _ d: CGFloat, fill: Color? = nil, stroke: Color = white, width: CGFloat = 2) {
+                let rect = CGRect(x: x, y: y, width: d, height: d)
+                let path = Path(ellipseIn: rect)
+                if let fill { context.fill(path, with: .color(fill)) }
+                context.stroke(path, with: .color(stroke), lineWidth: width)
+            }
+            func rounded(_ rect: CGRect, radius: CGFloat = 4, fill: Color? = nil) {
+                let path = Path(roundedRect: rect, cornerRadius: radius)
+                if let fill { context.fill(path, with: .color(fill)) }
+                context.stroke(path, with: .color(white), lineWidth: 2)
+            }
+
+            switch kind {
+            case 0: // Society: connected people
+                line([CGPoint(x: w*0.2,y: h*0.7),CGPoint(x: w*0.5,y: h*0.42),CGPoint(x: w*0.8,y: h*0.7)], width: 2.5, color: soft)
+                circle(w*0.08,h*0.12,w*0.27,fill:soft)
+                circle(w*0.365,h*0.02,w*0.29,fill:soft)
+                circle(w*0.66,h*0.12,w*0.27,fill:soft)
+                line([CGPoint(x:w*0.1,y:h*0.83),CGPoint(x:w*0.9,y:h*0.83)],width:3)
+            case 1: // History: hourglass and timeline
+                line([CGPoint(x:w*0.22,y:h*0.13),CGPoint(x:w*0.78,y:h*0.13)],width:3)
+                line([CGPoint(x:w*0.22,y:h*0.87),CGPoint(x:w*0.78,y:h*0.87)],width:3)
+                line([CGPoint(x:w*0.28,y:h*0.16),CGPoint(x:w*0.72,y:h*0.84),CGPoint(x:w*0.28,y:h*0.84),CGPoint(x:w*0.72,y:h*0.16)],width:2.5)
+                line([CGPoint(x:w*0.36,y:h*0.5),CGPoint(x:w*0.64,y:h*0.5)],width:2,color:soft)
+            case 2: // Crime: magnifying glass and evidence dot
+                circle(w*0.12,h*0.08,w*0.56,stroke:white,width:3)
+                line([CGPoint(x:w*0.59,y:h*0.59),CGPoint(x:w*0.9,y:h*0.9)],width:5)
+                circle(w*0.32,h*0.28,w*0.14,fill:soft,stroke:soft)
+            case 3: // Health: heart and pulse
+                var heart = Path()
+                heart.move(to: CGPoint(x:w*0.5,y:h*0.83))
+                heart.addCurve(to: CGPoint(x:w*0.13,y:h*0.36), control1: CGPoint(x:w*0.05,y:h*0.62), control2: CGPoint(x:w*0.03,y:h*0.32))
+                heart.addCurve(to: CGPoint(x:w*0.5,y:h*0.3), control1: CGPoint(x:w*0.27,y:h*0.08), control2: CGPoint(x:w*0.42,y:h*0.18))
+                heart.addCurve(to: CGPoint(x:w*0.87,y:h*0.36), control1: CGPoint(x:w*0.58,y:h*0.18), control2: CGPoint(x:w*0.73,y:h*0.08))
+                heart.addCurve(to: CGPoint(x:w*0.5,y:h*0.83), control1: CGPoint(x:w*0.97,y:h*0.62), control2: CGPoint(x:w*0.95,y:h*0.32))
+                context.stroke(heart,with:.color(white),style:StrokeStyle(lineWidth:2.6,lineCap:.round,lineJoin:.round))
+                line([CGPoint(x:w*0.08,y:h*0.55),CGPoint(x:w*0.32,y:h*0.55),CGPoint(x:w*0.43,y:h*0.4),CGPoint(x:w*0.56,y:h*0.68),CGPoint(x:w*0.68,y:h*0.48),CGPoint(x:w*0.92,y:h*0.48)],width:2,color:soft)
+            case 4: // News: newspaper sheet
+                rounded(CGRect(x:w*0.18,y:h*0.08,width:w*0.64,height:h*0.82),radius:5)
+                rounded(CGRect(x:w*0.28,y:h*0.2,width:w*0.25,height:h*0.24),radius:2,fill:soft)
+                line([CGPoint(x:w*0.6,y:h*0.23),CGPoint(x:w*0.74,y:h*0.23)],width:2)
+                line([CGPoint(x:w*0.6,y:h*0.34),CGPoint(x:w*0.74,y:h*0.34)],width:2)
+                for y in [0.57,0.68,0.79] { line([CGPoint(x:w*0.28,y:h*y),CGPoint(x:w*0.73,y:h*y)],width:2,color:soft) }
+            case 5: // Science: atom
+                for angle in [CGFloat(0),CGFloat.pi/3,CGFloat(2*pi/3)] {
+                    var path = Path()
+                    path.addEllipse(in:CGRect(x:w*0.12,y:h*0.31,width:w*0.76,height:h*0.38))
+                    context.stroke(path.applying(CGAffineTransform(translationX: -w*0.5, y: -h*0.5).rotated(by: angle).translatedBy(x: w*0.5, y: h*0.5)),with:.color(white),lineWidth:1.8)
+                }
+                circle(w*0.43,h*0.43,w*0.14,fill:white,stroke:white)
+            case 6: // Technology: circuit board
+                rounded(CGRect(x:w*0.25,y:h*0.25,width:w*0.5,height:h*0.5),radius:7,fill:soft)
+                for (a,b,c,d) in [(0.25,0.36,0.08,0.36),(0.75,0.36,0.92,0.36),(0.25,0.64,0.08,0.64),(0.75,0.64,0.92,0.64),(0.5,0.25,0.5,0.08),(0.5,0.75,0.5,0.92)] {
+                    line([CGPoint(x:w*a,y:h*b),CGPoint(x:w*c,y:h*d)],width:2)
+                    circle(w*c-w*0.045,h*d-w*0.045,w*0.09,fill:soft,stroke:white,width:1.5)
+                }
+            case 7: // Humour: expressive face
+                circle(w*0.12,h*0.08,w*0.76,stroke:white,width:2.8)
+                circle(w*0.32,h*0.34,w*0.07,fill:white,stroke:white,width:1)
+                circle(w*0.61,h*0.34,w*0.07,fill:white,stroke:white,width:1)
+                var smile = Path()
+                smile.move(to:CGPoint(x:w*0.28,y:h*0.58))
+                smile.addQuadCurve(to:CGPoint(x:w*0.72,y:h*0.58),control:CGPoint(x:w*0.5,y:h*0.88))
+                context.stroke(smile,with:.color(white),style:StrokeStyle(lineWidth:2.8,lineCap:.round))
+            case 8: // Culture: overlapping theatre masks
+                circle(w*0.12,h*0.2,w*0.5,fill:soft)
+                circle(w*0.39,h*0.2,w*0.5,fill:Color.white.opacity(0.12))
+                line([CGPoint(x:w*0.25,y:h*0.43),CGPoint(x:w*0.34,y:h*0.43)],width:2)
+                line([CGPoint(x:w*0.56,y:h*0.43),CGPoint(x:w*0.66,y:h*0.43)],width:2)
+                line([CGPoint(x:w*0.2,y:h*0.61),CGPoint(x:w*0.43,y:h*0.61)],width:2)
+                line([CGPoint(x:w*0.55,y:h*0.62),CGPoint(x:w*0.77,y:h*0.55)],width:2)
+            case 9: // Sport: ball and motion
+                circle(w*0.12,h*0.12,w*0.68,stroke:white,width:2.8)
+                line([CGPoint(x:w*0.2,y:h*0.34),CGPoint(x:w*0.45,y:h*0.47),CGPoint(x:w*0.71,y:h*0.29)],width:1.8,color:soft)
+                line([CGPoint(x:w*0.28,y:h*0.72),CGPoint(x:w*0.5,y:h*0.52),CGPoint(x:w*0.72,y:h*0.73)],width:1.8,color:soft)
+                line([CGPoint(x:w*0.03,y:h*0.88),CGPoint(x:w*0.24,y:h*0.88)],width:2)
+            case 10: // Family: three people
+                circle(w*0.37,h*0.08,w*0.25,fill:soft)
+                circle(w*0.04,h*0.25,w*0.2,fill:soft)
+                circle(w*0.76,h*0.25,w*0.2,fill:soft)
+                rounded(CGRect(x:w*0.29,y:h*0.45,width:w*0.42,height:h*0.42),radius:12,fill:soft)
+                rounded(CGRect(x:w*0.0,y:h*0.55,width:w*0.28,height:h*0.32),radius:9)
+                rounded(CGRect(x:w*0.72,y:h*0.55,width:w*0.28,height:h*0.32),radius:9)
+            default: // Business: rising chart
+                line([CGPoint(x:w*0.12,y:h*0.86),CGPoint(x:w*0.12,y:h*0.16)],width:2,color:soft)
+                line([CGPoint(x:w*0.12,y:h*0.86),CGPoint(x:w*0.9,y:h*0.86)],width:2,color:soft)
+                rounded(CGRect(x:w*0.23,y:h*0.58,width:w*0.13,height:h*0.28),radius:3,fill:soft)
+                rounded(CGRect(x:w*0.45,y:h*0.39,width:w*0.13,height:h*0.47),radius:3,fill:soft)
+                rounded(CGRect(x:w*0.67,y:h*0.17,width:w*0.13,height:h*0.69),radius:3,fill:soft)
+                line([CGPoint(x:w*0.22,y:h*0.47),CGPoint(x:w*0.48,y:h*0.27),CGPoint(x:w*0.7,y:h*0.12),CGPoint(x:w*0.85,y:h*0.12)],width:2.2)
+            }
+        }
     }
 }
