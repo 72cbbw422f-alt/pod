@@ -196,7 +196,9 @@ struct NowPlayingView: View {
                     Button("Avbryt sovtimer", role: .destructive) { playback.cancelSleepTimer() }
                 }
             } label: {
-                controlTile(title: "Sovtimer", value: playback.sleepTimerLabel, symbol: "moon.zzz")
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    controlTile(title: "Sovtimer", value: playback.sleepTimerLabel, symbol: "moon.zzz")
+                }
             }
             .accessibilityLabel("Sovtimer")
             .accessibilityValue(playback.sleepTimerLabel)
