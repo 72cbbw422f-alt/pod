@@ -13,13 +13,13 @@ enum PodcastLibraryService {
     /// populate the library; downloads remain an explicit listener action.
     static func importArchive(from rawValue: String, in context: ModelContext) async throws -> String {
         let feed = try await loadFeed(from: rawValue)
-        try save(feed, in: context)
+        try await save(feed, in: context)
         return feed.id
     }
 
     static func addOrRefresh(from rawValue: String, in context: ModelContext) async throws -> String {
         let feed = try await loadFeed(from: rawValue)
-        let newReleaseIDs = try save(feed, in: context)
+        let newReleaseIDs = try await save(feed, in: context)
         let feedURL = feed.id
         let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
         if let subscription = try context.fetch(descriptor).first {
@@ -56,7 +56,7 @@ enum PodcastLibraryService {
     /// Imports the complete feed archive. Feed discovery never activates or downloads
     /// episodes: the listener must explicitly add an episode to Current.
     @discardableResult
-    static func save(_ feed: ParsedPodcastFeed, in context: ModelContext) throws -> [String] {
+    static func save(_ feed: ParsedPodcastFeed, in context: ModelContext) async throws -> [String] {
         let feedURL = feed.id
         let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
         let existingSubscription = try context.fetch(descriptor).first
@@ -82,7 +82,13 @@ enum PodcastLibraryService {
         // First subscription imports the full back catalogue without inbox noise.
         // Later, only unseen releases newer than the last successful refresh enter the inbox.
         var newReleaseIDs: [String] = []
-        for episode in feed.episodes {
+        for (index, episode) in feed.episodes.enumerated() {
+            // Large podcast archives can contain hundreds or thousands of episodes.
+            // Yield periodically so SwiftUI can process input and render while the
+            // main-actor ModelContext remains safely isolated.
+            if index > 0 && index.isMultiple(of: 32) {
+                await Task.yield()
+            }
             let stableID = "\(feed.id)#\(episode.id)"
             let existingEpisode = episodesByStableID[stableID]
             // Only classify an unseen episode as a new release when its
