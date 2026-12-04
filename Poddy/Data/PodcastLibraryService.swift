@@ -17,7 +17,7 @@ enum PodcastLibraryService {
         return feed.id
     }
 
-    static func addOrRefresh(from rawValue: String, in context: ModelContext) async throws -> String {
+    static func addOrRefresh(from rawValue: String, in context: ModelContext, allowNotificationAuthorization: Bool = true) async throws -> String {
         let feed = try await loadFeed(from: rawValue)
         let newReleaseIDs = try await save(feed, in: context)
         let feedURL = feed.id
@@ -28,7 +28,7 @@ enum PodcastLibraryService {
                     let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == episodeID })
                     return try? context.fetch(episodeDescriptor).first?.title
                 }
-                await notifyNewEpisodes(for: subscription, episodeTitles: titles)
+                await notifyNewEpisodes(for: subscription, episodeTitles: titles, allowAuthorizationRequest: allowNotificationAuthorization)
             }
             if subscription.automaticDownloadsEnabled {
                 let limit = subscription.episodeLimit > 0 ? subscription.episodeLimit : newReleaseIDs.count
@@ -163,10 +163,11 @@ enum PodcastLibraryService {
     }
 
 
-    private static func notifyNewEpisodes(for subscription: PodcastSubscription, episodeTitles: [String]) async {
+    private static func notifyNewEpisodes(for subscription: PodcastSubscription, episodeTitles: [String], allowAuthorizationRequest: Bool) async {
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
         if settings.authorizationStatus == .notDetermined {
+            guard allowAuthorizationRequest else { return }
             _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
         }
         let updatedSettings = await center.notificationSettings()
