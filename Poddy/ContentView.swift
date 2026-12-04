@@ -867,7 +867,7 @@ private struct DiscoverView: View {
         // SwiftData observation and repeated text scoring whenever this view redraws.
         var history = FetchDescriptor<StoredEpisode>(
             predicate: #Predicate { $0.isPlayed || $0.playbackPosition > 60 },
-            sortBy: [SortDescriptor(\\StoredEpisode.firstSeenAt, order: .reverse)]
+            sortBy: [SortDescriptor(\.firstSeenAt, order: .reverse)]
         )
         history.fetchLimit = 200
         _listeningHistory = Query(history)
