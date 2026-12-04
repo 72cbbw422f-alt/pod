@@ -1,9 +1,13 @@
 import SwiftUI
 import SwiftData
+import UserNotifications
+import UIKit
 
 struct PodcastSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.openURL) private var openURL
+    @State private var showingNotificationSettingsAlert = false
     @Bindable var subscription: PodcastSubscription
 
     var body: some View {
@@ -32,7 +36,17 @@ struct PodcastSettingsView: View {
                         VStack(spacing: 0) {
                             preferenceToggle($subscription.followsNewEpisodes, symbol: "tray.and.arrow.down", title: "Följ nya avsnitt", subtitle: "Lägg nya publiceringar i inkorgen")
                             Divider().overlay(PoddyTheme.separator)
-                            preferenceToggle($subscription.notificationsEnabled, symbol: "bell", title: "Avsnittsnotiser", subtitle: "Tillåt notiser när nya avsnitt kommer")
+                            preferenceToggle(
+                                Binding(
+                                    get: { subscription.notificationsEnabled },
+                                    set: { enabled in
+                                        Task { await setNotificationsEnabled(enabled) }
+                                    }
+                                ),
+                                symbol: "bell",
+                                title: "Avsnittsnotiser",
+                                subtitle: "Tillåt notiser när nya avsnitt kommer"
+                            )
                             Divider().overlay(PoddyTheme.separator)
                             preferenceToggle($subscription.isPinned, symbol: "pin", title: "Fäst överst", subtitle: "Prioritera podden i biblioteket")
                         }
@@ -109,6 +123,45 @@ struct PodcastSettingsView: View {
             }
         }
         .tint(PoddyTheme.accent)
+        .alert("Notiser är avstängda", isPresented: $showingNotificationSettingsAlert) {
+            Button("Öppna Inställningar") {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    openURL(url)
+                }
+            }
+            Button("Avbryt", role: .cancel) {}
+        } message: {
+            Text("Poddy behöver tillstånd från iOS för att kunna visa notiser om nya avsnitt. Aktivera notiser under Inställningar för Poddy.")
+        }
+    }
+
+    private func setNotificationsEnabled(_ enabled: Bool) async {
+        guard enabled else {
+            subscription.notificationsEnabled = false
+            try? modelContext.save()
+            return
+        }
+
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        let granted: Bool
+
+        switch settings.authorizationStatus {
+        case .authorized, .provisional, .ephemeral:
+            granted = true
+        case .notDetermined:
+            granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+        case .denied:
+            granted = false
+        @unknown default:
+            granted = false
+        }
+
+        subscription.notificationsEnabled = granted
+        try? modelContext.save()
+        if !granted {
+            showingNotificationSettingsAlert = true
+        }
     }
 
     private func preferenceToggle(_ binding: Binding<Bool>, symbol: String, title: String, subtitle: String) -> some View {
