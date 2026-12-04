@@ -353,6 +353,8 @@ struct LibraryView: View {
                 try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
                 updated += 1
             } catch { failed += 1 }
+            // Keep the interface responsive while refreshing a large library.
+            await Task.yield()
         }
         refreshMessage = failed == 0 ? "\(updated) poddar uppdaterade" : "\(updated) uppdaterade · \(failed) misslyckades"
     }
