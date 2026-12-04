@@ -1597,11 +1597,17 @@ private struct PodcastCategoryBrowseView: View {
     @MainActor private func loadCategory() async {
         isLoading = true
         loadFailed = false
+        podcasts = []
         defer { isLoading = false }
-        guard var components = URLComponents(string: "https://itunes.apple.com/search") else {
+
+        guard let endpoint = URL(string: "https://itunes.apple.com/search") else {
             loadFailed = true
             return
         }
+
+        // Keep Apple's genre ID as the actual category filter. The descriptive
+        // term helps relevance on the first pass, while the generic fallback
+        // prevents a narrow phrase from hiding otherwise valid genre results.
         let categoryTerm: String
         switch category.genreID {
         case 1301: categoryTerm = "arts culture podcast"
@@ -1618,52 +1624,56 @@ private struct PodcastCategoryBrowseView: View {
         case 1319: categoryTerm = "true crime podcast"
         default: categoryTerm = "\(category.title) podcast"
         }
-        components.queryItems = [
-            URLQueryItem(name: "term", value: categoryTerm),
-            URLQueryItem(name: "entity", value: "podcast"),
-            URLQueryItem(name: "genreId", value: String(category.genreID)),
-            URLQueryItem(name: "limit", value: "50"),
-            URLQueryItem(name: "country", value: "se")
-        ]
-        guard let url = components.url else { loadFailed = true; return }
-        do {
-            var request = URLRequest(url: url)
-            request.timeoutInterval = 18
-            request.setValue("application/json", forHTTPHeaderField: "Accept")
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-                loadFailed = true
-                return
-            }
-            let swedishResults = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data).results
-            if !swedishResults.isEmpty {
-                podcasts = swedishResults
-                return
-            }
 
-            // Some shows are indexed in Apple's global catalogue but omitted
-            // from the Swedish storefront. Retry the same genre without country.
-            components.queryItems = [
-                URLQueryItem(name: "term", value: categoryTerm),
+        let attempts: [(country: String?, term: String)] = [
+            ("se", categoryTerm),
+            ("se", "podcast"),
+            (nil, categoryTerm),
+            (nil, "podcast")
+        ]
+        var receivedValidResponse = false
+
+        for attempt in attempts {
+            guard !Task.isCancelled else { return }
+            var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false)
+            var queryItems = [
+                URLQueryItem(name: "term", value: attempt.term),
                 URLQueryItem(name: "entity", value: "podcast"),
                 URLQueryItem(name: "genreId", value: String(category.genreID)),
                 URLQueryItem(name: "limit", value: "50")
             ]
-            guard let globalURL = components.url else {
-                loadFailed = true
-                return
+            if let country = attempt.country {
+                queryItems.append(URLQueryItem(name: "country", value: country))
             }
-            let (globalData, globalResponse) = try await URLSession.shared.data(from: globalURL)
-            guard (globalResponse as? HTTPURLResponse)?.statusCode == 200 else {
-                loadFailed = true
+            components?.queryItems = queryItems
+            guard let url = components?.url else { continue }
+
+            do {
+                var request = URLRequest(url: url)
+                request.timeoutInterval = 15
+                request.cachePolicy = .returnCacheDataElseLoad
+                request.setValue("application/json", forHTTPHeaderField: "Accept")
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard !Task.isCancelled else { return }
+                guard (response as? HTTPURLResponse)?.statusCode == 200 else { continue }
+
+                receivedValidResponse = true
+                let matches = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data).results
+                if !matches.isEmpty {
+                    podcasts = matches
+                    return
+                }
+            } catch is CancellationError {
                 return
+            } catch {
+                // A failed storefront/term combination must not prevent the
+                // remaining fallbacks from finding the same Apple genre.
+                continue
             }
-            podcasts = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: globalData).results
-        } catch {
-            loadFailed = true
         }
-    }
-}
+
+        loadFailed = !receivedValidResponse
+    }}
 
 private struct PodcastDirectoryDetailView: View {
     let result: PodcastDirectoryResult
