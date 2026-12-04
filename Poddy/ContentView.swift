@@ -976,21 +976,32 @@ private struct DiscoverView: View {
                         chartSection("Populära poddar", subtitle: "Sveriges topplista just nu", podcasts: popularPodcasts, style: .ranked)
                         chartSection("Nya poddar", subtitle: "Nya röster att upptäcka", podcasts: newPodcasts, style: .new)
 
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 9) {
-                                ForEach(topics, id: \.self) { topic in
-                                    Button {
-                                        query = topic
-                                        Task { await search() }
-                                    } label: {
-                                        Text(topic)
-                                            .font(.system(size: 13, weight: .semibold))
-                                            .foregroundStyle(topic == "Populära" ? .white : PoddyTheme.ink)
-                                            .padding(.horizontal, 16)
-                                            .padding(.vertical, 10)
-                                            .background(topic == "Populära" ? PoddyTheme.accent : PoddyTheme.surface, in: Capsule())
+                        VStack(alignment: .leading, spacing: 11) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Bläddra efter ämne")
+                                    .font(PoddyTheme.sectionFont())
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Text("Välj ett spår och hitta något nytt att lyssna på")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                            }
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 9) {
+                                    ForEach(topics, id: \.self) { topic in
+                                        Button {
+                                            query = topic
+                                            Task { await search() }
+                                        } label: {
+                                            Text(topic)
+                                                .font(.system(size: 12, weight: .semibold))
+                                                .foregroundStyle(PoddyTheme.ink)
+                                                .padding(.horizontal, 15)
+                                                .padding(.vertical, 10)
+                                                .background(PoddyTheme.surface, in: Capsule())
+                                                .overlay(Capsule().stroke(PoddyTheme.separator, lineWidth: 1))
+                                        }
+                                        .buttonStyle(.plain)
                                     }
-                                    .buttonStyle(.plain)
                                 }
                             }
                         }
