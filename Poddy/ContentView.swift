@@ -2144,7 +2144,7 @@ private struct CategoryArtworkView: View {
                 rounded(CGRect(x:w*0.28,y:h*0.2,width:w*0.25,height:h*0.24),radius:2,fill:soft)
                 line([CGPoint(x:w*0.6,y:h*0.23),CGPoint(x:w*0.74,y:h*0.23)],width:2)
                 line([CGPoint(x:w*0.6,y:h*0.34),CGPoint(x:w*0.74,y:h*0.34)],width:2)
-                for y in [0.57,0.68,0.79] { line([CGPoint(x:w*0.28,y:h*y),CGPoint(x:w*0.73,y:h*y)],width:2,color:soft) }
+                for y in [CGFloat(0.57), CGFloat(0.68), CGFloat(0.79)] { line([CGPoint(x:w*0.28,y:h*y),CGPoint(x:w*0.73,y:h*y)],width:2,color:soft) }
             case 5: // Science: atom
                 for angle in [CGFloat(0),CGFloat.pi/3,CGFloat(2*pi/3)] {
                     var path = Path()
@@ -2154,7 +2154,7 @@ private struct CategoryArtworkView: View {
                 circle(w*0.43,h*0.43,w*0.14,fill:white,stroke:white)
             case 6: // Technology: circuit board
                 rounded(CGRect(x:w*0.25,y:h*0.25,width:w*0.5,height:h*0.5),radius:7,fill:soft)
-                for (a,b,c,d) in [(0.25,0.36,0.08,0.36),(0.75,0.36,0.92,0.36),(0.25,0.64,0.08,0.64),(0.75,0.64,0.92,0.64),(0.5,0.25,0.5,0.08),(0.5,0.75,0.5,0.92)] {
+                for (a,b,c,d) in [(CGFloat(0.25),CGFloat(0.36),CGFloat(0.08),CGFloat(0.36)),(CGFloat(0.75),CGFloat(0.36),CGFloat(0.92),CGFloat(0.36)),(CGFloat(0.25),CGFloat(0.64),CGFloat(0.08),CGFloat(0.64)),(CGFloat(0.75),CGFloat(0.64),CGFloat(0.92),CGFloat(0.64)),(CGFloat(0.5),CGFloat(0.25),CGFloat(0.5),CGFloat(0.08)),(CGFloat(0.5),CGFloat(0.75),CGFloat(0.5),CGFloat(0.92))] {
                     line([CGPoint(x:w*a,y:h*b),CGPoint(x:w*c,y:h*d)],width:2)
                     circle(w*c-w*0.045,h*d-w*0.045,w*0.09,fill:soft,stroke:white,width:1.5)
                 }
