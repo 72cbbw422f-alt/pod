@@ -1339,15 +1339,22 @@ private struct DiscoverView: View {
                     .padding(.vertical, 1)
                 }
             } else if isLoadingCharts {
-                HStack(spacing: 12) {
-                    ForEach(0..<3, id: \.self) { _ in
-                        VStack(alignment: .leading, spacing: 8) {
-                            RoundedRectangle(cornerRadius: 18).fill(PoddyTheme.subtleSurface).frame(width: 132, height: 132)
-                            RoundedRectangle(cornerRadius: 4).fill(PoddyTheme.subtleSurface).frame(width: 112, height: 9)
-                            RoundedRectangle(cornerRadius: 4).fill(PoddyTheme.subtleSurface).frame(width: 76, height: 7)
+                // Keep the skeleton cards inside a horizontal viewport. An unconstrained
+                // HStack here expands the parent ScrollView beyond the device width,
+                // shifting and clipping every section on the Discover page.
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 14) {
+                        ForEach(0..<3, id: \.self) { _ in
+                            VStack(alignment: .leading, spacing: 8) {
+                                RoundedRectangle(cornerRadius: 18).fill(PoddyTheme.subtleSurface).frame(width: 132, height: 132)
+                                RoundedRectangle(cornerRadius: 4).fill(PoddyTheme.subtleSurface).frame(width: 112, height: 9)
+                                RoundedRectangle(cornerRadius: 4).fill(PoddyTheme.subtleSurface).frame(width: 76, height: 7)
+                            }
                         }
                     }
+                    .padding(.vertical, 1)
                 }
+                .frame(maxWidth: .infinity)
             } else {
                 HStack(spacing: 9) {
                     Image(systemName: "wifi.slash").foregroundStyle(PoddyTheme.secondaryInk)
