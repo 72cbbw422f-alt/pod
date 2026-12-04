@@ -1096,6 +1096,14 @@ private struct DiscoverView: View {
                                 categoryTile(DiscoverCategory(title: "Historia", genreID: 1308, subtitle: "Historiska händelser och personer"), symbol: "hourglass", color: Color(red: 0.48, green: 0.34, blue: 0.24))
                                 categoryTile(DiscoverCategory(title: "Krim", genreID: 1319, subtitle: "Brott, mysterier och utredningar"), symbol: "scope", color: Color(red: 0.77, green: 0.25, blue: 0.12))
                                 categoryTile(DiscoverCategory(title: "Hälsa", genreID: 1307, subtitle: "Hälsa, träning och välmående"), symbol: "leaf.fill", color: Color(red: 0.30, green: 0.47, blue: 0.28))
+                                categoryTile(DiscoverCategory(title: "Nyheter", genreID: 1312, subtitle: "Sverige och världen"), symbol: "newspaper.fill", color: Color(red: 0.25, green: 0.43, blue: 0.58))
+                                categoryTile(DiscoverCategory(title: "Vetenskap", genreID: 1314, subtitle: "Forskning och upptäckter"), symbol: "atom", color: Color(red: 0.23, green: 0.49, blue: 0.55))
+                                categoryTile(DiscoverCategory(title: "Teknik", genreID: 1318, subtitle: "Digitalt, prylar och framtid"), symbol: "desktopcomputer", color: Color(red: 0.31, green: 0.38, blue: 0.62))
+                                categoryTile(DiscoverCategory(title: "Humor", genreID: 1303, subtitle: "Komik och underhållning"), symbol: "face.smiling.fill", color: Color(red: 0.70, green: 0.43, blue: 0.22))
+                                categoryTile(DiscoverCategory(title: "Kultur", genreID: 1301, subtitle: "Konst, böcker och kultur"), symbol: "theatermasks.fill", color: Color(red: 0.52, green: 0.35, blue: 0.55))
+                                categoryTile(DiscoverCategory(title: "Sport", genreID: 1316, subtitle: "Sport och prestation"), symbol: "sportscourt.fill", color: Color(red: 0.30, green: 0.48, blue: 0.34))
+                                categoryTile(DiscoverCategory(title: "Barn & familj", genreID: 1309, subtitle: "Berättelser för hela familjen"), symbol: "figure.2.and.child.holdinghands", color: Color(red: 0.66, green: 0.39, blue: 0.49))
+                                categoryTile(DiscoverCategory(title: "Företagande", genreID: 1302, subtitle: "Ekonomi, karriär och ledarskap"), symbol: "briefcase.fill", color: Color(red: 0.35, green: 0.42, blue: 0.49))
                             }
                         }
                     } else {
