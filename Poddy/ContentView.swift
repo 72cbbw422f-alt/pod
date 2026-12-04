@@ -857,7 +857,9 @@ private struct DiscoverView: View {
     @State private var selectedCategory: DiscoverCategory?
     @State private var popularPodcasts: [ApplePodcastChartItem] = []
     @State private var newPodcasts: [ApplePodcastChartItem] = []
-    @State private var isLoadingCharts = false
+    @State private var isLoadingPopular = false
+    @State private var isLoadingNew = false
+    @State private var hasStartedChartLoad = false
     @Query private var listeningHistory: [StoredEpisode]
     @Query private var subscriptions: [PodcastSubscription]
 
@@ -1237,14 +1239,21 @@ private struct DiscoverView: View {
     }
 
     @MainActor private func loadDiscoverCharts() async {
-        guard !isLoadingCharts else { return }
-        isLoadingCharts = true
-        defer { isLoadingCharts = false }
-        async let popular = fetchAppleChart("top")
-        async let fresh = fetchAppleChart("new-releases")
-        let values = await (popular, fresh)
-        popularPodcasts = values.0
-        newPodcasts = values.1
+        guard !hasStartedChartLoad else { return }
+        hasStartedChartLoad = true
+
+        // Each shelf completes independently so a slow endpoint cannot hold
+        // the other shelf in its loading state.
+        isLoadingPopular = true
+        isLoadingNew = true
+        Task { @MainActor in
+            popularPodcasts = await fetchAppleChart("top")
+            isLoadingPopular = false
+        }
+        Task { @MainActor in
+            newPodcasts = await fetchAppleChart("new-releases")
+            isLoadingNew = false
+        }
     }
 
     private func fetchAppleChart(_ chart: String) async -> [ApplePodcastChartItem] {
@@ -1275,7 +1284,7 @@ private struct DiscoverView: View {
                     Text(subtitle).font(.system(size: 11, weight: .medium)).foregroundStyle(PoddyTheme.secondaryInk)
                 }
                 Spacer()
-                if podcasts.isEmpty && isLoadingCharts {
+                if podcasts.isEmpty && (title == "Populära poddar" ? isLoadingPopular : isLoadingNew) {
                     ProgressView().tint(PoddyTheme.accent)
                 }
             }
@@ -1324,7 +1333,7 @@ private struct DiscoverView: View {
                     }
                     .padding(.vertical, 1)
                 }
-            } else if isLoadingCharts {
+            } else if (title == "Populära poddar" ? isLoadingPopular : isLoadingNew) {
                 // Keep the skeleton cards inside a horizontal viewport. An unconstrained
                 // HStack here expands the parent ScrollView beyond the device width,
                 // shifting and clipping every section on the Discover page.
