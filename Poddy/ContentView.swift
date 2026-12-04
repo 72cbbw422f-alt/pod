@@ -973,8 +973,8 @@ private struct DiscoverView: View {
                         ContentUnavailableView.search(text: query)
                             .frame(maxWidth: .infinity, minHeight: 180)
                     } else if results.isEmpty {
-                        chartSection("Populära poddar", subtitle: "Topplistan i Sverige", podcasts: popularPodcasts)
-                        chartSection("Nya poddar", subtitle: "Nya tillskott i katalogen", podcasts: newPodcasts)
+                        chartSection("Populära poddar", subtitle: "Sveriges topplista just nu", podcasts: popularPodcasts, style: .ranked)
+                        chartSection("Nya poddar", subtitle: "Nya röster att upptäcka", podcasts: newPodcasts, style: .new)
 
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 9) {
@@ -1209,52 +1209,87 @@ private struct DiscoverView: View {
         }
     }
 
-    private func chartSection(_ title: String, subtitle: String, podcasts: [ApplePodcastChartItem]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
+    private enum DiscoverChartStyle {
+        case ranked
+        case new
+    }
+
+    private func chartSection(_ title: String, subtitle: String, podcasts: [ApplePodcastChartItem], style: DiscoverChartStyle) -> some View {
+        VStack(alignment: .leading, spacing: 13) {
+            HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(PoddyTheme.sectionFont()).foregroundStyle(PoddyTheme.ink)
                     Text(subtitle).font(.system(size: 11, weight: .medium)).foregroundStyle(PoddyTheme.secondaryInk)
                 }
                 Spacer()
-                if podcasts.isEmpty && isLoadingCharts { ProgressView().tint(PoddyTheme.accent) }
+                if podcasts.isEmpty && isLoadingCharts {
+                    ProgressView().tint(PoddyTheme.accent)
+                } else if !podcasts.isEmpty {
+                    Text("VISA ALLA").font(.system(size: 9, weight: .heavy)).tracking(0.9).foregroundStyle(PoddyTheme.accent)
+                }
             }
             if !podcasts.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: 13) {
-                        ForEach(podcasts.prefix(12)) { podcast in
+                    HStack(alignment: .top, spacing: 14) {
+                        ForEach(Array(podcasts.prefix(15).enumerated()), id: \.element.id) { index, podcast in
                             Button {
                                 query = podcast.name
                                 Task { await search() }
                             } label: {
-                                VStack(alignment: .leading, spacing: 7) {
-                                    AsyncImage(url: podcast.artworkURL) { phase in
-                                        if let image = phase.image { image.resizable().scaledToFill() }
-                                        else { artworkFallback }
+                                VStack(alignment: .leading, spacing: 8) {
+                                    ZStack(alignment: .topLeading) {
+                                        AsyncImage(url: podcast.artworkURL) { phase in
+                                            if let image = phase.image { image.resizable().scaledToFill() }
+                                            else { artworkFallback }
+                                        }
+                                        .frame(width: 132, height: 132)
+                                        .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+                                        if style == .ranked {
+                                            Text("#\(index + 1)")
+                                                .font(.system(size: 11, weight: .heavy, design: .rounded)).monospacedDigit()
+                                                .foregroundStyle(.white).padding(.horizontal, 9).padding(.vertical, 6)
+                                                .background(PoddyTheme.accent, in: Capsule()).padding(8)
+                                        } else {
+                                            Text("NY").font(.system(size: 9, weight: .heavy)).tracking(0.8)
+                                                .foregroundStyle(.white).padding(.horizontal, 9).padding(.vertical, 6)
+                                                .background(PoddyTheme.turquoise, in: Capsule()).padding(8)
+                                        }
+                                        Image(systemName: "plus").font(.system(size: 11, weight: .bold))
+                                            .foregroundStyle(.white).frame(width: 28, height: 28)
+                                            .background(.black.opacity(0.48), in: Circle())
+                                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).padding(8)
                                     }
-                                    .frame(width: 126, height: 126)
-                                    .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
-                                    Text(podcast.name)
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundStyle(PoddyTheme.ink)
-                                        .lineLimit(2)
-                                        .multilineTextAlignment(.leading)
-                                        .frame(width: 126, alignment: .leading)
-                                    Text(podcast.artistName)
-                                        .font(.system(size: 10))
-                                        .foregroundStyle(PoddyTheme.secondaryInk)
-                                        .lineLimit(1)
-                                        .frame(width: 126, alignment: .leading)
+                                    .overlay { RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(PoddyTheme.separator, lineWidth: 0.8) }
+                                    Text(podcast.name).font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(PoddyTheme.ink).lineLimit(2).multilineTextAlignment(.leading)
+                                        .frame(width: 132, height: 32, alignment: .topLeading)
+                                    Text(podcast.artistName).font(.system(size: 10, weight: .medium))
+                                        .foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1).frame(width: 132, alignment: .leading)
                                 }
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel("Sök efter \(podcast.name), \(podcast.artistName)")
+                        }
+                    }
+                    .padding(.vertical, 1)
+                }
+            } else if isLoadingCharts {
+                HStack(spacing: 12) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        VStack(alignment: .leading, spacing: 8) {
+                            RoundedRectangle(cornerRadius: 18).fill(PoddyTheme.subtleSurface).frame(width: 132, height: 132)
+                            RoundedRectangle(cornerRadius: 4).fill(PoddyTheme.subtleSurface).frame(width: 112, height: 9)
+                            RoundedRectangle(cornerRadius: 4).fill(PoddyTheme.subtleSurface).frame(width: 76, height: 7)
                         }
                     }
                 }
-            } else if !isLoadingCharts {
-                Text("Topplistan kunde inte hämtas just nu.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(PoddyTheme.secondaryInk)
+            } else {
+                HStack(spacing: 9) {
+                    Image(systemName: "wifi.slash").foregroundStyle(PoddyTheme.secondaryInk)
+                    Text("Listan kunde inte hämtas just nu.").font(.system(size: 11, weight: .medium)).foregroundStyle(PoddyTheme.secondaryInk)
+                }
+                .padding(.vertical, 12)
             }
         }
     }
@@ -1283,12 +1318,12 @@ private struct DiscoverView: View {
                     startPoint: .center,
                     endPoint: .bottom
                 )
-                Text(title)
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.leading)
-                    .lineLimit(2)
-                    .padding(12)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("PODDYS UTVALDA").font(.system(size: 8, weight: .heavy)).tracking(1.0).foregroundStyle(.white.opacity(0.84))
+                    Text(title).font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                        .multilineTextAlignment(.leading).lineLimit(2)
+                }
+                .padding(13)
             }
             .frame(width: 138, height: 162)
             .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
@@ -1307,24 +1342,20 @@ private struct DiscoverView: View {
             query = searchTerm
             Task { await search() }
         } label: {
-            HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 38, height: 38)
-                    .background(.white.opacity(0.17), in: Circle())
-                Text(title)
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
+            HStack(spacing: 11) {
+                Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 42, height: 42)
+                    .background(.white.opacity(0.17), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
+                    Text("Utforska ämnet").font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.78))
+                }
                 Spacer(minLength: 0)
-                Image(systemName: "arrow.up.right")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.8))
+                Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .bold)).foregroundStyle(.white.opacity(0.85))
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 13)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: 76)
+            .frame(height: 88)
             .background(
                 LinearGradient(colors: [color.opacity(0.94), color.opacity(0.72)], startPoint: .topLeading, endPoint: .bottomTrailing),
                 in: RoundedRectangle(cornerRadius: 18, style: .continuous)
