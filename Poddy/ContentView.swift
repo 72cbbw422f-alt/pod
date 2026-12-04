@@ -995,8 +995,7 @@ private struct DiscoverView: View {
                             }
                             ForEach(personalizedSuggestions, id: \.query) { suggestion in
                                 Button {
-                                    query = suggestion.query
-                                    Task { await search() }
+                                    selectedCategory = categoryForSuggestion(suggestion.title)
                                 } label: {
                                     HStack(spacing: 12) {
                                         Image(systemName: "waveform.path")
@@ -1276,8 +1275,7 @@ private struct DiscoverView: View {
                     HStack(alignment: .top, spacing: 14) {
                         ForEach(Array(podcasts.prefix(15).enumerated()), id: \.element.id) { index, podcast in
                             Button {
-                                query = podcast.name
-                                Task { await search() }
+                                Task { await openChartPodcast(podcast) }
                             } label: {
                                 VStack(alignment: .leading, spacing: 8) {
                                     ZStack(alignment: .topLeading) {
@@ -1297,7 +1295,7 @@ private struct DiscoverView: View {
                                                 .foregroundStyle(.white).padding(.horizontal, 9).padding(.vertical, 6)
                                                 .background(PoddyTheme.turquoise, in: Capsule()).padding(8)
                                         }
-                                        Image(systemName: "magnifyingglass").font(.system(size: 11, weight: .bold))
+                                        Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .bold))
                                             .foregroundStyle(.white).frame(width: 28, height: 28)
                                             .background(.black.opacity(0.48), in: Circle())
                                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).padding(8)
@@ -1312,7 +1310,7 @@ private struct DiscoverView: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("Sök efter \(podcast.name), \(podcast.artistName)")
+                            .accessibilityLabel("Visa \(podcast.name), \(podcast.artistName)")
                         }
                     }
                     .padding(.vertical, 1)
@@ -1347,15 +1345,11 @@ private struct DiscoverView: View {
 
     private func editorialCard(_ title: String, artwork: String) -> some View {
         Button {
-            let term: String
-            switch artwork {
-            case "EditorialCourt": term = "rättegång brott"
-            case "EditorialDocumentary": term = "P3 Dokumentär"
-            case "EditorialTracks": term = "Spår podcast"
-            default: term = title.replacingOccurrences(of: "\\n", with: " ")
-            }
-            query = term
-            Task { await search() }
+            selectedCategory = DiscoverCategory(
+                title: artwork == "EditorialDocumentary" ? "Samhälle" : "Krim",
+                genreID: artwork == "EditorialDocumentary" ? 1315 : 1319,
+                subtitle: artwork == "EditorialDocumentary" ? "Samtid, politik och kultur" : "Brott, mysterier och utredningar"
+            )
         } label: {
             ZStack(alignment: .bottomLeading) {
                 Image(artwork)
@@ -1384,7 +1378,7 @@ private struct DiscoverView: View {
             .contentShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Sök poddar inom \(title.replacingOccurrences(of: "\\n", with: " "))")
+        .accessibilityHint("Öppna en utvald poddkategori")
     }
 
     private func categoryTile(_ category: DiscoverCategory, symbol: String, color: Color) -> some View {
@@ -1433,6 +1427,38 @@ private struct DiscoverView: View {
         case "Teknik": return PoddyTheme.turquoise
         case "Vetenskap": return Color(red: 0.35, green: 0.55, blue: 0.75)
         default: return PoddyTheme.accent
+        }
+    }
+
+    private func categoryForSuggestion(_ title: String) -> DiscoverCategory {
+        switch title {
+        case "Historia":
+            return DiscoverCategory(title: "Historia", genreID: 1308, subtitle: "Historiska händelser och personer")
+        case "Samhälle":
+            return DiscoverCategory(title: "Samhälle", genreID: 1315, subtitle: "Samtid, politik och kultur")
+        case "Hälsa":
+            return DiscoverCategory(title: "Hälsa", genreID: 1307, subtitle: "Hälsa, träning och välmående")
+        case "Vetenskap":
+            return DiscoverCategory(title: "Vetenskap", genreID: 1314, subtitle: "Forskning, teknik och upptäckter")
+        default:
+            return DiscoverCategory(title: "Krim", genreID: 1319, subtitle: "Brott, mysterier och utredningar")
+        }
+    }
+
+    @MainActor private func openChartPodcast(_ podcast: ApplePodcastChartItem) async {
+        guard let id = Int(podcast.id),
+              var components = URLComponents(string: "https://itunes.apple.com/lookup") else { return }
+        components.queryItems = [URLQueryItem(name: "id", value: String(id)), URLQueryItem(name: "country", value: "se")]
+        guard let url = components.url else { return }
+        do {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 15
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200,
+                  let result = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data).results.first else { return }
+            selectedResult = result
+        } catch {
+            message = "Kunde inte öppna podden just nu. Försök igen."
         }
     }
 
