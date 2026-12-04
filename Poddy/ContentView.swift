@@ -1073,13 +1073,26 @@ private struct DiscoverView: View {
                         }
 
                         VStack(alignment: .leading, spacing: 13) {
-                            HStack {
-                                Text("Redaktionens tips")
-                                    .font(PoddyTheme.sectionFont()).foregroundStyle(PoddyTheme.ink)
-                                Spacer()
+                            HStack(alignment: .center, spacing: 12) {
+                                Image("PoddyTips")
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(width: 82, height: 82)
+                                    .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+                                    .accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("Poddy tipsar")
+                                        .font(PoddyTheme.sectionFont())
+                                        .foregroundStyle(PoddyTheme.ink)
+                                    Text("Utvalda poddar som är värda din tid")
+                                        .font(.system(size: 12, weight: .medium))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                Spacer(minLength: 0)
                             }
                             ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 11) {
+                                LazyHStack(spacing: 11) {
                                     editorialCard("Rättegångs\npodden", artwork: "EditorialCourt")
                                     editorialCard("P3\nDOKUMENTÄR", artwork: "EditorialDocumentary")
                                     editorialCard("SPÅR", artwork: "EditorialTracks")
