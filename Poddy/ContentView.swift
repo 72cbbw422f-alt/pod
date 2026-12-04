@@ -279,6 +279,7 @@ struct ContentView: View {
             persistentID: stored.stableID, podcast: stored.podcastTitle, title: stored.title,
             subtitle: stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Avsnitt",
             duration: stored.duration ?? 0, artworkSymbol: "waveform", artworkTint: "orange",
+            artworkURL: stored.artworkURL,
             audioURL: localAudioURL(for: stored) ?? stored.audioURL.flatMap(URL.init(string:)),
             chapterURL: stored.chapterURL.flatMap(URL.init(string:)),
             isPlayed: stored.isPlayed, isSaved: stored.isSaved, isInInbox: stored.isInInbox,
