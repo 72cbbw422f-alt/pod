@@ -1012,7 +1012,7 @@ private struct DiscoverView: View {
                                     .resizable()
                                     .scaledToFill()
                                     .frame(maxWidth: .infinity)
-                                    .frame(height: 205)
+                                    .frame(height: 218)
                                     .clipped()
                                 LinearGradient(
                                     colors: [.black.opacity(0.66), .black.opacity(0.24), .clear],
@@ -1031,7 +1031,7 @@ private struct DiscoverView: View {
                                         .padding(.vertical, 6)
                                         .background(.white.opacity(0.16), in: Capsule())
                                     Text("Där ingen\nannan går")
-                                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                                        .font(.system(size: 30, weight: .bold, design: .rounded))
                                         .foregroundStyle(.white)
                                         .fixedSize(horizontal: false, vertical: true)
                                     Text("En berättelse om mod, natur och överlevnad")
@@ -1039,9 +1039,9 @@ private struct DiscoverView: View {
                                         .foregroundStyle(.white.opacity(0.88))
                                         .lineLimit(2)
                                 }
-                                .padding(20)
+.padding(21)
                             }
-                            .frame(height: 205)
+                            .frame(height: 218)
                             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                         }
 
