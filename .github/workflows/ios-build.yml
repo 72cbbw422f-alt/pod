@@ -62,12 +62,23 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -archivePath build/Poddy.xcarchive \
+            MARKETING_VERSION=1.2 \
+            CURRENT_PROJECT_VERSION=45 \
             CODE_SIGNING_ALLOWED=NO \
             archive
       - name: Package unsigned iOS app
         if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh'
         run: |
           APP_INFO="build/Poddy.xcarchive/Products/Applications/Poddy.app/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Add :UIBackgroundModes array' "$APP_INFO" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c 'Add :UIBackgroundModes:0 string audio' "$APP_INFO" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c 'Add :UIBackgroundModes:1 string fetch' "$APP_INFO" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c 'Add :BGTaskSchedulerPermittedIdentifiers array' "$APP_INFO" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c 'Add :BGTaskSchedulerPermittedIdentifiers:0 string se.poddy.app.refresh' "$APP_INFO" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 1.2' "$APP_INFO"
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 45' "$APP_INFO"
+          /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' "$APP_INFO"
+          /usr/libexec/PlistBuddy -c 'Print :BGTaskSchedulerPermittedIdentifiers' "$APP_INFO"
           VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_INFO")
           BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_INFO")
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
