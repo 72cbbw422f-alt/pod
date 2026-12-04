@@ -12,7 +12,11 @@
     <string>$(CURRENT_PROJECT_VERSION)</string>
     <key>LSRequiresIPhoneOS</key>
     <true/>
+    <key>UILaunchStoryboardName</key>
+    <string>LaunchScreen</string>
     <key>UIRequiresFullScreen</key>
+    <true/>
+    <key>UIStatusBarHidden</key>
     <true/>
     <key>UIUserInterfaceStyle</key>
     <string>Light</string>
