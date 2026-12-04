@@ -131,6 +131,27 @@ struct GlobalSettingsView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 13) {
+                    Text("FELSÖKNING")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.2)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                    NavigationLink {
+                        PersistenceDiagnosticsView()
+                    } label: {
+                        settingsRow(
+                            symbol: "externaldrive",
+                            title: "Lagringsdiagnostik",
+                            subtitle: "Kontrollera databasens plats och innehåll"
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 15)
+                    .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous)
+                        .stroke(PoddyTheme.separator, lineWidth: 0.8))
+                }
+
+                VStack(alignment: .leading, spacing: 13) {
                     Text("UPPSPELNING")
                         .font(.system(size: 10, weight: .bold))
                         .tracking(1.2)
