@@ -11,7 +11,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         return ModelContext(container)
     }
 
-    func testRefreshPreservesListenerStateAndUpdatesFeedMetadata() throws {
+    func testRefreshPreservesListenerStateAndUpdatesFeedMetadata() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/feed.xml"
         let stableID = "\(feedURL)#episode-1"
@@ -48,7 +48,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
             ]
         )
 
-        try PodcastLibraryService.save(refreshed, in: context)
+        try await PodcastLibraryService.save(refreshed, in: context)
 
         let subscriptions = try context.fetch(FetchDescriptor<PodcastSubscription>())
         let episodes = try context.fetch(FetchDescriptor<StoredEpisode>())
@@ -71,7 +71,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertEqual(result.downloadedAt, Date(timeIntervalSince1970: 100))
     }
 
-    func testImportingSameFeedTwiceDoesNotCreateDuplicateRecords() throws {
+    func testImportingSameFeedTwiceDoesNotCreateDuplicateRecords() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/feed.xml"
         let episode = ParsedPodcastEpisode(
@@ -91,14 +91,14 @@ final class PodcastLibraryServiceTests: XCTestCase {
             episodes: [episode]
         )
 
-        try PodcastLibraryService.save(feed, in: context)
-        try PodcastLibraryService.save(feed, in: context)
+        try await PodcastLibraryService.save(feed, in: context)
+        try await PodcastLibraryService.save(feed, in: context)
 
         XCTAssertEqual(try context.fetch(FetchDescriptor<PodcastSubscription>()).count, 1)
         XCTAssertEqual(try context.fetch(FetchDescriptor<StoredEpisode>()).count, 1)
     }
 
-    func testNewReleaseAutomaticallyEntersInboxButNotCurrent() throws {
+    func testNewReleaseAutomaticallyEntersInboxButNotCurrent() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/feed.xml"
         let oldEpisode = ParsedPodcastEpisode(
@@ -119,7 +119,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         )
 
         // The first subscription establishes a baseline, not a backlog of inbox items.
-        try PodcastLibraryService.save(initialFeed, in: context)
+        try await PodcastLibraryService.save(initialFeed, in: context)
         let initialEpisode = try XCTUnwrap(
             context.fetch(FetchDescriptor<StoredEpisode>()).first
         )
@@ -142,7 +142,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
             episodes: [oldEpisode, newEpisode]
         )
 
-        try PodcastLibraryService.save(refreshedFeed, in: context)
+        try await PodcastLibraryService.save(refreshedFeed, in: context)
 
         let episodes = try context.fetch(FetchDescriptor<StoredEpisode>())
         let stored = try XCTUnwrap(episodes.first { $0.stableID == "\(feedURL)#new-episode" })
@@ -155,7 +155,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
     }
 
 
-    func testReleasePublishedSeveralDaysAfterLastRefreshStillEntersInbox() throws {
+    func testReleasePublishedSeveralDaysAfterLastRefreshStillEntersInbox() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/delayed-refresh.xml"
         let lastRefresh = Date(timeIntervalSince1970: 1_700_000_000)
@@ -184,7 +184,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
             ]
         )
 
-        try PodcastLibraryService.save(feed, in: context)
+        try await PodcastLibraryService.save(feed, in: context)
 
         let stored = try XCTUnwrap(context.fetch(FetchDescriptor<StoredEpisode>()).first)
         XCTAssertTrue(stored.isInInbox)
@@ -192,7 +192,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertFalse(stored.isInCurrent)
     }
 
-    func testInitialImportKeepsEntireBackCatalogueOutOfInbox() throws {
+    func testInitialImportKeepsEntireBackCatalogueOutOfInbox() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/archive.xml"
         let episodes = (1...427).map { index in
@@ -210,7 +210,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
             id: feedURL, title: "Arkivpodden", summary: "", artworkURL: nil, episodes: episodes
         )
 
-        try PodcastLibraryService.save(feed, in: context)
+        try await PodcastLibraryService.save(feed, in: context)
 
         let stored = try context.fetch(FetchDescriptor<StoredEpisode>())
         XCTAssertEqual(stored.count, 427)
@@ -218,7 +218,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertTrue(stored.allSatisfy { !$0.isAutomaticInboxEpisode })
     }
 
-    func testNewReleasesEnterInboxButRequireSelectionForCurrent() throws {
+    func testNewReleasesEnterInboxButRequireSelectionForCurrent() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/archive-selection.xml"
         let subscription = PodcastSubscription(feedURL: feedURL, title: "Arkivet", lastRefreshedAt: Date(timeIntervalSince1970: 10_000))
@@ -230,7 +230,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
                 chapterURL: nil, publishedAt: Date(timeIntervalSince1970: TimeInterval(20_000 + index)), duration: nil
             )
         }
-        try PodcastLibraryService.save(
+        try await PodcastLibraryService.save(
             ParsedPodcastFeed(id: feedURL, title: "Arkivet", summary: "", artworkURL: nil, episodes: items),
             in: context
         )
@@ -245,7 +245,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertEqual(stored.filter { $0.isInInbox }.count, 4)
     }
 
-    func testCurrentSelectionSurvivesRemovalFromInbox() throws {
+    func testCurrentSelectionSurvivesRemovalFromInbox() async throws {
         let context = try makeContext()
         let episode = StoredEpisode(
             stableID: "https://example.com/feed.xml#selected",
@@ -262,7 +262,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertTrue(episode.isInCurrent)
     }
 
-    func testRefreshPreservesAutomaticInboxAndManualSelection() throws {
+    func testRefreshPreservesAutomaticInboxAndManualSelection() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/legacy.xml"
         context.insert(PodcastSubscription(feedURL: feedURL, title: "Migrering"))
@@ -287,7 +287,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
                                      chapterURL: nil, publishedAt: nil, duration: nil)
             ]
         )
-        try PodcastLibraryService.save(feed, in: context)
+        try await PodcastLibraryService.save(feed, in: context)
         XCTAssertTrue(legacyAutomatic.isInInbox)
         XCTAssertFalse(legacyAutomatic.isInCurrent)
         XCTAssertTrue(legacyAutomatic.isAutomaticInboxEpisode)
@@ -296,7 +296,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertFalse(manual.isAutomaticInboxEpisode)
     }
 
-    func testUndatedEpisodeDiscoveredAfterSubscriptionDoesNotAutoEnterInbox() throws {
+    func testUndatedEpisodeDiscoveredAfterSubscriptionDoesNotAutoEnterInbox() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/undated.xml"
         context.insert(PodcastSubscription(
@@ -322,14 +322,14 @@ final class PodcastLibraryServiceTests: XCTestCase {
             ]
         )
 
-        try PodcastLibraryService.save(feed, in: context)
+        try await PodcastLibraryService.save(feed, in: context)
 
         let stored = try XCTUnwrap(context.fetch(FetchDescriptor<StoredEpisode>()).first)
         XCTAssertFalse(stored.isInInbox)
         XCTAssertFalse(stored.isAutomaticInboxEpisode)
     }
 
-    func testRemovingDownloadDeletesLocalFileAndClearsMetadata() throws {
+    func testRemovingDownloadDeletesLocalFileAndClearsMetadata() async throws {
         let context = try makeContext()
         let fileURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("poddy-download-\(UUID().uuidString).mp3")
@@ -352,7 +352,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertNil(stored.downloadedAt)
     }
 
-    func testExplicitSelectionActivatesEpisodeEvenIfAlreadyInInbox() throws {
+    func testExplicitSelectionActivatesEpisodeEvenIfAlreadyInInbox() async throws {
         let context = try makeContext()
         let episode = StoredEpisode(
             stableID: "https://example.com/feed.xml#legacy-inbox",
@@ -372,7 +372,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
     }
 
 
-    func testRefreshPreservesActiveEpisodeOutsideInbox() throws {
+    func testRefreshPreservesActiveEpisodeOutsideInbox() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/active.xml"
         let active = StoredEpisode(
@@ -403,7 +403,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
             ]
         )
 
-        try PodcastLibraryService.save(feed, in: context)
+        try await PodcastLibraryService.save(feed, in: context)
 
         XCTAssertTrue(active.isInCurrent)
         XCTAssertFalse(active.isInInbox)
