@@ -1673,7 +1673,8 @@ private struct PodcastCategoryBrowseView: View {
         }
 
         loadFailed = !receivedValidResponse
-    }}
+    }
+}
 
 private struct PodcastDirectoryDetailView: View {
     let result: PodcastDirectoryResult
