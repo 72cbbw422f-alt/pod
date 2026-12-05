@@ -1038,7 +1038,31 @@ private struct DiscoverView: View {
                     .overlay(Capsule().stroke(PoddyTheme.separator, lineWidth: 1))
 
                     if let message {
-                        Text(message).font(.system(size: 12)).foregroundStyle(PoddyTheme.secondaryInk)
+                        HStack(alignment: .center, spacing: 10) {
+                            Image(systemName: message.hasPrefix("Sökningen kunde inte") ? "wifi.exclamationmark" : "info.circle")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(PoddyTheme.accent)
+                            Text(message)
+                                .font(.system(size: 12))
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            if message.hasPrefix("Sökningen kunde inte") {
+                                Button {
+                                    Task { await search() }
+                                } label: {
+                                    Text("Försök igen")
+                                        .font(.system(size: 11, weight: .bold))
+                                        .foregroundStyle(PoddyTheme.accent)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Försök söka igen")
+                            }
+                        }
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 11)
+                        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(PoddyTheme.separator, lineWidth: 0.8))
                     }
 
                     if results.isEmpty && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !personalizedSuggestions.isEmpty {
