@@ -337,6 +337,12 @@ struct GlobalSettingsView: View {
                     isImporting = false
                 }
                 do {
+                    // Snapshot the current library before a potentially large OPML import.
+                    if let storeURL = modelContext.container.configurations.first?.url {
+                        try await Task.detached(priority: .utility) {
+                            try PodcastStoreBackup.createSnapshot(storeURL: storeURL)
+                        }.value
+                    }
                     let data = try Self.readImportedFile(at: url)
                     showStatus("Filen kunde läsas. Kontrollerar podcastflöden…", isError: false)
                     let feeds = try OPMLParser.parse(data: data)
@@ -356,6 +362,12 @@ struct GlobalSettingsView: View {
                         }
                     }
                     try modelContext.save()
+                    // Preserve the newly imported library as a verified recovery point too.
+                    if let storeURL = modelContext.container.configurations.first?.url {
+                        try await Task.detached(priority: .utility) {
+                            try PodcastStoreBackup.createSnapshot(storeURL: storeURL)
+                        }.value
+                    }
                     if failures.isEmpty {
                         showStatus("Klart! \(imported) prenumerationer importerades.", isError: false)
                     } else {
