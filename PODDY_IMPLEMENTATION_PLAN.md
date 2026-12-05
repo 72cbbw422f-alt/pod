@@ -163,3 +163,8 @@ Säkerhetsregel: ändringarna ovan påverkar inte SwiftData-modellens schema ell
 - [x] Added round-trip coverage for podcast titles containing ampersands, quotes and angle brackets, plus feed URLs containing query parameters and ampersands.
 - [x] Added coverage confirming an empty subscription list cannot be exported as a valid OPML archive.
 - [ ] Verify these tests in the next completed simulator CI run.
+
+
+## Playback artwork memory pass
+- [x] Downsample remote podcast artwork used by iOS Now Playing/lock-screen metadata to a 512-pixel thumbnail before creating the UIImage. The compressed download remains capped at 5 MB, and the original high-resolution image is no longer fully decoded into memory during playback startup.
+- [ ] Verify artwork display and playback startup in simulator/device testing.
