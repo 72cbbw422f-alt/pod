@@ -37,7 +37,7 @@ struct EpisodeNotificationsView: View {
                 .padding(.top, 3)
                     }
 
-                if !notifications.isEmpty {
+                if unreadCount > 0 {
                     HStack {
                         Text("Du har \(unreadCount) olästa notiser")
                             .font(.system(size: 12, weight: .medium))
@@ -123,7 +123,6 @@ struct EpisodeNotificationsView: View {
             .padding(.bottom, 32)
         }
         .background(PoddyTheme.canvas.ignoresSafeArea())
-        .onAppear { markAllAsRead() }
     }
 
     private var unreadCount: Int {
