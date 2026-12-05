@@ -133,3 +133,10 @@ Användarens senaste prioritering är att få med så mycket som möjligt av den
 - [x] Uppdaterad CI-kontroll efter bibliotek-, import-, nedladdnings- och uppspelningsändringarna: workflow-run `47559238437` för commit `4483f350` avslutades med success, inklusive iOS Simulator build och samtliga unit tests. Den separata pull-request-körningen `47559245213` är fortfarande under behandling vid senaste kontroll.
 
 Säkerhetsregel: ändringarna ovan påverkar inte SwiftData-modellens schema eller användarens befintliga podcastposter. Ingen datarensning eller migrering har utförts i denna uppföljning.
+
+
+## Offline library performance pass
+- Updated `DownloadsView` to collect each downloaded episode's file existence and size once per view render, then reuse that metadata for the storage summary and episode rows.
+- Removed repeated per-row filesystem metadata lookups that multiplied work during SwiftUI body updates in large offline libraries.
+- The cleanup path still clears only stale download metadata; it does not delete episode records or listening state.
+- Validation: CI will run on the updated branch; no IPA archive is requested.
