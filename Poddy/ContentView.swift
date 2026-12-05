@@ -1837,14 +1837,24 @@ private struct SettingsView: View {
             let entries = try OPMLParser.parse(data: data)
             var imported = 0
             var failed = 0
-            for entry in entries {
+            for (index, entry) in entries.enumerated() {
                 do {
-                    try await PodcastLibraryService.addOrRefresh(from: entry.feedURL.absoluteString, in: modelContext)
+                    try await PodcastLibraryService.importArchive(
+                        from: entry.feedURL.absoluteString,
+                        in: modelContext,
+                        saveChanges: false
+                    )
                     imported += 1
                 } catch {
                     failed += 1
                 }
+                // Let the interface process progress during large OPML imports.
+                if index > 0 && index.isMultiple(of: 8) {
+                    await Task.yield()
+                }
             }
+            // Commit the imported library once instead of saving every feed.
+            try modelContext.save()
             transferMessage = failed == 0
                 ? "Import klar. \(imported) poddar har lagts till eller uppdaterats."
                 : "Importen är klar: \(imported) poddar tillagda eller uppdaterade, \(failed) kunde inte hämtas."
