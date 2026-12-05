@@ -116,7 +116,7 @@ struct LibraryView: View {
                                 }
                                 .padding(.bottom, 4)
                             }
-                        LazyVStack(spacing: 0) {
+                        LazyVStack(spacing: 9) {
                             ForEach(filteredSubscriptions) { subscription in
                                 let newCount = newEpisodeCounts[subscription.feedURL, default: 0]
                                 NavigationLink {
@@ -151,16 +151,15 @@ struct LibraryView: View {
                                         Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
                                             .foregroundStyle(PoddyTheme.secondaryInk)
                                     }
-                                    .padding(.vertical, 13)
-                                    .contentShape(Rectangle())
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 12)
+                                    .background(
+                                        PoddyTheme.surface,
+                                        in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    )
+                                    .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                                 }
                                 .buttonStyle(.plain)
-                                .overlay(alignment: .bottom) {
-                                    Rectangle()
-                                        .fill(PoddyTheme.separator)
-                                        .frame(height: 1)
-                                        .padding(.leading, 80)
-                                }
                                 .contextMenu {
                                     Button { Task { await refresh(feedURL: subscription.feedURL) } } label: {
                                         Label("Uppdatera", systemImage: "arrow.clockwise")
