@@ -217,17 +217,24 @@ struct PodcastArtwork: View {
                 request.cachePolicy = .returnCacheDataElseLoad
                 request.timeoutInterval = 15
                 request.networkServiceType = .responsiveData
-                let (temporaryURL, response) = try await URLSession.shared.download(for: request)
-                defer { try? FileManager.default.removeItem(at: temporaryURL) }
-                guard !Task.isCancelled,
-                      (response as? HTTPURLResponse).map({ (200...299).contains($0.statusCode) }) == true else { return }
+                let (bytes, response) = try await URLSession.shared.bytes(for: request)
+                guard (response as? HTTPURLResponse).map({ (200...299).contains($0.statusCode) }) == true,
+                      response.mimeType?.lowercased().hasPrefix("image/") == true else { return }
+                let maximumArtworkSize = 20 * 1_024 * 1_024
+                if response.expectedContentLength > Int64(maximumArtworkSize) { return }
+                var data = Data()
+                if response.expectedContentLength > 0 {
+                    data.reserveCapacity(min(Int(response.expectedContentLength), maximumArtworkSize))
+                }
+                for try await byte in bytes {
+                    guard !Task.isCancelled, data.count < maximumArtworkSize else { return }
+                    data.append(byte)
+                }
 
-                // Avoid holding full-resolution podcast artwork in memory. Decode a
-                // bounded thumbnail directly from the temporary file instead.
-                let attributes = try FileManager.default.attributesOfItem(atPath: temporaryURL.path)
-                let fileSize = (attributes[.size] as? NSNumber)?.int64Value ?? 0
-                guard fileSize > 0, fileSize <= 20 * 1_024 * 1_024,
-                      let source = CGImageSourceCreateWithURL(temporaryURL as CFURL, nil),
+                // Decode a bounded thumbnail instead of retaining full-resolution
+                // artwork for every row in the in-memory image cache.
+                guard !data.isEmpty,
+                      let source = CGImageSourceCreateWithData(data as CFData, nil),
                       let cgImage = CGImageSourceCreateThumbnailAtIndex(
                         source,
                         0,
