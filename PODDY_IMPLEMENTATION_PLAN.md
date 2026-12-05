@@ -130,6 +130,6 @@ Användarens senaste prioritering är att få med så mycket som möjligt av den
 - [x] OPML-dubblettkontrollen normaliserar nu endast URL-scheme och värdnamn. Skiftlägeskänsliga feed-sökvägar och query-delar slås inte längre ihop av misstag; regressionstest täcker både värdnamn med olika skiftläge och två skilda feed-sökvägar.
 - [x] IPA-arkivering och uppladdning körs endast vid manuell workflow_dispatch. Vanliga pushar och pull requests kan därmed inte skapa test-IPA automatiskt.
 - [x] CI-kontroll av källträdet fram till commit `25dd1216`: workflow-run 1266 (iOS Simulator build och unit tests) avslutades med success. Arkivering och IPA-paketering hoppades över enligt designgrinden.
-- [ ] Ny CI-kontroll efter den senare bibliotekoptimeringen i commit `781431e` och dokumentationscommit `0ffa923` återstår. Run 1266 omfattar inte dessa senare ändringar.
+- [x] Uppdaterad CI-kontroll efter bibliotek-, import-, nedladdnings- och uppspelningsändringarna: workflow-run `47559238437` för commit `4483f350` avslutades med success, inklusive iOS Simulator build och samtliga unit tests. Den separata pull-request-körningen `47559245213` är fortfarande under behandling vid senaste kontroll.
 
 Säkerhetsregel: ändringarna ovan påverkar inte SwiftData-modellens schema eller användarens befintliga podcastposter. Ingen datarensning eller migrering har utförts i denna uppföljning.
