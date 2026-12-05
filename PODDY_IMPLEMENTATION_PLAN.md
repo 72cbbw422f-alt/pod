@@ -112,6 +112,7 @@ Användarens senaste prioritering är att få med så mycket som möjligt av den
 - [x] Podcastomslag hämtas till temporär fil och skalas ned direkt från disk. Fullupplösta bilddata hålls inte längre i minnet; filer över 20 MB avvisas och temporärfilen städas bort.
 - [x] Bibliotekets nya avsnitt räknas nu i en enda genomgång av de aktiva avsnitten i stället för att filtrera hela listan separat för varje podcast.
 - [x] OPML-importen använder nu den dedikerade arkivimporten i stället för vanlig feed-uppdatering. Import av stora podcastlistor triggar därmed inte notiser eller automatiska ljudnedladdningar för varje feed.
+- [x] RSS-hämtning strömmas nu från nätverket med en strikt 20 MB-gräns under själva överföringen. Överstora svar avvisas innan hela innehållet byggs upp i minnet; tomma svar och HTML-felsidor avvisas också.
 - [x] IPA-arkivering och uppladdning körs endast vid manuell workflow_dispatch. Vanliga pushar och pull requests kan därmed inte skapa test-IPA automatiskt.
 - [x] CI-kontroll av källträdet fram till commit `25dd1216`: workflow-run 1266 (iOS Simulator build och unit tests) avslutades med success. Arkivering och IPA-paketering hoppades över enligt designgrinden.
 - [ ] Ny CI-kontroll efter den senare bibliotekoptimeringen i commit `781431e` och dokumentationscommit `0ffa923` återstår. Run 1266 omfattar inte dessa senare ändringar.
