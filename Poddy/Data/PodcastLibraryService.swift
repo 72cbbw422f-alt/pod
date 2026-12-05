@@ -23,18 +23,24 @@ enum PodcastLibraryService {
         let feedURL = feed.id
         let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
         if let subscription = try context.fetch(descriptor).first {
+            // Resolve every newly discovered episode from one feed-level fetch.
+            // Per-episode SwiftData fetches make large refreshes scale poorly.
+            let archiveDescriptor = FetchDescriptor<StoredEpisode>(
+                predicate: #Predicate { $0.podcastFeedURL == feedURL }
+            )
+            let episodesByStableID = Dictionary(
+                try context.fetch(archiveDescriptor).map { ($0.stableID, $0) },
+                uniquingKeysWith: { first, _ in first }
+            )
+
             if subscription.notificationsEnabled && !newReleaseIDs.isEmpty {
-                let titles = newReleaseIDs.compactMap { episodeID -> String? in
-                    let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == episodeID })
-                    return try? context.fetch(episodeDescriptor).first?.title
-                }
+                let titles = newReleaseIDs.compactMap { episodesByStableID[$0]?.title }
                 await notifyNewEpisodes(for: subscription, episodeTitles: titles)
             }
             if subscription.automaticDownloadsEnabled {
                 let limit = subscription.episodeLimit > 0 ? subscription.episodeLimit : newReleaseIDs.count
                 for episodeID in newReleaseIDs.prefix(limit) {
-                    let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == episodeID })
-                    guard let episode = try context.fetch(episodeDescriptor).first,
+                    guard let episode = episodesByStableID[episodeID],
                           !episode.isSaved,
                           episode.downloadedAudioPath == nil,
                           let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
