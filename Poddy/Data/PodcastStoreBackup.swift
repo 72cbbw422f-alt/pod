@@ -4,7 +4,63 @@ import SQLite3
 /// Creates verified point-in-time snapshots of Poddy's private SwiftData store.
 /// The source is opened read-only; SQLite's backup API includes committed WAL data.
 enum PodcastStoreBackup {
+    private static let statusLock = NSLock()
+
+    private struct BackupStatus: Codable {
+        let succeeded: Bool
+        let date: Date
+        let fileName: String?
+        let message: String?
+    }
+
     static func createSnapshot(storeURL: URL, keepLast: Int = 5) throws -> URL {
+        do {
+            let snapshot = try performSnapshot(storeURL: storeURL, keepLast: keepLast)
+            writeStatus(
+                BackupStatus(succeeded: true, date: .now, fileName: snapshot.lastPathComponent, message: nil),
+                storeURL: storeURL
+            )
+            return snapshot
+        } catch {
+            writeStatus(
+                BackupStatus(succeeded: false, date: .now, fileName: nil, message: error.localizedDescription),
+                storeURL: storeURL
+            )
+            throw error
+        }
+    }
+
+    static func statusDescription(storeURL: URL) -> String {
+        let directory = storeURL.deletingLastPathComponent().appendingPathComponent("Backups", isDirectory: true)
+        let statusURL = directory.appendingPathComponent("backup-status.json")
+        guard let data = try? Data(contentsOf: statusURL),
+              let status = try? JSONDecoder().decode(BackupStatus.self, from: data) else {
+            return "Ingen registrerad säkerhetskopiering ännu."
+        }
+        let date = status.date.formatted(date: .abbreviated, time: .shortened)
+        if status.succeeded {
+            let snapshot = status.fileName ?? "okänd fil"
+            let exists = FileManager.default.fileExists(atPath: directory.appendingPathComponent(snapshot).path)
+            return "Senast lyckad: \\(date). Fil: \\(snapshot). Filen finns: \\(exists ? "ja" : "nej")."
+        }
+        return "Senaste försöket misslyckades: \\(date). \\(status.message ?? "Okänt fel")"
+    }
+
+    private static func writeStatus(_ status: BackupStatus, storeURL: URL) {
+        let directory = storeURL.deletingLastPathComponent().appendingPathComponent("Backups", isDirectory: true)
+        let statusURL = directory.appendingPathComponent("backup-status.json")
+        statusLock.lock()
+        defer { statusLock.unlock() }
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let data = try JSONEncoder().encode(status)
+            try data.write(to: statusURL, options: .atomic)
+        } catch {
+            // Diagnostics remain available even if status metadata cannot be written.
+        }
+    }
+
+    private static func performSnapshot(storeURL: URL, keepLast: Int) throws -> URL {
         let manager = FileManager.default
         guard manager.fileExists(atPath: storeURL.path) else {
             throw BackupError.storeMissing
