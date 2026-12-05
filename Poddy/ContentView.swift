@@ -766,8 +766,8 @@ private struct HomeView: View {
                                     .font(.system(size: 17, weight: .semibold))
                                     .foregroundStyle(PoddyTheme.ink)
                             }
-                        if !inbox.isEmpty {
-                            Text(inbox.count > 99 ? "99+" : "\(inbox.count)")
+                        if unreadNotificationCount > 0 {
+                            Text(unreadNotificationCount > 99 ? "99+" : "\(unreadNotificationCount)")
                                 .font(.system(size: 9, weight: .bold))
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 5)
