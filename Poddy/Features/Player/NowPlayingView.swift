@@ -258,10 +258,22 @@ struct NowPlayingView: View {
         do {
             var request = URLRequest(url: url)
             request.timeoutInterval = 12
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (bytes, response) = try await URLSession.shared.bytes(for: request)
             try Task.checkCancellation()
             guard let http = response as? HTTPURLResponse,
-                  (200..<300).contains(http.statusCode) else { return }
+                  (200..<300).contains(http.statusCode),
+                  response.mimeType?.lowercased() != "text/html" else { return }
+            let maximumChapterDataSize = 2 * 1_024 * 1_024
+            if response.expectedContentLength > Int64(maximumChapterDataSize) { return }
+            var data = Data()
+            if response.expectedContentLength > 0 {
+                data.reserveCapacity(min(Int(response.expectedContentLength), maximumChapterDataSize))
+            }
+            for try await byte in bytes {
+                try Task.checkCancellation()
+                guard data.count < maximumChapterDataSize else { return }
+                data.append(byte)
+            }
             let document = try JSONDecoder().decode(ChapterDocument.self, from: data)
             let parsedChapters = document.chapters
                 .filter { $0.start.isFinite && $0.start >= 0 && !$0.title.isEmpty }
