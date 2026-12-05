@@ -185,3 +185,9 @@ Säkerhetsregel: ändringarna ovan påverkar inte SwiftData-modellens schema ell
 - Updated podcast subscription rows to use inset rounded surface cards with consistent padding and spacing, aligning the Library list with the refreshed Queue row treatment.
 - Presentation-only change: subscription ordering, search, counts, navigation, and stored data are unchanged.
 - Commit: a5732249c01fae7079b4139ccfc498238825af8d. CI verification pending.
+
+
+## Podcast detail presentation pass
+- Updated episode rows inside an individual podcast to use the same inset rounded surface treatment as the Library and Queue lists.
+- Presentation-only change: episode selection, active/all filtering, playback, download actions, and queue operations are unchanged.
+- Commit: 9ba4326e5f57645f5ec95f0146f1def5284f229c. CI verification pending.
