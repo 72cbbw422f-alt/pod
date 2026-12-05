@@ -1441,9 +1441,12 @@ private struct DiscoverView: View {
             }
             // Category pages combine a small set of related terms so a category
             // is not limited to one literal phrase. Ordinary search remains exact.
-            let terms = categorySearchTerms(for: selectedCategory).isEmpty
-                ? [term] : categorySearchTerms(for: selectedCategory)
-            var uniqueResults: [Int: PodcastDirectoryResult] = [:]
+            let categoryTerms = categorySearchTerms(for: selectedCategory)
+            let terms = categoryTerms.isEmpty ? [term] : categoryTerms
+            // Preserve Apple's relevance order for the primary term, then append
+            // genuinely new matches from related terms instead of alphabetizing them.
+            var orderedResults: [PodcastDirectoryResult] = []
+            var seenIDs = Set<Int>()
             for searchTerm in terms {
                 var termResults: [PodcastDirectoryResult] = []
                 for country in ["se", ""] {
@@ -1468,13 +1471,13 @@ private struct DiscoverView: View {
                     termResults = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data).results
                     if !termResults.isEmpty { break }
                 }
-                for result in termResults where uniqueResults[result.id] == nil {
-                    uniqueResults[result.id] = result
+                for result in termResults where seenIDs.insert(result.id).inserted {
+                    orderedResults.append(result)
+                    if orderedResults.count == 75 { break }
                 }
+                if orderedResults.count == 75 { break }
             }
-            results = uniqueResults.values.sorted {
-                $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
-            }
+            results = orderedResults
             if results.isEmpty { message = "Inga poddar hittades. Prova ett annat sökord." }
         } catch is CancellationError { return }
         catch {
