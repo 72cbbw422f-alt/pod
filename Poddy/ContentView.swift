@@ -858,6 +858,9 @@ private struct DiscoverView: View {
     @State private var selectedCategory: String?
     @State private var popularPodcasts: [ApplePodcastChartItem] = []
     @State private var newPodcasts: [ApplePodcastChartItem] = []
+    @State private var personalizedPodcastRecommendations: [PodcastDirectoryResult] = []
+    @State private var personalizedPodcastReasons: [Int: String] = [:]
+    @State private var isLoadingPersonalizedPodcasts = false
     @State private var isLoadingCharts = false
     @State private var lastChartsRefresh: Date?
     @Query(
@@ -1041,6 +1044,55 @@ private struct DiscoverView: View {
                                     .font(.system(size: 15, weight: .semibold))
                                     .foregroundStyle(PoddyTheme.accent)
                             }
+                            if !personalizedPodcastRecommendations.isEmpty {
+                                LazyVStack(spacing: 10) {
+                                    ForEach(personalizedPodcastRecommendations) { recommendation in
+                                        Button {
+                                            selectedResult = recommendation
+                                        } label: {
+                                            HStack(spacing: 12) {
+                                                AsyncImage(url: recommendation.artworkURL) { phase in
+                                                    if let image = phase.image { image.resizable().scaledToFill() }
+                                                    else { artworkFallback }
+                                                }
+                                                .frame(width: 58, height: 58)
+                                                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                                VStack(alignment: .leading, spacing: 4) {
+                                                    Text(recommendation.title)
+                                                        .font(.system(size: 13, weight: .semibold))
+                                                        .foregroundStyle(PoddyTheme.ink)
+                                                        .lineLimit(2)
+                                                        .multilineTextAlignment(.leading)
+                                                    Text(recommendation.artist)
+                                                        .font(.system(size: 10))
+                                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                                        .lineLimit(1)
+                                                    Text(personalizedPodcastReasons[recommendation.id] ?? "Matchar ämnen du brukar lyssna på")
+                                                        .font(.system(size: 10, weight: .medium))
+                                                        .foregroundStyle(PoddyTheme.accent)
+                                                        .lineLimit(2)
+                                                }
+                                                Spacer(minLength: 0)
+                                                Image(systemName: "chevron.right")
+                                                    .font(.system(size: 11, weight: .semibold))
+                                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                            }
+                                            .padding(10)
+                                            .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                            .overlay(RoundedRectangle(cornerRadius: 16).stroke(PoddyTheme.separator, lineWidth: 0.8))
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            } else if isLoadingPersonalizedPodcasts {
+                                HStack(spacing: 8) {
+                                    ProgressView().tint(PoddyTheme.accent)
+                                    Text("Hittar poddar som passar din lyssning…")
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                }
+                                .padding(.vertical, 4)
+                            }
                             ForEach(personalizedSuggestions, id: \.query) { suggestion in
                                 Button {
                                     query = suggestion.query
@@ -1210,7 +1262,10 @@ private struct DiscoverView: View {
             .sheet(item: $selectedResult) { result in
                 PodcastDirectoryDetailView(result: result, isAlreadySubscribed: isSubscribed(result), onAddPodcast: onAddPodcast, onPlay: onPlay)
             }
-            .task { await loadDiscoverCharts() }
+            .task {
+                await loadDiscoverCharts()
+                await loadPersonalizedPodcastRecommendations()
+            }
             .onChange(of: resetToken) { _, _ in
                 resetToDiscoverHome()
                 if shouldRefreshCharts {
@@ -1243,6 +1298,55 @@ private struct DiscoverView: View {
         results = []
         message = nil
         selectedResult = nil
+    }
+
+    @MainActor private func loadPersonalizedPodcastRecommendations() async {
+        guard personalizedPodcastRecommendations.isEmpty, !isLoadingPersonalizedPodcasts else { return }
+        let suggestions = personalizedSuggestions
+        guard !suggestions.isEmpty else { return }
+        isLoadingPersonalizedPodcasts = true
+        defer { isLoadingPersonalizedPodcasts = false }
+
+        var collected: [PodcastDirectoryResult] = []
+        var reasons: [Int: String] = [:]
+        var seen = Set<Int>()
+        guard let endpoint = URL(string: "https://itunes.apple.com/search") else { return }
+
+        // Limit this to the strongest three inferred interests and a small result
+        // count per topic. Discovery should not generate a burst of catalogue calls.
+        for suggestion in suggestions.prefix(3) {
+            guard !Task.isCancelled else { return }
+            var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false)!
+            components.queryItems = [
+                URLQueryItem(name: "term", value: suggestion.query),
+                URLQueryItem(name: "entity", value: "podcast"),
+                URLQueryItem(name: "country", value: "se"),
+                URLQueryItem(name: "limit", value: "12")
+            ]
+            guard let url = components.url else { continue }
+            do {
+                var request = URLRequest(url: url)
+                request.timeoutInterval = 12
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard (response as? HTTPURLResponse)?.statusCode == 200 else { continue }
+                let decoded = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data)
+                for result in decoded.results {
+                    guard result.feedURL != nil,
+                          !isSubscribed(result),
+                          seen.insert(result.id).inserted else { continue }
+                    collected.append(result)
+                    reasons[result.id] = "Förslag inom \(suggestion.title.lowercased())"
+                    if collected.count >= 6 { break }
+                }
+            } catch {
+                // A failed topic lookup must not prevent other recommendations.
+                continue
+            }
+            if collected.count >= 6 { break }
+        }
+        guard !Task.isCancelled else { return }
+        personalizedPodcastRecommendations = Array(collected.prefix(6))
+        personalizedPodcastReasons = reasons
     }
 
     private var shouldRefreshCharts: Bool {
