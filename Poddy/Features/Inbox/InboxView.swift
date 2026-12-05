@@ -303,11 +303,13 @@ struct InboxView: View {
         })
         if (try? modelContext.fetch(descriptor).isEmpty) == true {
             modelContext.insert(PlaylistEpisode(playlistID: playlistID, episodeID: episodeID))
-            if let stored = episodes.first(where: { $0.stableID == episodeID }) {
-                stored.isInInbox = false
-            }
-            try? modelContext.save()
         }
+        // Moving an inbox episode to a playlist removes it from the inbox
+        // even when that playlist already contained the episode.
+        if let stored = episodes.first(where: { $0.stableID == episodeID }) {
+            stored.isInInbox = false
+        }
+        try? modelContext.save()
         playlistEpisodeID = nil
     }
 
