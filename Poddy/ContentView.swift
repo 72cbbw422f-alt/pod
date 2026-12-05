@@ -1202,6 +1202,43 @@ private struct DiscoverView: View {
         }
     }
 
+    @MainActor private func openChartPodcast(_ podcast: ApplePodcastChartItem) async {
+        guard let podcastID = Int(podcast.id),
+              var components = URLComponents(string: "https://itunes.apple.com/lookup") else {
+            query = podcast.name
+            await search()
+            return
+        }
+        components.queryItems = [
+            URLQueryItem(name: "id", value: String(podcastID)),
+            URLQueryItem(name: "entity", value: "podcast"),
+            URLQueryItem(name: "country", value: "se")
+        ]
+        guard let url = components.url else {
+            query = podcast.name
+            await search()
+            return
+        }
+        do {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 15
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+                throw PodcastDirectoryError.requestFailed
+            }
+            let lookup = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data)
+            if let result = lookup.results.first {
+                selectedResult = result
+            } else {
+                query = podcast.name
+                await search()
+            }
+        } catch {
+            query = podcast.name
+            await search()
+        }
+    }
+
     private enum DiscoverChartStyle {
         case ranked
         case new
@@ -1224,8 +1261,7 @@ private struct DiscoverView: View {
                     HStack(alignment: .top, spacing: 14) {
                         ForEach(Array(podcasts.prefix(15).enumerated()), id: \.element.id) { index, podcast in
                             Button {
-                                query = podcast.name
-                                Task { await search() }
+                                Task { await openChartPodcast(podcast) }
                             } label: {
                                 VStack(alignment: .leading, spacing: 8) {
                                     ZStack(alignment: .topLeading) {
