@@ -1039,18 +1039,18 @@ private struct DiscoverView: View {
                                 Spacer()
                             }
                             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                                categoryTile(DiscoverCategory(title: "Samhälle", genreID: 1324, subtitle: "Samtid, politik och kultur"), symbol: "building.2.fill", color: Color(red: 0.45, green: 0.38, blue: 0.59))
-                                categoryTile(DiscoverCategory(title: "Historia", genreID: 1487, subtitle: "Historiska händelser och personer"), symbol: "hourglass", color: Color(red: 0.48, green: 0.34, blue: 0.24))
-                                categoryTile(DiscoverCategory(title: "Krim", genreID: 1488, subtitle: "Brott, mysterier och utredningar"), symbol: "scope", color: Color(red: 0.77, green: 0.25, blue: 0.12))
-                                categoryTile(DiscoverCategory(title: "Hälsa", genreID: 1512, subtitle: "Hälsa, träning och välmående"), symbol: "leaf.fill", color: Color(red: 0.30, green: 0.47, blue: 0.28))
-                                categoryTile(DiscoverCategory(title: "Nyheter", genreID: 1489, subtitle: "Sverige och världen"), symbol: "newspaper.fill", color: Color(red: 0.25, green: 0.43, blue: 0.58))
-                                categoryTile(DiscoverCategory(title: "Vetenskap", genreID: 1533, subtitle: "Forskning och upptäckter"), symbol: "atom", color: Color(red: 0.23, green: 0.49, blue: 0.55))
-                                categoryTile(DiscoverCategory(title: "Teknik", genreID: 1318, subtitle: "Digitalt, prylar och framtid"), symbol: "desktopcomputer", color: Color(red: 0.31, green: 0.38, blue: 0.62))
-                                categoryTile(DiscoverCategory(title: "Humor", genreID: 1303, subtitle: "Komik och underhållning"), symbol: "face.smiling.fill", color: Color(red: 0.70, green: 0.43, blue: 0.22))
-                                categoryTile(DiscoverCategory(title: "Kultur", genreID: 1301, subtitle: "Konst, böcker och kultur"), symbol: "theatermasks.fill", color: Color(red: 0.52, green: 0.35, blue: 0.55))
-                                categoryTile(DiscoverCategory(title: "Sport", genreID: 1545, subtitle: "Sport och prestation"), symbol: "sportscourt.fill", color: Color(red: 0.30, green: 0.48, blue: 0.34))
-                                categoryTile(DiscoverCategory(title: "Barn & familj", genreID: 1305, subtitle: "Berättelser för hela familjen"), symbol: "figure.2.and.child.holdinghands", color: Color(red: 0.66, green: 0.39, blue: 0.49))
-                                categoryTile(DiscoverCategory(title: "Företagande", genreID: 1321, subtitle: "Ekonomi, karriär och ledarskap"), symbol: "briefcase.fill", color: Color(red: 0.35, green: 0.42, blue: 0.49))
+                                categoryTile(DiscoverCategory(title: "Samhälle", genreID: PodcastGenre.societyAndCulture.rawValue, subtitle: "Samtid, politik och kultur"), symbol: "building.2.fill", color: Color(red: 0.45, green: 0.38, blue: 0.59))
+                                categoryTile(DiscoverCategory(title: "Historia", genreID: PodcastGenre.history.rawValue, subtitle: "Historiska händelser och personer"), symbol: "hourglass", color: Color(red: 0.48, green: 0.34, blue: 0.24))
+                                categoryTile(DiscoverCategory(title: "Krim", genreID: PodcastGenre.trueCrime.rawValue, subtitle: "Brott, mysterier och utredningar"), symbol: "scope", color: Color(red: 0.77, green: 0.25, blue: 0.12))
+                                categoryTile(DiscoverCategory(title: "Hälsa", genreID: PodcastGenre.health.rawValue, subtitle: "Hälsa, träning och välmående"), symbol: "leaf.fill", color: Color(red: 0.30, green: 0.47, blue: 0.28))
+                                categoryTile(DiscoverCategory(title: "Nyheter", genreID: PodcastGenre.news.rawValue, subtitle: "Sverige och världen"), symbol: "newspaper.fill", color: Color(red: 0.25, green: 0.43, blue: 0.58))
+                                categoryTile(DiscoverCategory(title: "Vetenskap", genreID: PodcastGenre.science.rawValue, subtitle: "Forskning och upptäckter"), symbol: "atom", color: Color(red: 0.23, green: 0.49, blue: 0.55))
+                                categoryTile(DiscoverCategory(title: "Teknik", genreID: PodcastGenre.technology.rawValue, subtitle: "Digitalt, prylar och framtid"), symbol: "desktopcomputer", color: Color(red: 0.31, green: 0.38, blue: 0.62))
+                                categoryTile(DiscoverCategory(title: "Humor", genreID: PodcastGenre.comedy.rawValue, subtitle: "Komik och underhållning"), symbol: "face.smiling.fill", color: Color(red: 0.70, green: 0.43, blue: 0.22))
+                                categoryTile(DiscoverCategory(title: "Kultur", genreID: PodcastGenre.arts.rawValue, subtitle: "Konst, böcker och kultur"), symbol: "theatermasks.fill", color: Color(red: 0.52, green: 0.35, blue: 0.55))
+                                categoryTile(DiscoverCategory(title: "Sport", genreID: PodcastGenre.sports.rawValue, subtitle: "Sport och prestation"), symbol: "sportscourt.fill", color: Color(red: 0.30, green: 0.48, blue: 0.34))
+                                categoryTile(DiscoverCategory(title: "Barn & familj", genreID: PodcastGenre.kidsAndFamily.rawValue, subtitle: "Berättelser för hela familjen"), symbol: "figure.2.and.child.holdinghands", color: Color(red: 0.66, green: 0.39, blue: 0.49))
+                                categoryTile(DiscoverCategory(title: "Företagande", genreID: PodcastGenre.business.rawValue, subtitle: "Ekonomi, karriär och ledarskap"), symbol: "briefcase.fill", color: Color(red: 0.35, green: 0.42, blue: 0.49))
                             }
                         }
                     } else {
@@ -1579,22 +1579,7 @@ private struct PodcastCategoryBrowseView: View {
         // Keep every attempt scoped to the selected Apple genre. A generic
         // "podcast" fallback can silently turn a category page into an
         // unrelated all-category list when Apple's genre filter is ignored.
-        let categoryTerm: String
-        switch category.genreID {
-        case 1301: categoryTerm = "arts culture podcast"
-        case 1321: categoryTerm = "business entrepreneurship podcast"
-        case 1303: categoryTerm = "comedy humor podcast"
-        case 1512: categoryTerm = "health fitness podcast"
-        case 1487: categoryTerm = "history podcast"
-        case 1305: categoryTerm = "kids family podcast"
-        case 1489: categoryTerm = "news current affairs podcast"
-        case 1533: categoryTerm = "science podcast"
-        case 1324: categoryTerm = "society culture podcast"
-        case 1545: categoryTerm = "sports podcast"
-        case 1318: categoryTerm = "technology podcast"
-        case 1488: categoryTerm = "true crime podcast"
-        default: categoryTerm = "\(category.title) podcast"
-        }
+        let categoryTerm = PodcastGenre(rawValue: category.genreID)?.searchTerm ?? "\(category.title) podcast"
 
         let attempts: [(country: String?, term: String)] = [
             ("se", categoryTerm),
