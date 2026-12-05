@@ -157,3 +157,9 @@ Säkerhetsregel: ändringarna ovan påverkar inte SwiftData-modellens schema ell
 ## OPML parser hardening
 - [x] Explicitly disable external entity resolution in the OPML XML parser. Imported subscriptions are now derived only from the supplied document, matching the existing RSS parser's secure XML configuration.
 - [ ] Verify the latest parser and UI changes through simulator CI and device testing.
+
+
+## OPML export regression coverage
+- [x] Added round-trip coverage for podcast titles containing ampersands, quotes and angle brackets, plus feed URLs containing query parameters and ampersands.
+- [x] Added coverage confirming an empty subscription list cannot be exported as a valid OPML archive.
+- [ ] Verify these tests in the next completed simulator CI run.
