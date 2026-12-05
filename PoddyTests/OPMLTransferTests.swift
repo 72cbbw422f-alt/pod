@@ -12,16 +12,21 @@ final class OPMLTransferTests: XCTestCase {
               <outline text="P1" title="P1" type="rss" xmlUrl="https://example.com/p1.xml" />
             </outline>
             <outline text="P1 duplicate" type="rss" xmlUrl="https://example.com/p1.xml" />
+            <outline text="P1 host case duplicate" type="rss" xmlUrl="HTTPS://EXAMPLE.COM/p1.xml" />
             <outline text="Teknik" type="rss" xmlUrl="https://example.com/tech.xml" />
+            <outline text="Case-sensitive feed" type="rss" xmlUrl="https://example.com/Feed.xml" />
+            <outline text="Different case-sensitive feed" type="rss" xmlUrl="https://example.com/feed.xml" />
           </body>
         </opml>
         """
 
         let subscriptions = try OPMLParser.parse(data: Data(xml.utf8))
-        XCTAssertEqual(subscriptions.count, 2)
+        XCTAssertEqual(subscriptions.count, 4)
         XCTAssertEqual(Set(subscriptions.map(\.feedURL.absoluteString)), [
             "https://example.com/p1.xml",
-            "https://example.com/tech.xml"
+            "https://example.com/tech.xml",
+            "https://example.com/Feed.xml",
+            "https://example.com/feed.xml"
         ])
     }
 
