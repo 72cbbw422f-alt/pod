@@ -851,6 +851,7 @@ private struct DiscoverView: View {
     @State private var message: String?
     @State private var activeSearchID = UUID()
     @State private var selectedResult: PodcastDirectoryResult?
+    @State private var selectedCategory: String?
     @State private var popularPodcasts: [ApplePodcastChartItem] = []
     @State private var newPodcasts: [ApplePodcastChartItem] = []
     @State private var isLoadingCharts = false
@@ -866,7 +867,10 @@ private struct DiscoverView: View {
 
     private var personalizedSuggestions: [(title: String, query: String, detail: String)] {
         let listened = listeningHistory.filter { $0.isPlayed || $0.playbackPosition > 60 }
-        guard !listened.isEmpty else { return [] }
+        // Build a useful profile only after repeated listening across more than
+        // one show. A single episode must never define the recommendation feed.
+        let distinctShows = Set(listened.map(\.podcastFeedURL)).count
+        guard listened.count >= 3, distinctShows >= 2 else { return [] }
 
         // A topic should be supported by more than one show when possible.
         // This prevents a single podcast with many episodes from defining the whole profile.
@@ -1061,8 +1065,30 @@ private struct DiscoverView: View {
                         }
                     } else {
                         VStack(alignment: .leading, spacing: 14) {
-                            HStack {
-                                Text("SÖKRESULTAT").font(.system(size: 10, weight: .bold)).tracking(1.25).foregroundStyle(PoddyTheme.secondaryInk)
+                            HStack(alignment: .center) {
+                                if let selectedCategory {
+                                    Button {
+                                        self.selectedCategory = nil
+                                        query = ""
+                                        results = []
+                                        message = nil
+                                    } label: {
+                                        Label("Upptäck", systemImage: "chevron.left")
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundStyle(PoddyTheme.accent)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(selectedCategory?.uppercased() ?? "SÖKRESULTAT")
+                                        .font(.system(size: 10, weight: .bold)).tracking(1.25)
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                    if let selectedCategory {
+                                        Text("Poddar inom \(selectedCategory.lowercased())")
+                                            .font(.system(size: 11, weight: .medium))
+                                            .foregroundStyle(PoddyTheme.secondaryInk)
+                                    }
+                                }
                                 Spacer()
                                 Text("\(visibleResults.count) träffar").font(.system(size: 11)).foregroundStyle(PoddyTheme.secondaryInk)
                             }
@@ -1175,6 +1201,7 @@ private struct DiscoverView: View {
     private func resetToDiscoverHome() {
         activeSearchID = UUID()
         isSearching = false
+        selectedCategory = nil
         query = ""
         results = []
         message = nil
@@ -1334,6 +1361,7 @@ private struct DiscoverView: View {
 
     private func categoryTile(_ title: String, searchTerm: String, symbol: String, color: Color) -> some View {
         Button {
+            selectedCategory = title
             query = searchTerm
             Task { await search() }
         } label: {
