@@ -234,8 +234,9 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
             guard let swiftRange = Range(range, in: output) else { continue }
             let digits = String(output[swiftRange])
             guard let value = UInt32(digits, radix: radix),
-                  let scalar = UnicodeScalar(value) else { continue }
-            output.replaceSubrange(Range(match.range, in: output)!, with: String(scalar))
+                  let scalar = UnicodeScalar(value),
+                  let replacementRange = Range(match.range, in: output) else { continue }
+            output.replaceSubrange(replacementRange, with: String(scalar))
         }
         return output
     }
