@@ -6,9 +6,16 @@ import UIKit
 /// deletes, imports, or modifies podcast data.
 struct PersistenceDiagnosticsView: View {
     @Environment(\.modelContext) private var modelContext
-    @State private var subscriptionCount = "—"
-    @State private var episodeCount = "—"
-    @State private var readError: String?
+    @State private var counts: [String: String] = [
+        "Prenumerationer": "—",
+        "Sparade avsnitt": "—",
+        "Köposter": "—",
+        "Spellistor": "—",
+        "Spellisteposter": "—",
+        "Köposter utan avsnitt": "—",
+        "Spellisteposter utan lista/avsnitt": "—"
+    ]
+    @State private var readErrors: [String] = []
     @State private var lastChecked: Date?
 
     private var configurations: [ModelConfiguration] {
@@ -26,15 +33,18 @@ struct PersistenceDiagnosticsView: View {
             Endast minne: \(config.isStoredInMemoryOnly)
             """
         }.joined(separator: "\n\n")
+        let countLines = counts.map { "\($0.key): \($0.value)" }.sorted().joined(separator: "\n")
         return """
         Poddy \(version) (\(build))
         Bundle ID: \(Bundle.main.bundleIdentifier ?? "okänt")
-        Prenumerationer: \(subscriptionCount)
-        Avsnitt: \(episodeCount)
+
+        \(countLines)
 
         \(configLines)
 
-        Läsfel: \(readError ?? "inga")
+        Läsfel:
+        \(readErrors.isEmpty ? "inga" : readErrors.joined(separator: "\n"))
+
         Kontrollerad: \(lastChecked?.formatted(date: .abbreviated, time: .standard) ?? "inte ännu")
         """
     }
@@ -50,15 +60,18 @@ struct PersistenceDiagnosticsView: View {
                     Text("Kontroll av biblioteket")
                         .font(PoddyTheme.titleFont(26))
                         .foregroundStyle(PoddyTheme.ink)
-                    Text("Den här sidan läser endast information. Den ändrar eller flyttar inga poddar eller avsnitt.")
+                    Text("Kontrollen läser databasen och kontrollerar kopplingar mellan kö, spellistor och avsnitt. Den ändrar eller flyttar inga data.")
                         .font(.system(size: 13))
                         .foregroundStyle(PoddyTheme.secondaryInk)
                 }
 
                 VStack(spacing: 0) {
-                    diagnosticRow("Prenumerationer", value: subscriptionCount, symbol: "dot.radiowaves.left.and.right")
-                    Divider().overlay(PoddyTheme.separator)
-                    diagnosticRow("Sparade avsnitt", value: episodeCount, symbol: "waveform")
+                    ForEach(Array(counts.keys.sorted().enumerated()), id: \.element) { index, key in
+                        diagnosticRow(key, value: counts[key] ?? "—", symbol: symbol(for: key))
+                        if index < counts.count - 1 {
+                            Divider().overlay(PoddyTheme.separator)
+                        }
+                    }
                 }
                 .padding(.horizontal, 14)
                 .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -81,6 +94,9 @@ struct PersistenceDiagnosticsView: View {
                                 .font(.system(size: 11))
                                 .textSelection(.enabled)
                                 .foregroundStyle(PoddyTheme.secondaryInk)
+                            Text("Endast minne: \(config.isStoredInMemoryOnly ? "Ja" : "Nej")")
+                                .font(.system(size: 11))
+                                .foregroundStyle(PoddyTheme.secondaryInk)
                         }
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -88,11 +104,18 @@ struct PersistenceDiagnosticsView: View {
                     }
                 }
 
-                if let readError {
-                    Text("Läsfel: \(readError)")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.red)
-                        .textSelection(.enabled)
+                if !readErrors.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("LÄSFEL")
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(1.1)
+                        ForEach(Array(readErrors.enumerated()), id: \.offset) { _, error in
+                            Text(error)
+                                .font(.system(size: 12))
+                                .textSelection(.enabled)
+                        }
+                    }
+                    .foregroundStyle(.red)
                 }
 
                 Button(action: checkStore) {
@@ -129,6 +152,16 @@ struct PersistenceDiagnosticsView: View {
         .task { checkStore() }
     }
 
+    private func symbol(for key: String) -> String {
+        switch key {
+        case "Prenumerationer": return "dot.radiowaves.left.and.right"
+        case "Sparade avsnitt": return "waveform"
+        case "Köposter", "Köposter utan avsnitt": return "text.line.first.and.arrowtriangle.forward"
+        case "Spellistor": return "music.note.list"
+        default: return "list.bullet"
+        }
+    }
+
     private func diagnosticRow(_ title: String, value: String, symbol: String) -> some View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
@@ -146,15 +179,59 @@ struct PersistenceDiagnosticsView: View {
     }
 
     private func checkStore() {
-        do {
-            subscriptionCount = String(try modelContext.fetchCount(FetchDescriptor<PodcastSubscription>()))
-            episodeCount = String(try modelContext.fetchCount(FetchDescriptor<StoredEpisode>()))
-            readError = nil
-        } catch {
-            readError = String(describing: error)
-            subscriptionCount = "fel"
-            episodeCount = "fel"
+        readErrors = []
+        counts = [:]
+
+        readCount("Prenumerationer") {
+            try modelContext.fetchCount(FetchDescriptor<PodcastSubscription>())
         }
+        readCount("Sparade avsnitt") {
+            try modelContext.fetchCount(FetchDescriptor<StoredEpisode>())
+        }
+        readCount("Köposter") {
+            try modelContext.fetchCount(FetchDescriptor<QueuedEpisode>())
+        }
+        readCount("Spellistor") {
+            try modelContext.fetchCount(FetchDescriptor<PodcastPlaylist>())
+        }
+        readCount("Spellisteposter") {
+            try modelContext.fetchCount(FetchDescriptor<PlaylistEpisode>())
+        }
+
+        do {
+            let episodes = try modelContext.fetch(FetchDescriptor<StoredEpisode>())
+            let queue = try modelContext.fetch(FetchDescriptor<QueuedEpisode>())
+            let episodeIDs = Set(episodes.map(\.stableID))
+            counts["Köposter utan avsnitt"] = String(queue.filter { !episodeIDs.contains($0.episodeID) }.count)
+        } catch {
+            counts["Köposter utan avsnitt"] = "kunde inte kontrolleras"
+            readErrors.append("Kökontroll: \(error.localizedDescription)")
+        }
+
+        do {
+            let episodes = try modelContext.fetch(FetchDescriptor<StoredEpisode>())
+            let playlists = try modelContext.fetch(FetchDescriptor<PodcastPlaylist>())
+            let memberships = try modelContext.fetch(FetchDescriptor<PlaylistEpisode>())
+            let episodeIDs = Set(episodes.map(\.stableID))
+            let playlistIDs = Set(playlists.map(\.id))
+            let orphaned = memberships.filter {
+                !episodeIDs.contains($0.episodeID) || !playlistIDs.contains($0.playlistID)
+            }.count
+            counts["Spellisteposter utan lista/avsnitt"] = String(orphaned)
+        } catch {
+            counts["Spellisteposter utan lista/avsnitt"] = "kunde inte kontrolleras"
+            readErrors.append("Spellistekontroll: \(error.localizedDescription)")
+        }
+
         lastChecked = .now
+    }
+
+    private func readCount(_ name: String, operation: () throws -> Int) {
+        do {
+            counts[name] = String(try operation())
+        } catch {
+            counts[name] = "fel"
+            readErrors.append("\(name): \(error.localizedDescription)")
+        }
     }
 }
