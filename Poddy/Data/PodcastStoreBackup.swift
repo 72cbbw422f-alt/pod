@@ -4,7 +4,7 @@ import SQLite3
 /// Creates verified point-in-time snapshots of Poddy's private SwiftData store.
 /// The source is opened read-only; SQLite's backup API includes committed WAL data.
 enum PodcastStoreBackup {
-    private static let statusLock = NSLock()
+    private static let snapshotLock = NSLock()\n    private static let statusLock = NSLock()
 
     private struct BackupStatus: Codable {
         let succeeded: Bool
