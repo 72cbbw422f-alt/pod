@@ -140,3 +140,10 @@ Säkerhetsregel: ändringarna ovan påverkar inte SwiftData-modellens schema ell
 - Removed repeated per-row filesystem metadata lookups that multiplied work during SwiftUI body updates in large offline libraries.
 - The cleanup path still clears only stale download metadata; it does not delete episode records or listening state.
 - Validation: CI will run on the updated branch; no IPA archive is requested.
+
+
+## Inbox rendering performance pass
+- [x] Inbox filter counts (new, saved, in-progress) are now derived in a single pass over the already bounded inbox query instead of three independent full-array filters.
+- [x] The visible episode filter is evaluated once per body update and reused by the list/header, avoiding repeated computed-property scans during the same render.
+- [x] Playlist removal now resolves its selected episode directly by stable ID, so the action remains correct even when the episode is no longer in the currently selected filter.
+- [ ] Verify the new inbox and downloads performance changes in the active simulator CI runs before considering this pass complete.
