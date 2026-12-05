@@ -48,6 +48,9 @@ struct PersistenceDiagnosticsView: View {
         Aktuellt datalager:
         \(storeLines.isEmpty ? "inga sökvägar hittades" : storeLines.joined(separator: "\n"))
 
+        Säkerhetskopiering:
+        \\(backupLine)
+
         Läsfel:
         \(readErrors.isEmpty ? "inga" : readErrors.joined(separator: "\n"))
 
