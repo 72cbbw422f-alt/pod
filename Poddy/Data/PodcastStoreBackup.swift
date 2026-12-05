@@ -24,6 +24,7 @@ enum PodcastStoreBackup {
             throw BackupError.sourceOpen
         }
         defer { sqlite3_close(source) }
+        sqlite3_busy_timeout(source, 5_000)
 
         guard sqlite3_open_v2(destination.path, &target, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK,
               let target else {
@@ -31,11 +32,18 @@ enum PodcastStoreBackup {
             throw BackupError.destinationOpen
         }
         defer { sqlite3_close(target) }
+        sqlite3_busy_timeout(target, 5_000)
 
         guard let backup = sqlite3_backup_init(target, "main", source, "main") else {
             throw BackupError.backupStart
         }
-        let step = sqlite3_backup_step(backup, -1)
+        var step = sqlite3_backup_step(backup, -1)
+        var retries = 0
+        while (step == SQLITE_BUSY || step == SQLITE_LOCKED) && retries < 50 {
+            sqlite3_sleep(100)
+            step = sqlite3_backup_step(backup, -1)
+            retries += 1
+        }
         let finish = sqlite3_backup_finish(backup)
         guard step == SQLITE_DONE, finish == SQLITE_OK else {
             try? manager.removeItem(at: destination)
