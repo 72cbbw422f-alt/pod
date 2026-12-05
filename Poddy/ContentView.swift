@@ -351,7 +351,11 @@ private struct HomeView: View {
     let onPlay: (Episode) -> Void
     let isPlayingEpisode: (Episode) -> Bool
     let onTogglePlayback: (Episode) -> Void
-    @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var allEpisodes: [StoredEpisode]
+    @Query(
+        filter: #Predicate<StoredEpisode> { $0.isInInbox || $0.isInCurrent },
+        sort: \StoredEpisode.firstSeenAt,
+        order: .reverse
+    ) private var allEpisodes: [StoredEpisode]
     @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
     @Query(sort: \QueuedEpisode.position, order: .forward) private var queue: [QueuedEpisode]
     @State private var isFeaturedDescriptionExpanded = false
