@@ -31,6 +31,11 @@ struct LibraryView: View {
     private let columns = [GridItem(.adaptive(minimum: 168, maximum: 240), spacing: 20)]
 
     var body: some View {
+        let newEpisodeCounts = allEpisodes.reduce(into: [String: Int]()) { counts, episode in
+            guard episode.isInInbox, !episode.isPlayed else { return }
+            counts[episode.podcastFeedURL, default: 0] += 1
+        }
+
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
@@ -113,7 +118,7 @@ struct LibraryView: View {
                             }
                         LazyVStack(spacing: 0) {
                             ForEach(filteredSubscriptions) { subscription in
-                                let newCount = newEpisodeCount(for: subscription)
+                                let newCount = newEpisodeCounts[subscription.feedURL, default: 0]
                                 NavigationLink {
                                     PodcastDetailView(subscription: subscription, onPlay: onPlay, isPlayingEpisode: isPlayingEpisode, onTogglePlayback: onTogglePlayback, onUnsubscribe: { unsubscribe(subscription) })
                                 } label: {
@@ -273,10 +278,6 @@ struct LibraryView: View {
             }
             .buttonStyle(.plain)
         }
-    }
-
-    private func newEpisodeCount(for subscription: PodcastSubscription) -> Int {
-        allEpisodes.filter { $0.podcastFeedURL == subscription.feedURL && $0.isInInbox && !$0.isPlayed }.count
     }
 
     private func episodeCount(for subscription: PodcastSubscription) -> Int {
