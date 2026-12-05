@@ -883,6 +883,17 @@ private struct DiscoverView: View {
         listeningHistory.prefix(200).map { $0 }
     }
 
+    /// Changes only when a meaningful listening milestone is reached. This avoids
+    /// re-querying the podcast catalogue for every small playback-position update.
+    private var listeningHistorySignature: String {
+        boundedListeningSample.map { episode in
+            let duration = max(episode.duration ?? 0, 1)
+            let progress = min(4, max(0, Int((episode.playbackPosition / duration * 4).rounded(.down))))
+            return "\(episode.stableID):\(episode.isPlayed ? 1 : 0):\(progress)"
+        }
+        .joined(separator: "|")
+    }
+
     private func normalizedTokens(_ value: String) -> [String] {
         value
             .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
@@ -1347,7 +1358,7 @@ private struct DiscoverView: View {
                     Task { await loadDiscoverCharts() }
                 }
             }
-            .onChange(of: listeningHistory.count) { _, _ in
+            .onChange(of: listeningHistorySignature) { _, _ in
                 personalizedPodcastRecommendations = []
                 personalizedPodcastReasons = [:]
                 Task { await loadPersonalizedPodcastRecommendations() }
