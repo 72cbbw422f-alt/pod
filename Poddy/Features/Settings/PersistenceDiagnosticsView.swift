@@ -327,6 +327,30 @@ struct PersistenceDiagnosticsView: View {
                 }
                 defer { sqlite3_close(sourceDB) }
 
+                // Never back up an arbitrary database found in a shared
+                // App Group. Confirm the two core Poddy entities first.
+                var schemaStatement: OpaquePointer?
+                guard sqlite3_prepare_v2(
+                    sourceDB,
+                    "SELECT name FROM sqlite_master WHERE type='table'",
+                    -1,
+                    &schemaStatement,
+                    nil
+                ) == SQLITE_OK, let schemaStatement else {
+                    throw LegacyBackupError.invalidSchema
+                }
+                defer { sqlite3_finalize(schemaStatement) }
+                var tableNames = Set<String>()
+                while sqlite3_step(schemaStatement) == SQLITE_ROW {
+                    if let name = sqlite3_column_text(schemaStatement, 0) {
+                        tableNames.insert(String(cString: name).uppercased())
+                    }
+                }
+                guard tableNames.contains(where: { $0.contains("PODCASTSUBSCRIPTION") }),
+                      tableNames.contains(where: { $0.contains("STOREDEPISODE") }) else {
+                    throw LegacyBackupError.invalidSchema
+                }
+
                 let destinationResult = sqlite3_open_v2(destinationURL.path, &destinationDB, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil)
                 guard destinationResult == SQLITE_OK, let destinationDB else {
                     if let destinationDB { sqlite3_close(destinationDB) }
@@ -424,11 +448,12 @@ struct PersistenceDiagnosticsView: View {
 
 
 private enum LegacyBackupError: LocalizedError {
-    case unavailable, openSource, openDestination, backupStart, backupFailed, integrityCheck
+    case unavailable, openSource, invalidSchema, openDestination, backupStart, backupFailed, integrityCheck
     var errorDescription: String? {
         switch self {
         case .unavailable: return "Den äldre databasen hittades inte."
         case .openSource: return "Den äldre databasen kunde inte öppnas skrivskyddat."
+        case .invalidSchema: return "Databasen tillhör inte Poddy. Den innehåller inte Poddys prenumerations- och avsnittsmodeller. Ingen kopia skapades."
         case .openDestination: return "En separat säkerhetskopia kunde inte skapas."
         case .backupStart: return "SQLite kunde inte starta säkerhetskopieringen."
         case .backupFailed: return "SQLite kunde inte slutföra säkerhetskopieringen."
