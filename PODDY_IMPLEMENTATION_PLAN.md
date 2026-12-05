@@ -152,3 +152,8 @@ Säkerhetsregel: ändringarna ovan påverkar inte SwiftData-modellens schema ell
 ## Artwork correctness pass
 - [x] Clear a row's previously displayed artwork when its artwork URL changes and the new image is not already cached. If the new request fails, the row now shows its placeholder rather than incorrectly retaining another podcast's cover.
 - [ ] Verify artwork transitions and all recent inbox/downloads changes in simulator CI and on-device testing.
+
+
+## OPML parser hardening
+- [x] Explicitly disable external entity resolution in the OPML XML parser. Imported subscriptions are now derived only from the supplied document, matching the existing RSS parser's secure XML configuration.
+- [ ] Verify the latest parser and UI changes through simulator CI and device testing.
