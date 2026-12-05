@@ -212,6 +212,9 @@ struct PodcastArtwork: View {
                 cachedImage = image
                 return
             }
+            // Do not keep showing the previous podcast's artwork while a new
+            // URL is loading or if that request fails.
+            cachedImage = nil
             do {
                 var request = URLRequest(url: url)
                 request.cachePolicy = .returnCacheDataElseLoad
