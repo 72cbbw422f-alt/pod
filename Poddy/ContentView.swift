@@ -3,47 +3,64 @@ import SwiftData
 
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
+    @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
+    @State private var isRefreshingFeeds = false
     @State private var selectedEpisode: Episode?
     @State private var selectedTab = 0
+    @State private var discoverResetToken = 0
     @State private var showingPlayer = false
+    @State private var isMiniPlayerHidden = false
     @State private var lastSavedPosition: TimeInterval = 0
+    @AppStorage("poddy.activeEpisodeID") private var persistedActiveEpisodeID = ""
+    @AppStorage("poddy.lastPlaybackPosition") private var persistedPlaybackPosition = 0.0
+    @AppStorage("poddy.defaultIntroSkipSeconds") private var defaultIntroSkipSeconds = 0.0
+    @AppStorage("poddy.defaultOutroSkipSeconds") private var defaultOutroSkipSeconds = 0.0
     @StateObject private var playback = AudioPlaybackController()
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            HomeView(onPlay: play)
-                .tabItem { Label("Hem", systemImage: "house") }
-                .tag(0)
-            DiscoverView(onAddPodcast: addPodcastFromDirectory)
-                .tabItem { Label("Upptäck", systemImage: "safari") }
-                .tag(1)
-            LibraryView(onPlay: play)
-                .tabItem { Label("Bibliotek", systemImage: "square.grid.2x2") }
-                .tag(2)
-            QueueView(onPlay: play)
-                .tabItem { Label("Kö", systemImage: "text.line.first.and.arrowtriangle.forward") }
-                .tag(3)
-            MoreView(onPlay: play)
-                .tabItem { Label("Mer", systemImage: "ellipsis") }
-                .tag(4)
+        VStack(spacing: 0) {
+            Group {
+                switch selectedTab {
+                case 0: InboxView(onPlay: play)
+                case 1: DiscoverView(onAddPodcast: addPodcastFromDirectory, onPlay: play, resetToken: discoverResetToken)
+                case 2: LibraryView(
+                    onPlay: play,
+                    isPlayingEpisode: { episode in
+                        selectedEpisode?.persistentID == episode.persistentID && playback.isPlaying
+                    },
+                    onTogglePlayback: { episode in
+                        if selectedEpisode?.persistentID == episode.persistentID {
+                            playback.togglePlayback()
+                        } else {
+                            play(episode)
+                        }
+                    }
+                )
+                default: QueueView(onPlay: play)
+                }
+            }
+            customTabBar
         }
         .tint(PoddyTheme.accent)
         .background(PoddyTheme.canvas.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let selectedEpisode {
-                MiniPlayerView(episode: selectedEpisode, playback: playback, onOpen: { showingPlayer = true })
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 4)
-                    .background(.regularMaterial)
+        .overlay(alignment: .bottom) {
+            if let selectedEpisode, (!isMiniPlayerHidden || playback.isPlaying) {
+                MiniPlayerView(episode: selectedEpisode, playback: playback, onOpen: { showingPlayer = true }, onDismiss: {
+                    withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
+                        isMiniPlayerHidden = true
+                    }
+                })
+                .padding(.horizontal, 12)
+                .padding(.bottom, 62)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .sheet(isPresented: $showingPlayer) {
+        .animation(.spring(response: 0.32, dampingFraction: 0.9), value: isMiniPlayerHidden)
+        .fullScreenCover(isPresented: $showingPlayer) {
             if let selectedEpisode {
                 NowPlayingView(episode: selectedEpisode, playback: playback)
-                    .presentationDetents([.large])
-                    .presentationDragIndicator(.visible)
-                    .presentationCornerRadius(28)
-                    .presentationBackground(PoddyTheme.playerCanvas)
+                    .preferredColorScheme(.dark)
             }
         }
         .onChange(of: playback.currentTime) { _, time in persistPlaybackPosition(time, force: false) }
@@ -53,8 +70,86 @@ struct ContentView: View {
         .onChange(of: playback.playbackFinishedCount) { _, _ in
             persistPlaybackPosition(playback.currentTime, force: true)
             markCurrentEpisodePlayed()
-            playNextQueuedEpisode()
+            persistedActiveEpisodeID = ""
+            persistedPlaybackPosition = 0
+            let stopAfterEpisode = playback.consumeQueueStopAfterCurrentEpisode()
+            if !stopAfterEpisode { playNextQueuedEpisode() }
         }
+        .task {
+            restorePlaybackSessionIfNeeded()
+            await refreshSubscribedFeedsIfNeeded()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .inactive || phase == .background {
+                // Persist immediately before iOS may suspend or terminate the process.
+                persistPlaybackPosition(playback.currentTime, force: true)
+            }
+            guard phase == .active else { return }
+            Task { await refreshSubscribedFeedsIfNeeded() }
+        }
+    }
+
+    /// Refresh subscribed RSS feeds automatically on launch and when the app
+    /// returns to the foreground. A per-subscription timestamp avoids repeatedly
+    /// downloading the same feeds during frequent app switches.
+    @MainActor private func refreshSubscribedFeedsIfNeeded() async {
+        guard !isRefreshingFeeds else { return }
+        let now = Date()
+        let minimumInterval: TimeInterval = 30 * 60
+        let feedsToRefresh = subscriptions.filter { subscription in
+            guard let lastRefresh = subscription.lastRefreshedAt else { return true }
+            return now.timeIntervalSince(lastRefresh) >= minimumInterval
+        }
+        guard !feedsToRefresh.isEmpty else { return }
+
+        isRefreshingFeeds = true
+        defer { isRefreshingFeeds = false }
+        for subscription in feedsToRefresh {
+            do {
+                try await PodcastLibraryService.addOrRefresh(from: subscription.feedURL, in: modelContext)
+            } catch {
+                // Keep going: one unavailable podcast must not block other feeds.
+                continue
+            }
+        }
+    }
+
+    private var customTabBar: some View {
+        HStack(spacing: 0) {
+            tabButton("Inkorg", symbol: "tray.full", index: 0)
+            tabButton("Upptäck", symbol: "safari", index: 1)
+            tabButton("Bibliotek", symbol: "books.vertical", index: 2)
+            tabButton("Kö", symbol: "text.line.first.and.arrowtriangle.forward", index: 3)
+        }
+        .padding(.top, 9)
+        .padding(.bottom, 5)
+        .background(.regularMaterial)
+        .overlay(alignment: .top) { Rectangle().fill(PoddyTheme.separator).frame(height: 0.7) }
+    }
+
+    private func tabButton(_ title: String, symbol: String, index: Int) -> some View {
+        Button {
+            if selectedTab == index {
+                if index == 1 { discoverResetToken += 1 }
+            } else {
+                selectedTab = index
+                if index == 1 { discoverResetToken += 1 }
+            }
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .font(.system(size: 21, weight: selectedTab == index ? .semibold : .regular))
+                    .frame(height: 25)
+                Text(title)
+                    .font(.system(size: 10, weight: selectedTab == index ? .semibold : .medium))
+            }
+            .foregroundStyle(selectedTab == index ? PoddyTheme.accent : PoddyTheme.secondaryInk)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selectedTab == index ? .isSelected : [])
     }
 
     @MainActor private func addPodcastFromDirectory(_ feedURL: String) async throws {
@@ -74,22 +169,60 @@ struct ContentView: View {
         }
 
         selectedEpisode = episode
+        if let id = episode.persistentID { persistedActiveEpisodeID = id }
+        isMiniPlayerHidden = false
         removeFromQueue(episode)
         if let stored = storedEpisode(for: episode) {
+            // Replaying an item from history makes it active again, but does not
+            // put it back in the inbox because playback has already started.
+            if stored.isPlayed {
+                stored.isPlayed = false
+                stored.playbackPosition = 0
+            }
+            // Explicit playback from a playlist or archive activates the episode.
+            stored.isInCurrent = true
             stored.isInInbox = false
             try? modelContext.save()
         }
-        let startAt = storedEpisode(for: episode)?.playbackPosition ?? 0
+        let stored = storedEpisode(for: episode)
+        let startAt = stored?.playbackPosition ?? 0
         lastSavedPosition = startAt
-        playback.load(url: url, title: episode.title, artist: episode.podcast, startAt: startAt)
+        let feedURL = stored?.podcastFeedURL
+        let subscription: PodcastSubscription? = {
+            guard let feedURL else { return nil }
+            let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
+            return try? modelContext.fetch(descriptor).first
+        }()
+        playback.load(
+            url: url,
+            title: episode.title,
+            artist: episode.podcast,
+            artworkURL: episode.artworkURL,
+            startAt: startAt,
+            introSkipSeconds: subscription?.introSkipSeconds ?? defaultIntroSkipSeconds,
+            outroSkipSeconds: subscription?.outroSkipSeconds ?? defaultOutroSkipSeconds
+        )
     }
 
     private func removeFromQueue(_ episode: Episode) {
         guard let persistentID = episode.persistentID else { return }
         let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == persistentID })
-        if let queued = try? modelContext.fetch(descriptor).first {
+        let queuedItems = (try? modelContext.fetch(descriptor)) ?? []
+        guard !queuedItems.isEmpty else { return }
+        // Remove every matching record so an old duplicate can never replay later.
+        for queued in queuedItems {
             modelContext.delete(queued)
-            try? modelContext.save()
+        }
+        normalizeQueuePositions()
+        try? modelContext.save()
+    }
+
+    private func normalizeQueuePositions() {
+        let remaining = (try? modelContext.fetch(
+            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
+        )) ?? []
+        for (index, item) in remaining.enumerated() {
+            item.position = index
         }
     }
 
@@ -98,6 +231,12 @@ struct ContentView: View {
         stored.isPlayed = true
         stored.isInInbox = false
         stored.playbackPosition = 0
+        let feedURL = stored.podcastFeedURL
+        let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
+        if let subscription = try? modelContext.fetch(descriptor).first,
+           subscription.deleteAfterListening, !stored.isSaved {
+            EpisodeDownloadService.removeDownload(for: stored)
+        }
         try? modelContext.save()
     }
 
@@ -106,9 +245,13 @@ struct ContentView: View {
         while let next = (try? modelContext.fetch(descriptor))?.first {
             let episodeID = next.episodeID
             modelContext.delete(next)
+            normalizeQueuePositions()
             try? modelContext.save()
             let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == episodeID })
             guard let stored = try? modelContext.fetch(episodeDescriptor).first else { continue }
+            // Queue membership is only valid while an episode remains explicitly active.
+            // Re-check at playback time because its state may have changed after enqueueing.
+            guard stored.isInCurrent, !stored.isPlayed else { continue }
             let episode = makeEpisode(stored)
             guard episode.audioURL != nil else { continue }
             play(episode)
@@ -126,6 +269,7 @@ struct ContentView: View {
             persistentID: stored.stableID, podcast: stored.podcastTitle, title: stored.title,
             subtitle: stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Avsnitt",
             duration: stored.duration ?? 0, artworkSymbol: "waveform", artworkTint: "orange",
+            artworkURL: stored.artworkURL,
             audioURL: localAudioURL(for: stored) ?? stored.audioURL.flatMap(URL.init(string:)),
             chapterURL: stored.chapterURL.flatMap(URL.init(string:)),
             isPlayed: stored.isPlayed, isSaved: stored.isSaved, isInInbox: stored.isInInbox,
@@ -140,170 +284,410 @@ struct ContentView: View {
     }
 
     private func persistPlaybackPosition(_ time: TimeInterval, force: Bool) {
-        guard force || abs(time - lastSavedPosition) >= 5 else { return }
+        guard time.isFinite else { return }
+        let nonNegativeTime = max(0, time)
+        let safeTime = playback.duration.isFinite && playback.duration > 0
+            ? min(nonNegativeTime, playback.duration)
+            : nonNegativeTime
+        guard force || abs(safeTime - lastSavedPosition) >= 5 else { return }
         guard let episode = selectedEpisode, let stored = storedEpisode(for: episode) else { return }
-        stored.playbackPosition = max(0, time)
-        lastSavedPosition = time
+        stored.playbackPosition = safeTime
+        lastSavedPosition = safeTime
+        persistedPlaybackPosition = safeTime
         try? modelContext.save()
+    }
+
+    /// Restore the selected episode after iOS has recreated the app process.
+    /// Restore the mini-player paused; never unexpectedly start audio on launch.
+    @MainActor private func restorePlaybackSessionIfNeeded() {
+        guard case nil = selectedEpisode,
+              !persistedActiveEpisodeID.isEmpty else { return }
+        let id = persistedActiveEpisodeID
+        let descriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == id })
+        guard let stored = try? modelContext.fetch(descriptor).first else {
+            persistedActiveEpisodeID = ""
+            persistedPlaybackPosition = 0
+            return
+        }
+        let episode = makeEpisode(stored)
+        guard let url = episode.audioURL else {
+            persistedActiveEpisodeID = ""
+            persistedPlaybackPosition = 0
+            return
+        }
+        // Local downloads must still exist; remote feed URLs are valid playback
+        // sources even though FileManager.fileExists(atPath:) is false for them.
+        let hasPlayableSource = url.isFileURL
+            ? FileManager.default.fileExists(atPath: url.path)
+            : (url.scheme == "https" || url.scheme == "http")
+        guard hasPlayableSource else {
+            persistedActiveEpisodeID = ""
+            persistedPlaybackPosition = 0
+            return
+        }
+        selectedEpisode = episode
+        isMiniPlayerHidden = false
+        let restoredPosition = persistedPlaybackPosition.isFinite
+            ? max(0, persistedPlaybackPosition)
+            : max(0, stored.playbackPosition.isFinite ? stored.playbackPosition : 0)
+        lastSavedPosition = restoredPosition
+        let feedURL = stored.podcastFeedURL
+        let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(
+            predicate: #Predicate { $0.feedURL == feedURL }
+        )
+        let subscription = try? modelContext.fetch(subscriptionDescriptor).first
+        playback.load(
+            url: url,
+            title: episode.title,
+            artist: episode.podcast,
+            artworkURL: episode.artworkURL,
+            startAt: restoredPosition,
+            introSkipSeconds: subscription?.introSkipSeconds ?? defaultIntroSkipSeconds,
+            outroSkipSeconds: subscription?.outroSkipSeconds ?? defaultOutroSkipSeconds,
+            autoplay: false
+        )
     }
 }
 
 
 
 private struct HomeView: View {
+    @Environment(\.modelContext) private var modelContext
     let onPlay: (Episode) -> Void
+    let isPlayingEpisode: (Episode) -> Bool
+    let onTogglePlayback: (Episode) -> Void
     @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var allEpisodes: [StoredEpisode]
     @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
     @Query(sort: \QueuedEpisode.position, order: .forward) private var queue: [QueuedEpisode]
-
+    @State private var isFeaturedDescriptionExpanded = false
+    @State private var expandedHomeEpisodeID: String?
     private var inbox: [StoredEpisode] { allEpisodes.filter { $0.isInInbox && !$0.isPlayed } }
+    private var unreadNotificationCount: Int {
+        inbox.filter { !$0.isNotificationRead }.count
+    }
     private var inProgress: [StoredEpisode] {
-        allEpisodes.filter { !$0.isPlayed && $0.playbackPosition > 5 }.sorted { $0.firstSeenAt > $1.firstSeenAt }
+        allEpisodes.filter { $0.isInCurrent && !$0.isPlayed && $0.playbackPosition > 5 }
+            .sorted { $0.firstSeenAt > $1.firstSeenAt }
     }
-    private var queuedNext: StoredEpisode? {
-        guard let id = queue.first?.episodeID else { return nil }
-        return allEpisodes.first { $0.stableID == id }
+    private var featured: StoredEpisode? {
+        inbox.first ?? inProgress.first ?? allEpisodes.first(where: { $0.isInCurrent && !$0.isPlayed })
     }
-    private var featured: StoredEpisode? { inbox.first ?? queuedNext ?? allEpisodes.first }
+    private var upcomingQueue: [StoredEpisode] {
+        queue.compactMap { queued in
+            allEpisodes.first(where: {
+                $0.stableID == queued.episodeID && $0.isInCurrent && !$0.isPlayed
+            })
+        }
+    }
+    private var featuredPodcastDescription: String {
+        guard let featured else { return "" }
+        return subscriptions.first(where: { $0.feedURL == featured.podcastFeedURL })?.summary ?? ""
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 30) {
-                    HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)).capitalized)
-                                .font(.system(size: 11, weight: .bold)).tracking(1.2)
-                                .foregroundStyle(PoddyTheme.accent)
-                            Text("Hej Niklas 👋")
-                                .font(.system(size: 29, weight: .bold, design: .rounded))
-                                .tracking(-0.9).foregroundStyle(PoddyTheme.ink)
-                            Text("Redo för nya avsnitt?")
-                                .font(.system(size: 15)).foregroundStyle(PoddyTheme.secondaryInk)
-                        }
-                        Spacer()
-                        NavigationLink { InboxView(onPlay: onPlay) } label: {
-                            ZStack(alignment: .topTrailing) {
-                                Image(systemName: "tray")
-                                    .font(.system(size: 19, weight: .medium))
-                                    .foregroundStyle(PoddyTheme.ink)
-                                    .frame(width: 46, height: 46)
-                                    .background(PoddyTheme.surface, in: Circle())
-                                if !inbox.isEmpty {
-                                    Circle().fill(PoddyTheme.accent).frame(width: 9, height: 9).offset(x: -2, y: 1)
-                                }
-                            }
-                        }
-                    }
-                    .padding(.top, 16)
+                VStack(alignment: .leading, spacing: 22) {
+                    header
 
                     if let featured {
-                        VStack(alignment: .leading, spacing: 12) {
-                            sectionHeader("UTVALT FÖR DIG", trailing: nil)
-                            Button { onPlay(makeEpisode(featured)) } label: {
-                                ZStack(alignment: .bottomLeading) {
-                                    PodcastArtwork(symbol: "waveform", tint: "charcoal", artworkURL: featured.artworkURL, size: 340)
-                                        .frame(maxWidth: .infinity)
-                                        .frame(height: 222)
+                        ZStack(alignment: .bottomLeading) {
+                                GeometryReader { proxy in
+                                    PodcastArtwork(symbol: "waveform", tint: "charcoal", artworkURL: featured.artworkURL, size: proxy.size.width)
+                                        .frame(width: proxy.size.width, height: proxy.size.height)
                                         .clipped()
-                                    LinearGradient(colors: [.clear, .black.opacity(0.82)], startPoint: .center, endPoint: .bottom)
-                                    VStack(alignment: .leading, spacing: 6) {
-                                        Text(featured.podcastTitle.uppercased())
-                                            .font(.system(size: 10, weight: .bold)).tracking(1.2)
-                                            .foregroundStyle(.white.opacity(0.78))
-                                        Text(featured.title)
-                                            .font(.system(size: 21, weight: .bold, design: .rounded))
-                                            .foregroundStyle(.white).lineLimit(2)
-                                        HStack(spacing: 8) {
-                                            Text("Spela avsnitt")
-                                            Image(systemName: "play.fill")
-                                        }
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundStyle(.white)
-                                        .padding(.top, 3)
-                                    }
-                                    .padding(18)
                                 }
-                                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-
-                    HStack(spacing: 0) {
-                        NavigationLink { InboxView(onPlay: onPlay) } label: {
-                            quickAction(symbol: "tray.full", title: "Inkorg", value: "\(inbox.count) nya")
-                        }
-                        Rectangle().fill(PoddyTheme.separator).frame(width: 1, height: 44)
-                        NavigationLink { QueueView(onPlay: onPlay) } label: {
-                            quickAction(symbol: "text.line.first.and.arrowtriangle.forward", title: "Kö", value: "\(queue.count) avsnitt")
-                        }
-                        Rectangle().fill(PoddyTheme.separator).frame(width: 1, height: 44)
-                        NavigationLink { PlaylistsView(onPlay: onPlay) } label: {
-                            quickAction(symbol: "music.note.list", title: "Listor", value: "Dina samlingar")
-                        }
-                    }
-                    .padding(.vertical, 12)
-                    .background(PoddyTheme.surface.opacity(0.75), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-
-                    if !inProgress.isEmpty {
-                        VStack(alignment: .leading, spacing: 13) {
-                            sectionHeader("FORTSÄTT LYSSNA", trailing: nil)
-                            ForEach(inProgress.prefix(4)) { stored in
-                                Button { onPlay(makeEpisode(stored)) } label: {
-                                    HStack(spacing: 13) {
-                                        PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: stored.artworkURL, size: 58)
-                                        VStack(alignment: .leading, spacing: 5) {
-                                            Text(stored.title).font(.system(size: 14, weight: .semibold))
-                                                .foregroundStyle(PoddyTheme.ink).lineLimit(2)
-                                            Text(stored.podcastTitle).font(.system(size: 12))
-                                                .foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
-                                            if let duration = stored.duration, duration > 0 {
-                                                ProgressView(value: min(1, stored.playbackPosition / duration)).tint(PoddyTheme.accent)
+                                .frame(height: 218)
+                                .clipped()
+                                LinearGradient(colors: [.clear, .black.opacity(0.78)], startPoint: .center, endPoint: .bottom)
+                                VStack(alignment: .leading, spacing: 7) {
+                                    Text(featured.isInInbox ? "I INKORGEN" : (featured.playbackPosition > 5 && !featured.isPlayed ? "FORTSÄTT LYSSNA" : "AKTIVT AVSNITT"))
+                                        .font(.system(size: 10, weight: .heavy))
+                                        .tracking(1)
+                                        .padding(.horizontal, 10).padding(.vertical, 6)
+                                        .background(PoddyTheme.accent, in: Capsule())
+                                    Text(featured.title)
+                                        .font(.system(size: 23, weight: .bold, design: .rounded))
+                                        .foregroundStyle(.white).lineLimit(2)
+                                    Text(featured.podcastTitle)
+                                        .font(.system(size: 13, weight: .medium))
+                                        .foregroundStyle(.white.opacity(0.85))
+                                    if !featuredPodcastDescription.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(featuredPodcastDescription)
+                                                .font(.system(size: 11, weight: .regular))
+                                                .foregroundStyle(.white.opacity(0.82))
+                                                .lineLimit(isFeaturedDescriptionExpanded ? nil : 2)
+                                                .fixedSize(horizontal: false, vertical: true)
+                                            Button(isFeaturedDescriptionExpanded ? "Visa mindre" : "Läs mer") {
+                                                withAnimation(.easeInOut(duration: 0.18)) {
+                                                    isFeaturedDescriptionExpanded.toggle()
+                                                }
                                             }
+                                            .font(.system(size: 10, weight: .semibold))
+                                            .foregroundStyle(.white)
+                                            .buttonStyle(.plain)
                                         }
-                                        Spacer()
-                                        Image(systemName: "play.circle.fill").font(.system(size: 27)).foregroundStyle(PoddyTheme.accent)
                                     }
-                                    .padding(.vertical, 10)
-                                    .overlay(alignment: .bottom) { Rectangle().fill(PoddyTheme.separator).frame(height: 1) }
+                                }
+                                .padding(18)
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                            .overlay(alignment: .bottomTrailing) {
+                                let featuredEpisode = makeEpisode(featured)
+                                let featuredIsPlaying = isPlayingEpisode(featuredEpisode)
+                                Button { onTogglePlayback(featuredEpisode) } label: {
+                                    Image(systemName: featuredIsPlaying ? "pause.fill" : "play.fill")
+                                        .font(.system(size: 15, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .frame(width: 46, height: 46)
+                                        .background(PoddyTheme.accent, in: Circle())
                                 }
                                 .buttonStyle(.plain)
+                                .padding(17)
+                                .accessibilityLabel(featuredIsPlaying ? "Pausa \(featured.title)" : "Spela \(featured.title)")
+                            }
+                    }
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("Fortsätt lyssna")
+                                .font(.system(size: 21, weight: .bold, design: .rounded))
+                                .foregroundStyle(PoddyTheme.ink)
+                            Spacer()
+                            if !inProgress.isEmpty {
+                                Text("\(inProgress.count) pågående")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                    .monospacedDigit()
+                            }
+                        }
+
+                        if inProgress.isEmpty {
+                            HStack(spacing: 12) {
+                                Image(systemName: "headphones")
+                                    .font(.system(size: 21, weight: .medium))
+                                    .foregroundStyle(PoddyTheme.accent)
+                                    .frame(width: 54, height: 54)
+                                    .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 15))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Redo när du är det")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(PoddyTheme.ink)
+                                    Text("Dina påbörjade avsnitt visas här.")
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                }
+                                Spacer()
+                            }
+                            .padding(.vertical, 5)
+                        } else {
+                            ForEach(inProgress.prefix(3)) { stored in
+                                VStack(spacing: 0) {
+                                    HStack(spacing: 12) {
+                                        PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: stored.artworkURL, size: 58)
+                                        Button {
+                                            withAnimation(.easeInOut(duration: 0.18)) {
+                                                expandedHomeEpisodeID = expandedHomeEpisodeID == stored.stableID ? nil : stored.stableID
+                                            }
+                                        } label: {
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                Text(stored.podcastTitle)
+                                                    .font(.system(size: 12, weight: .semibold))
+                                                    .foregroundStyle(PoddyTheme.ink).lineLimit(1)
+                                                Text(stored.title)
+                                                    .font(.system(size: 13, weight: .medium))
+                                                    .foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
+                                                HStack(spacing: 8) {
+                                                    GeometryReader { proxy in
+                                                        ZStack(alignment: .leading) {
+                                                            Capsule().fill(PoddyTheme.separator)
+                                                            Capsule().fill(PoddyTheme.accent)
+                                                                .frame(width: proxy.size.width * min(1, max(0, stored.duration.map { $0 > 0 ? stored.playbackPosition / $0 : 0 } ?? 0)))
+                                                        }
+                                                    }
+                                                    .frame(height: 4)
+                                                    if let duration = stored.duration, duration > 0 {
+                                                        Text("\(Int(max(0, duration - stored.playbackPosition) / 60)) min kvar")
+                                                            .font(.system(size: 10, weight: .medium))
+                                                            .foregroundStyle(PoddyTheme.secondaryInk)
+                                                            .fixedSize()
+                                                    }
+                                                }
+                                            }
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .contentShape(Rectangle())
+                                        }
+                                        .buttonStyle(.plain)
+                                        let rowEpisode = makeEpisode(stored)
+                                        let rowIsPlaying = isPlayingEpisode(rowEpisode)
+                                        Button { onTogglePlayback(rowEpisode) } label: {
+                                            Image(systemName: rowIsPlaying ? "pause.circle.fill" : "play.circle.fill")
+                                                .font(.system(size: 28))
+                                                .foregroundStyle(PoddyTheme.accent)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityLabel(rowIsPlaying ? "Pausa \(stored.title)" : "Spela \(stored.title)")
+                                        Button {
+                                            withAnimation(.easeInOut(duration: 0.18)) {
+                                                expandedHomeEpisodeID = expandedHomeEpisodeID == stored.stableID ? nil : stored.stableID
+                                            }
+                                        } label: {
+                                            Image(systemName: expandedHomeEpisodeID == stored.stableID ? "chevron.up" : "ellipsis")
+                                                .font(.system(size: 15, weight: .semibold))
+                                                .foregroundStyle(PoddyTheme.secondaryInk)
+                                                .frame(width: 26, height: 38)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityLabel("Visa val för \(stored.title)")
+                                    }
+                                    .padding(.vertical, 7)
+                                    if expandedHomeEpisodeID == stored.stableID {
+                                        HStack(spacing: 0) {
+                                            homeEpisodeAction(isPlayingEpisode(makeEpisode(stored)) ? "pause.fill" : "play.fill", isPlayingEpisode(makeEpisode(stored)) ? "Pausa" : "Spela") { onTogglePlayback(makeEpisode(stored)) }
+                                            homeEpisodeAction("text.line.first.and.arrowtriangle.forward", "Kö") { addToQueue(stored) }
+                                            homeEpisodeAction(stored.isSaved ? "bookmark.fill" : "bookmark", stored.isSaved ? "Sparat" : "Spara") { toggleSaved(stored) }
+                                            homeEpisodeAction(stored.isPlayed ? "arrow.uturn.backward.circle" : "checkmark.circle", stored.isPlayed ? "Ospelat" : "Spelad") {
+                                                stored.isPlayed.toggle()
+                                                if stored.isPlayed { stored.isInCurrent = false; stored.isInInbox = false; stored.playbackPosition = 0 }
+                                                try? modelContext.save()
+                                            }
+                                            homeEpisodeAction("archivebox", "Arkivera", destructive: true) { archive(stored) }
+                                        }
+                                        .padding(.vertical, 9)
+                                        .overlay(alignment: .top) { Rectangle().fill(PoddyTheme.separator).frame(height: 1) }
+                                    }
+                                }
                             }
                         }
                     }
 
-                    VStack(alignment: .leading, spacing: 13) {
-                        sectionHeader("NYTT I DIN INKORG", trailing: inbox.isEmpty ? nil : "Visa alla")
-                        if inbox.isEmpty {
-                            HStack(spacing: 14) {
-                                Image(systemName: "tray").font(.system(size: 25, weight: .light)).foregroundStyle(PoddyTheme.turquoise)
-                                    .frame(width: 54, height: 54).background(PoddyTheme.turquoiseSoft, in: RoundedRectangle(cornerRadius: 16))
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("Inkorgen är redo").font(.system(size: 15, weight: .semibold)).foregroundStyle(PoddyTheme.ink)
-                                    Text("Nya avsnitt från dina poddar samlas här innan du väljer vad du vill lyssna på.")
-                                        .font(.system(size: 12)).foregroundStyle(PoddyTheme.secondaryInk).fixedSize(horizontal: false, vertical: true)
+                    if !upcomingQueue.isEmpty {
+                        VStack(alignment: .leading, spacing: 11) {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text("Nästa i kön")
+                                    .font(.system(size: 19, weight: .bold, design: .rounded))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Spacer()
+                                Text("\(upcomingQueue.count) avsnitt")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                    .monospacedDigit()
+                            }
+
+                            ForEach(upcomingQueue.prefix(2)) { stored in
+                                    Button { onPlay(makeEpisode(stored)) } label: {
+                                        HStack(spacing: 11) {
+                                            PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: stored.artworkURL, size: 46)
+                                            VStack(alignment: .leading, spacing: 3) {
+                                                Text(stored.podcastTitle)
+                                                    .font(.system(size: 11, weight: .semibold))
+                                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                                    .lineLimit(1)
+                                                Text(stored.title)
+                                                    .font(.system(size: 13, weight: .semibold))
+                                                    .foregroundStyle(PoddyTheme.ink)
+                                                    .lineLimit(1)
+                                            }
+                                            Spacer(minLength: 4)
+                                            Image(systemName: "play.circle.fill")
+                                                .font(.system(size: 24))
+                                                .foregroundStyle(PoddyTheme.accent)
+                                        }
+                                        .padding(10)
+                                        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                    }
+                                    .buttonStyle(.plain)
+                            }
+                        }
+                    }
+
+                    NavigationLink { InboxView(onPlay: onPlay) } label: {
+                        HStack(spacing: 13) {
+                            Image(systemName: "tray.fill")
+                                .font(.system(size: 21, weight: .semibold))
+                                .foregroundStyle(PoddyTheme.accent)
+                                .frame(width: 48, height: 48)
+                                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 15))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Inkorg")
+                                    .font(.system(size: 16, weight: .bold))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Text(inbox.isEmpty ? "Du är ikapp – inga nya avsnitt" : "\(inbox.count) nya avsnitt väntar på dig")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                            }
+                            Spacer()
+                            if !inbox.isEmpty {
+                                Text("\(inbox.count)")
+                                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                                    .foregroundStyle(.white)
+                                    .frame(minWidth: 28, minHeight: 28)
+                                    .background(PoddyTheme.accent, in: Circle())
+                            }
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                        }
+                        .padding(13)
+                        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 19).stroke(PoddyTheme.separator, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+
+                    if !inbox.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack {
+                                Text("I inkorgen")
+                                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Spacer()
+                                NavigationLink {
+                                    InboxView(onPlay: onPlay)
+                                } label: {
+                                    Text("Visa alla")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(PoddyTheme.accent)
                                 }
                             }
-                            .padding(.vertical, 8)
-                        } else {
-                            ForEach(inbox.prefix(4)) { stored in
+                            ForEach(inbox.prefix(3)) { stored in
                                 Button { onPlay(makeEpisode(stored)) } label: {
-                                    HStack(spacing: 13) {
-                                        PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: stored.artworkURL, size: 56)
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text(stored.podcastTitle.uppercased()).font(.system(size: 10, weight: .bold))
-                                                .tracking(0.8).foregroundStyle(PoddyTheme.accent).lineLimit(1)
-                                            Text(stored.title).font(.system(size: 14, weight: .semibold))
-                                                .foregroundStyle(PoddyTheme.ink).lineLimit(2)
-                                            Text(stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Nytt avsnitt")
-                                                .font(.system(size: 11)).foregroundStyle(PoddyTheme.secondaryInk)
+                                    HStack(spacing: 11) {
+                                        PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: stored.artworkURL, size: 48)
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(stored.podcastTitle).font(.system(size: 12, weight: .semibold)).foregroundStyle(PoddyTheme.ink)
+                                            Text(stored.title).font(.system(size: 12)).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
                                         }
-                                        Spacer()
-                                        Image(systemName: "play.fill").font(.system(size: 12)).foregroundStyle(PoddyTheme.accent)
+                                        Spacer(minLength: 4)
+                                        Menu {
+                                            Button { onPlay(makeEpisode(stored)) } label: {
+                                                Label("Spela", systemImage: "play.fill")
+                                            }
+                                            Button { addToQueue(stored) } label: {
+                                                Label("Lägg i kön", systemImage: "text.line.first.and.arrowtriangle.forward")
+                                            }
+                                            Button { toggleSaved(stored) } label: {
+                                                Label(stored.isSaved ? "Ta bort från sparade" : "Spara avsnitt", systemImage: stored.isSaved ? "bookmark.slash" : "bookmark")
+                                            }
+                                            Button { archive(stored) } label: {
+                                                Label("Arkivera", systemImage: "archivebox")
+                                            }
+                                        } label: {
+                                            Image(systemName: "ellipsis")
+                                                .font(.system(size: 17, weight: .semibold))
+                                                .foregroundStyle(PoddyTheme.secondaryInk)
+                                                .frame(width: 34, height: 40)
+                                                .contentShape(Rectangle())
+                                        }
+                                        .accessibilityLabel("Fler alternativ för \(stored.title)")
+                                        Button { onPlay(makeEpisode(stored)) } label: {
+                                            Image(systemName: "play.circle.fill")
+                                                .font(.system(size: 25))
+                                                .foregroundStyle(PoddyTheme.accent)
+                                        }
+                                        .buttonStyle(.plain)
                                     }
-                                    .padding(.vertical, 9)
-                                    .overlay(alignment: .bottom) { Rectangle().fill(PoddyTheme.separator).frame(height: 1) }
+                                    .padding(.vertical, 5)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -311,46 +695,136 @@ private struct HomeView: View {
                     }
 
                     HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("DINA PODDAR").font(.system(size: 10, weight: .bold)).tracking(1.2).foregroundStyle(PoddyTheme.secondaryInk)
-                            Text("\(subscriptions.count) prenumerationer").font(.system(size: 17, weight: .semibold)).foregroundStyle(PoddyTheme.ink)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("DINA PODDAR").font(.system(size: 10, weight: .bold)).tracking(1).foregroundStyle(PoddyTheme.secondaryInk)
+                            Text("\(subscriptions.count) prenumerationer")
+                                .font(.system(size: 16, weight: .semibold)).foregroundStyle(PoddyTheme.ink)
                         }
                         Spacer()
                         NavigationLink { LibraryView(onPlay: onPlay) } label: {
-                            Image(systemName: "arrow.right").font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(PoddyTheme.accent).frame(width: 40, height: 40)
-                                .overlay(Circle().stroke(PoddyTheme.separator, lineWidth: 1))
+                            Image(systemName: "arrow.right").foregroundStyle(PoddyTheme.accent)
                         }
                     }
-                    .padding(.top, 2)
+                    .padding(.top, 4)
                 }
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, 20)
-                .padding(.bottom, 36)
+                .padding(.top, 12)
+                .padding(.bottom, 34)
+                .frame(maxWidth: .infinity)
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            // Keep startup interaction responsive. Feed refresh remains available
+            // from the library; importing large archives here can block SwiftData
+            // work on the main actor while the home screen is opening.
+
         }
     }
 
-    private func sectionHeader(_ title: String, trailing: String?) -> some View {
-        HStack {
-            Text(title).font(.system(size: 11, weight: .bold)).tracking(1.25).foregroundStyle(PoddyTheme.secondaryInk)
-            Spacer()
-            if let trailing {
-                NavigationLink(trailing) { InboxView(onPlay: onPlay) }
-                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(PoddyTheme.accent)
+    private var header: some View {
+        HStack(alignment: .center, spacing: 14) {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 7) {
+                    PoddyMascotView(pose: .newPodcasts, size: 82)
+                    Text("PODDY")
+                        .font(.system(size: 14, weight: .heavy, design: .rounded))
+                        .tracking(2.0)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Hej Niklas 👋")
+                        .font(.system(size: 30, weight: .bold, design: .rounded))
+                        .tracking(-0.85)
+                        .foregroundStyle(PoddyTheme.ink)
+                    Text("Dags för något riktigt bra att lyssna på.")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+            }
+            Spacer(minLength: 4)
+            HStack(spacing: 8) {
+                NavigationLink { MoreView(onPlay: onPlay) } label: {
+                    Circle()
+                        .fill(PoddyTheme.surface)
+                        .overlay(Circle().strokeBorder(PoddyTheme.separator, lineWidth: 1))
+                        .frame(width: 42, height: 42)
+                        .overlay {
+                            Image(systemName: "gearshape")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(PoddyTheme.ink)
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Inställningar och mer")
+
+                NavigationLink { EpisodeNotificationsView(onPlay: onPlay) } label: {
+                    ZStack(alignment: .topTrailing) {
+                        Circle()
+                            .fill(PoddyTheme.surface)
+                            .overlay(Circle().strokeBorder(PoddyTheme.separator, lineWidth: 1))
+                            .frame(width: 46, height: 46)
+                            .overlay {
+                                Image(systemName: "bell")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.ink)
+                            }
+                        if !inbox.isEmpty {
+                            Text(inbox.count > 99 ? "99+" : "\(inbox.count)")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 3)
+                                .background(PoddyTheme.accent, in: Capsule())
+                                .offset(x: 8, y: -5)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Öppna notiser för nya avsnitt")
             }
         }
+        .padding(.top, 2)
     }
 
-    private func quickAction(symbol: String, title: String, value: String) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(PoddyTheme.accent)
-            Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(PoddyTheme.ink)
-            Text(value).font(.system(size: 10)).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
+    private func homeEpisodeAction(_ symbol: String, _ title: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 5) {
+                Image(systemName: symbol).font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(destructive ? Color.red : PoddyTheme.accent)
+                Text(title).font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(destructive ? Color.red : PoddyTheme.secondaryInk)
+                    .lineLimit(1).minimumScaleFactor(0.75)
+            }
+            .frame(maxWidth: .infinity, minHeight: 42)
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity)
-        .contentShape(Rectangle())
+        .buttonStyle(.plain)
+    }
+
+    private func addToQueue(_ stored: StoredEpisode) {
+        guard stored.isInCurrent, !stored.isPlayed else { return }
+        let episodeID = stored.stableID
+        let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == episodeID })
+        guard (try? modelContext.fetch(descriptor).isEmpty) == true else { return }
+        let queued = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
+        let nextPosition = (queued.map(\.position).max() ?? -1) + 1
+        modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
+        stored.isInInbox = false
+        try? modelContext.save()
+    }
+
+    private func toggleSaved(_ stored: StoredEpisode) {
+        stored.isSaved.toggle()
+        if stored.isSaved { stored.isInInbox = false }
+        try? modelContext.save()
+    }
+
+    private func archive(_ stored: StoredEpisode) {
+        stored.isInInbox = false
+        try? modelContext.save()
     }
 
     private func localAudioURL(for stored: StoredEpisode) -> URL? {
@@ -371,117 +845,108 @@ private struct HomeView: View {
         )
     }
 }
-
-private struct MoreView: View {
-    let onPlay: (Episode) -> Void
-    @Query(filter: #Predicate<StoredEpisode> { $0.isSaved }) private var savedEpisodes: [StoredEpisode]
-    @Query private var subscriptions: [PodcastSubscription]
-    @Query private var queuedItems: [QueuedEpisode]
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    NavigationLink {
-                        SavedEpisodesView(onPlay: onPlay)
-                    } label: {
-                        moreRow("Sparat", detail: "\(savedEpisodes.count) avsnitt", symbol: "bookmark.fill")
-                    }
-                    NavigationLink {
-                        PlayedEpisodesView(onPlay: onPlay)
-                    } label: {
-                        moreRow("Lyssningshistorik", detail: "Tidigare avsnitt", symbol: "clock.arrow.circlepath")
-                    }
-                    NavigationLink {
-                        DownloadsView()
-                    } label: {
-                        moreRow("Nedladdningar", detail: "Avsnitt för offline-lyssning", symbol: "arrow.down.circle")
-                    }
-                } header: {
-                    Text("DIN LYSSNING")
-                }
-
-                Section {
-                    NavigationLink {
-                        SettingsView()
-                    } label: {
-                        moreRow("Inställningar", detail: "Uppspelning, import och appinformation", symbol: "slider.horizontal.3")
-                    }
-                }
-
-                Section {
-                    HStack {
-                        Label("Poddar", systemImage: "mic")
-                        Spacer()
-                        Text("\(subscriptions.count)").foregroundStyle(PoddyTheme.secondaryInk).monospacedDigit()
-                    }
-                    HStack {
-                        Label("I spelkön", systemImage: "text.line.first.and.arrowtriangle.forward")
-                        Spacer()
-                        Text("\(queuedItems.count)").foregroundStyle(PoddyTheme.secondaryInk).monospacedDigit()
-                    }
-                } header: {
-                    Text("ÖVERSIKT")
-                }
-            }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .background(PoddyTheme.canvas.ignoresSafeArea())
-            .navigationTitle("Mer")
-        }
-    }
-
-    private func moreRow(_ title: String, detail: String, symbol: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(PoddyTheme.turquoise)
-                .frame(width: 36, height: 36)
-                .background(PoddyTheme.turquoiseSoft, in: RoundedRectangle(cornerRadius: 11))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).foregroundStyle(PoddyTheme.ink).font(.subheadline.weight(.semibold))
-                Text(detail).foregroundStyle(PoddyTheme.secondaryInk).font(.caption)
-            }
-        }
-        .padding(.vertical, 3)
-    }
-}
-
 private struct DiscoverView: View {
     let onAddPodcast: (String) async throws -> Void
+    let onPlay: (Episode) -> Void
+    let resetToken: Int
     @State private var query = ""
     @State private var results: [PodcastDirectoryResult] = []
     @State private var isSearching = false
     @State private var addingID: Int?
     @State private var message: String?
     @State private var activeSearchID = UUID()
-    private let topics = ["Samhälle", "Historia", "True crime", "Humor", "Teknik", "Vetenskap"]
+    @State private var selectedResult: PodcastDirectoryResult?
+    @State private var popularPodcasts: [ApplePodcastChartItem] = []
+    @State private var newPodcasts: [ApplePodcastChartItem] = []
+    @State private var isLoadingCharts = false
+    @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var listeningHistory: [StoredEpisode]
+    @Query private var subscriptions: [PodcastSubscription]
+
+    private func isSubscribed(_ result: PodcastDirectoryResult) -> Bool {
+        guard let feedURL = result.feedURL else { return false }
+        return subscriptions.contains { $0.feedURL == feedURL }
+    }
+    private let topics = ["Populära", "Nyheter", "True Crime", "Historia"]
+    private var visibleResults: [PodcastDirectoryResult] { results }
+
+    private var personalizedSuggestions: [(title: String, query: String, detail: String)] {
+        let listened = listeningHistory.filter { $0.isPlayed || $0.playbackPosition > 60 }
+        guard !listened.isEmpty else { return [] }
+
+        // A topic should be supported by more than one show when possible.
+        // This prevents a single podcast with many episodes from defining the whole profile.
+        let candidates: [(String, String, String, [String])] = [
+            ("True Crime", "true crime", "brott, utredningar och dokumentärer", ["true crime", "krim", "mord", "brott", "rättegång", "polis", "spår"]),
+            ("Historia", "historia", "historia, historiska händelser och människor", ["historia", "historisk", "krig", "viking", "romarriket", "andra världskriget"]),
+            ("Samhälle", "samhälle", "samhälle, politik och aktuella frågor", ["samhälle", "politik", "nyheter", "debatt", "dokumentär"]),
+            ("Vetenskap", "vetenskap", "vetenskap, forskning och teknik", ["vetenskap", "forskning", "science", "rymden", "psykologi", "teknik"]),
+            ("Hälsa", "hälsa", "hälsa, träning och välmående", ["hälsa", "träning", "meditation", "välmående", "kost", "relationer"])
+        ]
+
+        let scored = candidates.compactMap { candidate -> (title: String, query: String, detail: String, podcastCount: Int, episodeCount: Int)? in
+            let matchingEpisodes = listened.filter { episode in
+                let searchableText = "\(episode.podcastTitle) \(episode.title) \(episode.summary)"
+                    .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+                return candidate.3.contains { keyword in
+                    searchableText.contains(keyword.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current))
+                }
+            }
+            guard !matchingEpisodes.isEmpty else { return nil }
+
+            let matchingPodcasts = Set(matchingEpisodes.map(\.podcastFeedURL)).count
+            let detail = matchingPodcasts == 1
+                ? "Hittat i 1 podd och \(matchingEpisodes.count) avsnitt"
+                : "Hittat i \(matchingPodcasts) poddar och \(matchingEpisodes.count) avsnitt"
+            return (candidate.0, candidate.1, detail, matchingPodcasts, matchingEpisodes.count)
+        }
+
+        return scored.sorted {
+            if $0.podcastCount != $1.podcastCount { return $0.podcastCount > $1.podcastCount }
+            if $0.episodeCount != $1.episodeCount { return $0.episodeCount > $1.episodeCount }
+            return $0.title < $1.title
+        }
+        .prefix(3)
+        .map { (title: $0.title, query: $0.query, detail: $0.detail) }
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 27) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("HITTA NYA FAVORITER INOM DINA INTRESSEN")
-                            .font(.system(size: 10, weight: .bold)).tracking(1.35).foregroundStyle(PoddyTheme.accent)
-                        Text("Upptäck")
-                            .font(.system(size: 34, weight: .bold, design: .rounded)).tracking(-1.1)
-                            .foregroundStyle(PoddyTheme.ink)
-                        Text("Hitta nya favoriter bland poddar och ämnen du tycker om.")
-                            .font(.system(size: 15)).foregroundStyle(PoddyTheme.secondaryInk)
+                    HStack(alignment: .center, spacing: 12) {
+                        PoddyMascotView(pose: .discover, size: 82)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Upptäck")
+                                .font(.system(size: 36, weight: .bold, design: .rounded))
+                                .tracking(-1.2)
+                                .foregroundStyle(PoddyTheme.ink)
+                            Text("Hitta nästa favorit att lyssna på")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                        }
+                        Spacer(minLength: 0)
                     }
                     .padding(.top, 18)
 
                     HStack(spacing: 11) {
                         Image(systemName: "magnifyingglass").font(.system(size: 17)).foregroundStyle(PoddyTheme.secondaryInk)
-                        TextField("Sök poddar, ämnen eller personer", text: $query)
+                        TextField("Sök poddar och avsnitt", text: $query)
                             .font(.system(size: 14)).foregroundStyle(PoddyTheme.ink)
                             .tint(PoddyTheme.accent).textInputAutocapitalization(.never).autocorrectionDisabled()
                             .submitLabel(.search).onSubmit { Task { await search() } }
                         if !query.isEmpty {
-                            Button { query = ""; results = []; message = nil } label: {
+                            Button {
+                                // Invalidate any in-flight request so clearing the field
+                                // cannot be followed by stale results from the old query.
+                                activeSearchID = UUID()
+                                isSearching = false
+                                query = ""
+                                results = []
+                                message = nil
+                            } label: {
                                 Image(systemName: "xmark.circle.fill").foregroundStyle(PoddyTheme.secondaryInk)
                             }
+                            .accessibilityLabel("Rensa sökning")
                         }
                         Button { Task { await search() } } label: {
                             if isSearching { ProgressView().tint(PoddyTheme.accent) }
@@ -497,92 +962,466 @@ private struct DiscoverView: View {
                         Text(message).font(.system(size: 12)).foregroundStyle(PoddyTheme.secondaryInk)
                     }
 
-                    if results.isEmpty {
-                        VStack(alignment: .leading, spacing: 14) {
-                            Text("POPULÄRA ÄMNEN").font(.system(size: 10, weight: .bold)).tracking(1.25)
-                                .foregroundStyle(PoddyTheme.secondaryInk)
-                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                                ForEach(topics, id: \.self) { topic in
-                                    Button { query = topic; Task { await search() } } label: {
-                                        HStack(spacing: 9) {
-                                            Circle().fill(topicColor(topic)).frame(width: 8, height: 8)
-                                            Text(topic).font(.system(size: 14, weight: .semibold)).foregroundStyle(PoddyTheme.ink)
-                                            Spacer()
-                                            Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(PoddyTheme.secondaryInk)
+                    if results.isEmpty && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !personalizedSuggestions.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack(alignment: .firstTextBaseline) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Baserat på vad du lyssnat på")
+                                        .font(PoddyTheme.sectionFont())
+                                        .foregroundStyle(PoddyTheme.ink)
+                                    Text("Personliga spår från din lyssningshistorik")
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                }
+                                Spacer()
+                                Image(systemName: "sparkles")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.accent)
+                            }
+                            ForEach(personalizedSuggestions, id: \.query) { suggestion in
+                                Button {
+                                    query = suggestion.query
+                                    Task { await search() }
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: "waveform.path")
+                                            .font(.system(size: 17, weight: .semibold))
+                                            .foregroundStyle(PoddyTheme.accent)
+                                            .frame(width: 42, height: 42)
+                                            .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(suggestion.title)
+                                                .font(.system(size: 14, weight: .semibold))
+                                                .foregroundStyle(PoddyTheme.ink)
+                                            Text(suggestion.detail)
+                                                .font(.system(size: 11))
+                                                .foregroundStyle(PoddyTheme.secondaryInk)
                                         }
-                                        .padding(.vertical, 13)
-                                        .padding(.horizontal, 14)
-                                        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                        Spacer()
+                                        Image(systemName: "arrow.up.right")
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundStyle(PoddyTheme.accent)
                                     }
-                                    .buttonStyle(.plain)
+                                    .padding(.vertical, 7)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+
+                    if results.isEmpty && !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isSearching {
+                        ContentUnavailableView.search(text: query)
+                            .frame(maxWidth: .infinity, minHeight: 180)
+                    } else if results.isEmpty {
+                        chartSection("Populära poddar", subtitle: "Sveriges topplista just nu", podcasts: popularPodcasts, style: .ranked)
+                        chartSection("Nya poddar", subtitle: "Nya röster att upptäcka", podcasts: newPodcasts, style: .new)
+
+                        VStack(alignment: .leading, spacing: 11) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Bläddra efter ämne")
+                                    .font(PoddyTheme.sectionFont())
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Text("Välj ett spår och hitta något nytt att lyssna på")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                            }
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 9) {
+                                    ForEach(topics, id: \.self) { topic in
+                                        Button {
+                                            query = topic
+                                            Task { await search() }
+                                        } label: {
+                                            Text(topic)
+                                                .font(.system(size: 12, weight: .semibold))
+                                                .foregroundStyle(PoddyTheme.ink)
+                                                .padding(.horizontal, 15)
+                                                .padding(.vertical, 10)
+                                                .background(PoddyTheme.surface, in: Capsule())
+                                                .overlay(Capsule().stroke(PoddyTheme.separator, lineWidth: 1))
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
                                 }
                             }
                         }
-                        VStack(alignment: .leading, spacing: 9) {
-                            Text("HITTA DIN NÄSTA FAVORIT").font(.system(size: 10, weight: .bold)).tracking(1.2)
-                                .foregroundStyle(PoddyTheme.secondaryInk)
-                            HStack(spacing: 14) {
-                                Image(systemName: "headphones").font(.system(size: 28, weight: .light))
-                                    .foregroundStyle(PoddyTheme.accent).frame(width: 58, height: 58)
-                                    .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 17))
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("Något nytt väntar").font(.system(size: 15, weight: .semibold)).foregroundStyle(PoddyTheme.ink)
-                                    Text("Sök efter en favorit eller utforska ett ämne som fångar ditt intresse.")
-                                        .font(.system(size: 12)).foregroundStyle(PoddyTheme.secondaryInk).fixedSize(horizontal: false, vertical: true)
+
+                        VStack(alignment: .leading, spacing: 0) {
+                            ZStack(alignment: .bottomLeading) {
+                                Image("DiscoverHeroLandscape")
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 218)
+                                    .clipped()
+                                LinearGradient(
+                                    colors: [.black.opacity(0.66), .black.opacity(0.24), .clear],
+                                    startPoint: .leading, endPoint: .trailing
+                                )
+                                LinearGradient(
+                                    colors: [.clear, .black.opacity(0.25)],
+                                    startPoint: .center, endPoint: .bottom
+                                )
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text("UTVALD BERÄTTELSE")
+                                        .font(.system(size: 9, weight: .heavy))
+                                        .tracking(1.15)
+                                        .foregroundStyle(.white.opacity(0.92))
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 6)
+                                        .background(.white.opacity(0.16), in: Capsule())
+                                    Text("Där ingen\nannan går")
+                                        .font(.system(size: 30, weight: .bold, design: .rounded))
+                                        .foregroundStyle(.white)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    Text("En berättelse om mod, natur och överlevnad")
+                                        .font(.system(size: 13, weight: .medium))
+                                        .foregroundStyle(.white.opacity(0.88))
+                                        .lineLimit(2)
+                                }
+.padding(21)
+                            }
+                            .frame(height: 218)
+                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        }
+
+                        VStack(alignment: .leading, spacing: 13) {
+                            HStack {
+                                Text("Redaktionens tips")
+                                    .font(PoddyTheme.sectionFont()).foregroundStyle(PoddyTheme.ink)
+                                Spacer()
+                            }
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 11) {
+                                    editorialCard("Rättegångs\npodden", artwork: "EditorialCourt")
+                                    editorialCard("P3\nDOKUMENTÄR", artwork: "EditorialDocumentary")
+                                    editorialCard("SPÅR", artwork: "EditorialTracks")
                                 }
                             }
-                            .padding(.vertical, 8)
+                        }
+
+                        VStack(alignment: .leading, spacing: 13) {
+                            HStack {
+                                Text("Utforska kategorier")
+                                    .font(PoddyTheme.sectionFont()).foregroundStyle(PoddyTheme.ink)
+                                Spacer()
+                            }
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                                categoryTile("Samhälle", searchTerm: "Samhälle", symbol: "building.2.fill", color: Color(red: 0.45, green: 0.38, blue: 0.59))
+                                categoryTile("Historia", searchTerm: "Historia", symbol: "hourglass", color: Color(red: 0.48, green: 0.34, blue: 0.24))
+                                categoryTile("Krim", searchTerm: "true crime", symbol: "scope", color: Color(red: 0.77, green: 0.25, blue: 0.12))
+                                categoryTile("Hälsa", searchTerm: "Hälsa", symbol: "leaf.fill", color: Color(red: 0.30, green: 0.47, blue: 0.28))
+                            }
                         }
                     } else {
                         VStack(alignment: .leading, spacing: 14) {
                             HStack {
                                 Text("SÖKRESULTAT").font(.system(size: 10, weight: .bold)).tracking(1.25).foregroundStyle(PoddyTheme.secondaryInk)
                                 Spacer()
-                                Text("\(results.count) träffar").font(.system(size: 11)).foregroundStyle(PoddyTheme.secondaryInk)
+                                Text("\(visibleResults.count) träffar").font(.system(size: 11)).foregroundStyle(PoddyTheme.secondaryInk)
                             }
-                            LazyVStack(spacing: 0) {
-                                ForEach(results) { result in
-                                    HStack(spacing: 13) {
-                                        AsyncImage(url: result.artworkURL) { phase in
-                                            if let image = phase.image { image.resizable().scaledToFill() }
-                                            else { artworkFallback }
-                                        }
-                                        .frame(width: 76, height: 76).clipShape(RoundedRectangle(cornerRadius: 12))
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text(result.title).font(.system(size: 14, weight: .semibold))
-                                                .foregroundStyle(PoddyTheme.ink).lineLimit(2)
-                                            Text(result.artist).font(.system(size: 11)).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
-                                            if let genre = result.genre {
-                                                Text(genre.uppercased()).font(.system(size: 9, weight: .bold)).tracking(0.7)
-                                                    .foregroundStyle(PoddyTheme.turquoise).lineLimit(1)
+                            LazyVStack(spacing: 10) {
+                                ForEach(visibleResults) { result in
+                                    Button {
+                                        selectedResult = result
+                                    } label: {
+                                        HStack(spacing: 13) {
+                                            AsyncImage(url: result.artworkURL) { phase in
+                                                if let image = phase.image { image.resizable().scaledToFill() }
+                                                else { artworkFallback }
                                             }
-                                            Button { Task { await add(result) } } label: {
-                                                HStack(spacing: 5) {
-                                                    if addingID == result.id { ProgressView().scaleEffect(0.75) }
-                                                    else { Image(systemName: "plus.circle.fill") }
-                                                    Text(addingID == result.id ? "Lägger till…" : "Lägg till i bibliotek")
+                                            .frame(width: 70, height: 70)
+                                            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                            .overlay {
+                                                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                                    .stroke(PoddyTheme.separator, lineWidth: 0.8)
+                                            }
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                Text(result.title).font(.system(size: 14, weight: .semibold))
+                                                    .foregroundStyle(PoddyTheme.ink).lineLimit(2).multilineTextAlignment(.leading)
+                                                Text(result.artist).font(.system(size: 11)).foregroundStyle(PoddyTheme.secondaryInk)
+                                                    .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                                                if let genre = result.genre {
+                                                    Text(genre.uppercased()).font(.system(size: 9, weight: .bold)).tracking(0.7)
+                                                        .foregroundStyle(PoddyTheme.accent).lineLimit(1)
                                                 }
-                                                .font(.system(size: 11, weight: .semibold)).foregroundStyle(PoddyTheme.accent)
+                                                if isSubscribed(result) {
+                                                    Label("I ditt bibliotek", systemImage: "checkmark.circle.fill")
+                                                        .font(.system(size: 10, weight: .semibold))
+                                                        .foregroundStyle(PoddyTheme.turquoise)
+                                                }
+                                                HStack(spacing: 5) {
+                                                    Text("Visa podd och avsnitt")
+                                                    Image(systemName: "arrow.up.right")
+                                                }
+                                                .font(.system(size: 10, weight: .semibold)).foregroundStyle(PoddyTheme.accent)
                                             }
-                                            .disabled(addingID != nil || result.feedURL == nil)
+                                            Spacer(minLength: 0)
+                                            if result.feedURL == nil {
+                                                Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
+                                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                            } else {
+                                                Color.clear.frame(width: 32, height: 32)
+                                            }
                                         }
-                                        Spacer(minLength: 0)
+                                        .padding(11)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+                                        .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous)
+                                            .stroke(PoddyTheme.separator, lineWidth: 0.8))
+                                        .contentShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
                                     }
-                                    .padding(.vertical, 13)
-                                    .overlay(alignment: .bottom) { Rectangle().fill(PoddyTheme.separator).frame(height: 1) }
+                                    .buttonStyle(.plain)
+                                    .overlay(alignment: .trailing) {
+                                        if result.feedURL != nil && !isSubscribed(result) {
+                                            Button {
+                                                Task { await quickSubscribe(result) }
+                                            } label: {
+                                                Image(systemName: addingID == result.id ? "hourglass" : "plus")
+                                                    .font(.system(size: 13, weight: .bold))
+                                                    .foregroundStyle(.white)
+                                                    .frame(width: 32, height: 32)
+                                                    .background(PoddyTheme.accent, in: Circle())
+                                            }
+                                            .buttonStyle(.plain)
+                                            .disabled(addingID != nil)
+                                            .padding(.trailing, 16)
+                                            .accessibilityLabel("Prenumerera på \(result.title)")
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 34)
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(item: $selectedResult) { result in
+                PodcastDirectoryDetailView(result: result, isAlreadySubscribed: isSubscribed(result), onAddPodcast: onAddPodcast, onPlay: onPlay)
+            }
+            .task { await loadDiscoverCharts() }
+            .onChange(of: resetToken) { _, _ in
+                resetToDiscoverHome()
+                if popularPodcasts.isEmpty || newPodcasts.isEmpty {
+                    Task { await loadDiscoverCharts() }
+                }
+            }
+            .onChange(of: query) { _, value in
+                activeSearchID = UUID()
+                isSearching = false
+                results = []
+                message = nil
+                let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty else { return }
+                Task {
+                    try? await Task.sleep(for: .milliseconds(450))
+                    guard query.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed else { return }
+                    await search()
+                }
+            }
         }
     }
 
+    private func resetToDiscoverHome() {
+        activeSearchID = UUID()
+        isSearching = false
+        query = ""
+        results = []
+        message = nil
+        selectedResult = nil
+    }
+
+    @MainActor private func loadDiscoverCharts() async {
+        guard !isLoadingCharts else { return }
+        isLoadingCharts = true
+        defer { isLoadingCharts = false }
+        async let popular = fetchAppleChart("top")
+        async let fresh = fetchAppleChart("new-releases")
+        let values = await (popular, fresh)
+        popularPodcasts = values.0
+        newPodcasts = values.1
+    }
+
+    private func fetchAppleChart(_ chart: String) async -> [ApplePodcastChartItem] {
+        guard let url = URL(string: "https://rss.applemarketingtools.com/api/v2/se/podcasts/\\(chart)/25/podcasts.json") else { return [] }
+        do {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 15
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return [] }
+            return try JSONDecoder().decode(ApplePodcastChartResponse.self, from: data).feed.results
+        } catch {
+            return []
+        }
+    }
+
+    private enum DiscoverChartStyle {
+        case ranked
+        case new
+    }
+
+    private func chartSection(_ title: String, subtitle: String, podcasts: [ApplePodcastChartItem], style: DiscoverChartStyle) -> some View {
+        VStack(alignment: .leading, spacing: 13) {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(PoddyTheme.sectionFont()).foregroundStyle(PoddyTheme.ink)
+                    Text(subtitle).font(.system(size: 11, weight: .medium)).foregroundStyle(PoddyTheme.secondaryInk)
+                }
+                Spacer()
+                if podcasts.isEmpty && isLoadingCharts {
+                    ProgressView().tint(PoddyTheme.accent)
+                }
+            }
+            if !podcasts.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 14) {
+                        ForEach(Array(podcasts.prefix(15).enumerated()), id: \.element.id) { index, podcast in
+                            Button {
+                                query = podcast.name
+                                Task { await search() }
+                            } label: {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    ZStack(alignment: .topLeading) {
+                                        AsyncImage(url: podcast.artworkURL) { phase in
+                                            if let image = phase.image { image.resizable().scaledToFill() }
+                                            else { artworkFallback }
+                                        }
+                                        .frame(width: 132, height: 132)
+                                        .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+                                        if style == .ranked {
+                                            Text("#\(index + 1)")
+                                                .font(.system(size: 11, weight: .heavy, design: .rounded)).monospacedDigit()
+                                                .foregroundStyle(.white).padding(.horizontal, 9).padding(.vertical, 6)
+                                                .background(PoddyTheme.accent, in: Capsule()).padding(8)
+                                        } else {
+                                            Text("NY").font(.system(size: 9, weight: .heavy)).tracking(0.8)
+                                                .foregroundStyle(.white).padding(.horizontal, 9).padding(.vertical, 6)
+                                                .background(PoddyTheme.turquoise, in: Capsule()).padding(8)
+                                        }
+                                        Image(systemName: "magnifyingglass").font(.system(size: 11, weight: .bold))
+                                            .foregroundStyle(.white).frame(width: 28, height: 28)
+                                            .background(.black.opacity(0.48), in: Circle())
+                                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).padding(8)
+                                    }
+                                    .overlay { RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(PoddyTheme.separator, lineWidth: 0.8) }
+                                    Text(podcast.name).font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(PoddyTheme.ink).lineLimit(2).multilineTextAlignment(.leading)
+                                        .frame(width: 132, height: 32, alignment: .topLeading)
+                                    Text(podcast.artistName).font(.system(size: 10, weight: .medium))
+                                        .foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1).frame(width: 132, alignment: .leading)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Sök efter \(podcast.name), \(podcast.artistName)")
+                        }
+                    }
+                    .padding(.vertical, 1)
+                }
+            } else if isLoadingCharts {
+                HStack(spacing: 12) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        VStack(alignment: .leading, spacing: 8) {
+                            RoundedRectangle(cornerRadius: 18).fill(PoddyTheme.subtleSurface).frame(width: 132, height: 132)
+                            RoundedRectangle(cornerRadius: 4).fill(PoddyTheme.subtleSurface).frame(width: 112, height: 9)
+                            RoundedRectangle(cornerRadius: 4).fill(PoddyTheme.subtleSurface).frame(width: 76, height: 7)
+                        }
+                    }
+                }
+            } else {
+                HStack(spacing: 9) {
+                    Image(systemName: "wifi.slash").foregroundStyle(PoddyTheme.secondaryInk)
+                    Text("Listan kunde inte hämtas just nu.").font(.system(size: 11, weight: .medium)).foregroundStyle(PoddyTheme.secondaryInk)
+                }
+                .padding(.vertical, 12)
+            }
+        }
+    }
+
+
+    private func editorialCard(_ title: String, artwork: String) -> some View {
+        Button {
+            let term: String
+            switch artwork {
+            case "EditorialCourt": term = "rättegång brott"
+            case "EditorialDocumentary": term = "P3 Dokumentär"
+            case "EditorialTracks": term = "Spår podcast"
+            default: term = title.replacingOccurrences(of: "\\n", with: " ")
+            }
+            query = term
+            Task { await search() }
+        } label: {
+            ZStack(alignment: .bottomLeading) {
+                Image(artwork)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 148, height: 170)
+                    .clipped()
+                LinearGradient(
+                    colors: [.clear, .black.opacity(0.72)],
+                    startPoint: .center,
+                    endPoint: .bottom
+                )
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("PODDYS UTVALDA").font(.system(size: 8, weight: .heavy)).tracking(1.0).foregroundStyle(.white.opacity(0.84))
+                    Text(title).font(.system(size: 16, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                        .multilineTextAlignment(.leading).lineLimit(2)
+                }
+                .padding(13)
+            }
+            .frame(width: 148, height: 170)
+            .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 19, style: .continuous)
+                    .stroke(PoddyTheme.separator, lineWidth: 0.8)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Sök poddar inom \(title.replacingOccurrences(of: "\\n", with: " "))")
+    }
+
+    private func categoryTile(_ title: String, searchTerm: String, symbol: String, color: Color) -> some View {
+        Button {
+            query = searchTerm
+            Task { await search() }
+        } label: {
+            HStack(spacing: 11) {
+                Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 38, height: 38)
+                    .background(.white.opacity(0.17), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
+                    Text("Utforska ämnet").font(.system(size: 9, weight: .medium)).foregroundStyle(.white.opacity(0.78))
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .bold)).foregroundStyle(.white.opacity(0.85))
+            }
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: 80)
+            .background(
+                LinearGradient(colors: [color.opacity(0.94), color.opacity(0.72)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+            )
+            .overlay(alignment: .topTrailing) {
+                Circle()
+                    .stroke(.white.opacity(0.13), lineWidth: 1)
+                    .frame(width: 58, height: 58)
+                    .offset(x: 17, y: -22)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Sök poddar inom \(title)")
+    }
     private var artworkFallback: some View {
         RoundedRectangle(cornerRadius: 12).fill(PoddyTheme.subtleSurface)
             .overlay(Image(systemName: "waveform").foregroundStyle(PoddyTheme.accent))
@@ -595,6 +1434,20 @@ private struct DiscoverView: View {
         case "Teknik": return PoddyTheme.turquoise
         case "Vetenskap": return Color(red: 0.35, green: 0.55, blue: 0.75)
         default: return PoddyTheme.accent
+        }
+    }
+
+    @MainActor private func quickSubscribe(_ result: PodcastDirectoryResult) async {
+        guard let feedURL = result.feedURL, addingID == nil else { return }
+        addingID = result.id
+        message = nil
+        defer { addingID = nil }
+        do {
+            try await onAddPodcast(feedURL)
+            results.removeAll { $0.id == result.id }
+            message = "\(result.title) har lagts till i ditt bibliotek."
+        } catch {
+            message = "Kunde inte prenumerera på \(result.title): \(error.localizedDescription)"
         }
     }
 
@@ -611,23 +1464,33 @@ private struct DiscoverView: View {
             guard var components = URLComponents(string: "https://itunes.apple.com/search") else {
                 throw PodcastDirectoryError.invalidEndpoint
             }
-            components.queryItems = [
-                URLQueryItem(name: "term", value: term),
-                URLQueryItem(name: "media", value: "podcast"),
-                URLQueryItem(name: "entity", value: "podcast"),
-                URLQueryItem(name: "limit", value: "30"),
-                URLQueryItem(name: "country", value: "se")
-            ]
-            guard let requestURL = components.url else { throw PodcastDirectoryError.invalidEndpoint }
-            var request = URLRequest(url: requestURL)
-            request.timeoutInterval = 15
-            request.cachePolicy = .reloadIgnoringLocalCacheData
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard activeSearchID == searchID else { return }
-            guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
-                throw PodcastDirectoryError.requestFailed
+            // Search the Swedish catalogue first, then retry the broader Apple
+            // catalogue if it returns no matches. Some Swedish publishers are
+            // indexed inconsistently between storefronts.
+            var found: [PodcastDirectoryResult] = []
+            let countries: [String?] = ["se", nil]
+            for country in countries {
+                guard activeSearchID == searchID else { return }
+                var items = [
+                    URLQueryItem(name: "term", value: term),
+                    URLQueryItem(name: "entity", value: "podcast"),
+                    URLQueryItem(name: "limit", value: "50")
+                ]
+                if let country { items.append(URLQueryItem(name: "country", value: country)) }
+                components.queryItems = items
+                guard let requestURL = components.url else { throw PodcastDirectoryError.invalidEndpoint }
+                var request = URLRequest(url: requestURL)
+                request.timeoutInterval = 15
+                request.cachePolicy = .reloadIgnoringLocalCacheData
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard activeSearchID == searchID else { return }
+                guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
+                    throw PodcastDirectoryError.requestFailed
+                }
+                found = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data).results
+                if !found.isEmpty { break }
             }
-            results = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data).results
+            results = found
             if results.isEmpty { message = "Inga poddar hittades. Prova ett annat sökord." }
         } catch is CancellationError { return }
         catch {
@@ -635,45 +1498,223 @@ private struct DiscoverView: View {
             message = "Sökningen kunde inte genomföras. Kontrollera anslutningen och försök igen."
         }
     }
+}
 
-    @MainActor private func add(_ result: PodcastDirectoryResult) async {
-        guard let feedURL = result.feedURL else {
-            message = "Den här podden saknar en tillgänglig RSS-adress."
-            return
+private struct PodcastDirectoryDetailView: View {
+    let result: PodcastDirectoryResult
+    let isAlreadySubscribed: Bool
+    let onAddPodcast: (String) async throws -> Void
+    let onPlay: (Episode) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var isAdding = false
+    @State private var errorMessage: String?
+    @State private var previewFeed: ParsedPodcastFeed?
+    @State private var isLoadingPreview = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    HStack(alignment: .top, spacing: 16) {
+                        AsyncImage(url: result.artworkURL) { phase in
+                            if let image = phase.image { image.resizable().scaledToFill() }
+                            else { RoundedRectangle(cornerRadius: 20).fill(PoddyTheme.subtleSurface)
+                                .overlay(Image(systemName: "waveform").font(.largeTitle).foregroundStyle(PoddyTheme.accent)) }
+                        }
+                        .frame(width: 124, height: 124).clipShape(RoundedRectangle(cornerRadius: 20))
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(result.title).font(.system(size: 22, weight: .bold, design: .rounded))
+                                .foregroundStyle(PoddyTheme.ink).fixedSize(horizontal: false, vertical: true)
+                            Text(result.artist).font(.system(size: 14)).foregroundStyle(PoddyTheme.secondaryInk)
+                            if let genre = result.genre {
+                                Text(genre.uppercased()).font(.system(size: 10, weight: .bold)).tracking(1)
+                                    .foregroundStyle(PoddyTheme.accent)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    if isAlreadySubscribed {
+                        HStack(spacing: 8) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(PoddyTheme.turquoise)
+                            Text("Redan i biblioteket")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 6)
+                        .accessibilityElement(children: .combine)
+                    } else {
+                        Button(action: addPodcast) {
+                            HStack {
+                                if isAdding { ProgressView().tint(.white) }
+                                else { Image(systemName: "plus.circle.fill") }
+                                Text(isAdding ? "Lägger till podden…" : "Prenumerera")
+                            }
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 14)
+                            .background(PoddyTheme.accent, in: Capsule())
+                        }
+                        .disabled(isAdding || result.feedURL == nil)
+                    }
+                    if let previewFeed {
+                        Text(previewFeed.summary)
+                            .font(.system(size: 13))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack {
+                            Text("AVSNITT")
+                                .font(.system(size: 10, weight: .bold)).tracking(1.1)
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                            Spacer()
+                            Text("\(previewFeed.episodes.count) avsnitt")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                        }
+                        ForEach(Array(previewFeed.episodes.prefix(30))) { episode in
+                            HStack(alignment: .center, spacing: 10) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(episode.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(PoddyTheme.ink)
+                                    if let date = episode.publishedAt {
+                                        Text(date.formatted(date: .abbreviated, time: .omitted))
+                                            .font(.system(size: 11)).foregroundStyle(PoddyTheme.secondaryInk)
+                                    }
+                                    if !episode.summary.isEmpty {
+                                        Text(episode.summary).font(.system(size: 12)).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(3)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                if let audioURL = episode.audioURL {
+                                    Button {
+                                        onPlay(Episode(
+                                            persistentID: "\(result.feedURL ?? "")#\(episode.id)",
+                                            podcast: result.title,
+                                            title: episode.title,
+                                            subtitle: episode.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Avsnitt",
+                                            duration: episode.duration ?? 0,
+                                            artworkSymbol: "waveform",
+                                            artworkTint: "orange",
+                                            artworkURL: result.artworkURL?.absoluteString,
+                                            audioURL: audioURL,
+                                            chapterURL: episode.chapterURL
+                                        ))
+                                    } label: {
+                                        Image(systemName: "play.fill")
+                                            .font(.system(size: 13, weight: .bold))
+                                            .foregroundStyle(.white)
+                                            .frame(width: 40, height: 40)
+                                            .background(PoddyTheme.accent, in: Circle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Spela \(episode.title)")
+                                }
+                            }
+                            .padding(.vertical, 9)
+                            .overlay(alignment: .bottom) { Rectangle().fill(PoddyTheme.separator).frame(height: 1) }
+                        }
+                    } else if isLoadingPreview {
+                        ProgressView("Hämtar avsnitt…").frame(maxWidth: .infinity).padding()
+                    }
+                    if let errorMessage {
+                        Text(errorMessage).font(.footnote).foregroundStyle(.red)
+                    }
+                    if result.feedURL == nil {
+                        Text("Den här podden har ingen tillgänglig RSS-adress.")
+                            .font(.footnote).foregroundStyle(PoddyTheme.secondaryInk)
+                    }
+                    if !isAlreadySubscribed {
+                        Text("När du lägger till podden hämtar Poddy dess RSS-flöde och visar avsnitten i ditt bibliotek.")
+                            .font(.system(size: 13)).foregroundStyle(PoddyTheme.secondaryInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(22)
+            }
+            .background(PoddyTheme.canvas.ignoresSafeArea())
+            .navigationTitle("Poddinformation")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Stäng") { dismiss() }
+                }
+            }
         }
-        addingID = result.id
-        defer { addingID = nil }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .task(id: result.feedURL) { await loadPreview() }
+    }
+
+    @MainActor private func loadPreview() async {
+        guard let feedURL = result.feedURL else { return }
+        isLoadingPreview = true
+        defer { isLoadingPreview = false }
         do {
-            try await onAddPodcast(feedURL)
-            message = "「\(result.title)」 har lagts till i ditt bibliotek."
+            previewFeed = try await PodcastLibraryService.preview(from: feedURL)
         } catch {
-            message = "Kunde inte lägga till podden: \(error.localizedDescription)"
+            errorMessage = "Kunde inte hämta avsnitten: \(error.localizedDescription)"
+        }
+    }
+
+    @MainActor private func addPodcast() {
+        guard let feedURL = result.feedURL else { return }
+        isAdding = true
+        errorMessage = nil
+        Task {
+            do {
+                try await onAddPodcast(feedURL)
+                dismiss()
+            } catch {
+                errorMessage = "Kunde inte lägga till podden: \(error.localizedDescription)"
+            }
+            isAdding = false
         }
     }
 }
 
 private struct SettingsView: View {
+    let onPlay: (Episode) -> Void
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
     @State private var showingOPMLImporter = false
     @State private var isImportingOPML = false
     @State private var transferMessage: String?
     @State private var shareURL: URL?
+    @AppStorage("poddy.downloadsOverCellular") private var downloadsOverCellular = false
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
+                    Toggle(isOn: $downloadsOverCellular) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Tillåt mobildata")
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(PoddyTheme.ink)
+                            Text(downloadsOverCellular
+                                 ? "Avsnitt kan laddas ner via Wi-Fi och mobildata."
+                                 : "Nedladdningar sker endast via Wi-Fi.")
+                                .font(.caption)
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                        }
+                    }
+                    .tint(PoddyTheme.accent)
+                } header: {
+                    sectionHeader("NEDLADDNINGAR")
+                } footer: {
+                    Text("När mobildata är avstängt startar nedladdningar bara när Wi-Fi är anslutet. Om du saknar Wi-Fi kan du slå på mobildata här.")
+                }
+
+                Section {
                     settingsRow("Uppspelningshastighet", detail: "Ändras direkt i spelaren", symbol: "speedometer")
                     settingsRow("Voice Boost", detail: "För tydligare tal", symbol: "waveform")
-                    settingsRow("Smart Speed", detail: "Kommer senare", symbol: "forward.end", isComingSoon: true)
+                    settingsRow("Smart hastighet", detail: "Kommer senare", symbol: "forward.end", isComingSoon: true)
                 } header: {
                     sectionHeader("UPPSPELNING")
                 }
 
                 Section {
                     NavigationLink {
-                        DownloadsView()
+                        DownloadsView(onPlay: onPlay)
                     } label: {
                         settingsRow("Nedladdningar", detail: "Hantera avsnitt offline", symbol: "arrow.down.circle")
                     }
@@ -720,9 +1761,8 @@ private struct SettingsView: View {
                             RoundedRectangle(cornerRadius: 17, style: .continuous)
                                 .fill(PoddyTheme.accentSoft)
                                 .frame(width: 58, height: 58)
-                            Image(systemName: "waveform")
-                                .font(.system(size: 25, weight: .semibold))
-                                .foregroundStyle(PoddyTheme.accent)
+                            PoddyWaveMark()
+                                .frame(width: 28, height: 28)
                         }
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Poddy")
@@ -773,33 +1813,65 @@ private struct SettingsView: View {
         case .failure(let error):
             transferMessage = "Kunde inte öppna filen: \(error.localizedDescription)"
         case .success(let urls):
-            guard let url = urls.first else { return }
-            Task { await importOPML(from: url) }
+            guard let url = urls.first else {
+                transferMessage = "Ingen fil valdes."
+                return
+            }
+            // Start security-scoped access before leaving the document picker callback.
+            let didAccess = url.startAccessingSecurityScopedResource()
+            Task { @MainActor in
+                await importOPML(from: url, hasSecurityScopedAccess: didAccess)
+            }
         }
     }
 
-    @MainActor private func importOPML(from url: URL) async {
+    @MainActor private func importOPML(from url: URL, hasSecurityScopedAccess didAccess: Bool) async {
         isImportingOPML = true
-        defer { isImportingOPML = false }
-        let didAccess = url.startAccessingSecurityScopedResource()
-        defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
+        defer {
+            isImportingOPML = false
+            if didAccess { url.stopAccessingSecurityScopedResource() }
+        }
 
         do {
-            let data = try Data(contentsOf: url)
+            var coordinationError: NSError?
+            var readError: Error?
+            var fileData: Data?
+            NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) { coordinatedURL in
+                do {
+                    let values = try coordinatedURL.resourceValues(forKeys: [.fileSizeKey])
+                    guard let fileSize = values.fileSize, fileSize > 0 else {
+                        throw OPMLTransferError.invalidDocument
+                    }
+                    guard fileSize <= 20 * 1_024 * 1_024 else {
+                        throw OPMLTransferError.fileTooLarge
+                    }
+                    fileData = try Data(contentsOf: coordinatedURL, options: [.mappedIfSafe])
+                } catch {
+                    readError = error
+                }
+            }
+            if let coordinationError { throw coordinationError }
+            if let readError { throw readError }
+            guard let data = fileData else { throw OPMLTransferError.invalidDocument }
             let entries = try OPMLParser.parse(data: data)
             var imported = 0
             var failed = 0
-            for entry in entries {
+            transferMessage = "Importerar 0 av \(entries.count) poddar…"
+            for (index, entry) in entries.enumerated() {
+                // Publish progress before starting the next network request.
+                // Large OPML files can contain dozens or hundreds of feeds.
+                transferMessage = "Importerar \(index + 1) av \(entries.count): \(entry.title)"
+                await Task.yield()
                 do {
-                    try await PodcastLibraryService.addOrRefresh(from: entry.feedURL.absoluteString, in: modelContext)
+                    try await PodcastLibraryService.importArchive(from: entry.feedURL.absoluteString, in: modelContext)
                     imported += 1
                 } catch {
                     failed += 1
                 }
             }
             transferMessage = failed == 0
-                ? "Import klar. \(imported) poddar har lagts till eller uppdaterats."
-                : "Importen är klar: \(imported) poddar tillagda eller uppdaterade, \(failed) kunde inte hämtas."
+                ? "Import klar. \(imported) av \(entries.count) poddar har lagts till eller uppdaterats."
+                : "Importen är klar: \(imported) av \(entries.count) poddar tillagda eller uppdaterade, \(failed) kunde inte hämtas."
         } catch {
             transferMessage = error.localizedDescription
         }
@@ -848,4 +1920,21 @@ private struct SettingsView: View {
 
 #Preview {
     ContentView()
+}
+
+
+private struct PoddyWaveMark: View {
+    private let heights: [CGFloat] = [8, 15, 21, 13, 7]
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 2.5) {
+            ForEach(Array(heights.enumerated()), id: \.offset) { item in
+                Capsule()
+                    .fill(PoddyTheme.accent)
+                    .frame(width: 3.2, height: item.element)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityHidden(true)
+    }
 }

@@ -1,0 +1,419 @@
+import SwiftUI
+import SwiftData
+import UniformTypeIdentifiers
+import UIKit
+
+struct OPMLDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.xml, UTType(filenameExtension: "opml") ?? .xml] }
+    static var writableContentTypes: [UTType] { [.xml, UTType(filenameExtension: "opml") ?? .xml] }
+    var data: Data
+
+    init(data: Data) { self.data = data }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let contents = configuration.file.regularFileContents else {
+            throw OPMLTransferError.invalidDocument
+        }
+        data = contents
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
+struct GlobalSettingsView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Query(sort: \PodcastSubscription.addedAt, order: .forward)
+    private var subscriptions: [PodcastSubscription]
+
+    @AppStorage("poddy.playbackRate") private var playbackRate: Double = 1.0
+    @AppStorage("poddy.voiceBoostEnabled") private var voiceBoostEnabled = false
+    @AppStorage("poddy.defaultIntroSkipSeconds") private var defaultIntroSkipSeconds = 0.0
+    @AppStorage("poddy.defaultOutroSkipSeconds") private var defaultOutroSkipSeconds = 0.0
+
+    @State private var showingImporter = false
+    @State private var showingExporter = false
+    @State private var exportDocument = OPMLDocument(data: Data())
+    @State private var isImporting = false
+    @State private var statusMessage: String?
+    @State private var statusIsError = false
+    @State private var importProgress = ""
+
+    private var opmlType: UTType { UTType(filenameExtension: "opml") ?? .xml }
+
+    var body: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 22) {
+                HStack(spacing: 14) {
+                    PoddyMascotView(pose: .settings, size: 68)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("PODDY")
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(1.3)
+                            .foregroundStyle(PoddyTheme.accent)
+                        Text("Inställningar")
+                            .font(PoddyTheme.titleFont(30))
+                            .foregroundStyle(PoddyTheme.ink)
+                        Text("Anpassa Poddy efter hur du lyssnar.")
+                            .font(.system(size: 14))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 10)
+
+                VStack(alignment: .leading, spacing: 13) {
+                    Text("BIBLIOTEK")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.2)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+
+                    VStack(spacing: 0) {
+                        Button {
+                            showingImporter = true
+                        } label: {
+                            settingsRow(
+                                symbol: "square.and.arrow.down",
+                                title: "Importera prenumerationer",
+                                subtitle: "Flytta in poddar från en annan app"
+                            )
+                        }
+                        .disabled(isImporting)
+
+                        Rectangle().fill(PoddyTheme.separator).frame(height: 1)
+                            .padding(.leading, 58)
+
+                        Button {
+                            prepareExport()
+                        } label: {
+                            settingsRow(
+                                symbol: "square.and.arrow.up",
+                                title: "Exportera prenumerationer",
+                                subtitle: "Spara biblioteket som en OPML-fil"
+                            )
+                        }
+                        .disabled(subscriptions.isEmpty || isImporting)
+                    }
+                    .padding(.horizontal, 15)
+                    .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous)
+                        .stroke(PoddyTheme.separator, lineWidth: 0.8))
+
+                    HStack {
+                        Text("\(subscriptions.count) prenumerationer i ditt bibliotek")
+                        Spacer()
+                        if isImporting { ProgressView().tint(PoddyTheme.accent) }
+                    }
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(PoddyTheme.secondaryInk)
+                    .padding(.horizontal, 3)
+
+                    if let statusMessage {
+                        HStack(alignment: .top, spacing: 9) {
+                            if isImporting {
+                                ProgressView().tint(PoddyTheme.accent)
+                            } else {
+                                Image(systemName: statusIsError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                                    .foregroundStyle(statusIsError ? .red : PoddyTheme.turquoise)
+                            }
+                            Text(statusMessage)
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(statusIsError ? .red : PoddyTheme.secondaryInk)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 13) {
+                    Text("UPPSPELNING")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.2)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+
+                    VStack(spacing: 0) {
+                        HStack(spacing: 13) {
+                            Image(systemName: "speedometer")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(PoddyTheme.accent)
+                                .frame(width: 42, height: 42)
+                                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Standardhastighet")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Text("Används när ett nytt avsnitt startar")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                            }
+                            Spacer(minLength: 4)
+                            Picker("Hastighet", selection: $playbackRate) {
+                                ForEach([0.8, 1.0, 1.1, 1.2, 1.25, 1.5, 1.75, 2.0], id: \.self) { rate in
+                                    Text(String(format: "%.2g×", rate)).tag(rate)
+                                }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .tint(PoddyTheme.accent)
+                        }
+                        .padding(15)
+
+                        Rectangle().fill(PoddyTheme.separator).frame(height: 1)
+                            .padding(.leading, 70)
+
+                        Toggle(isOn: $voiceBoostEnabled) {
+                            HStack(spacing: 13) {
+                                Image(systemName: "waveform")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.accent)
+                                    .frame(width: 42, height: 42)
+                                    .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Voice Boost som standard")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(PoddyTheme.ink)
+                                    Text("Jämnar ut tal och ljudnivå")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                }
+                            }
+                        }
+                        .tint(PoddyTheme.accent)
+                        .padding(15)
+
+                        Rectangle().fill(PoddyTheme.separator).frame(height: 1)
+                            .padding(.leading, 70)
+
+                        defaultSkipPicker(
+                            title: "Hoppa över intro som standard",
+                            subtitle: "Används när podden saknar egen inställning",
+                            value: $defaultIntroSkipSeconds
+                        )
+                        .padding(.horizontal, 15)
+                        .padding(.vertical, 11)
+
+                        Rectangle().fill(PoddyTheme.separator).frame(height: 1)
+                            .padding(.leading, 70)
+
+                        defaultSkipPicker(
+                            title: "Hoppa över outro som standard",
+                            subtitle: "Används när podden saknar egen inställning",
+                            value: $defaultOutroSkipSeconds
+                        )
+                        .padding(.horizontal, 15)
+                        .padding(.vertical, 11)
+                    }
+                    .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous)
+                        .stroke(PoddyTheme.separator, lineWidth: 0.8))
+                }
+
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 30)
+        }
+        .background(PoddyTheme.canvas.ignoresSafeArea())
+        .tint(PoddyTheme.accent)
+        .navigationTitle("Inställningar")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showingImporter) {
+            OPMLDocumentPicker { result in
+                showingImporter = false
+                if let result { handleImport(result) }
+            }
+            .ignoresSafeArea()
+        }
+        .fileExporter(
+            isPresented: $showingExporter,
+            document: exportDocument,
+            contentType: opmlType,
+            defaultFilename: "Poddy-prenumerationer",
+            onCompletion: handleExport
+        )
+    }
+
+    private func defaultSkipPicker(title: String, subtitle: String, value: Binding<Double>) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "forward.end")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(PoddyTheme.accent)
+                .frame(width: 42, height: 42)
+                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(PoddyTheme.ink)
+                Text(subtitle)
+                    .font(.system(size: 10))
+                    .foregroundStyle(PoddyTheme.secondaryInk)
+            }
+            Spacer(minLength: 4)
+            Picker(title, selection: value) {
+                ForEach([0.0, 5.0, 10.0, 15.0, 20.0, 30.0, 45.0, 60.0], id: \.self) { seconds in
+                    Text("\(Int(seconds)) s").tag(seconds)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .tint(PoddyTheme.accent)
+        }
+    }
+
+    private func settingsRow(symbol: String, title: String, subtitle: String) -> some View {
+        HStack(spacing: 13) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(PoddyTheme.accent)
+                .frame(width: 42, height: 42)
+                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(PoddyTheme.ink)
+                Text(subtitle)
+                    .font(.system(size: 11))
+                    .foregroundStyle(PoddyTheme.secondaryInk)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(PoddyTheme.secondaryInk.opacity(0.7))
+        }
+        .padding(.vertical, 13)
+        .contentShape(Rectangle())
+    }
+
+    private func prepareExport() {
+        do {
+            exportDocument = OPMLDocument(data: try OPMLExporter.data(from: subscriptions))
+            statusMessage = nil
+            showingExporter = true
+        } catch {
+            showStatus(error.localizedDescription, isError: true)
+        }
+    }
+
+    private func handleImport(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            guard let url = urls.first else {
+                showStatus("Ingen fil valdes.", isError: true)
+                return
+            }
+            // Keep the security-scoped URL alive for the complete read/import operation.
+            let hasAccess = url.startAccessingSecurityScopedResource()
+            isImporting = true
+            showStatus("Filen valdes. Läser innehållet…", isError: false)
+            Task { @MainActor in
+                defer {
+                    if hasAccess { url.stopAccessingSecurityScopedResource() }
+                    isImporting = false
+                }
+                do {
+                    let data = try Self.readImportedFile(at: url)
+                    showStatus("Filen kunde läsas. Kontrollerar podcastflöden…", isError: false)
+                    let feeds = try OPMLParser.parse(data: data)
+                    var imported = 0
+                    var failures: [String] = []
+                    for (index, feed) in feeds.enumerated() {
+                        importProgress = "Importerar \(index + 1) av \(feeds.count): \(feed.title)"
+                        showStatus(importProgress, isError: false)
+                        do {
+                            try await PodcastLibraryService.importArchive(
+                                from: feed.feedURL.absoluteString,
+                                in: modelContext
+                            )
+                            imported += 1
+                        } catch {
+                            failures.append("\(feed.title): \(error.localizedDescription)")
+                        }
+                    }
+                    try modelContext.save()
+                    if failures.isEmpty {
+                        showStatus("Klart! \(imported) prenumerationer importerades.", isError: false)
+                    } else {
+                        showStatus("\(imported) importerades. Misslyckades: \(failures.joined(separator: ", ")).", isError: true)
+                    }
+                } catch {
+                    showStatus("Importen misslyckades: \(error.localizedDescription)", isError: true)
+                }
+            }
+        case .failure(let error):
+            showStatus(error.localizedDescription, isError: true)
+        }
+    }
+
+    private static func readImportedFile(at url: URL) throws -> Data {
+        var coordinationError: NSError?
+        var readError: Error?
+        var fileData: Data?
+
+        NSFileCoordinator().coordinate(
+            readingItemAt: url,
+            options: [],
+            error: &coordinationError
+        ) { coordinatedURL in
+            do {
+                fileData = try Data(contentsOf: coordinatedURL)
+            } catch {
+                readError = error
+            }
+        }
+
+        if let fileData { return fileData }
+        // Some Files providers expose a readable security-scoped URL but fail coordinated reads.
+        // Retry directly while the caller still holds the security scope.
+        if let directData = try? Data(contentsOf: url), !directData.isEmpty { return directData }
+        if let coordinationError { throw coordinationError }
+        if let readError { throw readError }
+        throw OPMLTransferError.invalidDocument
+    }
+
+    private func handleExport(_ result: Result<URL, Error>) {
+        switch result {
+        case .success:
+            showStatus("OPML-filen har exporterats.", isError: false)
+        case .failure(let error):
+            showStatus(error.localizedDescription, isError: true)
+        }
+    }
+
+    private func showStatus(_ message: String, isError: Bool) {
+        statusMessage = message
+        statusIsError = isError
+    }
+}
+
+/// Uses the system document picker in copy mode so the selected file is handed
+/// to the app as a local copy rather than a provider security-scoped URL.
+private struct OPMLDocumentPicker: UIViewControllerRepresentable {
+    let onCompletion: (Result<[URL], Error>?) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onCompletion: onCompletion) }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        // OPML exporters do not all assign the same type identifier.
+        // Accept data files and validate their XML/OPML contents in-app.
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data], asCopy: true)
+        picker.allowsMultipleSelection = false
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        private let onCompletion: (Result<[URL], Error>?) -> Void
+        init(onCompletion: @escaping (Result<[URL], Error>?) -> Void) { self.onCompletion = onCompletion }
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            onCompletion(.success(urls))
+        }
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { onCompletion(nil) }
+    }
+}

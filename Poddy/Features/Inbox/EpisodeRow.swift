@@ -1,4 +1,7 @@
 import SwiftUI
+import UIKit
+import Foundation
+import ImageIO
 
 struct EpisodeRow: View {
     let episode: Episode
@@ -13,77 +16,145 @@ struct EpisodeRow: View {
     let onMarkPlayed: () -> Void
     let onSave: () -> Void
     var onAddToPlaylist: () -> Void = {}
+    var removeActionTitle: String = "Arkivera avsnitt"
+    var canQueue: Bool = true
+    var canDownload: Bool = true
+    var canMarkPlayed: Bool = true
+    var canAddToPlaylist: Bool = true
+    var canRemove: Bool = true
     let onRemove: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 14) {
-                PodcastArtwork(symbol: episode.artworkSymbol, tint: episode.artworkTint, artworkURL: episode.artworkURL, size: 68)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            HStack(spacing: 12) {
+                PodcastArtwork(
+                    symbol: episode.artworkSymbol,
+                    tint: episode.artworkTint,
+                    artworkURL: episode.artworkURL,
+                    size: 66
+                )
+
                 Button(action: onToggle) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(episode.podcast.uppercased())
-                            .font(.system(size: 10, weight: .bold))
-                            .tracking(1.0)
-                            .foregroundStyle(PoddyTheme.accent)
-                            .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(episode.title)
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(PoddyTheme.ink)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
-                        Text("\(episode.subtitle)  ·  \(episode.durationLabel)")
-                            .font(.system(size: 12))
+                        Text(episode.podcast)
+                            .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(PoddyTheme.secondaryInk)
                             .lineLimit(1)
+                        HStack(spacing: 5) {
+                            Text(episode.subtitle)
+                            if episode.duration > 0 {
+                                Text("·")
+                                Text(episode.durationLabel)
+                            }
+                        }
+                        .font(.system(size: 11))
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                        .lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+
                 Button(action: onPlay) {
                     Image(systemName: "play.fill")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(.white)
-                        .frame(width: 42, height: 42)
+                        .frame(width: 40, height: 40)
                         .background(PoddyTheme.accent, in: Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Spela \(episode.title)")
+
+                Button(action: onToggle) {
+                    Image(systemName: isExpanded ? "chevron.up" : "ellipsis")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                        .frame(width: 32, height: 38)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isExpanded ? "Dölj åtgärder" : "Visa åtgärder för \(episode.title)")
             }
-            .padding(.vertical, 13)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 15)
 
             if isExpanded {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 18) {
-                        actionButton("text.line.first.and.arrowtriangle.forward", title: "Lägg i kö", action: onQueue)
-                        actionButton("arrow.down.to.line", title: isDownloading ? "Laddar…" : (isDownloaded ? "Nedladdad" : "Ladda ner"), action: onDownload)
-                            .disabled(isDownloading || isDownloaded)
-                        actionButton("play.fill", title: "Spela", action: onPlay)
-                        actionButton(isSaved ? "bookmark.fill" : "bookmark", title: isSaved ? "Sparat" : "Spara", action: onSave)
-                        actionButton("text.badge.plus", title: "Lägg i lista", action: onAddToPlaylist)
-                        actionButton("checkmark.circle", title: "Lyssnat", action: onMarkPlayed)
-                        actionButton("tray.and.arrow.down", title: "Ta bort", action: onRemove)
+                HStack(spacing: 0) {
+                    actionButton("play.fill", title: "Spela", action: onPlay)
+                    if canQueue {
+                        actionButton("text.line.first.and.arrowtriangle.forward", title: "Kö", action: onQueue)
                     }
-                    .padding(.vertical, 12)
+                    if canDownload {
+                        actionButton(isDownloaded ? "checkmark.circle.fill" : "arrow.down.to.line",
+                                     title: isDownloading ? "Hämtar…" : (isDownloaded ? "Nedladdad" : "Hämta"),
+                                     action: onDownload)
+                            .disabled(isDownloading || isDownloaded)
+                    }
+                    actionButton(isSaved ? "bookmark.fill" : "bookmark",
+                                 title: isSaved ? "Sparat" : "Spara", action: onSave)
+                    if canAddToPlaylist {
+                        actionButton("text.badge.plus", title: "Spellista", action: onAddToPlaylist)
+                    }
+                    if canMarkPlayed {
+                        actionButton("checkmark.circle", title: episode.isPlayed ? "Olyssnat" : "Lyssnat", action: onMarkPlayed)
+                    }
+                    if canRemove {
+                        actionButton("archivebox", title: "Arkivera", action: onRemove, destructive: true)
+                    }
                 }
-                .overlay(alignment: .top) { Rectangle().fill(PoddyTheme.separator).frame(height: 1) }
-                .transition(.opacity)
+                .padding(.horizontal, 7)
+                .padding(.top, 12)
+                .padding(.bottom, 13)
+                .overlay(alignment: .top) {
+                    Rectangle().fill(PoddyTheme.separator).frame(height: 1)
+                        .padding(.horizontal, 12)
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .overlay(alignment: .bottom) { Rectangle().fill(PoddyTheme.separator).frame(height: 1) }
+        .background(PoddyTheme.canvas)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(PoddyTheme.separator)
+                .frame(height: 1)
+                .padding(.horizontal, 12)
+        }
         .contentShape(Rectangle())
-        .animation(.easeInOut(duration: 0.16), value: isExpanded)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 24)
+                .onEnded { value in
+                    let horizontal = value.translation.width
+                    let vertical = value.translation.height
+                    guard abs(horizontal) > 72, abs(horizontal) > abs(vertical) * 1.3 else { return }
+                    if horizontal > 0, canMarkPlayed {
+                        onMarkPlayed()
+                    } else if horizontal < 0, canRemove {
+                        onRemove()
+                    }
+                }
+        )
+        .animation(.easeInOut(duration: 0.18), value: isExpanded)
     }
 
-    private func actionButton(_ symbol: String, title: String, action: @escaping () -> Void) -> some View {
+    private func actionButton(_ symbol: String, title: String, action: @escaping () -> Void, destructive: Bool = false) -> some View {
         Button(action: action) {
             VStack(spacing: 5) {
-                Image(systemName: symbol).font(.system(size: 16, weight: .medium))
-                Text(title).font(.system(size: 11, weight: .medium)).lineLimit(1)
+                Image(systemName: symbol)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(destructive ? Color.red : PoddyTheme.accent)
+                Text(title)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(destructive ? Color.red : PoddyTheme.secondaryInk)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(PoddyTheme.secondaryInk)
-            .frame(minWidth: 48)
+            .frame(maxWidth: .infinity, minHeight: 43)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -91,10 +162,17 @@ struct EpisodeRow: View {
 }
 
 struct PodcastArtwork: View {
+    private static let imageCache: NSCache<NSURL, UIImage> = {
+        let cache = NSCache<NSURL, UIImage>()
+        cache.countLimit = 300
+        cache.totalCostLimit = 64 * 1024 * 1024
+        return cache
+    }()
     let symbol: String
     let tint: String
     var artworkURL: String? = nil
     let size: CGFloat
+    @State private var cachedImage: UIImage?
 
     private var color: Color {
         switch tint {
@@ -108,16 +186,76 @@ struct PodcastArtwork: View {
 
     var body: some View {
         Group {
-            if let artworkURL, let url = URL(string: artworkURL) {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image { image.resizable().scaledToFill() }
-                    else { placeholder }
-                }
-            } else { placeholder }
+            if let cachedImage {
+                Image(uiImage: cachedImage)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                placeholder
+            }
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(PoddyTheme.separator, lineWidth: 0.8)
+        }
         .accessibilityHidden(true)
+        .task(id: artworkURL) {
+            guard let artworkURL, let url = URL(string: artworkURL),
+                  let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
+                cachedImage = nil
+                return
+            }
+            let key = url as NSURL
+            if let image = Self.imageCache.object(forKey: key) {
+                cachedImage = image
+                return
+            }
+            // Do not keep showing the previous podcast's artwork while a new
+            // URL is loading or if that request fails.
+            cachedImage = nil
+            do {
+                var request = URLRequest(url: url)
+                request.cachePolicy = .returnCacheDataElseLoad
+                request.timeoutInterval = 15
+                request.networkServiceType = .responsiveData
+                let (bytes, response) = try await URLSession.shared.bytes(for: request)
+                guard (response as? HTTPURLResponse).map({ (200...299).contains($0.statusCode) }) == true,
+                      response.mimeType?.lowercased().hasPrefix("image/") == true else { return }
+                let maximumArtworkSize = 20 * 1_024 * 1_024
+                if response.expectedContentLength > Int64(maximumArtworkSize) { return }
+                var data = Data()
+                if response.expectedContentLength > 0 {
+                    data.reserveCapacity(min(Int(response.expectedContentLength), maximumArtworkSize))
+                }
+                for try await byte in bytes {
+                    guard !Task.isCancelled, data.count < maximumArtworkSize else { return }
+                    data.append(byte)
+                }
+
+                // Decode a bounded thumbnail instead of retaining full-resolution
+                // artwork for every row in the in-memory image cache.
+                guard !data.isEmpty,
+                      let source = CGImageSourceCreateWithData(data as CFData, nil),
+                      let cgImage = CGImageSourceCreateThumbnailAtIndex(
+                        source,
+                        0,
+                        [
+                            kCGImageSourceCreateThumbnailFromImageAlways: true,
+                            kCGImageSourceShouldCacheImmediately: true,
+                            kCGImageSourceThumbnailMaxPixelSize: 512
+                        ] as CFDictionary
+                      ) else { return }
+                let image = UIImage(cgImage: cgImage)
+                let cost = cgImage.bytesPerRow * cgImage.height
+                Self.imageCache.setObject(image, forKey: key, cost: cost)
+                guard !Task.isCancelled else { return }
+                cachedImage = image
+            } catch {
+                // Keep the lightweight placeholder; a later appearance can retry.
+            }
+        }
     }
 
     private var placeholder: some View {
