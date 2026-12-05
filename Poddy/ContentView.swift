@@ -979,7 +979,8 @@ private struct DiscoverView: View {
                             ForEach(personalizedSuggestions, id: \.query) { suggestion in
                                 Button {
                                     query = suggestion.query
-                                    Task { await search() }
+                                    // The query observer performs the debounced search.
+                                    // Avoid issuing a second overlapping catalogue request.
                                 } label: {
                                     HStack(spacing: 12) {
                                         Image(systemName: "waveform.path")
@@ -1338,8 +1339,8 @@ private struct DiscoverView: View {
     private func categoryTile(_ title: String, searchTerm: String, symbol: String, color: Color) -> some View {
         Button {
             selectedCategory = title
+            // Setting query triggers the shared debounced search path.
             query = searchTerm
-            Task { await search() }
         } label: {
             HStack(spacing: 11) {
                 Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
