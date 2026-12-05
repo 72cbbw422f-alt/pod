@@ -862,7 +862,6 @@ private struct DiscoverView: View {
         guard let feedURL = result.feedURL else { return false }
         return subscriptions.contains { $0.feedURL == feedURL }
     }
-    private let topics = ["Populära", "Nyheter", "True Crime", "Historia"]
     private var visibleResults: [PodcastDirectoryResult] { results }
 
     private var personalizedSuggestions: [(title: String, query: String, detail: String)] {
@@ -1015,36 +1014,6 @@ private struct DiscoverView: View {
                     } else if results.isEmpty {
                         chartSection("Populära poddar", subtitle: "Sveriges topplista just nu", podcasts: popularPodcasts, style: .ranked)
                         chartSection("Nya poddar", subtitle: "Nya röster att upptäcka", podcasts: newPodcasts, style: .new)
-
-                        VStack(alignment: .leading, spacing: 11) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Bläddra efter ämne")
-                                    .font(PoddyTheme.sectionFont())
-                                    .foregroundStyle(PoddyTheme.ink)
-                                Text("Välj ett spår och hitta något nytt att lyssna på")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(PoddyTheme.secondaryInk)
-                            }
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 9) {
-                                    ForEach(topics, id: \.self) { topic in
-                                        Button {
-                                            query = topic
-                                            Task { await search() }
-                                        } label: {
-                                            Text(topic)
-                                                .font(.system(size: 12, weight: .semibold))
-                                                .foregroundStyle(PoddyTheme.ink)
-                                                .padding(.horizontal, 15)
-                                                .padding(.vertical, 10)
-                                                .background(PoddyTheme.surface, in: Capsule())
-                                                .overlay(Capsule().stroke(PoddyTheme.separator, lineWidth: 1))
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
-                            }
-                        }
 
                         VStack(alignment: .leading, spacing: 13) {
                             HStack {
@@ -1316,48 +1285,6 @@ private struct DiscoverView: View {
         }
     }
 
-
-    private func editorialCard(_ title: String, artwork: String) -> some View {
-        Button {
-            let term: String
-            switch artwork {
-            case "EditorialCourt": term = "rättegång brott"
-            case "EditorialDocumentary": term = "P3 Dokumentär"
-            case "EditorialTracks": term = "Spår podcast"
-            default: term = title.replacingOccurrences(of: "\\n", with: " ")
-            }
-            query = term
-            Task { await search() }
-        } label: {
-            ZStack(alignment: .bottomLeading) {
-                Image(artwork)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: 148, height: 170)
-                    .clipped()
-                LinearGradient(
-                    colors: [.clear, .black.opacity(0.72)],
-                    startPoint: .center,
-                    endPoint: .bottom
-                )
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("PODDYS UTVALDA").font(.system(size: 8, weight: .heavy)).tracking(1.0).foregroundStyle(.white.opacity(0.84))
-                    Text(title).font(.system(size: 16, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                        .multilineTextAlignment(.leading).lineLimit(2)
-                }
-                .padding(13)
-            }
-            .frame(width: 148, height: 170)
-            .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 19, style: .continuous)
-                    .stroke(PoddyTheme.separator, lineWidth: 0.8)
-            }
-            .contentShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Sök poddar inom \(title.replacingOccurrences(of: "\\n", with: " "))")
-    }
 
     private func categoryTile(_ title: String, searchTerm: String, symbol: String, color: Color) -> some View {
         Button {
