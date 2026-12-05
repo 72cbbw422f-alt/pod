@@ -352,6 +352,29 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertNil(stored.downloadedAt)
     }
 
+    func testRemovingMissingDownloadClearsStaleMetadataWithoutDeletingEpisode() async throws {
+        let context = try makeContext()
+        let missingURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("poddy-missing-\\(UUID().uuidString).mp3")
+        let stored = StoredEpisode(
+            stableID: "https://example.com/feed.xml#missing-download",
+            podcastFeedURL: "https://example.com/feed.xml",
+            podcastTitle: "Testpodden",
+            title: "Avsnitt med saknad fil",
+            downloadedAudioPath: missingURL.path,
+            downloadedAt: .now,
+            isInCurrent: true
+        )
+        context.insert(stored)
+
+        EpisodeDownloadService.removeDownload(for: stored)
+
+        XCTAssertNil(stored.downloadedAudioPath)
+        XCTAssertNil(stored.downloadedAt)
+        XCTAssertTrue(stored.isInCurrent)
+        XCTAssertEqual(try context.fetch(FetchDescriptor<StoredEpisode>()).count, 1)
+    }
+
     func testExplicitSelectionActivatesEpisodeEvenIfAlreadyInInbox() async throws {
         let context = try makeContext()
         let episode = StoredEpisode(
