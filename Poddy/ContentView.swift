@@ -855,6 +855,7 @@ private struct DiscoverView: View {
     @State private var popularPodcasts: [ApplePodcastChartItem] = []
     @State private var newPodcasts: [ApplePodcastChartItem] = []
     @State private var isLoadingCharts = false
+    @State private var lastChartsRefresh: Date?
     @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var listeningHistory: [StoredEpisode]
     @Query private var subscriptions: [PodcastSubscription]
 
@@ -1148,12 +1149,13 @@ private struct DiscoverView: View {
             .task { await loadDiscoverCharts() }
             .onChange(of: resetToken) { _, _ in
                 resetToDiscoverHome()
-                if popularPodcasts.isEmpty || newPodcasts.isEmpty {
+                if shouldRefreshCharts {
                     Task { await loadDiscoverCharts() }
                 }
             }
             .onChange(of: query) { _, value in
-                activeSearchID = UUID()
+                let debounceID = UUID()
+                activeSearchID = debounceID
                 isSearching = false
                 results = []
                 message = nil
@@ -1161,7 +1163,8 @@ private struct DiscoverView: View {
                 guard !trimmed.isEmpty else { return }
                 Task {
                     try? await Task.sleep(for: .milliseconds(450))
-                    guard query.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed else { return }
+                    guard activeSearchID == debounceID,
+                          query.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed else { return }
                     await search()
                 }
             }
@@ -1178,10 +1181,19 @@ private struct DiscoverView: View {
         selectedResult = nil
     }
 
+    private var shouldRefreshCharts: Bool {
+        guard let lastChartsRefresh else { return true }
+        return Date().timeIntervalSince(lastChartsRefresh) >= 15 * 60
+            || popularPodcasts.isEmpty || newPodcasts.isEmpty
+    }
+
     @MainActor private func loadDiscoverCharts() async {
         guard !isLoadingCharts else { return }
         isLoadingCharts = true
-        defer { isLoadingCharts = false }
+        defer {
+            isLoadingCharts = false
+            lastChartsRefresh = Date()
+        }
         async let popular = fetchAppleChart("top")
         async let fresh = fetchAppleChart("new-releases")
         let values = await (popular, fresh)
