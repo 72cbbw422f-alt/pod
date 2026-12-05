@@ -43,7 +43,7 @@ struct PersistenceDiagnosticsView: View {
 
         \(configLines)
 
-        Möjliga datalager:
+        Aktuellt datalager:
         \(storeLines.isEmpty ? "inga sökvägar hittades" : storeLines.joined(separator: "\n"))
 
         Läsfel:
@@ -201,17 +201,8 @@ struct PersistenceDiagnosticsView: View {
         let fileManager = FileManager.default
         var candidates: [(label: String, url: URL)] = []
 
-        if let appSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
-            candidates.append(("Appens Application Support", appSupport.appendingPathComponent("default.store")))
-        }
-
         for config in configurations {
-            candidates.append(("Aktuell SwiftData-konfiguration", config.url))
-            if let groupID = config.groupAppContainerIdentifier,
-               let groupURL = fileManager.containerURL(forSecurityApplicationGroupIdentifier: groupID) {
-                let groupSupport = groupURL.appendingPathComponent("Library/Application Support", isDirectory: true)
-                candidates.append(("Aktuell App Group " + groupID, groupSupport.appendingPathComponent("default.store")))
-            }
+            candidates.append(("Aktivt Poddy-datalager", config.url))
         }
 
         var seen = Set<String>()
