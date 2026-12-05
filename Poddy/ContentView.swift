@@ -1066,16 +1066,7 @@ private struct DiscoverView: View {
                                         selectedResult = result
                                     } label: {
                                         HStack(spacing: 13) {
-                                            AsyncImage(url: result.artworkURL) { phase in
-                                                if let image = phase.image { image.resizable().scaledToFill() }
-                                                else { artworkFallback }
-                                            }
-                                            .frame(width: 70, height: 70)
-                                            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-                                            .overlay {
-                                                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                                    .stroke(PoddyTheme.separator, lineWidth: 0.8)
-                                            }
+                                            PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: result.artworkURL?.absoluteString, size: 70)
                                             VStack(alignment: .leading, spacing: 4) {
                                                 Text(result.title).font(.system(size: 14, weight: .semibold))
                                                     .foregroundStyle(PoddyTheme.ink).lineLimit(2).multilineTextAlignment(.leading)
@@ -1242,12 +1233,7 @@ private struct DiscoverView: View {
                             } label: {
                                 VStack(alignment: .leading, spacing: 8) {
                                     ZStack(alignment: .topLeading) {
-                                        AsyncImage(url: podcast.artworkURL) { phase in
-                                            if let image = phase.image { image.resizable().scaledToFill() }
-                                            else { artworkFallback }
-                                        }
-                                        .frame(width: 132, height: 132)
-                                        .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+                                        PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: podcast.artworkURL?.absoluteString, size: 132)
                                         if style == .ranked {
                                             Text("#\(index + 1)")
                                                 .font(.system(size: 11, weight: .heavy, design: .rounded)).monospacedDigit()
@@ -1530,12 +1516,7 @@ private struct PodcastCategoryBrowseView: View {
                         ForEach(podcasts) { podcast in
                             Button { selectedPodcast = podcast } label: {
                                 HStack(spacing: 13) {
-                                    AsyncImage(url: podcast.artworkURL) { phase in
-                                        if let image = phase.image { image.resizable().scaledToFill() }
-                                        else { RoundedRectangle(cornerRadius: 13).fill(PoddyTheme.subtleSurface).overlay(Image(systemName: "waveform").foregroundStyle(PoddyTheme.accent)) }
-                                    }
-                                    .frame(width: 76, height: 76)
-                                    .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                    PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: podcast.artworkURL?.absoluteString, size: 76)
                                     VStack(alignment: .leading, spacing: 5) {
                                         Text(podcast.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(PoddyTheme.ink).lineLimit(2)
                                         Text(podcast.artist).font(.system(size: 12)).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
