@@ -323,10 +323,25 @@ struct ContentView: View {
         }
         selectedEpisode = episode
         isMiniPlayerHidden = false
-        lastSavedPosition = max(0, persistedPlaybackPosition)
-        playback.load(url: url, title: episode.title, artist: episode.podcast,
-                      artworkURL: episode.artworkURL,
-                      startAt: lastSavedPosition, autoplay: false)
+        let restoredPosition = persistedPlaybackPosition.isFinite
+            ? max(0, persistedPlaybackPosition)
+            : max(0, stored.playbackPosition.isFinite ? stored.playbackPosition : 0)
+        lastSavedPosition = restoredPosition
+        let feedURL = stored.podcastFeedURL
+        let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(
+            predicate: #Predicate { $0.feedURL == feedURL }
+        )
+        let subscription = try? modelContext.fetch(subscriptionDescriptor).first
+        playback.load(
+            url: url,
+            title: episode.title,
+            artist: episode.podcast,
+            artworkURL: episode.artworkURL,
+            startAt: restoredPosition,
+            introSkipSeconds: subscription?.introSkipSeconds ?? defaultIntroSkipSeconds,
+            outroSkipSeconds: subscription?.outroSkipSeconds ?? defaultOutroSkipSeconds,
+            autoplay: false
+        )
     }
 }
 
