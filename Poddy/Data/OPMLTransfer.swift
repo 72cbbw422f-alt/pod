@@ -8,12 +8,14 @@ struct OPMLSubscription: Equatable {
 
 enum OPMLTransferError: LocalizedError {
     case invalidDocument
+    case fileTooLarge
     case noFeeds
     case exportFailed
 
     var errorDescription: String? {
         switch self {
         case .invalidDocument: return "Filen är inte en giltig OPML-fil."
+        case .fileTooLarge: return "OPML-filen är för stor. Maximal storlek är 20 MB."
         case .noFeeds: return "Filen innehåller inga podcastflöden."
         case .exportFailed: return "Kunde inte skapa OPML-filen."
         }
