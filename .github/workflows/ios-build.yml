@@ -54,8 +54,11 @@ jobs:
               test
           fi
       - name: Archive unsigned iOS app
-        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh' || github.ref == 'refs/heads/feature/automated-discover' || github.ref == 'refs/heads/diagnostics/persistence-readonly' || github.ref == 'refs/heads/feature/automated-discover'
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh' || github.ref == 'refs/heads/feature/automated-discover' || github.ref == 'refs/heads/diagnostics/persistence-readonly'
         run: |
+          BUILD=$(awk '/^    CURRENT_PROJECT_VERSION:/ {gsub(/"/, "", $2); print $2; exit}' project.yml)
+          if [ -z "$BUILD" ]; then echo "::error::Could not read build number from project.yml"; exit 1; fi
+          echo "Using project build number: $BUILD"
           xcodebuild \
             -project Poddy.xcodeproj \
             -scheme Poddy \
@@ -63,7 +66,7 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath build/Poddy.xcarchive \
             MARKETING_VERSION=1.2 \
-            CURRENT_PROJECT_VERSION=48 \
+            CURRENT_PROJECT_VERSION="$BUILD" \
             CODE_SIGNING_ALLOWED=NO \
             archive
       - name: Package unsigned iOS app
@@ -87,7 +90,8 @@ jobs:
           set_plist_value UIStatusBarHidden bool true
           set_plist_value UIUserInterfaceStyle string Light
           /usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 1.2' "$APP_INFO"
-          /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 48' "$APP_INFO"
+          BUILD=$(awk '/^    CURRENT_PROJECT_VERSION:/ {gsub(/"/, "", $2); print $2; exit}' project.yml)
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" "$APP_INFO"
           /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' "$APP_INFO"
           /usr/libexec/PlistBuddy -c 'Print :BGTaskSchedulerPermittedIdentifiers' "$APP_INFO"
           VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_INFO")
