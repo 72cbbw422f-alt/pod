@@ -867,22 +867,22 @@ private struct DiscoverView: View {
 
     private var personalizedSuggestions: [(title: String, query: String, detail: String)] {
         let listened = listeningHistory.filter { $0.isPlayed || $0.playbackPosition > 60 }
-        // Build a useful profile only after repeated listening across more than
-        // one show. A single episode must never define the recommendation feed.
+        // Require repeated listening across multiple shows before inferring interests.
         let distinctShows = Set(listened.map(\.podcastFeedURL)).count
         guard listened.count >= 3, distinctShows >= 2 else { return [] }
 
-        // A topic should be supported by more than one show when possible.
-        // This prevents a single podcast with many episodes from defining the whole profile.
         let candidates: [(String, String, String, [String])] = [
-            ("True Crime", "true crime", "brott, utredningar och dokumentärer", ["true crime", "krim", "mord", "brott", "rättegång", "polis", "spår"]),
-            ("Historia", "historia", "historia, historiska händelser och människor", ["historia", "historisk", "krig", "viking", "romarriket", "andra världskriget"]),
-            ("Samhälle", "samhälle", "samhälle, politik och aktuella frågor", ["samhälle", "politik", "nyheter", "debatt", "dokumentär"]),
-            ("Vetenskap", "vetenskap", "vetenskap, forskning och teknik", ["vetenskap", "forskning", "science", "rymden", "psykologi", "teknik"]),
-            ("Hälsa", "hälsa", "hälsa, träning och välmående", ["hälsa", "träning", "meditation", "välmående", "kost", "relationer"])
+            ("True Crime", "true crime", "brott, utredningar och dokumentärer", ["true crime", "krim", "mord", "brott", "rättegång", "polis", "utredning"]),
+            ("Historia", "historia", "historia, historiska händelser och människor", ["historia", "historisk", "viking", "romarriket", "andra världskriget", "medeltiden"]),
+            ("Samhälle", "samhälle", "samhälle, politik och aktuella frågor", ["samhälle", "politik", "nyheter", "debatt", "dokumentär", "omvärld"]),
+            ("Vetenskap", "vetenskap", "vetenskap, forskning och upptäckter", ["vetenskap", "forskning", "science", "rymden", "psykologi", "biologi", "fysik"]),
+            ("Teknik", "teknik", "teknik, digital utveckling och prylar", ["teknik", "teknologi", "digitalisering", "artificiell intelligens", "ai", "apple", "dator"]),
+            ("Hälsa", "hälsa", "hälsa, träning och välmående", ["hälsa", "träning", "meditation", "välmående", "kost", "motion", "sömn"]),
+            ("Sport", "sport", "sport, matcher och idrott", ["sport", "fotboll", "hockey", "ishockey", "idrott", "allsvenskan", "match"]),
+            ("Humor", "humor", "humor, komedi och underhållning", ["humor", "komedi", "standup", "underhållning", "satir", "skämt"])
         ]
 
-        let scored = candidates.compactMap { candidate -> (title: String, query: String, detail: String, podcastCount: Int, episodeCount: Int)? in
+        let scored = candidates.compactMap { candidate -> (title: String, query: String, detail: String, podcastCount: Int, episodeCount: Int, score: Int)? in
             let matchingEpisodes = listened.filter { episode in
                 let searchableText = "\(episode.podcastTitle) \(episode.title) \(episode.summary)"
                     .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
@@ -890,18 +890,17 @@ private struct DiscoverView: View {
                     searchableText.contains(keyword.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current))
                 }
             }
-            guard !matchingEpisodes.isEmpty else { return nil }
-
             let matchingPodcasts = Set(matchingEpisodes.map(\.podcastFeedURL)).count
-            let detail = matchingPodcasts == 1
-                ? "Hittat i 1 podd och \(matchingEpisodes.count) avsnitt"
-                : "Hittat i \(matchingPodcasts) poddar och \(matchingEpisodes.count) avsnitt"
-            return (candidate.0, candidate.1, detail, matchingPodcasts, matchingEpisodes.count)
+            // Do not infer a broad preference from many episodes of one single show.
+            guard matchingPodcasts >= 2 else { return nil }
+            let detail = "Återkommer i \(matchingPodcasts) poddar och \(matchingEpisodes.count) avsnitt"
+            // Podcast diversity is the strongest signal; repeated episode listening adds confidence.
+            let score = matchingPodcasts * 3 + min(matchingEpisodes.count, 10)
+            return (candidate.0, candidate.1, detail, matchingPodcasts, matchingEpisodes.count, score)
         }
 
         return scored.sorted {
-            if $0.podcastCount != $1.podcastCount { return $0.podcastCount > $1.podcastCount }
-            if $0.episodeCount != $1.episodeCount { return $0.episodeCount > $1.episodeCount }
+            if $0.score != $1.score { return $0.score > $1.score }
             return $0.title < $1.title
         }
         .prefix(3)
