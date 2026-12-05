@@ -120,6 +120,9 @@ struct ContentView: View {
                 // Keep going: one unavailable podcast must not block other feeds.
                 continue
             }
+            // Let SwiftUI process playback controls, scrolling and animations
+            // between feed transactions instead of monopolizing the main actor.
+            await Task.yield()
         }
     }
 
@@ -351,7 +354,7 @@ private struct HomeView: View {
     let onPlay: (Episode) -> Void
     let isPlayingEpisode: (Episode) -> Bool
     let onTogglePlayback: (Episode) -> Void
-    @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var allEpisodes: [StoredEpisode]
+    @Query(filter: #Predicate<StoredEpisode> { $0.isInInbox || $0.isInCurrent }, sort: \StoredEpisode.firstSeenAt, order: .reverse) private var allEpisodes: [StoredEpisode]
     @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
     @Query(sort: \QueuedEpisode.position, order: .forward) private var queue: [QueuedEpisode]
     @State private var isFeaturedDescriptionExpanded = false
@@ -851,11 +854,29 @@ private struct DiscoverView: View {
     @State private var message: String?
     @State private var activeSearchID = UUID()
     @State private var selectedResult: PodcastDirectoryResult?
+    @State private var selectedCategory: DiscoverCategory?
     @State private var popularPodcasts: [ApplePodcastChartItem] = []
     @State private var newPodcasts: [ApplePodcastChartItem] = []
-    @State private var isLoadingCharts = false
-    @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var listeningHistory: [StoredEpisode]
+    @State private var isLoadingPopular = false
+    @State private var isLoadingNew = false
+    @Query private var listeningHistory: [StoredEpisode]
     @Query private var subscriptions: [PodcastSubscription]
+
+    init(onAddPodcast: @escaping (String) async throws -> Void, onPlay: @escaping (Episode) -> Void, resetToken: Int) {
+        self.onAddPodcast = onAddPodcast
+        self.onPlay = onPlay
+        self.resetToken = resetToken
+
+        // Discovery recommendations only need a recent sample of listened-to
+        // episodes. Loading the entire 10k+ episode archive here causes expensive
+        // SwiftData observation and repeated text scoring whenever this view redraws.
+        var history = FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.isPlayed || $0.playbackPosition > 60 },
+            sortBy: [SortDescriptor(\.firstSeenAt, order: .reverse)]
+        )
+        history.fetchLimit = 200
+        _listeningHistory = Query(history)
+    }
 
     private func isSubscribed(_ result: PodcastDirectoryResult) -> Bool {
         guard let feedURL = result.feedURL else { return false }
@@ -975,8 +996,7 @@ private struct DiscoverView: View {
                             }
                             ForEach(personalizedSuggestions, id: \.query) { suggestion in
                                 Button {
-                                    query = suggestion.query
-                                    Task { await search() }
+                                    selectedCategory = categoryForSuggestion(suggestion.title)
                                 } label: {
                                     HStack(spacing: 12) {
                                         Image(systemName: "waveform.path")
@@ -1012,90 +1032,6 @@ private struct DiscoverView: View {
                         chartSection("Populära poddar", subtitle: "Sveriges topplista just nu", podcasts: popularPodcasts, style: .ranked)
                         chartSection("Nya poddar", subtitle: "Nya röster att upptäcka", podcasts: newPodcasts, style: .new)
 
-                        VStack(alignment: .leading, spacing: 11) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Bläddra efter ämne")
-                                    .font(PoddyTheme.sectionFont())
-                                    .foregroundStyle(PoddyTheme.ink)
-                                Text("Välj ett spår och hitta något nytt att lyssna på")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(PoddyTheme.secondaryInk)
-                            }
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 9) {
-                                    ForEach(topics, id: \.self) { topic in
-                                        Button {
-                                            query = topic
-                                            Task { await search() }
-                                        } label: {
-                                            Text(topic)
-                                                .font(.system(size: 12, weight: .semibold))
-                                                .foregroundStyle(PoddyTheme.ink)
-                                                .padding(.horizontal, 15)
-                                                .padding(.vertical, 10)
-                                                .background(PoddyTheme.surface, in: Capsule())
-                                                .overlay(Capsule().stroke(PoddyTheme.separator, lineWidth: 1))
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
-                            }
-                        }
-
-                        VStack(alignment: .leading, spacing: 0) {
-                            ZStack(alignment: .bottomLeading) {
-                                Image("DiscoverHeroLandscape")
-                                    .resizable()
-                                    .scaledToFill()
-                                    .frame(maxWidth: .infinity)
-                                    .frame(height: 218)
-                                    .clipped()
-                                LinearGradient(
-                                    colors: [.black.opacity(0.66), .black.opacity(0.24), .clear],
-                                    startPoint: .leading, endPoint: .trailing
-                                )
-                                LinearGradient(
-                                    colors: [.clear, .black.opacity(0.25)],
-                                    startPoint: .center, endPoint: .bottom
-                                )
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Text("UTVALD BERÄTTELSE")
-                                        .font(.system(size: 9, weight: .heavy))
-                                        .tracking(1.15)
-                                        .foregroundStyle(.white.opacity(0.92))
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 6)
-                                        .background(.white.opacity(0.16), in: Capsule())
-                                    Text("Där ingen\nannan går")
-                                        .font(.system(size: 30, weight: .bold, design: .rounded))
-                                        .foregroundStyle(.white)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                    Text("En berättelse om mod, natur och överlevnad")
-                                        .font(.system(size: 13, weight: .medium))
-                                        .foregroundStyle(.white.opacity(0.88))
-                                        .lineLimit(2)
-                                }
-.padding(21)
-                            }
-                            .frame(height: 218)
-                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                        }
-
-                        VStack(alignment: .leading, spacing: 13) {
-                            HStack {
-                                Text("Redaktionens tips")
-                                    .font(PoddyTheme.sectionFont()).foregroundStyle(PoddyTheme.ink)
-                                Spacer()
-                            }
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 11) {
-                                    editorialCard("Rättegångs\npodden", artwork: "EditorialCourt")
-                                    editorialCard("P3\nDOKUMENTÄR", artwork: "EditorialDocumentary")
-                                    editorialCard("SPÅR", artwork: "EditorialTracks")
-                                }
-                            }
-                        }
-
                         VStack(alignment: .leading, spacing: 13) {
                             HStack {
                                 Text("Utforska kategorier")
@@ -1103,10 +1039,18 @@ private struct DiscoverView: View {
                                 Spacer()
                             }
                             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                                categoryTile("Samhälle", searchTerm: "Samhälle", symbol: "building.2.fill", color: Color(red: 0.45, green: 0.38, blue: 0.59))
-                                categoryTile("Historia", searchTerm: "Historia", symbol: "hourglass", color: Color(red: 0.48, green: 0.34, blue: 0.24))
-                                categoryTile("Krim", searchTerm: "true crime", symbol: "scope", color: Color(red: 0.77, green: 0.25, blue: 0.12))
-                                categoryTile("Hälsa", searchTerm: "Hälsa", symbol: "leaf.fill", color: Color(red: 0.30, green: 0.47, blue: 0.28))
+                                categoryTile(DiscoverCategory(title: "Samhälle", genreID: PodcastGenre.societyAndCulture.rawValue, subtitle: "Samtid, politik och kultur"), symbol: "building.2.fill", color: Color(red: 0.45, green: 0.38, blue: 0.59))
+                                categoryTile(DiscoverCategory(title: "Historia", genreID: PodcastGenre.history.rawValue, subtitle: "Historiska händelser och personer"), symbol: "hourglass", color: Color(red: 0.48, green: 0.34, blue: 0.24))
+                                categoryTile(DiscoverCategory(title: "Krim", genreID: PodcastGenre.trueCrime.rawValue, subtitle: "Brott, mysterier och utredningar"), symbol: "scope", color: Color(red: 0.77, green: 0.25, blue: 0.12))
+                                categoryTile(DiscoverCategory(title: "Hälsa", genreID: PodcastGenre.health.rawValue, subtitle: "Hälsa, träning och välmående"), symbol: "leaf.fill", color: Color(red: 0.30, green: 0.47, blue: 0.28))
+                                categoryTile(DiscoverCategory(title: "Nyheter", genreID: PodcastGenre.news.rawValue, subtitle: "Sverige och världen"), symbol: "newspaper.fill", color: Color(red: 0.25, green: 0.43, blue: 0.58))
+                                categoryTile(DiscoverCategory(title: "Vetenskap", genreID: PodcastGenre.science.rawValue, subtitle: "Forskning och upptäckter"), symbol: "atom", color: Color(red: 0.23, green: 0.49, blue: 0.55))
+                                categoryTile(DiscoverCategory(title: "Teknik", genreID: PodcastGenre.technology.rawValue, subtitle: "Digitalt, prylar och framtid"), symbol: "desktopcomputer", color: Color(red: 0.31, green: 0.38, blue: 0.62))
+                                categoryTile(DiscoverCategory(title: "Humor", genreID: PodcastGenre.comedy.rawValue, subtitle: "Komik och underhållning"), symbol: "face.smiling.fill", color: Color(red: 0.70, green: 0.43, blue: 0.22))
+                                categoryTile(DiscoverCategory(title: "Kultur", genreID: PodcastGenre.arts.rawValue, subtitle: "Konst, böcker och kultur"), symbol: "theatermasks.fill", color: Color(red: 0.52, green: 0.35, blue: 0.55))
+                                categoryTile(DiscoverCategory(title: "Sport", genreID: PodcastGenre.sports.rawValue, subtitle: "Sport och prestation"), symbol: "sportscourt.fill", color: Color(red: 0.30, green: 0.48, blue: 0.34))
+                                categoryTile(DiscoverCategory(title: "Barn & familj", genreID: PodcastGenre.kidsAndFamily.rawValue, subtitle: "Berättelser för hela familjen"), symbol: "figure.2.and.child.holdinghands", color: Color(red: 0.66, green: 0.39, blue: 0.49))
+                                categoryTile(DiscoverCategory(title: "Företagande", genreID: PodcastGenre.business.rawValue, subtitle: "Ekonomi, karriär och ledarskap"), symbol: "briefcase.fill", color: Color(red: 0.35, green: 0.42, blue: 0.49))
                             }
                         }
                     } else {
@@ -1122,16 +1066,7 @@ private struct DiscoverView: View {
                                         selectedResult = result
                                     } label: {
                                         HStack(spacing: 13) {
-                                            AsyncImage(url: result.artworkURL) { phase in
-                                                if let image = phase.image { image.resizable().scaledToFill() }
-                                                else { artworkFallback }
-                                            }
-                                            .frame(width: 70, height: 70)
-                                            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-                                            .overlay {
-                                                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                                    .stroke(PoddyTheme.separator, lineWidth: 0.8)
-                                            }
+                                            PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: result.artworkURL?.absoluteString, size: 70)
                                             VStack(alignment: .leading, spacing: 4) {
                                                 Text(result.title).font(.system(size: 14, weight: .semibold))
                                                     .foregroundStyle(PoddyTheme.ink).lineLimit(2).multilineTextAlignment(.leading)
@@ -1196,6 +1131,14 @@ private struct DiscoverView: View {
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(item: $selectedCategory) { category in
+                PodcastCategoryBrowseView(
+                    category: category,
+                    isSubscribed: isSubscribed,
+                    onAddPodcast: onAddPodcast,
+                    onPlay: onPlay
+                )
+            }
             .sheet(item: $selectedResult) { result in
                 PodcastDirectoryDetailView(result: result, isAlreadySubscribed: isSubscribed(result), onAddPodcast: onAddPodcast, onPlay: onPlay)
             }
@@ -1232,21 +1175,29 @@ private struct DiscoverView: View {
     }
 
     @MainActor private func loadDiscoverCharts() async {
-        guard !isLoadingCharts else { return }
-        isLoadingCharts = true
-        defer { isLoadingCharts = false }
-        async let popular = fetchAppleChart("top")
-        async let fresh = fetchAppleChart("new-releases")
-        let values = await (popular, fresh)
-        popularPodcasts = values.0
-        newPodcasts = values.1
+        // Await both requests here. The previous fire-and-forget Tasks marked
+        // the load as started before either shelf had data, which prevented a
+        // retry after a temporary network/API failure.
+        guard !isLoadingPopular && !isLoadingNew else { return }
+        isLoadingPopular = true
+        isLoadingNew = true
+
+        async let popularRequest = fetchAppleChart("top")
+        async let newRequest = fetchAppleChart("new-releases")
+        let (popular, newest) = await (popularRequest, newRequest)
+
+        popularPodcasts = popular
+        newPodcasts = newest
+        isLoadingPopular = false
+        isLoadingNew = false
     }
 
     private func fetchAppleChart(_ chart: String) async -> [ApplePodcastChartItem] {
-        guard let url = URL(string: "https://rss.applemarketingtools.com/api/v2/se/podcasts/\\(chart)/25/podcasts.json") else { return [] }
+        guard let url = URL(string: "https://rss.applemarketingtools.com/api/v2/se/podcasts/\(chart)/25/podcasts.json") else { return [] }
         do {
             var request = URLRequest(url: url)
-            request.timeoutInterval = 15
+            request.timeoutInterval = 12
+            request.cachePolicy = .returnCacheDataElseLoad
             request.setValue("application/json", forHTTPHeaderField: "Accept")
             let (data, response) = try await URLSession.shared.data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { return [] }
@@ -1269,26 +1220,20 @@ private struct DiscoverView: View {
                     Text(subtitle).font(.system(size: 11, weight: .medium)).foregroundStyle(PoddyTheme.secondaryInk)
                 }
                 Spacer()
-                if podcasts.isEmpty && isLoadingCharts {
+                if podcasts.isEmpty && (title == "Populära poddar" ? isLoadingPopular : isLoadingNew) {
                     ProgressView().tint(PoddyTheme.accent)
                 }
             }
             if !podcasts.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: 14) {
-                        ForEach(Array(podcasts.prefix(15).enumerated()), id: \.element.id) { index, podcast in
+                    LazyHStack(alignment: .top, spacing: 14) {
+                        ForEach(Array(podcasts.prefix(10).enumerated()), id: \.element.id) { index, podcast in
                             Button {
-                                query = podcast.name
-                                Task { await search() }
+                                Task { await openChartPodcast(podcast) }
                             } label: {
                                 VStack(alignment: .leading, spacing: 8) {
                                     ZStack(alignment: .topLeading) {
-                                        AsyncImage(url: podcast.artworkURL) { phase in
-                                            if let image = phase.image { image.resizable().scaledToFill() }
-                                            else { artworkFallback }
-                                        }
-                                        .frame(width: 132, height: 132)
-                                        .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+                                        PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: podcast.artworkURL?.absoluteString, size: 132)
                                         if style == .ranked {
                                             Text("#\(index + 1)")
                                                 .font(.system(size: 11, weight: .heavy, design: .rounded)).monospacedDigit()
@@ -1299,7 +1244,7 @@ private struct DiscoverView: View {
                                                 .foregroundStyle(.white).padding(.horizontal, 9).padding(.vertical, 6)
                                                 .background(PoddyTheme.turquoise, in: Capsule()).padding(8)
                                         }
-                                        Image(systemName: "magnifyingglass").font(.system(size: 11, weight: .bold))
+                                        Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .bold))
                                             .foregroundStyle(.white).frame(width: 28, height: 28)
                                             .background(.black.opacity(0.48), in: Circle())
                                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).padding(8)
@@ -1314,25 +1259,39 @@ private struct DiscoverView: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("Sök efter \(podcast.name), \(podcast.artistName)")
+                            .accessibilityLabel("Visa \(podcast.name), \(podcast.artistName)")
                         }
                     }
                     .padding(.vertical, 1)
                 }
-            } else if isLoadingCharts {
-                HStack(spacing: 12) {
-                    ForEach(0..<3, id: \.self) { _ in
-                        VStack(alignment: .leading, spacing: 8) {
-                            RoundedRectangle(cornerRadius: 18).fill(PoddyTheme.subtleSurface).frame(width: 132, height: 132)
-                            RoundedRectangle(cornerRadius: 4).fill(PoddyTheme.subtleSurface).frame(width: 112, height: 9)
-                            RoundedRectangle(cornerRadius: 4).fill(PoddyTheme.subtleSurface).frame(width: 76, height: 7)
+            } else if (title == "Populära poddar" ? isLoadingPopular : isLoadingNew) {
+                // Keep the skeleton cards inside a horizontal viewport. An unconstrained
+                // HStack here expands the parent ScrollView beyond the device width,
+                // shifting and clipping every section on the Discover page.
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 14) {
+                        ForEach(0..<3, id: \.self) { _ in
+                            VStack(alignment: .leading, spacing: 8) {
+                                RoundedRectangle(cornerRadius: 18).fill(PoddyTheme.subtleSurface).frame(width: 132, height: 132)
+                                RoundedRectangle(cornerRadius: 4).fill(PoddyTheme.subtleSurface).frame(width: 112, height: 9)
+                                RoundedRectangle(cornerRadius: 4).fill(PoddyTheme.subtleSurface).frame(width: 76, height: 7)
+                            }
                         }
                     }
+                    .padding(.vertical, 1)
                 }
+                .frame(maxWidth: .infinity)
             } else {
                 HStack(spacing: 9) {
                     Image(systemName: "wifi.slash").foregroundStyle(PoddyTheme.secondaryInk)
                     Text("Listan kunde inte hämtas just nu.").font(.system(size: 11, weight: .medium)).foregroundStyle(PoddyTheme.secondaryInk)
+                    Spacer(minLength: 4)
+                    Button("Försök igen") {
+                        Task { await loadDiscoverCharts() }
+                    }
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(PoddyTheme.accent)
+                    .disabled(isLoadingPopular || isLoadingNew)
                 }
                 .padding(.vertical, 12)
             }
@@ -1340,82 +1299,44 @@ private struct DiscoverView: View {
     }
 
 
-    private func editorialCard(_ title: String, artwork: String) -> some View {
+    private func categoryTile(_ category: DiscoverCategory, symbol: String, color: Color) -> some View {
         Button {
-            let term: String
-            switch artwork {
-            case "EditorialCourt": term = "rättegång brott"
-            case "EditorialDocumentary": term = "P3 Dokumentär"
-            case "EditorialTracks": term = "Spår podcast"
-            default: term = title.replacingOccurrences(of: "\\n", with: " ")
-            }
-            query = term
-            Task { await search() }
+            selectedCategory = category
         } label: {
-            ZStack(alignment: .bottomLeading) {
-                Image(artwork)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: 148, height: 170)
-                    .clipped()
-                LinearGradient(
-                    colors: [.clear, .black.opacity(0.72)],
-                    startPoint: .center,
-                    endPoint: .bottom
-                )
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("PODDYS UTVALDA").font(.system(size: 8, weight: .heavy)).tracking(1.0).foregroundStyle(.white.opacity(0.84))
-                    Text(title).font(.system(size: 16, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                        .multilineTextAlignment(.leading).lineLimit(2)
-                }
-                .padding(13)
-            }
-            .frame(width: 148, height: 170)
-            .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 19, style: .continuous)
-                    .stroke(PoddyTheme.separator, lineWidth: 0.8)
-            }
-            .contentShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Sök poddar inom \(title.replacingOccurrences(of: "\\n", with: " "))")
-    }
-
-    private func categoryTile(_ title: String, searchTerm: String, symbol: String, color: Color) -> some View {
-        Button {
-            query = searchTerm
-            Task { await search() }
-        } label: {
-            HStack(spacing: 11) {
-                Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: 38, height: 38)
-                    .background(.white.opacity(0.17), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
-                    Text("Utforska ämnet").font(.system(size: 9, weight: .medium)).foregroundStyle(.white.opacity(0.78))
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(category.title)
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                    Text("Utforska ämnet")
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.78))
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .bold)).foregroundStyle(.white.opacity(0.85))
+                CategoryArtworkView(title: category.title)
+                    .frame(width: 58, height: 58)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: 80)
+            .frame(height: 86)
             .background(
-                LinearGradient(colors: [color.opacity(0.94), color.opacity(0.72)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                LinearGradient(colors: [color.opacity(0.96), color.opacity(0.76)], startPoint: .topLeading, endPoint: .bottomTrailing),
                 in: RoundedRectangle(cornerRadius: 18, style: .continuous)
             )
             .overlay(alignment: .topTrailing) {
                 Circle()
-                    .stroke(.white.opacity(0.13), lineWidth: 1)
-                    .frame(width: 58, height: 58)
-                    .offset(x: 17, y: -22)
+                    .stroke(.white.opacity(0.12), lineWidth: 1)
+                    .frame(width: 74, height: 74)
+                    .offset(x: 24, y: -30)
             }
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Sök poddar inom \(title)")
+        .accessibilityHint("Öppna kategorin \(category.title)")
     }
     private var artworkFallback: some View {
         RoundedRectangle(cornerRadius: 12).fill(PoddyTheme.subtleSurface)
@@ -1429,6 +1350,60 @@ private struct DiscoverView: View {
         case "Teknik": return PoddyTheme.turquoise
         case "Vetenskap": return Color(red: 0.35, green: 0.55, blue: 0.75)
         default: return PoddyTheme.accent
+        }
+    }
+
+    private func categoryForSuggestion(_ title: String) -> DiscoverCategory {
+        switch title {
+        case "Historia":
+            return DiscoverCategory(title: "Historia", genreID: 1487, subtitle: "Historiska händelser och personer")
+        case "Samhälle":
+            return DiscoverCategory(title: "Samhälle", genreID: 1324, subtitle: "Samtid, politik och kultur")
+        case "Hälsa":
+            return DiscoverCategory(title: "Hälsa", genreID: 1512, subtitle: "Hälsa, träning och välmående")
+        case "Vetenskap":
+            return DiscoverCategory(title: "Vetenskap", genreID: 1533, subtitle: "Forskning, teknik och upptäckter")
+        default:
+            return DiscoverCategory(title: "Krim", genreID: 1488, subtitle: "Brott, mysterier och utredningar")
+        }
+    }
+
+    @MainActor private func openChartPodcast(_ podcast: ApplePodcastChartItem) async {
+        guard let id = Int(podcast.id) else {
+            message = "Podden kunde inte öppnas just nu."
+            return
+        }
+        // Open a detail page even if Apple's lookup endpoint is temporarily
+        // unavailable. Chart data already contains the essential identity and artwork.
+        let chartFallback = PodcastDirectoryResult(
+            id: id,
+            title: podcast.name,
+            artist: podcast.artistName,
+            feedURL: nil,
+            artworkURL: podcast.artworkURL,
+            genre: nil
+        )
+        guard var components = URLComponents(string: "https://itunes.apple.com/lookup") else {
+            selectedResult = chartFallback
+            return
+        }
+        components.queryItems = [URLQueryItem(name: "id", value: String(id)), URLQueryItem(name: "country", value: "se")]
+        guard let url = components.url else {
+            selectedResult = chartFallback
+            return
+        }
+        do {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 15
+            let (data, response) = try await URLSession.shared.data(for: request)
+            if (response as? HTTPURLResponse)?.statusCode == 200,
+               let result = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data).results.first {
+                selectedResult = result
+            } else {
+                selectedResult = chartFallback
+            }
+        } catch {
+            selectedResult = chartFallback
         }
     }
 
@@ -1492,6 +1467,147 @@ private struct DiscoverView: View {
             guard activeSearchID == searchID else { return }
             message = "Sökningen kunde inte genomföras. Kontrollera anslutningen och försök igen."
         }
+    }
+}
+
+private struct DiscoverCategory: Hashable, Identifiable {
+    let title: String
+    let genreID: Int
+    let subtitle: String
+    var id: Int { genreID }
+}
+
+private struct PodcastCategoryBrowseView: View {
+    let category: DiscoverCategory
+    let isSubscribed: (PodcastDirectoryResult) -> Bool
+    let onAddPodcast: (String) async throws -> Void
+    let onPlay: (Episode) -> Void
+    @State private var podcasts: [PodcastDirectoryResult] = []
+    @State private var isLoading = true
+    @State private var loadFailed = false
+    @State private var selectedPodcast: PodcastDirectoryResult?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(category.title)
+                        .font(.system(size: 30, weight: .bold, design: .rounded))
+                        .foregroundStyle(PoddyTheme.ink)
+                    Text(category.subtitle)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if isLoading {
+                    ProgressView("Hämtar poddar…")
+                        .frame(maxWidth: .infinity, minHeight: 180)
+                } else if loadFailed {
+                    ContentUnavailableView("Kunde inte hämta kategorin", systemImage: "wifi.slash", description: Text("Kontrollera anslutningen och försök igen."))
+                        .frame(minHeight: 220)
+                    Button("Försök igen") { Task { await loadCategory() } }
+                        .buttonStyle(.borderedProminent)
+                        .tint(PoddyTheme.accent)
+                } else if podcasts.isEmpty {
+                    ContentUnavailableView("Inga poddar hittades", systemImage: "mic.slash", description: Text("Det finns inga tillgängliga poddar i den här kategorin just nu."))
+                        .frame(minHeight: 220)
+                } else {
+                    LazyVStack(spacing: 12) {
+                        ForEach(podcasts) { podcast in
+                            Button { selectedPodcast = podcast } label: {
+                                HStack(spacing: 13) {
+                                    PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: podcast.artworkURL?.absoluteString, size: 76)
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        Text(podcast.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(PoddyTheme.ink).lineLimit(2)
+                                        Text(podcast.artist).font(.system(size: 12)).foregroundStyle(PoddyTheme.secondaryInk).lineLimit(1)
+                                        Text(isSubscribed(podcast) ? "I biblioteket" : "Visa podd")
+                                            .font(.system(size: 10, weight: .semibold))
+                                            .foregroundStyle(PoddyTheme.accent)
+                                    }
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(PoddyTheme.secondaryInk)
+                                }
+                                .padding(11)
+                                .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            .padding(20)
+        }
+        .background(PoddyTheme.canvas.ignoresSafeArea())
+        .navigationTitle(category.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $selectedPodcast) { podcast in
+            PodcastDirectoryDetailView(result: podcast, isAlreadySubscribed: isSubscribed(podcast), onAddPodcast: onAddPodcast, onPlay: onPlay)
+        }
+        .task { await loadCategory() }
+    }
+
+    @MainActor private func loadCategory() async {
+        isLoading = true
+        loadFailed = false
+        podcasts = []
+        defer { isLoading = false }
+
+        guard let endpoint = URL(string: "https://itunes.apple.com/search") else {
+            loadFailed = true
+            return
+        }
+
+        // Keep every attempt scoped to the selected Apple genre. A generic
+        // "podcast" fallback can silently turn a category page into an
+        // unrelated all-category list when Apple's genre filter is ignored.
+        let categoryTerm = PodcastGenre(rawValue: category.genreID)?.searchTerm ?? "\(category.title) podcast"
+
+        let attempts: [(country: String?, term: String)] = [
+            ("se", categoryTerm),
+            (nil, categoryTerm)
+        ]
+        var receivedValidResponse = false
+
+        for attempt in attempts {
+            guard !Task.isCancelled else { return }
+            var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false)
+            var queryItems = [
+                URLQueryItem(name: "term", value: attempt.term),
+                URLQueryItem(name: "entity", value: "podcast"),
+                URLQueryItem(name: "genreId", value: String(category.genreID)),
+                URLQueryItem(name: "limit", value: "50")
+            ]
+            if let country = attempt.country {
+                queryItems.append(URLQueryItem(name: "country", value: country))
+            }
+            components?.queryItems = queryItems
+            guard let url = components?.url else { continue }
+
+            do {
+                var request = URLRequest(url: url)
+                request.timeoutInterval = 15
+                request.cachePolicy = .returnCacheDataElseLoad
+                request.setValue("application/json", forHTTPHeaderField: "Accept")
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard !Task.isCancelled else { return }
+                guard (response as? HTTPURLResponse)?.statusCode == 200 else { continue }
+
+                receivedValidResponse = true
+                let matches = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data).results
+                if !matches.isEmpty {
+                    podcasts = matches
+                    return
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                // A failed storefront/term combination must not prevent the
+                // remaining fallbacks from finding the same Apple genre.
+                continue
+            }
+        }
+
+        loadFailed = !receivedValidResponse
     }
 }
 
@@ -1916,5 +2032,137 @@ private struct PoddyWaveMark: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityHidden(true)
+    }
+}
+
+
+/// Bespoke vector illustrations for Discover categories. Drawn locally with
+/// SwiftUI primitives so they are crisp at every display scale and need no
+/// downloaded artwork, bundled raster assets or SF Symbol placeholders.
+private struct CategoryArtworkView: View {
+    let title: String
+
+    private var kind: Int {
+        switch title {
+        case "Samhälle": return 0
+        case "Historia": return 1
+        case "Krim": return 2
+        case "Hälsa": return 3
+        case "Nyheter": return 4
+        case "Vetenskap": return 5
+        case "Teknik": return 6
+        case "Humor": return 7
+        case "Kultur": return 8
+        case "Sport": return 9
+        case "Barn & familj": return 10
+        default: return 11
+        }
+    }
+
+    var body: some View {
+        Canvas { context, size in
+            let white = Color.white.opacity(0.94)
+            let soft = Color.white.opacity(0.34)
+            let w = size.width
+            let h = size.height
+            func line(_ points: [CGPoint], width: CGFloat = 2.2, color: Color = white) {
+                guard let first = points.first else { return }
+                var path = Path()
+                path.move(to: first)
+                for point in points.dropFirst() { path.addLine(to: point) }
+                context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+            }
+            func circle(_ x: CGFloat, _ y: CGFloat, _ d: CGFloat, fill: Color? = nil, stroke: Color = white, width: CGFloat = 2) {
+                let rect = CGRect(x: x, y: y, width: d, height: d)
+                let path = Path(ellipseIn: rect)
+                if let fill { context.fill(path, with: .color(fill)) }
+                context.stroke(path, with: .color(stroke), lineWidth: width)
+            }
+            func rounded(_ rect: CGRect, radius: CGFloat = 4, fill: Color? = nil) {
+                let path = Path(roundedRect: rect, cornerRadius: radius)
+                if let fill { context.fill(path, with: .color(fill)) }
+                context.stroke(path, with: .color(white), lineWidth: 2)
+            }
+
+            switch kind {
+            case 0: // Society: connected people
+                line([CGPoint(x: w*0.2,y: h*0.7),CGPoint(x: w*0.5,y: h*0.42),CGPoint(x: w*0.8,y: h*0.7)], width: 2.5, color: soft)
+                circle(w*0.08,h*0.12,w*0.27,fill:soft)
+                circle(w*0.365,h*0.02,w*0.29,fill:soft)
+                circle(w*0.66,h*0.12,w*0.27,fill:soft)
+                line([CGPoint(x:w*0.1,y:h*0.83),CGPoint(x:w*0.9,y:h*0.83)],width:3)
+            case 1: // History: hourglass and timeline
+                line([CGPoint(x:w*0.22,y:h*0.13),CGPoint(x:w*0.78,y:h*0.13)],width:3)
+                line([CGPoint(x:w*0.22,y:h*0.87),CGPoint(x:w*0.78,y:h*0.87)],width:3)
+                line([CGPoint(x:w*0.28,y:h*0.16),CGPoint(x:w*0.72,y:h*0.84),CGPoint(x:w*0.28,y:h*0.84),CGPoint(x:w*0.72,y:h*0.16)],width:2.5)
+                line([CGPoint(x:w*0.36,y:h*0.5),CGPoint(x:w*0.64,y:h*0.5)],width:2,color:soft)
+            case 2: // Crime: magnifying glass and evidence dot
+                circle(w*0.12,h*0.08,w*0.56,stroke:white,width:3)
+                line([CGPoint(x:w*0.59,y:h*0.59),CGPoint(x:w*0.9,y:h*0.9)],width:5)
+                circle(w*0.32,h*0.28,w*0.14,fill:soft,stroke:soft)
+            case 3: // Health: heart and pulse
+                var heart = Path()
+                heart.move(to: CGPoint(x:w*0.5,y:h*0.83))
+                heart.addCurve(to: CGPoint(x:w*0.13,y:h*0.36), control1: CGPoint(x:w*0.05,y:h*0.62), control2: CGPoint(x:w*0.03,y:h*0.32))
+                heart.addCurve(to: CGPoint(x:w*0.5,y:h*0.3), control1: CGPoint(x:w*0.27,y:h*0.08), control2: CGPoint(x:w*0.42,y:h*0.18))
+                heart.addCurve(to: CGPoint(x:w*0.87,y:h*0.36), control1: CGPoint(x:w*0.58,y:h*0.18), control2: CGPoint(x:w*0.73,y:h*0.08))
+                heart.addCurve(to: CGPoint(x:w*0.5,y:h*0.83), control1: CGPoint(x:w*0.97,y:h*0.62), control2: CGPoint(x:w*0.95,y:h*0.32))
+                context.stroke(heart,with:.color(white),style:StrokeStyle(lineWidth:2.6,lineCap:.round,lineJoin:.round))
+                line([CGPoint(x:w*0.08,y:h*0.55),CGPoint(x:w*0.32,y:h*0.55),CGPoint(x:w*0.43,y:h*0.4),CGPoint(x:w*0.56,y:h*0.68),CGPoint(x:w*0.68,y:h*0.48),CGPoint(x:w*0.92,y:h*0.48)],width:2,color:soft)
+            case 4: // News: newspaper sheet
+                rounded(CGRect(x:w*0.18,y:h*0.08,width:w*0.64,height:h*0.82),radius:5)
+                rounded(CGRect(x:w*0.28,y:h*0.2,width:w*0.25,height:h*0.24),radius:2,fill:soft)
+                line([CGPoint(x:w*0.6,y:h*0.23),CGPoint(x:w*0.74,y:h*0.23)],width:2)
+                line([CGPoint(x:w*0.6,y:h*0.34),CGPoint(x:w*0.74,y:h*0.34)],width:2)
+                for y in [CGFloat(0.57), CGFloat(0.68), CGFloat(0.79)] { line([CGPoint(x:w*0.28,y:h*y),CGPoint(x:w*0.73,y:h*y)],width:2,color:soft) }
+            case 5: // Science: atom
+                for angle in [CGFloat(0),CGFloat.pi/3,CGFloat(2) * .pi / 3] {
+                    var path = Path()
+                    path.addEllipse(in:CGRect(x:w*0.12,y:h*0.31,width:w*0.76,height:h*0.38))
+                    context.stroke(path.applying(CGAffineTransform(translationX: -w*0.5, y: -h*0.5).rotated(by: angle).translatedBy(x: w*0.5, y: h*0.5)),with:.color(white),lineWidth:1.8)
+                }
+                circle(w*0.43,h*0.43,w*0.14,fill:white,stroke:white)
+            case 6: // Technology: circuit board
+                rounded(CGRect(x:w*0.25,y:h*0.25,width:w*0.5,height:h*0.5),radius:7,fill:soft)
+                for (a,b,c,d) in [(CGFloat(0.25),CGFloat(0.36),CGFloat(0.08),CGFloat(0.36)),(CGFloat(0.75),CGFloat(0.36),CGFloat(0.92),CGFloat(0.36)),(CGFloat(0.25),CGFloat(0.64),CGFloat(0.08),CGFloat(0.64)),(CGFloat(0.75),CGFloat(0.64),CGFloat(0.92),CGFloat(0.64)),(CGFloat(0.5),CGFloat(0.25),CGFloat(0.5),CGFloat(0.08)),(CGFloat(0.5),CGFloat(0.75),CGFloat(0.5),CGFloat(0.92))] {
+                    line([CGPoint(x:w*a,y:h*b),CGPoint(x:w*c,y:h*d)],width:2)
+                    circle(w*c-w*0.045,h*d-w*0.045,w*0.09,fill:soft,stroke:white,width:1.5)
+                }
+            case 7: // Humour: expressive face
+                circle(w*0.12,h*0.08,w*0.76,stroke:white,width:2.8)
+                circle(w*0.32,h*0.34,w*0.07,fill:white,stroke:white,width:1)
+                circle(w*0.61,h*0.34,w*0.07,fill:white,stroke:white,width:1)
+                var smile = Path()
+                smile.move(to:CGPoint(x:w*0.28,y:h*0.58))
+                smile.addQuadCurve(to:CGPoint(x:w*0.72,y:h*0.58),control:CGPoint(x:w*0.5,y:h*0.88))
+                context.stroke(smile,with:.color(white),style:StrokeStyle(lineWidth:2.8,lineCap:.round))
+            case 8: // Culture: overlapping theatre masks
+                circle(w*0.12,h*0.2,w*0.5,fill:soft)
+                circle(w*0.39,h*0.2,w*0.5,fill:Color.white.opacity(0.12))
+                line([CGPoint(x:w*0.25,y:h*0.43),CGPoint(x:w*0.34,y:h*0.43)],width:2)
+                line([CGPoint(x:w*0.56,y:h*0.43),CGPoint(x:w*0.66,y:h*0.43)],width:2)
+                line([CGPoint(x:w*0.2,y:h*0.61),CGPoint(x:w*0.43,y:h*0.61)],width:2)
+                line([CGPoint(x:w*0.55,y:h*0.62),CGPoint(x:w*0.77,y:h*0.55)],width:2)
+            case 9: // Sport: ball and motion
+                circle(w*0.12,h*0.12,w*0.68,stroke:white,width:2.8)
+                line([CGPoint(x:w*0.2,y:h*0.34),CGPoint(x:w*0.45,y:h*0.47),CGPoint(x:w*0.71,y:h*0.29)],width:1.8,color:soft)
+                line([CGPoint(x:w*0.28,y:h*0.72),CGPoint(x:w*0.5,y:h*0.52),CGPoint(x:w*0.72,y:h*0.73)],width:1.8,color:soft)
+                line([CGPoint(x:w*0.03,y:h*0.88),CGPoint(x:w*0.24,y:h*0.88)],width:2)
+            case 10: // Family: three people
+                circle(w*0.37,h*0.08,w*0.25,fill:soft)
+                circle(w*0.04,h*0.25,w*0.2,fill:soft)
+                circle(w*0.76,h*0.25,w*0.2,fill:soft)
+                rounded(CGRect(x:w*0.29,y:h*0.45,width:w*0.42,height:h*0.42),radius:12,fill:soft)
+                rounded(CGRect(x:w*0.0,y:h*0.55,width:w*0.28,height:h*0.32),radius:9)
+                rounded(CGRect(x:w*0.72,y:h*0.55,width:w*0.28,height:h*0.32),radius:9)
+            default: // Business: rising chart
+                line([CGPoint(x:w*0.12,y:h*0.86),CGPoint(x:w*0.12,y:h*0.16)],width:2,color:soft)
+                line([CGPoint(x:w*0.12,y:h*0.86),CGPoint(x:w*0.9,y:h*0.86)],width:2,color:soft)
+                rounded(CGRect(x:w*0.23,y:h*0.58,width:w*0.13,height:h*0.28),radius:3,fill:soft)
+                rounded(CGRect(x:w*0.45,y:h*0.39,width:w*0.13,height:h*0.47),radius:3,fill:soft)
+                rounded(CGRect(x:w*0.67,y:h*0.17,width:w*0.13,height:h*0.69),radius:3,fill:soft)
+                line([CGPoint(x:w*0.22,y:h*0.47),CGPoint(x:w*0.48,y:h*0.27),CGPoint(x:w*0.7,y:h*0.12),CGPoint(x:w*0.85,y:h*0.12)],width:2.2)
+            }
+        }
     }
 }

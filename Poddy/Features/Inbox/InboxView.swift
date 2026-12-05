@@ -75,6 +75,7 @@ struct InboxView: View {
                 .frame(maxWidth: .infinity)
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
+            .onAppear { markInboxNotificationsRead() }
             .toolbar(.hidden, for: .navigationBar)
             .confirmationDialog("Lägg avsnitt i lista", isPresented: Binding(
                 get: { playlistEpisodeID != nil },
@@ -173,6 +174,11 @@ struct InboxView: View {
                 if selectedFilter == .new && !episodes.isEmpty {
                     Menu {
                         Button {
+                            markInboxNotificationsRead()
+                        } label: {
+                            Label("Markera notiser som lästa", systemImage: "envelope.open")
+                        }
+                        Button {
                             markAllAsPlayed()
                         } label: {
                             Label("Markera alla som lyssnade", systemImage: "checkmark.circle")
@@ -236,6 +242,15 @@ struct InboxView: View {
         .padding(.top, 8)
     }
 
+    private func markInboxNotificationsRead() {
+        // Opening the inbox acknowledges new-release notifications without
+        // changing listening state or removing episodes from the inbox.
+        let unread = allEpisodes.filter { $0.isInInbox && !$0.isNotificationRead }
+        guard !unread.isEmpty else { return }
+        unread.forEach { $0.isNotificationRead = true }
+        try? modelContext.save()
+    }
+
     private func markAllAsPlayed() {
         // Apply the batch in memory and persist once, rather than issuing one
         // SwiftData save per row while the query-backed list is changing.
@@ -277,10 +292,24 @@ struct InboxView: View {
 
     private func removeQueuedEpisodes(withIDs episodeIDs: Set<String>) {
         guard !episodeIDs.isEmpty else { return }
-        let queuedItems = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
-        queuedItems
-            .filter { episodeIDs.contains($0.episodeID) }
-            .forEach { modelContext.delete($0) }
+
+        // A single "mark played" action should not load and sort the entire
+        // listening queue when this episode was never queued.
+        if episodeIDs.count == 1, let episodeID = episodeIDs.first {
+            let descriptor = FetchDescriptor<QueuedEpisode>(
+                predicate: #Predicate { $0.episodeID == episodeID }
+            )
+            guard let queued = try? modelContext.fetch(descriptor),
+                  !queued.isEmpty else { return }
+            queued.forEach { modelContext.delete($0) }
+        } else {
+            let queuedItems = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
+            let matching = queuedItems.filter { episodeIDs.contains($0.episodeID) }
+            guard !matching.isEmpty else { return }
+            matching.forEach { modelContext.delete($0) }
+        }
+
+        // Reindex only when at least one queued episode was actually removed.
         let remaining = (try? modelContext.fetch(
             FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
         )) ?? []

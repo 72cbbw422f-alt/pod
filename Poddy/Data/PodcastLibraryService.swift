@@ -17,7 +17,7 @@ enum PodcastLibraryService {
         return feed.id
     }
 
-    static func addOrRefresh(from rawValue: String, in context: ModelContext) async throws -> String {
+    static func addOrRefresh(from rawValue: String, in context: ModelContext, allowNotificationAuthorization: Bool = true) async throws -> String {
         let feed = try await loadFeed(from: rawValue)
         let newReleaseIDs = try await save(feed, in: context)
         let feedURL = feed.id
@@ -28,7 +28,7 @@ enum PodcastLibraryService {
                     let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == episodeID })
                     return try? context.fetch(episodeDescriptor).first?.title
                 }
-                await notifyNewEpisodes(for: subscription, episodeTitles: titles)
+                await notifyNewEpisodes(for: subscription, episodeTitles: titles, allowAuthorizationRequest: allowNotificationAuthorization)
             }
             if subscription.automaticDownloadsEnabled {
                 let limit = subscription.episodeLimit > 0 ? subscription.episodeLimit : newReleaseIDs.count
@@ -86,7 +86,7 @@ enum PodcastLibraryService {
             // Large podcast archives can contain hundreds or thousands of episodes.
             // Yield periodically so SwiftUI can process input and render while the
             // main-actor ModelContext remains safely isolated.
-            if index > 0 && index.isMultiple(of: 32) {
+            if index > 0 && index.isMultiple(of: 8) {
                 await Task.yield()
             }
             let stableID = "\(feed.id)#\(episode.id)"
@@ -111,17 +111,32 @@ enum PodcastLibraryService {
                 isAutomaticInboxEpisode: isNewRelease
             )
 
-            stored.podcastFeedURL = feed.id
-            stored.podcastTitle = feed.title
-            stored.artworkURL = feed.artworkURL?.absoluteString
-            stored.title = episode.title
-            stored.summary = episode.summary
-            stored.audioURL = episode.audioURL?.absoluteString
-            stored.chapterURL = episode.chapterURL?.absoluteString
-            stored.publishedAt = episode.publishedAt
-            stored.duration = episode.duration
-
-            if existingEpisode == nil {
+            if let existingEpisode {
+                // RSS refreshes often return the same large back catalogue.
+                // Avoid marking thousands of unchanged SwiftData rows as dirty:
+                // that creates needless database writes and UI invalidations.
+                let artworkURL = feed.artworkURL?.absoluteString
+                let audioURL = episode.audioURL?.absoluteString
+                let chapterURL = episode.chapterURL?.absoluteString
+                if existingEpisode.podcastFeedURL != feed.id { existingEpisode.podcastFeedURL = feed.id }
+                if existingEpisode.podcastTitle != feed.title { existingEpisode.podcastTitle = feed.title }
+                if existingEpisode.artworkURL != artworkURL { existingEpisode.artworkURL = artworkURL }
+                if existingEpisode.title != episode.title { existingEpisode.title = episode.title }
+                if existingEpisode.summary != episode.summary { existingEpisode.summary = episode.summary }
+                if existingEpisode.audioURL != audioURL { existingEpisode.audioURL = audioURL }
+                if existingEpisode.chapterURL != chapterURL { existingEpisode.chapterURL = chapterURL }
+                if existingEpisode.publishedAt != episode.publishedAt { existingEpisode.publishedAt = episode.publishedAt }
+                if existingEpisode.duration != episode.duration { existingEpisode.duration = episode.duration }
+            } else {
+                stored.podcastFeedURL = feed.id
+                stored.podcastTitle = feed.title
+                stored.artworkURL = feed.artworkURL?.absoluteString
+                stored.title = episode.title
+                stored.summary = episode.summary
+                stored.audioURL = episode.audioURL?.absoluteString
+                stored.chapterURL = episode.chapterURL?.absoluteString
+                stored.publishedAt = episode.publishedAt
+                stored.duration = episode.duration
                 context.insert(stored)
                 episodesByStableID[stableID] = stored
             }
@@ -148,10 +163,11 @@ enum PodcastLibraryService {
     }
 
 
-    private static func notifyNewEpisodes(for subscription: PodcastSubscription, episodeTitles: [String]) async {
+    private static func notifyNewEpisodes(for subscription: PodcastSubscription, episodeTitles: [String], allowAuthorizationRequest: Bool) async {
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
         if settings.authorizationStatus == .notDetermined {
+            guard allowAuthorizationRequest else { return }
             _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
         }
         let updatedSettings = await center.notificationSettings()
