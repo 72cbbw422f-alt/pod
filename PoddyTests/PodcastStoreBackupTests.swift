@@ -6,7 +6,7 @@ import XCTest
 final class PodcastStoreBackupTests: XCTestCase {
     func testCreatesIndependentVerifiedSnapshotOfStore() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("PoddyBackupTests-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("PoddyBackupTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
 
@@ -49,7 +49,7 @@ final class PodcastStoreBackupTests: XCTestCase {
 
     func testSnapshotNamesAreUniqueAcrossRapidCalls() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("PoddyBackupNames-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("PoddyBackupNames-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
 
