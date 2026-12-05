@@ -130,10 +130,10 @@ struct ContentView: View {
     private func tabButton(_ title: String, symbol: String, index: Int) -> some View {
         Button {
             if selectedTab == index {
-                if index == 2 { discoverResetToken += 1 }
+                if index == 1 { discoverResetToken += 1 }
             } else {
                 selectedTab = index
-                if index == 2 { discoverResetToken += 1 }
+                if index == 1 { discoverResetToken += 1 }
             }
         } label: {
             VStack(spacing: 4) {
