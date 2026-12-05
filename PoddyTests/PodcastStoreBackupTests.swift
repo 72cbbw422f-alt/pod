@@ -1,0 +1,71 @@
+import Foundation
+import SQLite3
+import XCTest
+@testable import Poddy
+
+final class PodcastStoreBackupTests: XCTestCase {
+    func testCreatesIndependentVerifiedSnapshotOfStore() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PoddyBackupTests-\\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let storeURL = root.appendingPathComponent("PoddyStore.store")
+        var database: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(storeURL.path, &database), SQLITE_OK)
+        guard let database else {
+            XCTFail("Could not create fixture database")
+            return
+        }
+        defer { sqlite3_close(database) }
+
+        XCTAssertEqual(
+            sqlite3_exec(database, "CREATE TABLE subscriptions (id TEXT PRIMARY KEY); INSERT INTO subscriptions VALUES ('fixture');", nil, nil, nil),
+            SQLITE_OK
+        )
+
+        let snapshotURL = try PodcastStoreBackup.createSnapshot(storeURL: storeURL)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: snapshotURL.path))
+        XCTAssertEqual(snapshotURL.deletingLastPathComponent().lastPathComponent, "Backups")
+
+        var snapshot: OpaquePointer?
+        XCTAssertEqual(sqlite3_open_v2(snapshotURL.path, &snapshot, SQLITE_OPEN_READONLY, nil), SQLITE_OK)
+        guard let snapshot else {
+            XCTFail("Could not open snapshot")
+            return
+        }
+        defer { sqlite3_close(snapshot) }
+
+        var statement: OpaquePointer?
+        XCTAssertEqual(sqlite3_prepare_v2(snapshot, "SELECT COUNT(*) FROM subscriptions WHERE id = 'fixture';", -1, &statement, nil), SQLITE_OK)
+        guard let statement else {
+            XCTFail("Could not prepare snapshot verification")
+            return
+        }
+        defer { sqlite3_finalize(statement) }
+        XCTAssertEqual(sqlite3_step(statement), SQLITE_ROW)
+        XCTAssertEqual(sqlite3_column_int(statement, 0), 1)
+    }
+
+    func testSnapshotNamesAreUniqueAcrossRapidCalls() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PoddyBackupNames-\\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let storeURL = root.appendingPathComponent("PoddyStore.store")
+        var database: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(storeURL.path, &database), SQLITE_OK)
+        guard let database else {
+            XCTFail("Could not create fixture database")
+            return
+        }
+        sqlite3_close(database)
+
+        let first = try PodcastStoreBackup.createSnapshot(storeURL: storeURL)
+        let second = try PodcastStoreBackup.createSnapshot(storeURL: storeURL)
+        XCTAssertNotEqual(first.lastPathComponent, second.lastPathComponent)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: first.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: second.path))
+    }
+}
