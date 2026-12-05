@@ -34,13 +34,25 @@ final class OPMLParser: NSObject, XMLParserDelegate {
             throw delegate.parseError ?? OPMLTransferError.invalidDocument
         }
         let unique = Dictionary(
-            delegate.subscriptions.map { ($0.feedURL.absoluteString.lowercased(), $0) },
+            delegate.subscriptions.map { (normalizedFeedKey($0.feedURL), $0) },
             uniquingKeysWith: { first, _ in first }
         )
         let result = unique.values.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
         guard !result.isEmpty else { throw OPMLTransferError.noFeeds }
         return result
     }
+
+    /// URL schemes and host names are case-insensitive, but feed paths and
+    /// query strings may be case-sensitive. Normalize only the authority.
+    private static func normalizedFeedKey(_ url: URL) -> String {
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return url.absoluteString
+        }
+        components.scheme = components.scheme?.lowercased()
+        components.host = components.host?.lowercased()
+        return components.string ?? url.absoluteString
+    }
+
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String : String] = [:]) {
         guard elementName.lowercased() == "outline" else { return }
