@@ -111,9 +111,14 @@ struct LibraryView: View {
                                 }
                                 .padding(.bottom, 4)
                             }
+                        let newEpisodeCounts = allEpisodes.reduce(into: [String: Int]()) { counts, episode in
+                            if episode.isInInbox && !episode.isPlayed {
+                                counts[episode.podcastFeedURL, default: 0] += 1
+                            }
+                        }
                         LazyVStack(spacing: 0) {
                             ForEach(filteredSubscriptions) { subscription in
-                                let newCount = newEpisodeCount(for: subscription)
+                                let newCount = newEpisodeCounts[subscription.feedURL, default: 0]
                                 NavigationLink {
                                     PodcastDetailView(subscription: subscription, onPlay: onPlay, isPlayingEpisode: isPlayingEpisode, onTogglePlayback: onTogglePlayback, onUnsubscribe: { unsubscribe(subscription) })
                                 } label: {
@@ -273,10 +278,6 @@ struct LibraryView: View {
             }
             .buttonStyle(.plain)
         }
-    }
-
-    private func newEpisodeCount(for subscription: PodcastSubscription) -> Int {
-        allEpisodes.filter { $0.podcastFeedURL == subscription.feedURL && $0.isInInbox && !$0.isPlayed }.count
     }
 
     private func episodeCount(for subscription: PodcastSubscription) -> Int {
