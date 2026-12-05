@@ -1413,6 +1413,20 @@ private struct DiscoverView: View {
         }
     }
 
+    private func categorySearchTerms(for category: String?) -> [String] {
+        switch category {
+        case "True Crime": return ["true crime", "krim", "brott"]
+        case "Historia": return ["historia", "historiska dokumentärer", "historia Sverige"]
+        case "Samhälle": return ["samhälle", "dokumentär samhälle", "politik"]
+        case "Vetenskap": return ["vetenskap", "forskning", "psykologi"]
+        case "Teknik": return ["teknik", "teknologi", "digitalisering"]
+        case "Hälsa": return ["hälsa", "träning", "välmående"]
+        case "Sport": return ["sport", "fotboll", "idrott"]
+        case "Humor": return ["humor", "komedi", "underhållning"]
+        default: return []
+        }
+    }
+
     @MainActor private func search() async {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else { return }
@@ -1423,36 +1437,45 @@ private struct DiscoverView: View {
         results = []
         defer { if activeSearchID == searchID { isSearching = false } }
         do {
-            guard var components = URLComponents(string: "https://itunes.apple.com/search") else {
+            guard let endpoint = URL(string: "https://itunes.apple.com/search") else {
                 throw PodcastDirectoryError.invalidEndpoint
             }
-            // Search the Swedish catalogue first, then retry the broader Apple
-            // catalogue if it returns no matches. Some Swedish publishers are
-            // indexed inconsistently between storefronts.
-            var found: [PodcastDirectoryResult] = []
-            let countries: [String?] = ["se", nil]
-            for country in countries {
-                guard activeSearchID == searchID else { return }
-                var items = [
-                    URLQueryItem(name: "term", value: term),
-                    URLQueryItem(name: "entity", value: "podcast"),
-                    URLQueryItem(name: "limit", value: "50")
-                ]
-                if let country { items.append(URLQueryItem(name: "country", value: country)) }
-                components.queryItems = items
-                guard let requestURL = components.url else { throw PodcastDirectoryError.invalidEndpoint }
-                var request = URLRequest(url: requestURL)
-                request.timeoutInterval = 15
-                request.cachePolicy = .reloadIgnoringLocalCacheData
-                let (data, response) = try await URLSession.shared.data(for: request)
-                guard activeSearchID == searchID else { return }
-                guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
-                    throw PodcastDirectoryError.requestFailed
+            // Category pages combine a small set of related terms so a category
+            // is not limited to one literal phrase. Ordinary search remains exact.
+            let terms = categorySearchTerms(for: selectedCategory).isEmpty
+                ? [term] : categorySearchTerms(for: selectedCategory)
+            var uniqueResults: [Int: PodcastDirectoryResult] = [:]
+            for searchTerm in terms {
+                var termResults: [PodcastDirectoryResult] = []
+                for country in ["se", ""] {
+                    guard activeSearchID == searchID else { return }
+                    var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false)!
+                    var items = [
+                        URLQueryItem(name: "term", value: searchTerm),
+                        URLQueryItem(name: "entity", value: "podcast"),
+                        URLQueryItem(name: "limit", value: "50")
+                    ]
+                    if !country.isEmpty { items.append(URLQueryItem(name: "country", value: country)) }
+                    components.queryItems = items
+                    guard let requestURL = components.url else { throw PodcastDirectoryError.invalidEndpoint }
+                    var request = URLRequest(url: requestURL)
+                    request.timeoutInterval = 15
+                    request.cachePolicy = .reloadIgnoringLocalCacheData
+                    let (data, response) = try await URLSession.shared.data(for: request)
+                    guard activeSearchID == searchID else { return }
+                    guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
+                        throw PodcastDirectoryError.requestFailed
+                    }
+                    termResults = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data).results
+                    if !termResults.isEmpty { break }
                 }
-                found = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data).results
-                if !found.isEmpty { break }
+                for result in termResults where uniqueResults[result.id] == nil {
+                    uniqueResults[result.id] = result
+                }
             }
-            results = found
+            results = uniqueResults.values.sorted {
+                $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
+            }
             if results.isEmpty { message = "Inga poddar hittades. Prova ett annat sökord." }
         } catch is CancellationError { return }
         catch {
