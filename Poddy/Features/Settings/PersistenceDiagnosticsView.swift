@@ -49,7 +49,7 @@ struct PersistenceDiagnosticsView: View {
         \(storeLines.isEmpty ? "inga sökvägar hittades" : storeLines.joined(separator: "\n"))
 
         Säkerhetskopiering:
-        \\(backupLine)
+        \(backupLine)
 
         Läsfel:
         \(readErrors.isEmpty ? "inga" : readErrors.joined(separator: "\n"))
