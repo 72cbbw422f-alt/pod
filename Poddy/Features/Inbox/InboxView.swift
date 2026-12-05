@@ -37,7 +37,7 @@ struct InboxView: View {
     )
     private var allEpisodes: [StoredEpisode]
 
-    private var episodes: [StoredEpisode] {
+    private var filteredEpisodes: [StoredEpisode] {
         switch selectedFilter {
         case .new: return allEpisodes.filter { $0.isInInbox && !$0.isPlayed }
         case .saved: return allEpisodes.filter { $0.isSaved }
@@ -45,28 +45,26 @@ struct InboxView: View {
         }
     }
 
-    private var newCount: Int {
-        allEpisodes.filter { $0.isInInbox && !$0.isPlayed }.count
-    }
-
-    private var savedCount: Int {
-        allEpisodes.filter { $0.isSaved }.count
-    }
-
-    private var inProgressCount: Int {
-        allEpisodes.filter { !$0.isPlayed && $0.playbackPosition > 5 }.count
-    }
-
     let onPlay: (Episode) -> Void
 
     var body: some View {
+        // Derive the visible filter counts in one pass. The inbox can contain
+        // thousands of retained episodes, so separate filter/count scans on
+        // every SwiftUI update needlessly multiply work.
+        let counts = allEpisodes.reduce(into: (new: 0, saved: 0, inProgress: 0)) { result, episode in
+            if episode.isInInbox && !episode.isPlayed { result.new += 1 }
+            if episode.isSaved { result.saved += 1 }
+            if !episode.isPlayed && episode.playbackPosition > 5 { result.inProgress += 1 }
+        }
+        let visibleEpisodes = filteredEpisodes
+
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    header
-                    filterButtons
+                    header(hasVisibleNewEpisodes: selectedFilter == .new && !visibleEpisodes.isEmpty)
+                    filterButtons(counts: counts)
 
-                    episodeList
+                    episodeList(visibleEpisodes)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 18)
@@ -102,7 +100,7 @@ struct InboxView: View {
     }
 
     @ViewBuilder
-    private var episodeList: some View {
+    private func episodeList(_ episodes: [StoredEpisode]) -> some View {
         if episodes.isEmpty {
             emptyState
         } else {
@@ -149,7 +147,7 @@ struct InboxView: View {
         )
     }
 
-    private var header: some View {
+    private func header(hasVisibleNewEpisodes: Bool) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .center, spacing: 12) {
                 Button { showingSettings = true } label: {
@@ -170,7 +168,7 @@ struct InboxView: View {
                     Capsule().fill(PoddyTheme.accent).frame(width: 34, height: 4)
                 }
                 Spacer()
-                if selectedFilter == .new && !episodes.isEmpty {
+                if selectedFilter == .new && hasVisibleNewEpisodes {
                     Menu {
                         Button {
                             markAllAsPlayed()
@@ -195,7 +193,7 @@ struct InboxView: View {
         }
     }
 
-    private var filterButtons: some View {
+    private func filterButtons(counts: (new: Int, saved: Int, inProgress: Int)) -> some View {
         HStack(spacing: 8) {
             ForEach(InboxFilter.allCases, id: \.self) { filter in
                 Button {
@@ -206,7 +204,7 @@ struct InboxView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Text(filter.title)
-                        let count = filter == .new ? newCount : filter == .saved ? savedCount : inProgressCount
+                        let count = filter == .new ? counts.new : filter == .saved ? counts.saved : counts.inProgress
                         Text("\(count)")
                             .font(.system(size: 10, weight: .bold, design: .rounded))
                     }
@@ -239,7 +237,7 @@ struct InboxView: View {
     private func markAllAsPlayed() {
         // Apply the batch in memory and persist once, rather than issuing one
         // SwiftData save per row while the query-backed list is changing.
-        let batch = episodes
+        let batch = filteredEpisodes
         let episodeIDs = Set(batch.map(\.stableID))
         batch.forEach { stored in
             stored.isPlayed = true
@@ -253,7 +251,7 @@ struct InboxView: View {
     }
 
     private func archiveAll() {
-        episodes.forEach { $0.isInInbox = false }
+        filteredEpisodes.forEach { $0.isInInbox = false }
         expandedEpisodeID = nil
         try? modelContext.save()
     }
