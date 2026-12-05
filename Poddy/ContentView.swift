@@ -1150,11 +1150,6 @@ private struct DiscoverView: View {
                 PodcastDirectoryDetailView(result: result, isAlreadySubscribed: isSubscribed(result), onAddPodcast: onAddPodcast, onPlay: onPlay)
             }
             .task { await loadDiscoverCharts() }
-            .task {
-                if popularPodcasts.isEmpty || newPodcasts.isEmpty {
-                    await loadDiscoverCharts()
-                }
-            }
             .onChange(of: resetToken) { _, _ in
                 resetToDiscoverHome()
                 if popularPodcasts.isEmpty || newPodcasts.isEmpty {
