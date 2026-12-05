@@ -66,9 +66,9 @@ struct PersistenceDiagnosticsView: View {
                 }
 
                 VStack(spacing: 0) {
-                    ForEach(Array(counts.keys.sorted().enumerated()), id: \.element) { index, key in
+                    ForEach(counts.keys.sorted(), id: \.self) { key in
                         diagnosticRow(key, value: counts[key] ?? "—", symbol: symbol(for: key))
-                        if index < counts.count - 1 {
+                        if key != counts.keys.sorted().last {
                             Divider().overlay(PoddyTheme.separator)
                         }
                     }
