@@ -148,6 +148,18 @@ final class RSSFeedParserTests: XCTestCase {
         XCTAssertEqual(cleaned, "Invalid &#xZZZZ; and &#99999999;")
     }
 
+    func testLeavesInvalidUnicodeScalarEntitiesReadable() {
+        let cleaned = RSSFeedParser.cleanHTML("Invalid scalar &#xD800; remains visible")
+        XCTAssertEqual(cleaned, "Invalid scalar &#xD800; remains visible")
+    }
+
+    func testRemovesScriptAndStyleMarkupFromDescriptions() {
+        let cleaned = RSSFeedParser.cleanHTML(
+            "Before<script>alert('tracking')</script><style>.hidden{display:none}</style>After"
+        )
+        XCTAssertEqual(cleaned, "Before After")
+    }
+
     func testRejectsFeedWithoutTitle() {
         let feedURL = URL(string: "https://example.com/empty.xml")!
         let xml = """
