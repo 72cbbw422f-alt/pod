@@ -41,9 +41,9 @@ enum PodcastStoreBackup {
         if status.succeeded {
             let snapshot = status.fileName ?? "okänd fil"
             let exists = FileManager.default.fileExists(atPath: directory.appendingPathComponent(snapshot).path)
-            return "Senast lyckad: \\(date). Fil: \\(snapshot). Filen finns: \\(exists ? "ja" : "nej")."
+            return "Senast lyckad: \(date). Fil: \(snapshot). Filen finns: \(exists ? "ja" : "nej")."
         }
-        return "Senaste försöket misslyckades: \\(date). \\(status.message ?? "Okänt fel")"
+        return "Senaste försöket misslyckades: \(date). \(status.message ?? "Okänt fel")"
     }
 
     private static func writeStatus(_ status: BackupStatus, storeURL: URL) {
