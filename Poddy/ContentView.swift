@@ -1312,9 +1312,22 @@ private struct DiscoverView: View {
                     }
                 }
             } else {
-                HStack(spacing: 9) {
-                    Image(systemName: "wifi.slash").foregroundStyle(PoddyTheme.secondaryInk)
-                    Text("Listan kunde inte hämtas just nu.").font(.system(size: 11, weight: .medium)).foregroundStyle(PoddyTheme.secondaryInk)
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack(spacing: 9) {
+                        Image(systemName: "wifi.slash").foregroundStyle(PoddyTheme.secondaryInk)
+                        Text("Listan kunde inte hämtas just nu.")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                    }
+                    Button {
+                        Task { await loadDiscoverCharts() }
+                    } label: {
+                        Label("Försök igen", systemImage: "arrow.clockwise")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(PoddyTheme.accent)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Hämtar topplistorna från Apple på nytt")
                 }
                 .padding(.vertical, 12)
             }
