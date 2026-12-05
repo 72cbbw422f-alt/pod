@@ -15,6 +15,17 @@ struct QueueView: View {
     let onPlay: (Episode) -> Void
 
     var body: some View {
+        // Resolve queue rows in constant time. A large podcast archive can
+        // otherwise turn each visible queue row into another linear scan.
+        let episodesByID = Dictionary(
+            storedEpisodes.map { ($0.stableID, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let queueIndexes = Dictionary(
+            queuedItems.enumerated().map { ($0.element.episodeID, $0.offset) },
+            uniquingKeysWith: { first, _ in first }
+        )
+
         NavigationStack {
             Group {
                 if queuedItems.isEmpty {
@@ -27,8 +38,8 @@ struct QueueView: View {
                     List {
                         Section {
                             ForEach(queuedItems) { item in
-                                let index = queuedItems.firstIndex(where: { $0.episodeID == item.episodeID }) ?? 0
-                                if let stored = storedEpisodes.first(where: { $0.stableID == item.episodeID }) {
+                                let index = queueIndexes[item.episodeID] ?? 0
+                                if let stored = episodesByID[item.episodeID] {
                                     Button { onPlay(makeEpisode(stored)) } label: {
                                         HStack(spacing: 12) {
                                             Text("\(index + 1)")
@@ -128,8 +139,12 @@ struct QueueView: View {
     }
 
     private var queueDurationLabel: String {
+        let episodesByID = Dictionary(
+            storedEpisodes.map { ($0.stableID, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
         let seconds = queuedItems.reduce(0.0) { total, item in
-            total + (storedEpisodes.first(where: { $0.stableID == item.episodeID })?.duration ?? 0)
+            total + (episodesByID[item.episodeID]?.duration ?? 0)
         }
         let minutes = Int(seconds / 60)
         let hours = minutes / 60
@@ -143,10 +158,10 @@ struct QueueView: View {
         )) ?? queuedItems
         var seenEpisodeIDs = Set<String>()
         var itemsToDelete: [QueuedEpisode] = []
+        let validEpisodeIDs = Set(storedEpisodes.map(\.stableID))
 
         for item in sortedItems {
-            guard let stored = storedEpisodes.first(where: { $0.stableID == item.episodeID }),
-                  stored.isInCurrent, !stored.isPlayed,
+            guard validEpisodeIDs.contains(item.episodeID),
                   seenEpisodeIDs.insert(item.episodeID).inserted else {
                 // Also collapse legacy duplicate queue entries, keeping the earliest one.
                 itemsToDelete.append(item)
