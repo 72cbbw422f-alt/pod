@@ -119,6 +119,8 @@ Användarens senaste prioritering är att få med så mycket som möjligt av den
 - [x] Kapitelmetadata hämtas med en gräns på 2 MB; stora svar och HTML-felsidor ignoreras i stället för att läsas in obegränsat.
 - [x] Podcastomslag i listvyer hämtas strömmande med en gräns på 20 MB och kontrollerad bild-MIME-typ; bilden skalas ned till miniatyr innan den läggs i bildcachen.
 - [x] Feedarkivet använder nu uppslagsordbokens värden för att bevara manuella inkorgsval, utan att samtidigt behålla en extra array med samtliga befintliga avsnitt.
+- [x] RSS-parserns avkodning av numeriska HTML-entiteter kontrollerar nu ersättningsintervallet utan force unwrap; ogiltiga Unicode-skalärer lämnas orörda i stället för att riskera krasch.
+- [x] Regressionstester tillagda för ogiltiga Unicode-skalär-entiteter samt borttagning av script- och style-innehåll ur poddbeskrivningar.
 - [x] IPA-arkivering och uppladdning körs endast vid manuell workflow_dispatch. Vanliga pushar och pull requests kan därmed inte skapa test-IPA automatiskt.
 - [x] CI-kontroll av källträdet fram till commit `25dd1216`: workflow-run 1266 (iOS Simulator build och unit tests) avslutades med success. Arkivering och IPA-paketering hoppades över enligt designgrinden.
 - [ ] Ny CI-kontroll efter den senare bibliotekoptimeringen i commit `781431e` och dokumentationscommit `0ffa923` återstår. Run 1266 omfattar inte dessa senare ändringar.
