@@ -45,4 +45,21 @@ final class OPMLTransferTests: XCTestCase {
         """
         XCTAssertThrowsError(try OPMLParser.parse(data: Data(xml.utf8)))
     }
+    func testExporterEscapesTitlesAndFeedURLsForRoundTrip() throws {
+        let title = #"Podd & "Kultur" <special>"#
+        let feedURL = "https://example.com/feed.xml?category=arts&region=se"
+        let subscription = PodcastSubscription(feedURL: feedURL, title: title)
+
+        let data = try OPMLExporter.data(from: [subscription])
+        let imported = try OPMLParser.parse(data: data)
+
+        XCTAssertEqual(imported.count, 1)
+        XCTAssertEqual(imported.first?.title, title)
+        XCTAssertEqual(imported.first?.feedURL.absoluteString, feedURL)
+    }
+
+    func testExporterRejectsEmptySubscriptionList() {
+        XCTAssertThrowsError(try OPMLExporter.data(from: []))
+    }
+
 }
