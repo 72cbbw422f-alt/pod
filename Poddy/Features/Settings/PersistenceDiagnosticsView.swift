@@ -17,6 +17,7 @@ struct PersistenceDiagnosticsView: View {
     ]
     @State private var readErrors: [String] = []
     @State private var lastChecked: Date?
+    @State private var backupStatus = "Kontrolleras…"
 
     private var configurations: [ModelConfiguration] {
         Array(modelContext.container.configurations)
@@ -35,6 +36,7 @@ struct PersistenceDiagnosticsView: View {
         }.joined(separator: "\n\n")
         let countLines = counts.map { "\($0.key): \($0.value)" }.sorted().joined(separator: "\n")
         let storeLines = candidateStoreReports()
+        let backupLine = configurations.first.map { PodcastStoreBackup.statusDescription(storeURL: $0.url) } ?? "Ingen aktiv databas hittades."
         return """
         Poddy \(version) (\(build))
         Bundle ID: \(Bundle.main.bundleIdentifier ?? "okänt")
@@ -76,6 +78,20 @@ struct PersistenceDiagnosticsView: View {
                 }
                 .padding(.horizontal, 14)
                 .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("SÄKERHETSKOPIERING")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.1)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                    Text(backupStatus)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(backupStatus.localizedCaseInsensitiveContains("misslyckades") ? .red : PoddyTheme.ink)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 12))
+                }
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("DATABASENS PLATS")
@@ -223,6 +239,7 @@ struct PersistenceDiagnosticsView: View {
     }
 
     private func checkStore() {
+        backupStatus = configurations.first.map { PodcastStoreBackup.statusDescription(storeURL: $0.url) } ?? "Ingen aktiv databas hittades."
         readErrors = []
         counts = [:]
 
