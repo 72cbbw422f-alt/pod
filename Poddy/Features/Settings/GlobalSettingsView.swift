@@ -354,13 +354,17 @@ struct GlobalSettingsView: View {
                         do {
                             try await PodcastLibraryService.importArchive(
                                 from: feed.feedURL.absoluteString,
-                                in: modelContext
+                                in: modelContext,
+                                saveChanges: false
                             )
                             imported += 1
                         } catch {
                             failures.append("\(feed.title): \(error.localizedDescription)")
                         }
                     }
+                    // Commit the entire OPML batch once. Saving after every feed
+                    // repeatedly invalidates large SwiftUI queries and makes the app
+                    // progressively slower as thousands of episodes are inserted.
                     try modelContext.save()
                     // The import is already saved. A failed post-import snapshot must not
                     // incorrectly report the completed import as failed.
