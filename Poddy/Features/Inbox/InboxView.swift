@@ -301,7 +301,10 @@ struct InboxView: View {
         })
         if (try? modelContext.fetch(descriptor).isEmpty) == true {
             modelContext.insert(PlaylistEpisode(playlistID: playlistID, episodeID: episodeID))
-            if let stored = episodes.first(where: { $0.stableID == episodeID }) {
+            let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate {
+                $0.stableID == episodeID
+            })
+            if let stored = try? modelContext.fetch(episodeDescriptor).first {
                 stored.isInInbox = false
             }
             try? modelContext.save()
