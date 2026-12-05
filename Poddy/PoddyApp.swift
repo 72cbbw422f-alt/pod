@@ -49,6 +49,14 @@ struct PoddyApp: App {
         }
 
         BackgroundFeedRefresh.register(modelContainer: modelContainer)
+
+        // Keep a rolling, integrity-checked snapshot of the exact private store.
+        // Never select or clean up shared App Group databases.
+        if let storeURL = modelContainer.configurations.first?.url {
+            Task.detached(priority: .utility) {
+                _ = try? PodcastStoreBackup.createSnapshot(storeURL: storeURL)
+            }
+        }
     }
 
     var body: some Scene {
