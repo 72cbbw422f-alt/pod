@@ -217,10 +217,17 @@ struct PodcastArtwork: View {
                 request.cachePolicy = .returnCacheDataElseLoad
                 request.timeoutInterval = 15
                 request.networkServiceType = .responsiveData
-                let (data, response) = try await URLSession.shared.data(for: request)
+                let (temporaryURL, response) = try await URLSession.shared.download(for: request)
+                defer { try? FileManager.default.removeItem(at: temporaryURL) }
                 guard !Task.isCancelled,
-                      (response as? HTTPURLResponse).map({ (200...299).contains($0.statusCode) }) == true,
-                      let source = CGImageSourceCreateWithData(data as CFData, nil),
+                      (response as? HTTPURLResponse).map({ (200...299).contains($0.statusCode) }) == true else { return }
+
+                // Avoid holding full-resolution podcast artwork in memory. Decode a
+                // bounded thumbnail directly from the temporary file instead.
+                let attributes = try FileManager.default.attributesOfItem(atPath: temporaryURL.path)
+                let fileSize = (attributes[.size] as? NSNumber)?.int64Value ?? 0
+                guard fileSize > 0, fileSize <= 20 * 1_024 * 1_024,
+                      let source = CGImageSourceCreateWithURL(temporaryURL as CFURL, nil),
                       let cgImage = CGImageSourceCreateThumbnailAtIndex(
                         source,
                         0,
