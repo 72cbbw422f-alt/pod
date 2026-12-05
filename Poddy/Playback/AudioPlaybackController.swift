@@ -3,6 +3,7 @@ import MediaPlayer
 import Combine
 import Foundation
 import UIKit
+import ImageIO
 
 @MainActor
 final class AudioPlaybackController: ObservableObject {
@@ -545,9 +546,23 @@ final class AudioPlaybackController: ObservableObject {
                     data.append(byte)
                 }
                 guard !Task.isCancelled,
-                      let image = UIImage(data: data),
+                      !data.isEmpty,
                       let self,
-                      self.artworkRequestID == requestID else { return }
+                      self.artworkRequestID == requestID,
+                      let source = CGImageSourceCreateWithData(data as CFData, nil),
+                      let thumbnail = CGImageSourceCreateThumbnailAtIndex(
+                        source,
+                        0,
+                        [
+                            kCGImageSourceCreateThumbnailFromImageAlways: true,
+                            kCGImageSourceShouldCacheImmediately: true,
+                            kCGImageSourceThumbnailMaxPixelSize: 512
+                        ] as CFDictionary
+                      ) else { return }
+                // Lock-screen artwork only needs a small thumbnail. Decoding the
+                // original image can otherwise allocate tens of megabytes for
+                // high-resolution podcast covers during playback startup.
+                let image = UIImage(cgImage: thumbnail)
                 let artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
                 var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
                 info[MPMediaItemPropertyArtwork] = artwork
