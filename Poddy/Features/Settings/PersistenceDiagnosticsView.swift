@@ -210,8 +210,25 @@ struct PersistenceDiagnosticsView: View {
             if let groupID = config.groupAppContainerIdentifier,
                let groupURL = fileManager.containerURL(forSecurityApplicationGroupIdentifier: groupID) {
                 let groupSupport = groupURL.appendingPathComponent("Library/Application Support", isDirectory: true)
-                candidates.append(("App Group " + groupID, groupSupport.appendingPathComponent("default.store")))
+                candidates.append(("Aktuell App Group " + groupID, groupSupport.appendingPathComponent("default.store")))
             }
+        }
+
+        // Build 45 reported this exact group identifier. Keep it as a
+        // read-only legacy candidate so the new private store can be compared
+        // with the former shared location without opening or changing it.
+        let legacyGroupID = "group.3090daa7b8d8c75c.4"
+        if let legacyGroupURL = fileManager.containerURL(
+            forSecurityApplicationGroupIdentifier: legacyGroupID
+        ) {
+            let legacySupport = legacyGroupURL.appendingPathComponent(
+                "Library/Application Support",
+                isDirectory: true
+            )
+            candidates.append((
+                "Tidigare App Group " + legacyGroupID,
+                legacySupport.appendingPathComponent("default.store")
+            ))
         }
 
         var seen = Set<String>()
