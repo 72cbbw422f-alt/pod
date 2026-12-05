@@ -845,6 +845,7 @@ private struct HomeView: View {
     }
 }
 private struct DiscoverView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     let onAddPodcast: (String) async throws -> Void
     let onPlay: (Episode) -> Void
     let resetToken: Int
@@ -1207,7 +1208,13 @@ private struct DiscoverView: View {
                                     .font(PoddyTheme.sectionFont()).foregroundStyle(PoddyTheme.ink)
                                 Spacer()
                             }
-                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                            LazyVGrid(
+                                columns: Array(
+                                    repeating: GridItem(.flexible(), spacing: 10),
+                                    count: horizontalSizeClass == .regular ? 3 : 2
+                                ),
+                                spacing: 10
+                            ) {
                                 categoryTile("True Crime", searchTerm: "true crime", symbol: "eye.fill", color: Color(red: 0.62, green: 0.25, blue: 0.22))
                                 categoryTile("Historia", searchTerm: "historia", symbol: "hourglass", color: Color(red: 0.48, green: 0.34, blue: 0.24))
                                 categoryTile("Samhälle", searchTerm: "samhälle", symbol: "building.2.fill", color: Color(red: 0.45, green: 0.38, blue: 0.59))
