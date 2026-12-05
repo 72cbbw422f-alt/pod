@@ -869,46 +869,104 @@ private struct DiscoverView: View {
     }
     private var visibleResults: [PodcastDirectoryResult] { results }
 
-    private var personalizedSuggestions: [(title: String, query: String, detail: String)] {
-        let listened = listeningHistory.filter { $0.isPlayed || $0.playbackPosition > 60 }
-        // Require repeated listening across multiple shows before inferring interests.
-        let distinctShows = Set(listened.map(\.podcastFeedURL)).count
-        guard listened.count >= 3, distinctShows >= 2 else { return [] }
+    /// Score only a bounded, recent sample. The archive itself remains untouched.
+    private var recentListeningSample: [StoredEpisode] {
+        listeningHistory
+            .filter { $0.isPlayed || $0.playbackPosition >= 60 }
+            .sorted { $0.firstSeenAt > $1.firstSeenAt }
+            .prefix(200)
+            .map { $0 }
+    }
 
-        let candidates: [(String, String, String, [String])] = [
-            ("True Crime", "true crime", "brott, utredningar och dokumentärer", ["true crime", "krim", "mord", "brott", "rättegång", "polis", "utredning"]),
-            ("Historia", "historia", "historia, historiska händelser och människor", ["historia", "historisk", "viking", "romarriket", "andra världskriget", "medeltiden"]),
-            ("Samhälle", "samhälle", "samhälle, politik och aktuella frågor", ["samhälle", "politik", "nyheter", "debatt", "dokumentär", "omvärld"]),
-            ("Vetenskap", "vetenskap", "vetenskap, forskning och upptäckter", ["vetenskap", "forskning", "science", "rymden", "psykologi", "biologi", "fysik"]),
-            ("Teknik", "teknik", "teknik, digital utveckling och prylar", ["teknik", "teknologi", "digitalisering", "artificiell intelligens", "ai", "apple", "dator"]),
-            ("Hälsa", "hälsa", "hälsa, träning och välmående", ["hälsa", "träning", "meditation", "välmående", "kost", "motion", "sömn"]),
-            ("Sport", "sport", "sport, matcher och idrott", ["sport", "fotboll", "hockey", "ishockey", "idrott", "allsvenskan", "match"]),
-            ("Humor", "humor", "humor, komedi och underhållning", ["humor", "komedi", "standup", "underhållning", "satir", "skämt"])
+    private func normalizedTokens(_ value: String) -> [String] {
+        value
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+    }
+
+    /// Match complete words/phrases. This prevents short terms such as "AI"
+    /// from matching unrelated text in words like "familj" or "mail".
+    private func containsTopic(_ tokens: [String], keywords: [String]) -> Bool {
+        keywords.contains { keyword in
+            let phrase = normalizedTokens(keyword)
+            guard !phrase.isEmpty, phrase.count <= tokens.count else { return false }
+            if phrase.count == 1 { return tokens.contains(phrase[0]) }
+            return tokens.windows(ofCount: phrase.count).contains { Array($0).elementsEqual(phrase) }
+        }
+    }
+
+    private var personalizedSuggestions: [(title: String, query: String, detail: String)] {
+        let listened = recentListeningSample
+        guard listened.count >= 3 else { return [] }
+
+        let candidates: [(String, String, [String])] = [
+            ("True Crime", "true crime", ["true crime", "krim", "mord", "brott", "rättegång", "polis", "utredning"]),
+            ("Historia", "historia", ["historia", "historisk", "viking", "romarriket", "andra världskriget", "medeltiden"]),
+            ("Samhälle", "samhälle", ["samhälle", "politik", "nyheter", "debatt", "dokumentär", "omvärld"]),
+            ("Vetenskap", "vetenskap", ["vetenskap", "forskning", "science", "rymden", "psykologi", "biologi", "fysik"]),
+            ("Teknik", "teknik", ["teknik", "teknologi", "digitalisering", "artificiell intelligens", "ai", "apple", "dator"]),
+            ("Hälsa", "hälsa", ["hälsa", "träning", "meditation", "välmående", "kost", "motion", "sömn"]),
+            ("Sport", "sport", ["sport", "fotboll", "hockey", "ishockey", "idrott", "allsvenskan", "match"]),
+            ("Humor", "humor", ["humor", "komedi", "standup", "underhållning", "satir", "skämt"])
         ]
 
-        let scored = candidates.compactMap { candidate -> (title: String, query: String, detail: String, podcastCount: Int, episodeCount: Int, score: Int)? in
-            let matchingEpisodes = listened.filter { episode in
-                let searchableText = "\(episode.podcastTitle) \(episode.title) \(episode.summary)"
-                    .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-                return candidate.3.contains { keyword in
-                    searchableText.contains(keyword.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current))
+        let now = Date()
+        let scored = candidates.compactMap { candidate -> (title: String, query: String, score: Double, podcastCount: Int, episodeCount: Int)? in
+            var matchingShows = Set<String>()
+            var episodeScore = 0.0
+            var matchingEpisodeCount = 0
+
+            for episode in listened {
+                let searchable = normalizedTokens("\(episode.podcastTitle) \(episode.title) \(episode.summary)")
+                guard containsTopic(searchable, keywords: candidate.2) else { continue }
+
+                matchingEpisodeCount += 1
+                matchingShows.insert(episode.podcastFeedURL)
+
+                // Completed listens are stronger than a brief start. Partial listens
+                // still count, but are capped so one abandoned episode cannot dominate.
+                let engagement: Double
+                if episode.isPlayed {
+                    engagement = 1.0
+                } else {
+                    let duration = max(episode.duration ?? 0, 1)
+                    engagement = min(0.9, max(0.2, episode.playbackPosition / duration))
                 }
+
+                // Recent listening is more representative of current interests.
+                let ageDays = max(0, now.timeIntervalSince(episode.firstSeenAt) / 86_400)
+                let recency = max(0.25, 1.0 - (ageDays / 240.0) * 0.75)
+                episodeScore += engagement * recency
             }
-            let matchingPodcasts = Set(matchingEpisodes.map(\.podcastFeedURL)).count
-            // Do not infer a broad preference from many episodes of one single show.
-            guard matchingPodcasts >= 2 else { return nil }
-            let detail = "Återkommer i \(matchingPodcasts) poddar och \(matchingEpisodes.count) avsnitt"
-            // Podcast diversity is the strongest signal; repeated episode listening adds confidence.
-            let score = matchingPodcasts * 3 + min(matchingEpisodes.count, 10)
-            return (candidate.0, candidate.1, detail, matchingPodcasts, matchingEpisodes.count, score)
+
+            // Require multiple shows: a large archive from one podcast must not
+            // be mistaken for a broad interest.
+            guard matchingShows.count >= 2, matchingEpisodeCount >= 2 else { return nil }
+            let diversityBonus = Double(matchingShows.count) * 1.8
+            let score = episodeScore + diversityBonus
+            return (
+                title: candidate.0,
+                query: candidate.1,
+                score: score,
+                podcastCount: matchingShows.count,
+                episodeCount: matchingEpisodeCount
+            )
         }
 
-        return scored.sorted {
-            if $0.score != $1.score { return $0.score > $1.score }
-            return $0.title < $1.title
-        }
-        .prefix(3)
-        .map { (title: $0.title, query: $0.query, detail: $0.detail) }
+        return scored
+            .sorted {
+                if $0.score != $1.score { return $0.score > $1.score }
+                return $0.title < $1.title
+            }
+            .prefix(3)
+            .map {
+                (
+                    title: $0.title,
+                    query: $0.query,
+                    detail: "Baserat på \($0.podcastCount) poddar och \($0.episodeCount) lyssnade avsnitt"
+                )
+            }
     }
 
     var body: some View {
