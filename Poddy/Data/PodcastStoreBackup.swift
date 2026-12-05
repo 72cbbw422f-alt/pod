@@ -13,7 +13,7 @@ enum PodcastStoreBackup {
         let backupDirectory = storeURL.deletingLastPathComponent().appendingPathComponent("Backups", isDirectory: true)
         try manager.createDirectory(at: backupDirectory, withIntermediateDirectories: true)
         let destination = backupDirectory.appendingPathComponent(
-            "Poddy-(Int(Date().timeIntervalSince1970)).sqlite"
+            "Poddy-" + String(Int(Date().timeIntervalSince1970)) + "-" + UUID().uuidString + ".sqlite"
         )
 
         var source: OpaquePointer?
