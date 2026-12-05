@@ -54,7 +54,7 @@ jobs:
               test
           fi
       - name: Archive unsigned iOS app
-        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh' || github.ref == 'refs/heads/diagnostics/persistence-readonly'
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh' || github.ref == 'refs/heads/feature/automated-discover' || github.ref == 'refs/heads/diagnostics/persistence-readonly'
         run: |
           xcodebuild \
             -project Poddy.xcodeproj \
