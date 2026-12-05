@@ -860,7 +860,11 @@ private struct DiscoverView: View {
     @State private var newPodcasts: [ApplePodcastChartItem] = []
     @State private var isLoadingCharts = false
     @State private var lastChartsRefresh: Date?
-    @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var listeningHistory: [StoredEpisode]
+    @Query(
+        filter: #Predicate<StoredEpisode> { $0.isPlayed || $0.playbackPosition >= 60 },
+        sort: \StoredEpisode.firstSeenAt,
+        order: .reverse
+    ) private var listeningHistory: [StoredEpisode]
     @Query private var subscriptions: [PodcastSubscription]
 
     private func isSubscribed(_ result: PodcastDirectoryResult) -> Bool {
@@ -872,8 +876,6 @@ private struct DiscoverView: View {
     /// Score only a bounded, recent sample. The archive itself remains untouched.
     private var recentListeningSample: [StoredEpisode] {
         listeningHistory
-            .filter { $0.isPlayed || $0.playbackPosition >= 60 }
-            .sorted { $0.firstSeenAt > $1.firstSeenAt }
             .prefix(200)
             .map { $0 }
     }
@@ -914,7 +916,6 @@ private struct DiscoverView: View {
             ("Humor", "humor", ["humor", "komedi", "standup", "underhållning", "satir", "skämt"])
         ]
 
-        let now = Date()
         let scored = candidates.compactMap { candidate -> (title: String, query: String, score: Double, podcastCount: Int, episodeCount: Int)? in
             var matchingShows = Set<String>()
             var episodeScore = 0.0
@@ -937,10 +938,10 @@ private struct DiscoverView: View {
                     engagement = min(0.9, max(0.2, episode.playbackPosition / duration))
                 }
 
-                // Recent listening is more representative of current interests.
-                let ageDays = max(0, now.timeIntervalSince(episode.firstSeenAt) / 86_400)
-                let recency = max(0.25, 1.0 - (ageDays / 240.0) * 0.75)
-                episodeScore += engagement * recency
+                // StoredEpisode currently has no last-played timestamp. Do not
+                // pretend firstSeenAt is the listening date; score only recorded
+                // completion and playback progress until the model can track it.
+                episodeScore += engagement
             }
 
             // Require multiple shows: a large archive from one podcast must not
