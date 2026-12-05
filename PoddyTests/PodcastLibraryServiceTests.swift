@@ -355,7 +355,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
     func testRemovingMissingDownloadClearsStaleMetadataWithoutDeletingEpisode() async throws {
         let context = try makeContext()
         let missingURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("poddy-missing-\\(UUID().uuidString).mp3")
+            .appendingPathComponent("poddy-missing-\(UUID().uuidString).mp3")
         let stored = StoredEpisode(
             stableID: "https://example.com/feed.xml#missing-download",
             podcastFeedURL: "https://example.com/feed.xml",
