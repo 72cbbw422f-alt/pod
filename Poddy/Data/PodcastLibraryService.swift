@@ -204,8 +204,7 @@ enum PodcastLibraryService {
         }
 
         let maximumFeedSize = 20 * 1_024 * 1_024
-        if let expectedLength = response.expectedContentLength,
-           expectedLength > Int64(maximumFeedSize) {
+        if response.expectedContentLength > Int64(maximumFeedSize) {
             throw RSSFeedError.invalidResponse
         }
 
