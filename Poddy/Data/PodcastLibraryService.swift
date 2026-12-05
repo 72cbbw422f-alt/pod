@@ -193,19 +193,33 @@ enum PodcastLibraryService {
             "application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.8",
             forHTTPHeaderField: "Accept"
         )
-        let (data, response) = try await URLSession.shared.data(for: request)
+        // Stream the response instead of buffering an unbounded body with data(for:).
+        // Some podcast hosts accidentally serve huge files or HTML error pages; enforce
+        // the archive limit while bytes arrive so a bad response cannot spike memory.
+        let (bytes, response) = try await URLSession.shared.bytes(for: request)
         guard let httpResponse = response as? HTTPURLResponse,
-              (200..<300).contains(httpResponse.statusCode) else {
+              (200..<300).contains(httpResponse.statusCode),
+              response.mimeType?.lowercased() != "text/html" else {
             throw RSSFeedError.invalidResponse
         }
 
-        // A number of hosts return a successful HTML login/error page instead of
-        // the requested feed. Surface that as a fetch error rather than a vague
-        // XML parsing failure. Keep XML and RSS-specific MIME types fully supported.
-        let mimeType = response.mimeType?.lowercased()
-        guard mimeType != "text/html",
-              !data.isEmpty,
-              data.count <= 20 * 1_024 * 1_024 else {
+        let maximumFeedSize = 20 * 1_024 * 1_024
+        if let expectedLength = response.expectedContentLength,
+           expectedLength > Int64(maximumFeedSize) {
+            throw RSSFeedError.invalidResponse
+        }
+
+        var data = Data()
+        if response.expectedContentLength > 0 {
+            data.reserveCapacity(min(Int(response.expectedContentLength), maximumFeedSize))
+        }
+        for try await byte in bytes {
+            guard data.count < maximumFeedSize else {
+                throw RSSFeedError.invalidResponse
+            }
+            data.append(byte)
+        }
+        guard !data.isEmpty else {
             throw RSSFeedError.invalidResponse
         }
 
