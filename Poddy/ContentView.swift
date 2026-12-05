@@ -1272,6 +1272,16 @@ private struct DiscoverView: View {
                     Task { await loadDiscoverCharts() }
                 }
             }
+            .onChange(of: listeningHistory.count) { _, _ in
+                personalizedPodcastRecommendations = []
+                personalizedPodcastReasons = [:]
+                Task { await loadPersonalizedPodcastRecommendations() }
+            }
+            .onChange(of: subscriptions.count) { _, _ in
+                personalizedPodcastRecommendations = []
+                personalizedPodcastReasons = [:]
+                Task { await loadPersonalizedPodcastRecommendations() }
+            }
             .onChange(of: query) { _, value in
                 let debounceID = UUID()
                 activeSearchID = debounceID
