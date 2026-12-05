@@ -361,9 +361,9 @@ final class PodcastLibraryServiceTests: XCTestCase {
             podcastFeedURL: "https://example.com/feed.xml",
             podcastTitle: "Testpodden",
             title: "Avsnitt med saknad fil",
+            isInCurrent: true,
             downloadedAudioPath: missingURL.path,
-            downloadedAt: .now,
-            isInCurrent: true
+            downloadedAt: .now
         )
         context.insert(stored)
 
