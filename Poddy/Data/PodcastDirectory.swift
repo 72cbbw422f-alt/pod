@@ -26,3 +26,21 @@ enum PodcastDirectoryError: Error {
     case invalidEndpoint
     case requestFailed
 }
+
+
+struct ApplePodcastChartResponse: Decodable {
+    let feed: ApplePodcastChartFeed
+}
+
+struct ApplePodcastChartFeed: Decodable {
+    let results: [ApplePodcastChartItem]
+}
+
+struct ApplePodcastChartItem: Decodable, Identifiable {
+    let id: String
+    let name: String
+    let artistName: String
+    let artworkUrl100: URL?
+    let url: URL?
+    var artworkURL: URL? { artworkUrl100 }
+}

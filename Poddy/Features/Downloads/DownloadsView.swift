@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct DownloadsView: View {
+    let onPlay: (Episode) -> Void
     @Environment(\.modelContext) private var modelContext
     @State private var showingDeleteAllConfirmation = false
 
@@ -24,7 +25,11 @@ struct DownloadsView: View {
         List {
             if !episodes.isEmpty {
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("OFFLINE PÅ ENHETEN")
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(1.2)
+                            .foregroundStyle(PoddyTheme.accent)
                         HStack(alignment: .firstTextBaseline) {
                             Text("Använt utrymme")
                                 .font(.subheadline.weight(.medium))
@@ -49,31 +54,51 @@ struct DownloadsView: View {
                     .listRowSeparator(.hidden)
                 }
 
-                Section("Nedladdade avsnitt") {
+                Section {
                     ForEach(episodes) { episode in
-                        VStack(alignment: .leading, spacing: 5) {
-                            HStack(alignment: .top) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(episode.title)
-                                        .font(.headline)
-                                    Text(episode.podcastTitle)
-                                        .font(.subheadline)
-                                        .foregroundStyle(PoddyTheme.secondaryInk)
-                                }
-                                Spacer(minLength: 8)
-                                Text(fileExists(for: episode) ? ByteCountFormatter.string(fromByteCount: fileSize(for: episode), countStyle: .file) : "Saknad fil")
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(fileExists(for: episode) ? PoddyTheme.secondaryInk : .orange)
-                            }
-                            if let date = episode.downloadedAt {
-                                Text("Nedladdad \(date.formatted(date: .abbreviated, time: .shortened))")
-                                    .font(.caption)
+                        HStack(spacing: 12) {
+                            PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: episode.artworkURL, size: 58)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(episode.title)
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                    .lineLimit(2)
+                                Text(episode.podcastTitle)
+                                    .font(.system(size: 12, weight: .medium))
                                     .foregroundStyle(PoddyTheme.secondaryInk)
+                                    .lineLimit(1)
+                                HStack(spacing: 7) {
+                                    Text(fileExists(for: episode) ? ByteCountFormatter.string(fromByteCount: fileSize(for: episode), countStyle: .file) : "Saknad fil")
+                                        .foregroundStyle(fileExists(for: episode) ? PoddyTheme.secondaryInk : .orange)
+                                    if let date = episode.downloadedAt {
+                                        Text("·")
+                                        Text(date.formatted(date: .abbreviated, time: .omitted))
+                                            .foregroundStyle(PoddyTheme.secondaryInk)
+                                    }
+                                }
+                                .font(.caption)
                             }
+                            Spacer(minLength: 4)
+                            Button { onPlay(makeEpisode(episode)) } label: {
+                                Image(systemName: "play.fill")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 36, height: 36)
+                                    .background(PoddyTheme.accent, in: Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(!fileExists(for: episode))
+                            .accessibilityLabel("Spela nedladdat avsnitt")
                         }
-                        .padding(.vertical, 7)
-                        .listRowBackground(PoddyTheme.surface)
+                        .padding(.vertical, 11)
+                        .overlay(alignment: .bottom) {
+                            Rectangle()
+                                .fill(PoddyTheme.separator)
+                                .frame(height: 1)
+                        }
+                        .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                         .swipeActions {
                             Button(role: .destructive) {
                                 deleteDownload(for: episode)
@@ -82,6 +107,12 @@ struct DownloadsView: View {
                             }
                         }
                     }
+                } header: {
+                    Text("NEDLADDADE AVSNITT")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.2)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                        .textCase(nil)
                 }
 
                 Section {
@@ -99,18 +130,34 @@ struct DownloadsView: View {
                     }
                 }
             } else {
-                ContentUnavailableView(
-                    "Inga nedladdningar",
-                    systemImage: "arrow.down.circle",
-                    description: Text("Avsnitt du laddar ner visas här och kan spelas utan internet.")
+                PoddyEmptyState(
+                    symbol: "arrow.down.circle",
+                    title: "Inga nedladdningar",
+                    message: "Avsnitt du hämtar sparas här och kan spelas även när du saknar internet."
                 )
+                .frame(maxWidth: .infinity, minHeight: 300)
+                .listRowBackground(PoddyTheme.canvas)
+                .listRowSeparator(.hidden)
             }
         }
-        .listStyle(.insetGrouped)
+        .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(PoddyTheme.canvas.ignoresSafeArea())
         .tint(PoddyTheme.accent)
-        .navigationTitle("Nedladdningar")
+        .onAppear {
+            // Remove stale download records automatically; they should not appear
+            // as playable offline episodes when their local file is gone.
+            removeMissingFiles()
+        }
+         .navigationTitle("Nedladdningar")
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 8) {
+                        PoddyMascotView(pose: .downloads, size: 58)
+                        Text("Nedladdningar").font(.headline)
+                    }
+                }
+            }
         .confirmationDialog(
             "Radera alla nedladdningar?",
             isPresented: $showingDeleteAllConfirmation,
@@ -123,6 +170,29 @@ struct DownloadsView: View {
         } message: {
             Text("Ljudfilerna tas bort från enheten. Avsnitten finns kvar i poddbiblioteket.")
         }
+    }
+
+    private func makeEpisode(_ stored: StoredEpisode) -> Episode {
+        let localURL = stored.downloadedAudioPath.flatMap { path -> URL? in
+            guard FileManager.default.fileExists(atPath: path) else { return nil }
+            return URL(fileURLWithPath: path)
+        }
+        return Episode(
+            persistentID: stored.stableID,
+            podcast: stored.podcastTitle,
+            title: stored.title,
+            subtitle: stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Avsnitt",
+            duration: stored.duration ?? 0,
+            artworkSymbol: "waveform",
+            artworkTint: "orange",
+            artworkURL: stored.artworkURL,
+            audioURL: localURL ?? stored.audioURL.flatMap(URL.init(string:)),
+            chapterURL: stored.chapterURL.flatMap(URL.init(string:)),
+            isPlayed: stored.isPlayed,
+            isSaved: stored.isSaved,
+            isInInbox: stored.isInInbox,
+            progress: stored.duration.map { $0 > 0 ? stored.playbackPosition / $0 : 0 } ?? 0
+        )
     }
 
     private func fileExists(for episode: StoredEpisode) -> Bool {
@@ -138,11 +208,7 @@ struct DownloadsView: View {
     }
 
     private func deleteDownload(for episode: StoredEpisode) {
-        if let path = episode.downloadedAudioPath {
-            try? FileManager.default.removeItem(at: URL(fileURLWithPath: path))
-        }
-        episode.downloadedAudioPath = nil
-        episode.downloadedAt = nil
+        EpisodeDownloadService.removeDownload(for: episode)
         try? modelContext.save()
     }
 
@@ -156,11 +222,7 @@ struct DownloadsView: View {
 
     private func deleteAllDownloads() {
         for episode in episodes {
-            if let path = episode.downloadedAudioPath {
-                try? FileManager.default.removeItem(at: URL(fileURLWithPath: path))
-            }
-            episode.downloadedAudioPath = nil
-            episode.downloadedAt = nil
+            EpisodeDownloadService.removeDownload(for: episode)
         }
         try? modelContext.save()
     }

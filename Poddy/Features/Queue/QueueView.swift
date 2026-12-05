@@ -5,67 +5,176 @@ struct QueueView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \QueuedEpisode.position, order: .forward)
     private var queuedItems: [QueuedEpisode]
-    @Query private var storedEpisodes: [StoredEpisode]
+    // The queue can only contain active, unplayed episodes. Avoid loading
+    // the entire imported archive just to resolve a handful of queue entries.
+    @Query(
+        filter: #Predicate<StoredEpisode> { $0.isInCurrent && !$0.isPlayed }
+    )
+    private var storedEpisodes: [StoredEpisode]
 
     let onPlay: (Episode) -> Void
 
     var body: some View {
+        // Resolve queue rows in constant time. A large podcast archive can
+        // otherwise turn each visible queue row into another linear scan.
+        let episodesByID = Dictionary(
+            storedEpisodes.map { ($0.stableID, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let queueIndexes = Dictionary(
+            queuedItems.enumerated().map { ($0.element.episodeID, $0.offset) },
+            uniquingKeysWith: { first, _ in first }
+        )
+
         NavigationStack {
             Group {
                 if queuedItems.isEmpty {
-                    ContentUnavailableView(
-                        "Kön är tom",
-                        systemImage: "text.line.first.and.arrowtriangle.forward",
-                        description: Text("Lägg avsnitt i kön från inkorgen så spelas de i den ordning du väljer.")
+                    PoddyEmptyState(
+                        symbol: "text.line.first.and.arrowtriangle.forward",
+                        title: "Kön är tom",
+                        message: "Lägg avsnitt i kön från inkorgen. De spelas sedan i den ordning du väljer."
                     )
                 } else {
                     List {
-                        ForEach(queuedItems) { item in
-                            if let stored = storedEpisodes.first(where: { $0.stableID == item.episodeID }) {
-                                EpisodeRow(
-                                    episode: makeEpisode(stored),
-                                    isExpanded: false,
-                                    isSaved: stored.isSaved,
-                                    isDownloaded: stored.downloadedAudioPath.map { FileManager.default.fileExists(atPath: $0) } ?? false,
-                                    isDownloading: false,
-                                    onToggle: {},
-                                    onPlay: { onPlay(makeEpisode(stored)) },
-                                    onQueue: {},
-                                    onDownload: {},
-                                    onMarkPlayed: {},
-                                    onSave: {},
-                                    onRemove: {}
-                                )
-                                .listRowSeparator(.hidden)
-                                .listRowBackground(PoddyTheme.canvas)
-                                .listRowInsets(EdgeInsets(top: 5, leading: 18, bottom: 5, trailing: 18))
-                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                    Button(role: .destructive) {
-                                        modelContext.delete(item)
-                                        normalizePositions()
-                                        try? modelContext.save()
-                                    } label: {
-                                        Label("Ta bort", systemImage: "trash")
+                        Section {
+                            ForEach(queuedItems) { item in
+                                let index = queueIndexes[item.episodeID] ?? 0
+                                if let stored = episodesByID[item.episodeID] {
+                                    Button { onPlay(makeEpisode(stored)) } label: {
+                                        HStack(spacing: 12) {
+                                            Text("\(index + 1)")
+                                                .font(.system(size: 13, weight: .bold, design: .rounded))
+                                                .foregroundStyle(PoddyTheme.secondaryInk)
+                                                .frame(width: 18)
+                                            PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: stored.artworkURL, size: 54)
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                Text(stored.title)
+                                                    .font(.system(size: 14, weight: .semibold))
+                                                    .foregroundStyle(PoddyTheme.ink)
+                                                    .lineLimit(2)
+                                                Text(stored.podcastTitle)
+                                                    .font(.system(size: 11, weight: .medium))
+                                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                                    .lineLimit(1)
+                                                Text(stored.duration.map { Int($0 / 60) > 0 ? "\(Int($0 / 60)) min" : "<1 min" } ?? "Avsnitt")
+                                                    .font(.system(size: 10))
+                                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                            }
+                                            Spacer(minLength: 4)
+                                            Image(systemName: "play.circle")
+                                                .font(.system(size: 19, weight: .regular))
+                                                .foregroundStyle(PoddyTheme.accent.opacity(0.9))
+                                        }
+                                        .padding(.vertical, 10)
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .listRowSeparator(.hidden)
+                                    .listRowBackground(PoddyTheme.canvas)
+                                    .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 16))
+                                    .overlay(alignment: .bottom) {
+                                        Rectangle().fill(PoddyTheme.separator).frame(height: 1).padding(.leading, 86)
+                                    }
+                                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                        Button(role: .destructive) {
+                                            modelContext.delete(item)
+                                            normalizePositions()
+                                            try? modelContext.save()
+                                        } label: {
+                                            Label("Ta bort", systemImage: "trash")
+                                        }
                                     }
                                 }
                             }
+                            .onMove(perform: moveItems)
+                        } header: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Kö")
+                                    .font(PoddyTheme.titleFont(34))
+                                    .tracking(-1.1)
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Text("Avsnitten spelas i den ordning du väljer.")
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                Text("Tryck på Ändra för att dra avsnitten till rätt ordning.")
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(PoddyTheme.secondaryInk.opacity(0.82))
+                                Text("\(queuedItems.count) AVSNITT  ·  \(queueDurationLabel.uppercased())")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .tracking(1)
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                    .padding(.top, 5)
+                            }
+                            .textCase(nil)
+                            .padding(.top, 14)
+                            .padding(.bottom, 12)
                         }
-                        .onMove(perform: moveItems)
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
                     .background(PoddyTheme.canvas)
-                    .environment(\.defaultMinListRowHeight, 82)
+                    .environment(\.defaultMinListRowHeight, 86)
                 }
             }
             .background(PoddyTheme.canvas)
-            .navigationTitle("Spelkö")
+            .task {
+                removeOrphanedQueueItems()
+            }
+            .navigationTitle("")
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 8) {
+                        PoddyMascotView(pose: .queue, size: 72)
+                        Text("Kö").font(.headline)
+                    }
+                }
+            }
+            .tint(PoddyTheme.accent)
             .toolbar {
                 if !queuedItems.isEmpty {
                     EditButton()
                 }
             }
         }
+    }
+
+    private var queueDurationLabel: String {
+        let episodesByID = Dictionary(
+            storedEpisodes.map { ($0.stableID, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let seconds = queuedItems.reduce(0.0) { total, item in
+            total + (episodesByID[item.episodeID]?.duration ?? 0)
+        }
+        let minutes = Int(seconds / 60)
+        let hours = minutes / 60
+        let remainingMinutes = minutes % 60
+        return hours > 0 ? "\(hours) t \(remainingMinutes) min" : "\(remainingMinutes) min"
+    }
+
+    private func removeOrphanedQueueItems() {
+        let sortedItems = (try? modelContext.fetch(
+            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
+        )) ?? queuedItems
+        var seenEpisodeIDs = Set<String>()
+        var itemsToDelete: [QueuedEpisode] = []
+        let validEpisodeIDs = Set(storedEpisodes.map(\.stableID))
+
+        for item in sortedItems {
+            guard validEpisodeIDs.contains(item.episodeID),
+                  seenEpisodeIDs.insert(item.episodeID).inserted else {
+                // Also collapse legacy duplicate queue entries, keeping the earliest one.
+                itemsToDelete.append(item)
+                continue
+            }
+        }
+
+        guard !itemsToDelete.isEmpty else { return }
+        for item in itemsToDelete {
+            modelContext.delete(item)
+        }
+        normalizePositions()
+        try? modelContext.save()
     }
 
     private func moveItems(from source: IndexSet, to destination: Int) {
@@ -78,7 +187,10 @@ struct QueueView: View {
     }
 
     private func normalizePositions() {
-        for (index, item) in queuedItems.enumerated() {
+        let remaining = (try? modelContext.fetch(
+            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
+        )) ?? queuedItems
+        for (index, item) in remaining.enumerated() {
             item.position = index
         }
     }

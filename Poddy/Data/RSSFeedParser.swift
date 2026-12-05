@@ -1,6 +1,6 @@
 import Foundation
 
-struct ParsedPodcastEpisode: Identifiable, Hashable {
+struct ParsedPodcastEpisode: Identifiable, Hashable, Sendable {
     let id: String
     let title: String
     let summary: String
@@ -10,7 +10,7 @@ struct ParsedPodcastEpisode: Identifiable, Hashable {
     let duration: TimeInterval?
 }
 
-struct ParsedPodcastFeed: Identifiable, Hashable {
+struct ParsedPodcastFeed: Identifiable, Hashable, Sendable {
     let id: String
     let title: String
     let summary: String
@@ -78,7 +78,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         return ParsedPodcastFeed(
             id: feedURL.absoluteString,
             title: feedTitle,
-            summary: feedSummary,
+            summary: Self.cleanHTML(feedSummary),
             artworkURL: artworkURL,
             episodes: episodes
         )
@@ -181,7 +181,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
             ParsedPodcastEpisode(
                 id: identifier,
                 title: title,
-                summary: draft.summary,
+                summary: Self.cleanHTML(draft.summary),
                 audioURL: draft.audioURL,
                 chapterURL: draft.chapterURL,
                 publishedAt: draft.publishedAt,
@@ -198,12 +198,71 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         URL(string: value.trimmingCharacters(in: .whitespacesAndNewlines), relativeTo: feedURL)?.absoluteURL
     }
 
-    private static func parseDuration(_ value: String) -> TimeInterval? {
-        let parts = value.split(separator: ":").compactMap { Double($0) }
-        guard !parts.isEmpty else { return Double(value) }
-        return parts.reversed().enumerated().reduce(0) { total, part in
-            total + part.element * pow(60, Double(part.offset))
+    static func cleanHTML(_ raw: String) -> String {
+        var value = raw
+        // Preserve readable text while removing markup from RSS descriptions/show notes.
+        value = value.replacingOccurrences(of: "(?is)<(script|style)[^>]*>.*?</\\1>", with: " ", options: .regularExpression)
+        value = value.replacingOccurrences(of: "(?s)<[^>]+>", with: " ", options: .regularExpression)
+        let entities = [
+            "&nbsp;": " ", "&amp;": "&", "&quot;": "\"", "&apos;": "'",
+            "&#39;": "'", "&lt;": "<", "&gt;": ">", "&ndash;": "–",
+            "&mdash;": "—", "&hellip;": "…"
+        ]
+        for (entity, replacement) in entities {
+            value = value.replacingOccurrences(of: entity, with: replacement, options: .caseInsensitive)
         }
+        value = decodeNumericHTMLEntities(in: value)
+        value = value.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+        return value.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func decodeNumericHTMLEntities(in input: String) -> String {
+        guard let regex = try? NSRegularExpression(
+            pattern: "&#(?:([0-9]+)|[xX]([0-9a-fA-F]+));"
+        ) else { return input }
+
+        var output = input
+        let fullRange = NSRange(input.startIndex..<input.endIndex, in: input)
+        let matches = regex.matches(in: input, range: fullRange)
+
+        // Replace from the end so earlier UTF-16 ranges remain valid.
+        for match in matches.reversed() {
+            let numberRange = match.range(at: 1)
+            let hexRange = match.range(at: 2)
+            let radix = numberRange.location != NSNotFound ? 10 : 16
+            let range = radix == 10 ? numberRange : hexRange
+            guard let swiftRange = Range(range, in: output) else { continue }
+            let digits = String(output[swiftRange])
+            guard let value = UInt32(digits, radix: radix),
+                  let scalar = UnicodeScalar(value),
+                  let replacementRange = Range(match.range, in: output) else { continue }
+            output.replaceSubrange(replacementRange, with: String(scalar))
+        }
+        return output
+    }
+
+    private static func parseDuration(_ value: String) -> TimeInterval? {
+        let cleaned = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return nil }
+
+        let parts = cleaned.split(separator: ":", omittingEmptySubsequences: false)
+        let seconds: Double
+        if parts.count == 1 {
+            guard let numeric = Double(cleaned), numeric.isFinite, numeric >= 0 else { return nil }
+            seconds = numeric
+        } else {
+            // Podcast durations are conventionally MM:SS or HH:MM:SS.
+            guard (2...3).contains(parts.count) else { return nil }
+            let values = parts.compactMap { Double($0) }
+            guard values.count == parts.count,
+                  values.allSatisfy({ $0.isFinite && $0 >= 0 }),
+                  let last = values.last, last < 60,
+                  (values.count == 2 || values[1] < 60) else { return nil }
+            seconds = values.reversed().enumerated().reduce(0) { total, part in
+                total + part.element * pow(60, Double(part.offset))
+            }
+        }
+        return seconds.isFinite ? seconds : nil
     }
 
     private static func parseDate(_ value: String) -> Date? {
@@ -218,6 +277,9 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
             formatter.dateFormat = format
             if let date = formatter.date(from: value) { return date }
         }
-        return ISO8601DateFormatter().date(from: value)
+        let isoFormatter = ISO8601DateFormatter()
+        if let date = isoFormatter.date(from: value) { return date }
+        isoFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return isoFormatter.date(from: value)
     }
 }
