@@ -1035,14 +1035,16 @@ private struct DiscoverView: View {
                             query = featuredSuggestion.query
                         } label: {
                             ZStack(alignment: .leading) {
-                                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                    .fill(
+                                Image(categoryArtworkName(featuredSuggestion.title))
+                                    .resizable()
+                                    .scaledToFill()
+                                    .overlay {
                                         LinearGradient(
-                                            colors: [topicColor(featuredSuggestion.title).opacity(0.95), PoddyTheme.ink.opacity(0.96)],
-                                            startPoint: .topLeading,
-                                            endPoint: .bottomTrailing
+                                            colors: [.black.opacity(0.72), .black.opacity(0.35), .black.opacity(0.12)],
+                                            startPoint: .leading,
+                                            endPoint: .trailing
                                         )
-                                    )
+                                    }
                                 Circle()
                                     .fill(.white.opacity(0.08))
                                     .frame(width: 190, height: 190)
@@ -1592,36 +1594,66 @@ private struct DiscoverView: View {
     }
 
 
+    private func categoryArtworkName(_ title: String) -> String {
+        switch title {
+        case "True Crime": return "CategoryTrueCrime"
+        case "Historia": return "CategoryHistoria"
+        case "Samhälle": return "CategorySamhalle"
+        case "Vetenskap": return "CategoryVetenskap"
+        case "Teknik": return "CategoryTeknik"
+        case "Hälsa": return "CategoryHalsa"
+        case "Sport": return "CategorySport"
+        case "Humor": return "CategoryHumor"
+        default: return "CategorySamhalle"
+        }
+    }
+
     private func categoryTile(_ title: String, searchTerm: String, symbol: String, color: Color) -> some View {
         Button {
             selectedCategory = title
-            // Setting query triggers the shared debounced search path.
             query = searchTerm
         } label: {
             HStack(spacing: 11) {
-                Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                Image(systemName: symbol)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.white)
                     .frame(width: 38, height: 38)
-                    .background(.white.opacity(0.17), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
-                    Text("Utforska ämnet").font(.system(size: 9, weight: .medium)).foregroundStyle(.white.opacity(0.78))
+                    Text(title)
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    Text("Utforska ämnet")
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.82))
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .bold)).foregroundStyle(.white.opacity(0.85))
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.9))
             }
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: 80)
-            .background(
-                LinearGradient(colors: [color.opacity(0.94), color.opacity(0.72)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-            )
-            .overlay(alignment: .topTrailing) {
-                Circle()
-                    .stroke(.white.opacity(0.13), lineWidth: 1)
-                    .frame(width: 58, height: 58)
-                    .offset(x: 17, y: -22)
+            .frame(height: 88)
+            .background {
+                GeometryReader { proxy in
+                    Image(categoryArtworkName(title))
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .clipped()
+                        .overlay {
+                            LinearGradient(
+                                colors: [.black.opacity(0.68), .black.opacity(0.28), .clear],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        }
+                }
             }
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(.white.opacity(0.16), lineWidth: 0.8))
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
