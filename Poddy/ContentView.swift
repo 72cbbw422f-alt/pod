@@ -862,6 +862,7 @@ private struct DiscoverView: View {
     @State private var personalizedPodcastRecommendations: [PodcastDirectoryResult] = []
     @State private var personalizedPodcastReasons: [Int: String] = [:]
     @State private var isLoadingPersonalizedPodcasts = false
+    @State private var personalizedRequestID = UUID()
     @State private var isLoadingCharts = false
     @State private var lastChartsRefresh: Date?
     @Query(
@@ -1350,7 +1351,9 @@ private struct DiscoverView: View {
             }
             .task {
                 await loadDiscoverCharts()
-                await loadPersonalizedPodcastRecommendations()
+                let requestID = UUID()
+                personalizedRequestID = requestID
+                await loadPersonalizedPodcastRecommendations(requestID: requestID)
             }
             .onChange(of: resetToken) { _, _ in
                 resetToDiscoverHome()
@@ -1359,14 +1362,10 @@ private struct DiscoverView: View {
                 }
             }
             .onChange(of: listeningHistorySignature) { _, _ in
-                personalizedPodcastRecommendations = []
-                personalizedPodcastReasons = [:]
-                Task { await loadPersonalizedPodcastRecommendations() }
+                refreshPersonalizedPodcastRecommendations()
             }
             .onChange(of: subscriptions.count) { _, _ in
-                personalizedPodcastRecommendations = []
-                personalizedPodcastReasons = [:]
-                Task { await loadPersonalizedPodcastRecommendations() }
+                refreshPersonalizedPodcastRecommendations()
             }
             .onChange(of: query) { _, value in
                 let debounceID = UUID()
@@ -1396,12 +1395,27 @@ private struct DiscoverView: View {
         selectedResult = nil
     }
 
-    @MainActor private func loadPersonalizedPodcastRecommendations() async {
-        guard personalizedPodcastRecommendations.isEmpty, !isLoadingPersonalizedPodcasts else { return }
+    @MainActor private func refreshPersonalizedPodcastRecommendations() {
+        personalizedRequestID = UUID()
+        let requestID = personalizedRequestID
+        personalizedPodcastRecommendations = []
+        personalizedPodcastReasons = [:]
+        Task { await loadPersonalizedPodcastRecommendations(requestID: requestID) }
+    }
+
+    @MainActor private func loadPersonalizedPodcastRecommendations(requestID: UUID) async {
+        guard requestID == personalizedRequestID else { return }
         let suggestions = personalizedSuggestions
-        guard !suggestions.isEmpty else { return }
+        guard !suggestions.isEmpty else {
+            isLoadingPersonalizedPodcasts = false
+            return
+        }
         isLoadingPersonalizedPodcasts = true
-        defer { isLoadingPersonalizedPodcasts = false }
+        defer {
+            if requestID == personalizedRequestID {
+                isLoadingPersonalizedPodcasts = false
+            }
+        }
 
         var collected: [PodcastDirectoryResult] = []
         var reasons: [Int: String] = [:]
@@ -1411,7 +1425,7 @@ private struct DiscoverView: View {
         // Limit this to the strongest three inferred interests and a small result
         // count per topic. Discovery should not generate a burst of catalogue calls.
         for suggestion in suggestions.prefix(3) {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, requestID == personalizedRequestID else { return }
             var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false)!
             components.queryItems = [
                 URLQueryItem(name: "term", value: suggestion.query),
@@ -1424,6 +1438,7 @@ private struct DiscoverView: View {
                 var request = URLRequest(url: url)
                 request.timeoutInterval = 12
                 let (data, response) = try await URLSession.shared.data(for: request)
+                guard !Task.isCancelled, requestID == personalizedRequestID else { return }
                 guard (response as? HTTPURLResponse)?.statusCode == 200 else { continue }
                 let decoded = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data)
                 for result in decoded.results {
@@ -1440,7 +1455,7 @@ private struct DiscoverView: View {
             }
             if collected.count >= 6 { break }
         }
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, requestID == personalizedRequestID else { return }
         personalizedPodcastRecommendations = Array(collected.prefix(6))
         personalizedPodcastReasons = reasons
     }
