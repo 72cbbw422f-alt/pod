@@ -1029,6 +1029,72 @@ private struct DiscoverView: View {
                     }
 
                     if results.isEmpty && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !personalizedSuggestions.isEmpty {
+                        let featuredSuggestion = personalizedSuggestions[0]
+                        Button {
+                            selectedCategory = featuredSuggestion.title
+                            query = featuredSuggestion.query
+                        } label: {
+                            ZStack(alignment: .leading) {
+                                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [topicColor(featuredSuggestion.title).opacity(0.95), PoddyTheme.ink.opacity(0.96)],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
+                                        )
+                                    )
+                                Circle()
+                                    .fill(.white.opacity(0.08))
+                                    .frame(width: 190, height: 190)
+                                    .offset(x: 210, y: -50)
+                                Circle()
+                                    .stroke(.white.opacity(0.13), lineWidth: 1)
+                                    .frame(width: 150, height: 150)
+                                    .offset(x: 230, y: 38)
+                                Image(systemName: featuredSuggestion.title == "True Crime" ? "eye.fill" :
+                                      featuredSuggestion.title == "Historia" ? "hourglass" :
+                                      featuredSuggestion.title == "Teknik" ? "cpu.fill" :
+                                      featuredSuggestion.title == "Vetenskap" ? "atom" :
+                                      featuredSuggestion.title == "Hälsa" ? "heart.fill" :
+                                      featuredSuggestion.title == "Sport" ? "figure.run" :
+                                      featuredSuggestion.title == "Humor" ? "face.smiling.fill" : "building.2.fill")
+                                    .font(.system(size: 66, weight: .light))
+                                    .foregroundStyle(.white.opacity(0.17))
+                                    .offset(x: 245, y: 12)
+                                VStack(alignment: .leading, spacing: 9) {
+                                    Text("PODDY HAR HITTAT EN MATCH")
+                                        .font(.system(size: 9, weight: .heavy))
+                                        .tracking(1.3)
+                                        .foregroundStyle(.white.opacity(0.78))
+                                    Text("Mer \(featuredSuggestion.title.lowercased())?")
+                                        .font(.system(size: 23, weight: .bold, design: .rounded))
+                                        .foregroundStyle(.white)
+                                        .lineLimit(2)
+                                    Text(featuredSuggestion.detail)
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(.white.opacity(0.82))
+                                        .lineLimit(2)
+                                    HStack(spacing: 7) {
+                                        Text("Utforska")
+                                        Image(systemName: "arrow.right")
+                                    }
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 13)
+                                    .padding(.vertical, 8)
+                                    .background(PoddyTheme.accent, in: Capsule())
+                                }
+                                .padding(18)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .frame(height: 172)
+                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                .stroke(.white.opacity(0.12), lineWidth: 0.8))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Utforska \(featuredSuggestion.title), rekommenderat utifrån din lyssningshistorik")
+
                         VStack(alignment: .leading, spacing: 12) {
                             HStack(alignment: .firstTextBaseline) {
                                 VStack(alignment: .leading, spacing: 3) {
