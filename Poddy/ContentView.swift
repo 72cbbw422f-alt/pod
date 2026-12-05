@@ -1818,8 +1818,18 @@ private struct SettingsView: View {
             var readError: Error?
             var fileData: Data?
             NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) { coordinatedURL in
-                do { fileData = try Data(contentsOf: coordinatedURL) }
-                catch { readError = error }
+                do {
+                    let values = try coordinatedURL.resourceValues(forKeys: [.fileSizeKey])
+                    guard let fileSize = values.fileSize, fileSize > 0 else {
+                        throw OPMLTransferError.invalidDocument
+                    }
+                    guard fileSize <= 20 * 1_024 * 1_024 else {
+                        throw OPMLTransferError.fileTooLarge
+                    }
+                    fileData = try Data(contentsOf: coordinatedURL, options: [.mappedIfSafe])
+                } catch {
+                    readError = error
+                }
             }
             if let coordinationError { throw coordinationError }
             if let readError { throw readError }
