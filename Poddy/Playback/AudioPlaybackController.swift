@@ -526,9 +526,23 @@ final class AudioPlaybackController: ObservableObject {
                 var request = URLRequest(url: url)
                 request.cachePolicy = .returnCacheDataElseLoad
                 request.timeoutInterval = 12
-                let (data, response) = try await URLSession.shared.data(for: request)
+                // Podcast artwork is untrusted remote content. Stream it with a
+                // small cap so a broken image endpoint cannot allocate a huge buffer
+                // while audio playback is starting.
+                let (bytes, response) = try await URLSession.shared.bytes(for: request)
+                guard (response as? HTTPURLResponse).map({ (200...299).contains($0.statusCode) }) == true,
+                      response.mimeType?.lowercased().hasPrefix("image/") == true else { return }
+                let maximumArtworkSize = 5 * 1_024 * 1_024
+                if response.expectedContentLength > Int64(maximumArtworkSize) { return }
+                var data = Data()
+                if response.expectedContentLength > 0 {
+                    data.reserveCapacity(min(Int(response.expectedContentLength), maximumArtworkSize))
+                }
+                for try await byte in bytes {
+                    guard !Task.isCancelled, data.count < maximumArtworkSize else { return }
+                    data.append(byte)
+                }
                 guard !Task.isCancelled,
-                      (response as? HTTPURLResponse).map({ (200...299).contains($0.statusCode) }) == true,
                       let image = UIImage(data: data),
                       let self,
                       self.artworkRequestID == requestID else { return }
