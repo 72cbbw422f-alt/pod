@@ -109,6 +109,7 @@ Användarens senaste prioritering är att få med så mycket som möjligt av den
 ## Teknisk uppföljning – 5 december 2026
 - [x] Huvudnavigationen är korrigerad till exakt fyra flikar: Inkorg, Upptäck, Bibliotek och Kö. Den separata Hem-fliken är borttagen.
 - [x] Feed-uppdateringens notis- och automatnedladdningssteg använder nu en gemensam hämtning av feedens avsnitt i stället för en SwiftData-fråga per nytt avsnitt.
+- [x] Podcastomslag hämtas till temporär fil och skalas ned direkt från disk. Fullupplösta bilddata hålls inte längre i minnet; filer över 20 MB avvisas och temporärfilen städas bort.
 - [x] IPA-arkivering och uppladdning körs endast vid manuell workflow_dispatch. Vanliga pushar och pull requests kan därmed inte skapa test-IPA automatiskt.
 - [ ] CI-verifiering av de senaste ändringarna. Workflow-run 1260 är ännu pending; inga nya testresultat får markeras som godkända innan jobbet har startat och avslutats.
 
