@@ -561,7 +561,7 @@ private struct PodcastDetailView: View {
                             PoddyEmptyState(symbol: "tray", title: "Inga aktiva avsnitt",
                                             message: "Välj ett avsnitt under Alla med plusknappen för att lägga det bland dina aktiva avsnitt och i inkorgen.")
                         } else {
-                            LazyVStack(spacing: 0) {
+                            LazyVStack(spacing: 9) {
                                 ForEach(orderedEpisodes, id: \.stableID) { stored in
                                     HStack(spacing: 13) {
                                         episodeArtwork(stored.artworkURL)
@@ -666,11 +666,13 @@ private struct PodcastDetailView: View {
                                             .accessibilityLabel(isQueued(stored) ? "Finns redan i spelkön" : "Lägg i spelkön")
                                         }
                                     }
+                                    .padding(.horizontal, 12)
                                     .padding(.vertical, 12)
-                                    .contentShape(Rectangle())
-                                    .overlay(alignment: .bottom) {
-                                        Rectangle().fill(PoddyTheme.separator).frame(height: 1).padding(.leading, 70)
-                                    }
+                                    .background(
+                                        PoddyTheme.surface,
+                                        in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    )
+                                    .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                                     if expandedEpisodeID == stored.stableID {
                                         expandedEpisodeActions(for: stored)
                                     }
