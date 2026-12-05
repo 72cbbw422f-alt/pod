@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, design/poddy-home-refresh, diagnostics/persistence-readonly]
+    branches: [main, design/poddy-home-refresh, diagnostics/persistence-readonly, feature/automated-discover]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -54,7 +54,7 @@ jobs:
               test
           fi
       - name: Archive unsigned iOS app
-        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh' || github.ref == 'refs/heads/feature/automated-discover' || github.ref == 'refs/heads/diagnostics/persistence-readonly'
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh' || github.ref == 'refs/heads/feature/automated-discover' || github.ref == 'refs/heads/diagnostics/persistence-readonly' || github.ref == 'refs/heads/feature/automated-discover'
         run: |
           xcodebuild \
             -project Poddy.xcodeproj \
@@ -67,7 +67,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             archive
       - name: Package unsigned iOS app
-        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh' || github.ref == 'refs/heads/diagnostics/persistence-readonly'
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh' || github.ref == 'refs/heads/diagnostics/persistence-readonly' || github.ref == 'refs/heads/feature/automated-discover'
         run: |
           APP_INFO="build/Poddy.xcarchive/Products/Applications/Poddy.app/Info.plist"
           /usr/libexec/PlistBuddy -c 'Add :UIBackgroundModes array' "$APP_INFO" 2>/dev/null || true
@@ -99,7 +99,7 @@ jobs:
           cd build/ipa
           ditto -c -k --sequesterRsrc --keepParent Payload "Poddy-${VERSION}-build${BUILD}-unsigned.ipa"
       - name: Upload unsigned IPA
-        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh' || github.ref == 'refs/heads/diagnostics/persistence-readonly'
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh' || github.ref == 'refs/heads/diagnostics/persistence-readonly' || github.ref == 'refs/heads/feature/automated-discover'
         uses: actions/upload-artifact@v4
         with:
           name: Poddy-${{ env.VERSION }}-build${{ env.BUILD }}-unsigned
