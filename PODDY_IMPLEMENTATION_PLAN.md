@@ -168,3 +168,8 @@ Säkerhetsregel: ändringarna ovan påverkar inte SwiftData-modellens schema ell
 ## Playback artwork memory pass
 - [x] Downsample remote podcast artwork used by iOS Now Playing/lock-screen metadata to a 512-pixel thumbnail before creating the UIImage. The compressed download remains capped at 5 MB, and the original high-resolution image is no longer fully decoded into memory during playback startup.
 - [ ] Verify artwork display and playback startup in simulator/device testing.
+
+
+## OPML external-entity regression test
+- [x] Added a regression test with a declared external XML entity referencing a local file. The parser must not resolve it into a feed URL; the import must reject the document as containing no valid feeds.
+- [ ] Verify the new test in the active simulator CI run.
