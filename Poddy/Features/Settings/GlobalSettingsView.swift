@@ -362,16 +362,22 @@ struct GlobalSettingsView: View {
                         }
                     }
                     try modelContext.save()
-                    // Preserve the newly imported library as a verified recovery point too.
+                    // The import is already saved. A failed post-import snapshot must not
+                    // incorrectly report the completed import as failed.
+                    var backupWarning: String?
                     if let storeURL = modelContext.container.configurations.first?.url {
-                        try await Task.detached(priority: .utility) {
-                            try PodcastStoreBackup.createSnapshot(storeURL: storeURL)
-                        }.value
+                        do {
+                            try await Task.detached(priority: .utility) {
+                                try PodcastStoreBackup.createSnapshot(storeURL: storeURL)
+                            }.value
+                        } catch {
+                            backupWarning = " Säkerhetskopian efter importen kunde inte skapas: \(error.localizedDescription)"
+                        }
                     }
                     if failures.isEmpty {
-                        showStatus("Klart! \(imported) prenumerationer importerades.", isError: false)
+                        showStatus("Klart! \(imported) prenumerationer importerades.\(backupWarning ?? "")", isError: backupWarning != nil)
                     } else {
-                        showStatus("\(imported) importerades. Misslyckades: \(failures.joined(separator: ", ")).", isError: true)
+                        showStatus("\(imported) importerades. Misslyckades: \(failures.joined(separator: ", ")).\(backupWarning ?? "")", isError: true)
                     }
                 } catch {
                     showStatus("Importen misslyckades: \(error.localizedDescription)", isError: true)
