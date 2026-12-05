@@ -303,8 +303,9 @@ struct PersistenceDiagnosticsView: View {
         legacyBackupURL = nil
         legacyBackupMessage = nil
 
-        Task.detached(priority: .userInitiated) {
+        Task { @MainActor in
             do {
+                let destinationURL = try await Task.detached(priority: .userInitiated) {
                 let fileManager = FileManager.default
                 let groupID = "group.3090daa7b8d8c75c.4"
                 guard let groupURL = fileManager.containerURL(forSecurityApplicationGroupIdentifier: groupID) else {
@@ -353,18 +354,13 @@ struct PersistenceDiagnosticsView: View {
                 }
 
                 return destinationURL
-            } catch {
-                throw error
-            }
-        }.valueTask { result in
-            isCreatingLegacyBackup = false
-            switch result {
-            case .success(let url):
-                legacyBackupURL = url
+                }.value
+                legacyBackupURL = destinationURL
                 legacyBackupMessage = "Säkerhetskopian skapades och klarade SQLite-integritetskontrollen."
-            case .failure(let error):
+            } catch {
                 legacyBackupMessage = "Säkerhetskopian kunde inte skapas: \(error.localizedDescription)"
             }
+            isCreatingLegacyBackup = false
         }
     }
 
@@ -441,11 +437,3 @@ private enum LegacyBackupError: LocalizedError {
     }
 }
 
-private extension Task where Success == URL, Failure == Error {
-    func valueTask(onComplete: @escaping (Result<URL, Error>) -> Void) {
-        Task { @MainActor in
-            do { onComplete(.success(try await value)) }
-            catch { onComplete(.failure(error)) }
-        }
-    }
-}
