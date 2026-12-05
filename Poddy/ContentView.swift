@@ -1829,7 +1829,7 @@ private struct SettingsView: View {
             var failed = 0
             for entry in entries {
                 do {
-                    try await PodcastLibraryService.addOrRefresh(from: entry.feedURL.absoluteString, in: modelContext)
+                    try await PodcastLibraryService.importArchive(from: entry.feedURL.absoluteString, in: modelContext)
                     imported += 1
                 } catch {
                     failed += 1
