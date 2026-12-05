@@ -1837,7 +1837,12 @@ private struct SettingsView: View {
             let entries = try OPMLParser.parse(data: data)
             var imported = 0
             var failed = 0
-            for entry in entries {
+            transferMessage = "Importerar 0 av \(entries.count) poddar…"
+            for (index, entry) in entries.enumerated() {
+                // Publish progress before starting the next network request.
+                // Large OPML files can contain dozens or hundreds of feeds.
+                transferMessage = "Importerar \(index + 1) av \(entries.count): \(entry.title)"
+                await Task.yield()
                 do {
                     try await PodcastLibraryService.importArchive(from: entry.feedURL.absoluteString, in: modelContext)
                     imported += 1
@@ -1846,8 +1851,8 @@ private struct SettingsView: View {
                 }
             }
             transferMessage = failed == 0
-                ? "Import klar. \(imported) poddar har lagts till eller uppdaterats."
-                : "Importen är klar: \(imported) poddar tillagda eller uppdaterade, \(failed) kunde inte hämtas."
+                ? "Import klar. \(imported) av \(entries.count) poddar har lagts till eller uppdaterats."
+                : "Importen är klar: \(imported) av \(entries.count) poddar tillagda eller uppdaterade, \(failed) kunde inte hämtas."
         } catch {
             transferMessage = error.localizedDescription
         }
