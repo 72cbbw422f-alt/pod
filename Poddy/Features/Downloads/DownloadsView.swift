@@ -13,15 +13,25 @@ struct DownloadsView: View {
     )
     private var episodes: [StoredEpisode]
 
-    private var totalBytes: Int64 {
-        episodes.reduce(Int64(0)) { $0 + fileSize(for: $1) }
-    }
-
-    private var missingCount: Int {
-        episodes.filter { !fileExists(for: $0) }.count
+    private struct DownloadFileInfo {
+        let exists: Bool
+        let size: Int64
     }
 
     var body: some View {
+        // Read file metadata once per render. Previously the header and every
+        // row independently hit FileManager several times, which scales poorly
+        // for listeners with large offline libraries.
+        let fileInfoByID = Dictionary(
+            episodes.map { episode in
+                let info = fileInfo(for: episode)
+                return (episode.stableID, info)
+            },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let totalBytes = fileInfoByID.values.reduce(Int64(0)) { $0 + $1.size }
+        let missingCount = fileInfoByID.values.filter { !$0.exists }.count
+
         List {
             if !episodes.isEmpty {
                 Section {
@@ -68,8 +78,10 @@ struct DownloadsView: View {
                                     .foregroundStyle(PoddyTheme.secondaryInk)
                                     .lineLimit(1)
                                 HStack(spacing: 7) {
-                                    Text(fileExists(for: episode) ? ByteCountFormatter.string(fromByteCount: fileSize(for: episode), countStyle: .file) : "Saknad fil")
-                                        .foregroundStyle(fileExists(for: episode) ? PoddyTheme.secondaryInk : .orange)
+                                    Text((fileInfoByID[episode.stableID]?.exists ?? false)
+                                         ? ByteCountFormatter.string(fromByteCount: fileInfoByID[episode.stableID]?.size ?? 0, countStyle: .file)
+                                         : "Saknad fil")
+                                        .foregroundStyle((fileInfoByID[episode.stableID]?.exists ?? false) ? PoddyTheme.secondaryInk : .orange)
                                     if let date = episode.downloadedAt {
                                         Text("·")
                                         Text(date.formatted(date: .abbreviated, time: .omitted))
@@ -87,7 +99,7 @@ struct DownloadsView: View {
                                     .background(PoddyTheme.accent, in: Circle())
                             }
                             .buttonStyle(.plain)
-                            .disabled(!fileExists(for: episode))
+                            .disabled(!(fileInfoByID[episode.stableID]?.exists ?? false))
                             .accessibilityLabel("Spela nedladdat avsnitt")
                         }
                         .padding(.vertical, 11)
@@ -195,16 +207,14 @@ struct DownloadsView: View {
         )
     }
 
-    private func fileExists(for episode: StoredEpisode) -> Bool {
-        guard let path = episode.downloadedAudioPath else { return false }
-        return FileManager.default.fileExists(atPath: path)
-    }
-
-    private func fileSize(for episode: StoredEpisode) -> Int64 {
+    private func fileInfo(for episode: StoredEpisode) -> DownloadFileInfo {
         guard let path = episode.downloadedAudioPath,
-              let attributes = try? FileManager.default.attributesOfItem(atPath: path),
-              let size = attributes[.size] as? NSNumber else { return 0 }
-        return size.int64Value
+              FileManager.default.fileExists(atPath: path) else {
+            return DownloadFileInfo(exists: false, size: 0)
+        }
+        let attributes = try? FileManager.default.attributesOfItem(atPath: path)
+        let size = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
+        return DownloadFileInfo(exists: true, size: size)
     }
 
     private func deleteDownload(for episode: StoredEpisode) {
@@ -214,7 +224,7 @@ struct DownloadsView: View {
 
     private func removeMissingFiles() {
         var didChange = false
-        for episode in episodes where !fileExists(for: episode) {
+        for episode in episodes where episode.downloadedAudioPath.map({ !FileManager.default.fileExists(atPath: $0) }) ?? true {
             episode.downloadedAudioPath = nil
             episode.downloadedAt = nil
             didChange = true
