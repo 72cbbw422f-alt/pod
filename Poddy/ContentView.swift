@@ -873,11 +873,10 @@ private struct DiscoverView: View {
     }
     private var visibleResults: [PodcastDirectoryResult] { results }
 
-    /// Score only a bounded, recent sample. The archive itself remains untouched.
-    private var recentListeningSample: [StoredEpisode] {
-        listeningHistory
-            .prefix(200)
-            .map { $0 }
+    /// Score a bounded sample of listened episodes. The archive itself remains untouched.
+    /// Ordering uses firstSeenAt because the current model has no last-played timestamp.
+    private var boundedListeningSample: [StoredEpisode] {
+        listeningHistory.prefix(200).map { $0 }
     }
 
     private func normalizedTokens(_ value: String) -> [String] {
@@ -902,7 +901,7 @@ private struct DiscoverView: View {
     }
 
     private var personalizedSuggestions: [(title: String, query: String, detail: String)] {
-        let listened = recentListeningSample
+        let listened = boundedListeningSample
         guard listened.count >= 3 else { return [] }
 
         let candidates: [(String, String, [String])] = [
@@ -968,7 +967,7 @@ private struct DiscoverView: View {
                 (
                     title: $0.title,
                     query: $0.query,
-                    detail: "Baserat på \($0.podcastCount) poddar och \($0.episodeCount) lyssnade avsnitt"
+                    detail: "Du har lyssnat på \($0.episodeCount) avsnitt från \($0.podcastCount) olika poddar"
                 )
             }
     }
