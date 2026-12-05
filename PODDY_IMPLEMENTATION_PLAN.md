@@ -126,6 +126,7 @@ Användarens senaste prioritering är att få med så mycket som möjligt av den
 - [x] OPML-importen visar nu löpande förlopp med antal och aktuell podd; slutresultatet redovisar både lyckade och misslyckade flöden.
 - [x] Nedladdningsvyn sparar nu SwiftData endast när den faktiskt rensar saknade ljudfiler; regressionstest säkerställer att stale filmetadata tas bort utan att avsnittet eller dess Current-status raderas.
 - [x] Återställning av senast spelade avsnitt återanvänder nu poddspecifika inställningar för intro- och outrohopp, precis som vanlig uppspelning. Ogiltig sparad uppspelningstid hanteras säkert och återställningen startar fortsatt pausad.
+- [x] Uppspelningsposition sparas nu omedelbart när appen går till inaktivt läge eller bakgrunden, så att en eventuell iOS-suspendering inte behöver förlita sig på nästa femsekunders autosparning.
 - [x] IPA-arkivering och uppladdning körs endast vid manuell workflow_dispatch. Vanliga pushar och pull requests kan därmed inte skapa test-IPA automatiskt.
 - [x] CI-kontroll av källträdet fram till commit `25dd1216`: workflow-run 1266 (iOS Simulator build och unit tests) avslutades med success. Arkivering och IPA-paketering hoppades över enligt designgrinden.
 - [ ] Ny CI-kontroll efter den senare bibliotekoptimeringen i commit `781431e` och dokumentationscommit `0ffa923` återstår. Run 1266 omfattar inte dessa senare ändringar.
