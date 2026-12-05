@@ -45,6 +45,26 @@ final class OPMLTransferTests: XCTestCase {
         """
         XCTAssertThrowsError(try OPMLParser.parse(data: Data(xml.utf8)))
     }
+
+    func testDoesNotResolveExternalEntitiesFromOPML() {
+        let xml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE opml [
+          <!ENTITY externalFeed SYSTEM "file:///etc/passwd">
+        ]>
+        <opml version="2.0">
+          <head/>
+          <body>
+            <outline text="External" type="rss" xmlUrl="&externalFeed;"/>
+          </body>
+        </opml>
+        """
+
+        // If the parser attempts to resolve the external entity, its contents
+        // could be interpreted as a feed URL. The document must yield no feeds.
+        XCTAssertThrowsError(try OPMLParser.parse(data: Data(xml.utf8)))
+    }
+
     func testExporterEscapesTitlesAndFeedURLsForRoundTrip() throws {
         let title = #"Podd & "Kultur" <special>"#
         let feedURL = "https://example.com/feed.xml?category=arts&region=se"
@@ -61,5 +81,4 @@ final class OPMLTransferTests: XCTestCase {
     func testExporterRejectsEmptySubscriptionList() {
         XCTAssertThrowsError(try OPMLExporter.data(from: []))
     }
-
 }
