@@ -79,9 +79,8 @@ enum PodcastLibraryService {
         let archiveDescriptor = FetchDescriptor<StoredEpisode>(
             predicate: #Predicate { $0.podcastFeedURL == feedURL }
         )
-        let existingFeedEpisodes = try context.fetch(archiveDescriptor)
         var episodesByStableID = Dictionary(
-            existingFeedEpisodes.map { ($0.stableID, $0) },
+            try context.fetch(archiveDescriptor).map { ($0.stableID, $0) },
             uniquingKeysWith: { first, _ in first }
         )
 
@@ -136,7 +135,8 @@ enum PodcastLibraryService {
         // Preserve existing inbox and Current choices across refreshes.
         // Manual inbox selections are also active; automatic discoveries remain
         // inbox-only until the listener explicitly adds them to Current.
-        for stored in existingFeedEpisodes where stored.isInInbox && !stored.isAutomaticInboxEpisode {
+        for stored in episodesByStableID.values
+        where stored.isInInbox && !stored.isAutomaticInboxEpisode {
             stored.isInCurrent = true
         }
 
