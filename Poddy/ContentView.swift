@@ -892,7 +892,10 @@ private struct DiscoverView: View {
             let phrase = normalizedTokens(keyword)
             guard !phrase.isEmpty, phrase.count <= tokens.count else { return false }
             if phrase.count == 1 { return tokens.contains(phrase[0]) }
-            return tokens.windows(ofCount: phrase.count).contains { Array($0).elementsEqual(phrase) }
+            for start in 0...(tokens.count - phrase.count) {
+                if tokens[start..<(start + phrase.count)].elementsEqual(phrase) { return true }
+            }
+            return false
         }
     }
 
