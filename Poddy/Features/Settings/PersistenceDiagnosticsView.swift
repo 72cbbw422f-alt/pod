@@ -34,6 +34,7 @@ struct PersistenceDiagnosticsView: View {
             """
         }.joined(separator: "\n\n")
         let countLines = counts.map { "\($0.key): \($0.value)" }.sorted().joined(separator: "\n")
+        let storeLines = candidateStoreReports()
         return """
         Poddy \(version) (\(build))
         Bundle ID: \(Bundle.main.bundleIdentifier ?? "okänt")
@@ -41,6 +42,9 @@ struct PersistenceDiagnosticsView: View {
         \(countLines)
 
         \(configLines)
+
+        Möjliga datalager:
+        \(storeLines.isEmpty ? "inga sökvägar hittades" : storeLines.joined(separator: "\n"))
 
         Läsfel:
         \(readErrors.isEmpty ? "inga" : readErrors.joined(separator: "\n"))
@@ -98,6 +102,22 @@ struct PersistenceDiagnosticsView: View {
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 14))
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("MÖJLIGA DATALAGER")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.1)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                    ForEach(Array(candidateStoreReports().enumerated()), id: \.offset) { _, line in
+                        Text(line)
+                            .font(.system(size: 11, design: .monospaced))
+                            .textSelection(.enabled)
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                            .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 12))
                     }
                 }
 
@@ -173,6 +193,42 @@ struct PersistenceDiagnosticsView: View {
                 .foregroundStyle(PoddyTheme.ink)
         }
         .padding(14)
+    }
+
+    /// Inspects only known candidate SwiftData locations. It never opens,
+    /// copies, migrates, deletes, or modifies a store.
+    private func candidateStoreReports() -> [String] {
+        let fileManager = FileManager.default
+        var candidates: [(label: String, url: URL)] = []
+
+        if let appSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+            candidates.append(("Appens Application Support", appSupport.appendingPathComponent("default.store")))
+        }
+
+        for config in configurations {
+            candidates.append(("Aktuell SwiftData-konfiguration", config.url))
+            if let groupID = config.groupAppContainerIdentifier,
+               let groupURL = fileManager.containerURL(forSecurityApplicationGroupIdentifier: groupID) {
+                let groupSupport = groupURL.appendingPathComponent("Library/Application Support", isDirectory: true)
+                candidates.append(("App Group " + groupID, groupSupport.appendingPathComponent("default.store")))
+            }
+        }
+
+        var seen = Set<String>()
+        return candidates.compactMap { candidate in
+            let path = candidate.url.standardizedFileURL.path
+            guard seen.insert(path).inserted else { return nil }
+            let exists = fileManager.fileExists(atPath: path)
+            guard exists else {
+                return "\(candidate.label): saknas — \(path)"
+            }
+            let values = try? candidate.url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+            let size = values?.fileSize.map { "\($0) byte" } ?? "storlek okänd"
+            let modified = values?.contentModificationDate?.formatted(date: .abbreviated, time: .shortened) ?? "datum okänt"
+            let walExists = fileManager.fileExists(atPath: path + "-wal")
+            let shmExists = fileManager.fileExists(atPath: path + "-shm")
+            return "\(candidate.label): finns, \(size), ändrad \(modified), WAL \(walExists ? "ja" : "nej"), SHM \(shmExists ? "ja" : "nej") — \(path)"
+        }
     }
 
     private func checkStore() {
