@@ -317,10 +317,12 @@ final class AudioPlaybackController: ObservableObject {
                       let event = item.errorLog()?.events.last else { return }
                 // Keep diagnostics concise; the full server URL can contain tokens.
                 let code = event.errorStatusCode
-                let comment = event.errorComment?.trimmingCharacters(in: .whitespacesAndNewlines)
-                self.errorMessage = comment?.isEmpty == false
-                    ? "Ljudfel (\(code)): \(comment!)"
-                    : "Ljudfel från uppspelningskällan (\(code))."
+                if let comment = event.errorComment?.trimmingCharacters(in: .whitespacesAndNewlines),
+                   !comment.isEmpty {
+                    self.errorMessage = "Ljudfel (\(code)): \(comment)"
+                } else {
+                    self.errorMessage = "Ljudfel från uppspelningskällan (\(code))."
+                }
             }
         }
         itemNotificationObservers = [stalled, failed, errorLog]
