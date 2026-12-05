@@ -104,3 +104,12 @@ Användaren har visat en Dribbble-referens med tre iPhone-skärmar (Content / or
 
 ## Arbetsläge – funktionell färdigställning inför build 28
 Användarens senaste prioritering är att få med så mycket som möjligt av den planerade funktionaliteten i samma bygge. Fortsätt därför med både funktioner, teknisk kvalitet och den godkända visuella riktningen. Prioritera fungerande flöden framför kosmetiska deljusteringar. Skjut endast upp sådant som kräver separat enhetstestning eller där implementationen riskerar uppspelning, befintliga data eller stabilitet. Inga funktioner som inte uttryckligen efterfrågats får läggas till.
+
+
+## Teknisk uppföljning – 5 december 2026
+- [x] Huvudnavigationen är korrigerad till exakt fyra flikar: Inkorg, Upptäck, Bibliotek och Kö. Den separata Hem-fliken är borttagen.
+- [x] Feed-uppdateringens notis- och automatnedladdningssteg använder nu en gemensam hämtning av feedens avsnitt i stället för en SwiftData-fråga per nytt avsnitt.
+- [x] IPA-arkivering och uppladdning körs endast vid manuell workflow_dispatch. Vanliga pushar och pull requests kan därmed inte skapa test-IPA automatiskt.
+- [ ] CI-verifiering av de senaste ändringarna. Workflow-run 1260 är ännu pending; inga nya testresultat får markeras som godkända innan jobbet har startat och avslutats.
+
+Säkerhetsregel: ändringarna ovan påverkar inte SwiftData-modellens schema eller användarens befintliga podcastposter. Ingen datarensning eller migrering har utförts i denna uppföljning.
