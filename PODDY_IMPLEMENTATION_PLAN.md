@@ -147,3 +147,8 @@ Säkerhetsregel: ändringarna ovan påverkar inte SwiftData-modellens schema ell
 - [x] The visible episode filter is evaluated once per body update and reused by the list/header, avoiding repeated computed-property scans during the same render.
 - [x] Playlist removal now resolves its selected episode directly by stable ID, so the action remains correct even when the episode is no longer in the currently selected filter.
 - [ ] Verify the new inbox and downloads performance changes in the active simulator CI runs before considering this pass complete.
+
+
+## Artwork correctness pass
+- [x] Clear a row's previously displayed artwork when its artwork URL changes and the new image is not already cached. If the new request fails, the row now shows its placeholder rather than incorrectly retaining another podcast's cover.
+- [ ] Verify artwork transitions and all recent inbox/downloads changes in simulator CI and on-device testing.
