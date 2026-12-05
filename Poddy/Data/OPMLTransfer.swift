@@ -29,6 +29,9 @@ final class OPMLParser: NSObject, XMLParserDelegate {
     static func parse(data: Data) throws -> [OPMLSubscription] {
         let parser = XMLParser(data: data)
         let delegate = OPMLParser()
+        // OPML is user-supplied input. Never resolve external entities while
+        // parsing it; subscriptions should come only from the document itself.
+        parser.shouldResolveExternalEntities = false
         parser.delegate = delegate
         guard parser.parse(), delegate.parseError == nil else {
             throw delegate.parseError ?? OPMLTransferError.invalidDocument
