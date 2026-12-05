@@ -80,6 +80,10 @@ struct ContentView: View {
             await refreshSubscribedFeedsIfNeeded()
         }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .inactive || phase == .background {
+                // Persist immediately before iOS may suspend or terminate the process.
+                persistPlaybackPosition(playback.currentTime, force: true)
+            }
             guard phase == .active else { return }
             Task { await refreshSubscribedFeedsIfNeeded() }
         }
