@@ -14,11 +14,38 @@ struct PoddyApp: App {
             PodcastPlaylist.self,
             PlaylistEpisode.self
         ])
-        let configuration = ModelConfiguration(schema: schema)
+
         do {
-            modelContainer = try ModelContainer(for: schema, configurations: [configuration])
+            // Pin Poddy's store to this app's private sandbox. Do not use
+            // SwiftData's automatic group-container selection: signing may
+            // add an App Group entitlement shared with another app.
+            let fileManager = FileManager.default
+            let applicationSupport = try fileManager.url(
+                for: .applicationSupportDirectory,
+                in: .userDomainMask,
+                appropriateFor: nil,
+                create: true
+            )
+            let poddyDirectory = applicationSupport.appendingPathComponent("Poddy", isDirectory: true)
+            try fileManager.createDirectory(
+                at: poddyDirectory,
+                withIntermediateDirectories: true
+            )
+            let storeURL = poddyDirectory.appendingPathComponent("PoddyStore.store")
+
+            let configuration = ModelConfiguration(
+                "PoddyPrivateStore",
+                schema: schema,
+                url: storeURL,
+                allowsSave: true,
+                cloudKitDatabase: .none
+            )
+            modelContainer = try ModelContainer(
+                for: schema,
+                configurations: [configuration]
+            )
         } catch {
-            fatalError("Could not create Poddy's data store: \(error)")
+            fatalError("Could not create Poddy's private data store: \(error)")
         }
 
         BackgroundFeedRefresh.register(modelContainer: modelContainer)
