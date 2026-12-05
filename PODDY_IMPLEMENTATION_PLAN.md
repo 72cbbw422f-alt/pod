@@ -173,3 +173,9 @@ Säkerhetsregel: ändringarna ovan påverkar inte SwiftData-modellens schema ell
 ## OPML external-entity regression test
 - [x] Added a regression test with a declared external XML entity referencing a local file. The parser must not resolve it into a feed URL; the import must reject the document as containing no valid feeds.
 - [ ] Verify the new test in the active simulator CI run.
+
+
+## Queue presentation pass
+- Updated queue episode rows to use inset, rounded surface cards with more deliberate internal padding and vertical separation, replacing the flat full-width row/divider treatment.
+- Presentation-only change: queue ordering, playback, persistence, and data models are unchanged.
+- Commit: 5d1713dfbe33523d6f426e65b2d2cd7a957e1a09. CI verification pending.
