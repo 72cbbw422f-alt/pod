@@ -1449,7 +1449,7 @@ private struct DiscoverView: View {
                                                 .font(.system(size: 10, weight: .semibold)).foregroundStyle(PoddyTheme.accent)
                                             }
                                             Spacer(minLength: 0)
-                                            if result.feedURL == nil {
+                                            if result.usableFeedURL == nil {
                                                 Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
                                                     .foregroundStyle(PoddyTheme.secondaryInk)
                                             } else {
@@ -1465,7 +1465,7 @@ private struct DiscoverView: View {
                                     }
                                     .buttonStyle(.plain)
                                     .overlay(alignment: .trailing) {
-                                        if result.feedURL != nil && !isSubscribed(result) {
+                                        if result.usableFeedURL != nil && !isSubscribed(result) {
                                             Button {
                                                 Task { await quickSubscribe(result) }
                                             } label: {
@@ -1911,7 +1911,7 @@ private struct DiscoverView: View {
     }
 
     @MainActor private func quickSubscribe(_ result: PodcastDirectoryResult) async {
-        guard let feedURL = result.feedURL, addingID == nil else { return }
+        guard let feedURL = result.usableFeedURL, addingID == nil else { return }
         addingID = result.id
         message = nil
         defer { addingID = nil }
@@ -2054,7 +2054,7 @@ private struct PodcastDirectoryDetailView: View {
                             .foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 14)
                             .background(PoddyTheme.accent, in: Capsule())
                         }
-                        .disabled(isAdding || result.feedURL == nil)
+                        .disabled(isAdding || result.usableFeedURL == nil)
                     }
                     if let previewFeed {
                         Text(previewFeed.summary)
@@ -2086,7 +2086,7 @@ private struct PodcastDirectoryDetailView: View {
                                 if let audioURL = episode.audioURL {
                                     Button {
                                         onPlay(Episode(
-                                            persistentID: "\(result.feedURL ?? "")#\(episode.id)",
+                                            persistentID: "\(result.usableFeedURL ?? "")#\(episode.id)",
                                             podcast: result.title,
                                             title: episode.title,
                                             subtitle: episode.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Avsnitt",
@@ -2117,7 +2117,7 @@ private struct PodcastDirectoryDetailView: View {
                     if let errorMessage {
                         Text(errorMessage).font(.footnote).foregroundStyle(.red)
                     }
-                    if result.feedURL == nil {
+                    if result.usableFeedURL == nil {
                         Text("Den här podden har ingen tillgänglig RSS-adress.")
                             .font(.footnote).foregroundStyle(PoddyTheme.secondaryInk)
                     }
@@ -2140,11 +2140,11 @@ private struct PodcastDirectoryDetailView: View {
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .task(id: result.feedURL) { await loadPreview() }
+        .task(id: result.usableFeedURL) { await loadPreview() }
     }
 
     @MainActor private func loadPreview() async {
-        guard let feedURL = result.feedURL else { return }
+        guard let feedURL = result.usableFeedURL else { return }
         isLoadingPreview = true
         defer { isLoadingPreview = false }
         do {
@@ -2155,7 +2155,7 @@ private struct PodcastDirectoryDetailView: View {
     }
 
     @MainActor private func addPodcast() {
-        guard let feedURL = result.feedURL else { return }
+        guard let feedURL = result.usableFeedURL else { return }
         isAdding = true
         errorMessage = nil
         Task {
