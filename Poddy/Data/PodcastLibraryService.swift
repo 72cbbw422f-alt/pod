@@ -195,15 +195,31 @@ enum PodcastLibraryService {
 
     static func validatedFeedURL(from rawValue: String) -> URL? {
         let trimmedValue = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: trimmedValue),
-              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+        guard let url = URL(string: trimmedValue), isSafeFeedURL(url) else {
+            return nil
+        }
+        return url
+    }
+
+    private static func isSafeFeedURL(_ url: URL) -> Bool {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let scheme = components.scheme?.lowercased(),
               scheme == "https" || scheme == "http",
               let host = components.host, !host.isEmpty,
               components.user == nil, components.password == nil else {
-            return nil
+            return false
         }
-        return url
+        return true
+    }
+
+    static func isSafeFeedRedirect(from sourceURL: URL, to destinationURL: URL) -> Bool {
+        guard isSafeFeedURL(destinationURL) else { return false }
+        // Never allow a secure feed to be silently downgraded during redirects.
+        if sourceURL.scheme?.lowercased() == "https",
+           destinationURL.scheme?.lowercased() != "https" {
+            return false
+        }
+        return true
     }
 
     private static func loadFeed(from rawValue: String) async throws -> ParsedPodcastFeed {
@@ -221,7 +237,9 @@ enum PodcastLibraryService {
         // protect memory when a server sends a huge or unbounded response.
         let (bytes, response) = try await URLSession.shared.bytes(for: request)
         guard let httpResponse = response as? HTTPURLResponse,
-              (200..<300).contains(httpResponse.statusCode) else {
+              (200..<300).contains(httpResponse.statusCode),
+              let finalURL = httpResponse.url,
+              isSafeFeedRedirect(from: url, to: finalURL) else {
             throw RSSFeedError.invalidResponse
         }
 
