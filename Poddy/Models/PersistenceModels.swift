@@ -14,7 +14,7 @@ final class PodcastSubscription {
     var allSortOrder: String = "newest"
     var followsNewEpisodes: Bool = true
     var notificationsEnabled: Bool = false
-    var automaticDownloadsEnabled: Bool = false
+    var automaticDownloadsEnabled: Bool = true
     var deleteAfterListening: Bool = false
     var episodeLimit: Int = 0
     var introSkipSeconds: Double = 0
