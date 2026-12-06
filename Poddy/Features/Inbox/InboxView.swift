@@ -244,11 +244,15 @@ struct InboxView: View {
         // SwiftData save per row while the query-backed list is changing.
         let batch = episodes
         let episodeIDs = Set(batch.map(\.stableID))
+        let subscriptionsByFeedURL = Dictionary(
+            subscriptions.map { ($0.feedURL, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
         batch.forEach { stored in
             stored.isPlayed = true
             stored.isInInbox = false
             stored.playbackPosition = 0
-            removeDownloadIfConfigured(for: stored)
+            removeDownloadIfConfigured(for: stored, subscriptionsByFeedURL: subscriptionsByFeedURL)
         }
         removeQueuedEpisodes(withIDs: episodeIDs)
         expandedEpisodeID = nil
@@ -261,9 +265,13 @@ struct InboxView: View {
         try? modelContext.save()
     }
 
-    private func removeDownloadIfConfigured(for stored: StoredEpisode) {
+    private func removeDownloadIfConfigured(
+        for stored: StoredEpisode,
+        subscriptionsByFeedURL: [String: PodcastSubscription]? = nil
+    ) {
         guard !stored.isSaved,
-              let subscription = subscriptions.first(where: { $0.feedURL == stored.podcastFeedURL }),
+              let subscription = subscriptionsByFeedURL?[stored.podcastFeedURL]
+                ?? subscriptions.first(where: { $0.feedURL == stored.podcastFeedURL }),
               subscription.deleteAfterListening else { return }
         EpisodeDownloadService.removeDownload(for: stored)
     }
