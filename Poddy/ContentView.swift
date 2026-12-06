@@ -1002,7 +1002,8 @@ private struct DiscoverView: View {
                 let topicStrength = episodeStrength + min(showStrength, 0.25)
 
                 matchingEpisodeCount += 1
-                matchingShows.insert(episode.podcastFeedURL)
+                let feedIdentity = normalizedFeedIdentity(episode.podcastFeedURL)
+                matchingShows.insert(feedIdentity)
 
                 // Completed listens are stronger than a brief start. Partial listens
                 // still count, but are capped so one abandoned episode cannot dominate.
@@ -1017,7 +1018,7 @@ private struct DiscoverView: View {
                 // Recency is already reflected by the bounded sample ordering above.
                 // Keep engagement based on explicit completion/progress; do not treat
                 // the import timestamp as proof that an episode was listened to.
-                engagementByShow[episode.podcastFeedURL, default: []].append(engagement * topicStrength)
+                engagementByShow[feedIdentity, default: []].append(engagement * topicStrength)
             }
 
             // Require multiple shows: a large archive from one podcast must not
