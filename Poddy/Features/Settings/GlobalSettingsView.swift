@@ -31,6 +31,7 @@ struct GlobalSettingsView: View {
     @AppStorage("poddy.voiceBoostEnabled") private var voiceBoostEnabled = false
     @AppStorage("poddy.defaultIntroSkipSeconds") private var defaultIntroSkipSeconds = 0.0
     @AppStorage("poddy.defaultOutroSkipSeconds") private var defaultOutroSkipSeconds = 0.0
+    @AppStorage("poddy.downloadsOverCellular") private var downloadsOverCellular = false
 
     @State private var showingImporter = false
     @State private var showingExporter = false
@@ -128,6 +129,54 @@ struct GlobalSettingsView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
+                }
+
+                VStack(alignment: .leading, spacing: 13) {
+                    Text("NEDLADDNINGAR OCH NOTISER")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.2)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+
+                    VStack(spacing: 0) {
+                        Toggle(isOn: $downloadsOverCellular) {
+                            HStack(spacing: 13) {
+                                Image(systemName: "antenna.radiowaves.left.and.right")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.accent)
+                                    .frame(width: 42, height: 42)
+                                    .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Tillåt mobildata")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(PoddyTheme.ink)
+                                    Text(downloadsOverCellular ? "Nedladdningar får använda mobildata" : "Nedladdningar sker endast via Wi-Fi")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                }
+                            }
+                        }
+                        .tint(PoddyTheme.accent)
+                        .padding(.horizontal, 15)
+                        .padding(.vertical, 16)
+
+                        Rectangle().fill(PoddyTheme.separator).frame(height: 1)
+                            .padding(.leading, 70)
+
+                        NavigationLink {
+                            SubscriptionPreferencesView()
+                        } label: {
+                            settingsRow(
+                                symbol: "slider.horizontal.3",
+                                title: "Inställningar per podd",
+                                subtitle: "Notiser, automatisk nedladdning och avsnittsgränser"
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, 15)
+                    }
+                    .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous)
+                        .stroke(PoddyTheme.separator, lineWidth: 0.8))
                 }
 
                 VStack(alignment: .leading, spacing: 13) {
@@ -491,6 +540,52 @@ private struct OPMLDocumentPicker: UIViewControllerRepresentable {
     }
 }
 
+
+private struct SubscriptionPreferencesView: View {
+    @Query(sort: \\PodcastSubscription.title, order: .forward)
+    private var subscriptions: [PodcastSubscription]
+
+    var body: some View {
+        List {
+            if subscriptions.isEmpty {
+                ContentUnavailableView(
+                    "Inga prenumerationer",
+                    systemImage: "mic",
+                    description: Text("Lägg till poddar i biblioteket för att hantera deras inställningar här.")
+                )
+            } else {
+                ForEach(subscriptions, id: \\.persistentModelID) { subscription in
+                    NavigationLink {
+                        PodcastSettingsView(subscription: subscription)
+                    } label: {
+                        HStack(spacing: 12) {
+                            PodcastArtwork(
+                                symbol: "waveform",
+                                tint: "orange",
+                                artworkURL: subscription.artworkURL,
+                                size: 48
+                            )
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(subscription.title)
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                    .lineLimit(1)
+                                Text(subscription.notificationsEnabled ? "Notiser på" : "Hantera poddinställningar")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(PoddyTheme.canvas.ignoresSafeArea())
+        .navigationTitle("Inställningar per podd")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
 
 /// Backup browser. Restores are queued and executed on the next cold launch,
 /// before the app creates its SwiftData ModelContainer.
