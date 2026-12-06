@@ -11,7 +11,6 @@ enum EpisodeDownloadService {
     }
 
     static func download(from remoteURL: URL) async throws -> URL {
-        cleanStaleTemporaryDownloads()
         let allowsCellular = UserDefaults.standard.bool(forKey: "poddy.downloadsOverCellular")
         if !allowsCellular {
             let path = await currentNetworkPath()
