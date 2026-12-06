@@ -11,6 +11,7 @@ struct NowPlayingView: View {
     @State private var chapters: [PlayerChapter] = []
 
     private let speeds: [Float] = [0.5, 0.8, 1.0, 1.2, 1.5, 1.8, 2.0, 2.5, 3.0]
+    private static let maximumChapterDocumentBytes = 2 * 1_024 * 1_024
 
     var body: some View {
         GeometryReader { geometry in
@@ -258,10 +259,25 @@ struct NowPlayingView: View {
         do {
             var request = URLRequest(url: url)
             request.timeoutInterval = 12
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (bytes, response) = try await URLSession.shared.bytes(for: request)
             try Task.checkCancellation()
             guard let http = response as? HTTPURLResponse,
-                  (200..<300).contains(http.statusCode) else { return }
+                  (200..<300).contains(http.statusCode),
+                  http.expectedContentLength <= Self.maximumChapterDocumentBytes || http.expectedContentLength < 0 else { return }
+
+            // Chapter metadata is small JSON. Stream it with a hard limit so a
+            // malformed or hostile feed cannot allocate an unbounded Data buffer.
+            var data = Data()
+            data.reserveCapacity(min(
+                http.expectedContentLength > 0 ? Int(http.expectedContentLength) : 32_768,
+                Self.maximumChapterDocumentBytes
+            ))
+            for try await byte in bytes {
+                try Task.checkCancellation()
+                guard data.count < Self.maximumChapterDocumentBytes else { return }
+                data.append(byte)
+            }
+            try Task.checkCancellation()
             let document = try JSONDecoder().decode(ChapterDocument.self, from: data)
             let parsedChapters = document.chapters
                 .filter { $0.start.isFinite && $0.start >= 0 && !$0.title.isEmpty }
