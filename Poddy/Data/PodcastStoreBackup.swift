@@ -110,6 +110,23 @@ enum PodcastStoreBackup {
             }
             throw BackupError.restoredStoreIntegrity
         }
+
+        // Point diagnostics at the snapshot that is now active. The selected
+        // snapshot remains in Backups and is never deleted by the restore path.
+        let backupDirectory = destination.deletingLastPathComponent()
+            .appendingPathComponent("Backups", isDirectory: true)
+            .standardizedFileURL
+        if source.deletingLastPathComponent().standardizedFileURL == backupDirectory {
+            writeStatus(
+                BackupStatus(
+                    succeeded: true,
+                    date: .now,
+                    fileName: source.lastPathComponent,
+                    message: "Återställd från verifierad säkerhetskopia."
+                ),
+                storeURL: destination
+            )
+        }
         return safetySnapshot
     }
 
