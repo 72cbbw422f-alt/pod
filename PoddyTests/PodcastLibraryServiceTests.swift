@@ -126,6 +126,8 @@ final class PodcastLibraryServiceTests: XCTestCase {
             context.fetch(FetchDescriptor<StoredEpisode>()).first
         )
         XCTAssertFalse(initialEpisode.isInInbox)
+        // Importing an RSS item is not evidence that the listener played it.
+        XCTAssertNil(initialEpisode.lastListenedAt)
 
         let newEpisode = ParsedPodcastEpisode(
             id: "new-episode",
@@ -154,6 +156,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertFalse(stored.isPlayed)
         XCTAssertFalse(stored.isSaved)
         XCTAssertEqual(stored.playbackPosition, 0)
+        XCTAssertNil(stored.lastListenedAt)
     }
 
 
