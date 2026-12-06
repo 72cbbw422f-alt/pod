@@ -73,6 +73,27 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertEqual(result.lastListenedAt, Date(timeIntervalSince1970: 150))
     }
 
+    func testLastListenedAtSurvivesModelContextSaveAndFetch() throws {
+        let context = try makeContext()
+        let listenedAt = Date(timeIntervalSince1970: 1_735_689_600)
+        let episode = StoredEpisode(
+            stableID: "https://example.com/persistence.xml#episode-1",
+            podcastFeedURL: "https://example.com/persistence.xml",
+            podcastTitle: "Persistenstestet",
+            title: "Ett faktiskt lyssnat avsnitt",
+            playbackPosition: 180,
+            lastListenedAt: listenedAt
+        )
+        context.insert(episode)
+        try context.save()
+
+        let descriptor = FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.stableID == "https://example.com/persistence.xml#episode-1" }
+        )
+        let restored = try XCTUnwrap(context.fetch(descriptor).first)
+        XCTAssertEqual(restored.lastListenedAt, listenedAt)
+        XCTAssertEqual(restored.playbackPosition, 180)
+    }
     func testImportingSameFeedTwiceDoesNotCreateDuplicateRecords() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/feed.xml"
