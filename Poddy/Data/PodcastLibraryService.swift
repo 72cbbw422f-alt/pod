@@ -193,9 +193,21 @@ enum PodcastLibraryService {
         try? await center.add(request)
     }
 
+    static func validatedFeedURL(from rawValue: String) -> URL? {
+        let trimmedValue = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmedValue),
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let scheme = components.scheme?.lowercased(),
+              scheme == "https" || scheme == "http",
+              let host = components.host, !host.isEmpty,
+              components.user == nil, components.password == nil else {
+            return nil
+        }
+        return url
+    }
+
     private static func loadFeed(from rawValue: String) async throws -> ParsedPodcastFeed {
-        guard let url = URL(string: rawValue.trimmingCharacters(in: .whitespacesAndNewlines)),
-              let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
+        guard let url = validatedFeedURL(from: rawValue) else {
             throw RSSFeedError.invalidURL
         }
         var request = URLRequest(url: url)
