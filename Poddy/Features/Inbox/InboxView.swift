@@ -16,6 +16,7 @@ private enum InboxFilter: String, CaseIterable {
 }
 
 struct InboxView: View {
+    let onPlay: (Episode) -> Void
     @Environment(\.modelContext) private var modelContext
     @State private var downloadingEpisodeIDs: Set<String> = []
     @State private var downloadError: String?
@@ -97,7 +98,7 @@ struct InboxView: View {
             }
             .sheet(isPresented: $showingSettings) {
                 NavigationStack {
-                    GlobalSettingsView(onPlay: { _ in })
+                    GlobalSettingsView(onPlay: onPlay)
                 }
             }
         }
