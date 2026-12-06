@@ -20,8 +20,11 @@ enum EpisodeDownloadService {
             }
         }
 
-        guard let scheme = remoteURL.scheme?.lowercased(),
-              scheme == "https" || scheme == "http" else {
+        guard let components = URLComponents(url: remoteURL, resolvingAgainstBaseURL: false),
+              let scheme = components.scheme?.lowercased(),
+              scheme == "https" || scheme == "http",
+              let host = components.host, !host.isEmpty,
+              components.user == nil, components.password == nil else {
             throw URLError(.unsupportedURL)
         }
 
