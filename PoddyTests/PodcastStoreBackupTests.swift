@@ -190,7 +190,7 @@ final class PodcastStoreBackupTests: XCTestCase {
 
     func testRestoreUsesVerifiedStagingAndKeepsPreRestoreSnapshot() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("PoddyRestoreTests-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("PoddyRestoreTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
 
@@ -212,7 +212,7 @@ final class PodcastStoreBackupTests: XCTestCase {
 
     func testCorruptRestoreSnapshotCannotChangeOriginalStore() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("PoddyRestoreRejectTests-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("PoddyRestoreRejectTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
 
