@@ -239,6 +239,7 @@ struct ContentView: View {
     private func markCurrentEpisodePlayed() {
         guard let episode = selectedEpisode, let stored = storedEpisode(for: episode) else { return }
         stored.isPlayed = true
+        stored.lastListenedAt = .now
         stored.isInInbox = false
         stored.playbackPosition = 0
         let feedURL = stored.podcastFeedURL
@@ -302,6 +303,7 @@ struct ContentView: View {
         guard force || abs(safeTime - lastSavedPosition) >= 5 else { return }
         guard let episode = selectedEpisode, let stored = storedEpisode(for: episode) else { return }
         stored.playbackPosition = safeTime
+        stored.lastListenedAt = .now
         lastSavedPosition = safeTime
         persistedPlaybackPosition = safeTime
         try? modelContext.save()
@@ -891,7 +893,10 @@ private struct DiscoverView: View {
     /// Score a bounded sample of listened episodes. The archive itself remains untouched.
     /// Ordering uses firstSeenAt because the current model has no last-played timestamp.
     private var boundedListeningSample: [StoredEpisode] {
-        listeningHistory.prefix(200).map { $0 }
+        listeningHistory
+            .sorted { ($0.lastListenedAt ?? $0.firstSeenAt) > ($1.lastListenedAt ?? $1.firstSeenAt) }
+            .prefix(200)
+            .map { $0 }
     }
 
     /// Changes only when a meaningful listening milestone is reached. This avoids
