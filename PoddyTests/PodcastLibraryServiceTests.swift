@@ -11,6 +11,15 @@ final class PodcastLibraryServiceTests: XCTestCase {
         return ModelContext(container)
     }
 
+    func testAudioDownloadRejectsClearlyNonAudioMIMEAndAllowsGenericAudioHosts() {
+        XCTAssertTrue(EpisodeDownloadService.isClearlyNotAudio("text/html"))
+        XCTAssertTrue(EpisodeDownloadService.isClearlyNotAudio("application/json"))
+        XCTAssertTrue(EpisodeDownloadService.isClearlyNotAudio("image/jpeg"))
+        XCTAssertFalse(EpisodeDownloadService.isClearlyNotAudio("audio/mpeg"))
+        XCTAssertFalse(EpisodeDownloadService.isClearlyNotAudio("application/octet-stream"))
+        XCTAssertFalse(EpisodeDownloadService.isClearlyNotAudio("application/ogg"))
+    }
+
     func testAudioDownloadPayloadSizeValidation() {
         let maximum: Int64 = 2 * 1_024 * 1_024 * 1_024
         XCTAssertTrue(EpisodeDownloadService.isValidDownloadPayloadSize(actual: 100, expected: 100, maximum: maximum))
