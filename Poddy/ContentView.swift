@@ -933,7 +933,7 @@ private struct DiscoverView: View {
 
         let scored = candidates.compactMap { candidate -> (title: String, query: String, score: Double, podcastCount: Int, episodeCount: Int)? in
             var matchingShows = Set<String>()
-            var episodeScore = 0.0
+            var engagementByShow: [String: [Double]] = [:]
             var matchingEpisodeCount = 0
 
             for episode in listened {
@@ -956,14 +956,20 @@ private struct DiscoverView: View {
                 // StoredEpisode currently has no last-played timestamp. Do not
                 // pretend firstSeenAt is the listening date; score only recorded
                 // completion and playback progress until the model can track it.
-                episodeScore += engagement
+                engagementByShow[episode.podcastFeedURL, default: []].append(engagement)
             }
 
             // Require multiple shows: a large archive from one podcast must not
             // be mistaken for a broad interest.
             guard matchingShows.count >= 2, matchingEpisodeCount >= 2 else { return nil }
+
+            // Cap each show's influence to its three strongest listens. This keeps
+            // a single high-volume feed from overpowering broader listening tastes.
+            let balancedEngagement = engagementByShow.values.reduce(0.0) { total, values in
+                total + values.sorted(by: >).prefix(3).reduce(0, +)
+            }
             let diversityBonus = Double(matchingShows.count) * 1.8
-            let score = episodeScore + diversityBonus
+            let score = balancedEngagement + diversityBonus
             return (
                 title: candidate.0,
                 query: candidate.1,
