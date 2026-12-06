@@ -52,8 +52,10 @@ final class StoredEpisode {
     var downloadedAudioPath: String?
     var downloadedAt: Date?
     var firstSeenAt: Date
+    /// Updated during actual playback; distinct from the date an RSS item was imported.
+    var lastListenedAt: Date?
 
-    init(stableID: String, podcastFeedURL: String, podcastTitle: String, artworkURL: String? = nil, title: String, summary: String = "", audioURL: String? = nil, chapterURL: String? = nil, publishedAt: Date? = nil, duration: Double? = nil, isPlayed: Bool = false, isSaved: Bool = false, isInInbox: Bool = true, isInCurrent: Bool = false, isAutomaticInboxEpisode: Bool = false, playbackPosition: Double = 0, downloadedAudioPath: String? = nil, downloadedAt: Date? = nil, firstSeenAt: Date = .now) {
+    init(stableID: String, podcastFeedURL: String, podcastTitle: String, artworkURL: String? = nil, title: String, summary: String = "", audioURL: String? = nil, chapterURL: String? = nil, publishedAt: Date? = nil, duration: Double? = nil, isPlayed: Bool = false, isSaved: Bool = false, isInInbox: Bool = true, isInCurrent: Bool = false, isAutomaticInboxEpisode: Bool = false, playbackPosition: Double = 0, downloadedAudioPath: String? = nil, downloadedAt: Date? = nil, firstSeenAt: Date = .now, lastListenedAt: Date? = nil) {
         self.stableID = stableID
         self.podcastFeedURL = podcastFeedURL
         self.podcastTitle = podcastTitle
@@ -73,6 +75,7 @@ final class StoredEpisode {
         self.downloadedAudioPath = downloadedAudioPath
         self.downloadedAt = downloadedAt
         self.firstSeenAt = firstSeenAt
+        self.lastListenedAt = lastListenedAt
     }
 }
 
