@@ -487,6 +487,7 @@ private struct BackupManagementView: View {
     @State private var statusMessage: String?
     @State private var statusIsError = false
     @State private var isWorking = false
+    @State private var restoreQueued = false
 
     private var storeURL: URL? {
         modelContext.container.configurations.first?.url
@@ -564,7 +565,7 @@ private struct BackupManagementView: View {
                         .font(.footnote)
                         .foregroundStyle(statusIsError ? .red : .secondary)
                         .textSelection(.enabled)
-                    if !statusIsError {
+                    if restoreQueued {
                         Text("Stäng Poddy helt och öppna appen igen för att genomföra återställningen.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
@@ -605,10 +606,12 @@ private struct BackupManagementView: View {
                 }.value
                 statusMessage = "En ny säkerhetskopia har skapats och verifierats."
                 statusIsError = false
+                restoreQueued = false
                 refreshSnapshots()
             } catch {
                 statusMessage = "Kunde inte skapa säkerhetskopia: \\(error.localizedDescription)"
                 statusIsError = true
+                restoreQueued = false
             }
         }
     }
@@ -622,9 +625,11 @@ private struct BackupManagementView: View {
             )
             statusMessage = "Återställningen är förberedd från \\(selectedSnapshot.date.formatted(date: .abbreviated, time: .shortened))."
             statusIsError = false
+            restoreQueued = true
         } catch {
             statusMessage = "Kunde inte förbereda återställningen: \\(error.localizedDescription)"
             statusIsError = true
+            restoreQueued = false
         }
     }
 }
