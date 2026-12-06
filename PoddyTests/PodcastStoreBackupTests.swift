@@ -213,6 +213,30 @@ final class PodcastStoreBackupTests: XCTestCase {
         XCTAssertTrue(restoreStatus.contains("Integritet: godkänd"))
     }
 
+    func testRestoreDoesNotPruneTheSelectedOlderSnapshot() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PoddyRestoreRetention-\\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let storeURL = root.appendingPathComponent("PoddyStore.store")
+        try execute("CREATE TABLE marker (value INTEGER); INSERT INTO marker VALUES (0);", at: storeURL)
+
+        var snapshots: [URL] = []
+        for value in 1...5 {
+            try execute("UPDATE marker SET value = \\(value);", at: storeURL)
+            snapshots.append(try PodcastStoreBackup.createSnapshot(storeURL: storeURL))
+            Thread.sleep(forTimeInterval: 0.02)
+        }
+
+        let selectedSnapshot = try XCTUnwrap(snapshots.first)
+        try execute("UPDATE marker SET value = 99;", at: storeURL)
+        _ = try PodcastStoreBackup.restoreSnapshot(snapshotURL: selectedSnapshot, storeURL: storeURL)
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: selectedSnapshot.path))
+        XCTAssertEqual(try readMarker(at: storeURL), 1)
+    }
+
     func testCorruptRestoreSnapshotCannotChangeOriginalStore() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("PoddyRestoreRejectTests-\(UUID().uuidString)", isDirectory: true)
