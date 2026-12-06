@@ -263,7 +263,7 @@ struct NowPlayingView: View {
             try Task.checkCancellation()
             guard let http = response as? HTTPURLResponse,
                   (200..<300).contains(http.statusCode),
-                  http.expectedContentLength <= Self.maximumChapterDocumentBytes || http.expectedContentLength < 0 else { return }
+                  http.expectedContentLength < 0 || http.expectedContentLength <= Int64(Self.maximumChapterDocumentBytes) else { return }
 
             // Chapter metadata is small JSON. Stream it with a hard limit so a
             // malformed or hostile feed cannot allocate an unbounded Data buffer.
