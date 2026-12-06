@@ -566,7 +566,7 @@ private struct OPMLDocumentPicker: UIViewControllerRepresentable {
 
 
 private struct SubscriptionPreferencesView: View {
-    @Query(sort: \\PodcastSubscription.title, order: .forward)
+    @Query(sort: \PodcastSubscription.title, order: .forward)
     private var subscriptions: [PodcastSubscription]
 
     var body: some View {
