@@ -437,7 +437,7 @@ struct GlobalSettingsView: View {
     private static func readBoundedOPMLData(at url: URL) throws -> Data {
         let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
         if let fileSize = attributes[.size] as? NSNumber,
-           fileSize.intValue > OPMLParser.maximumDocumentSize {
+           fileSize.int64Value > Int64(OPMLParser.maximumDocumentSize) {
             throw OPMLTransferError.documentTooLarge
         }
         let data = try Data(contentsOf: url)
