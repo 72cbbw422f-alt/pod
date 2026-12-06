@@ -24,6 +24,7 @@ enum OPMLTransferError: LocalizedError, Equatable {
 
 final class OPMLParser: NSObject, XMLParserDelegate {
     static let maximumDocumentSize = 10 * 1_024 * 1_024
+    static let maximumSubscriptionCount = 5_000
 
     private var subscriptions: [OPMLSubscription] = []
     private var parseError: Error?
@@ -32,6 +33,7 @@ final class OPMLParser: NSObject, XMLParserDelegate {
         guard !data.isEmpty else { throw OPMLTransferError.invalidDocument }
         guard data.count <= maximumDocumentSize else { throw OPMLTransferError.documentTooLarge }
         let parser = XMLParser(data: data)
+        parser.shouldResolveExternalEntities = false
         let delegate = OPMLParser()
         parser.delegate = delegate
         guard parser.parse(), delegate.parseError == nil else {
@@ -47,13 +49,18 @@ final class OPMLParser: NSObject, XMLParserDelegate {
     }
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String : String] = [:]) {
-        guard elementName.lowercased() == "outline" else { return }
+        guard elementName.lowercased() == "outline",
+              subscriptions.count < Self.maximumSubscriptionCount else { return }
         guard let rawURL = attributeDict["xmlUrl"] ?? attributeDict["xmlurl"] ?? attributeDict["feedUrl"] ?? attributeDict["feedurl"],
               let url = URL(string: rawURL.trimmingCharacters(in: .whitespacesAndNewlines)),
               let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
               url.host != nil else { return }
-        let title = attributeDict["title"] ?? attributeDict["text"] ?? url.host ?? "Podcast"
-        subscriptions.append(OPMLSubscription(title: title, feedURL: url))
+        let rawTitle = attributeDict["title"] ?? attributeDict["text"] ?? url.host ?? "Podcast"
+        let title = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        subscriptions.append(OPMLSubscription(
+            title: title.isEmpty ? (url.host ?? "Podcast") : title,
+            feedURL: url
+        ))
     }
 
     func parser(_ parser: XMLParser, parseErrorOccurred parseError: Error) {
