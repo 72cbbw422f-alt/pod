@@ -2305,10 +2305,10 @@ private struct SettingsView: View {
         defer { try? handle.close() }
 
         var data = Data()
-        data.reserveCapacity( min(maximumBytes, 64 * 1_024) )
+        data.reserveCapacity(min(maximumBytes, 64 * 1_024))
         while let chunk = try handle.read(upToCount: 64 * 1_024), !chunk.isEmpty {
             guard data.count <= maximumBytes - chunk.count else {
-                throw OPMLTransferError.documentTooLarge
+                throw NSError(domain: "Poddy.OPMLImport", code: 1, userInfo: [NSLocalizedDescriptionKey: "OPML-filen är större än 10 MB."])
             }
             data.append(chunk)
         }
