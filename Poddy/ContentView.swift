@@ -891,7 +891,7 @@ private struct DiscoverView: View {
     }
 
     /// Score a bounded sample of listened episodes. The archive itself remains untouched.
-    /// Ordering uses firstSeenAt because the current model has no last-played timestamp.
+    /// Prefer actual playback time; use firstSeenAt only for legacy records without it.
     private var boundedListeningSample: [StoredEpisode] {
         listeningHistory
             .sorted { ($0.lastListenedAt ?? $0.firstSeenAt) > ($1.lastListenedAt ?? $1.firstSeenAt) }
