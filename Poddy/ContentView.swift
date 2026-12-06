@@ -911,7 +911,10 @@ private struct DiscoverView: View {
         boundedListeningSample.map { episode in
             let duration = max(episode.duration ?? 0, 1)
             let progress = min(4, max(0, Int((episode.playbackPosition / duration * 4).rounded(.down))))
-            return "\(episode.stableID):\(episode.isPlayed ? 1 : 0):\(progress)"
+            // Feed metadata can change the topic match even when playback state does not.
+            // Include the text used by the matcher, while deliberately excluding exact
+            // timestamps and raw playback seconds to avoid refreshes on every position save.
+            return "\(episode.stableID):\(episode.isPlayed ? 1 : 0):\(progress):\(episode.podcastTitle):\(episode.title):\(episode.summary)"
         }
         .joined(separator: "|")
     }
