@@ -80,7 +80,8 @@ enum PodcastLibraryService {
                             try? FileManager.default.removeItem(at: completedDownloadURL)
                             episode.downloadedAudioPath = nil
                             episode.downloadedAt = nil
-                            try? context.rollback()
+                            // Do not roll back the entire ModelContext here: it may
+                            // contain unrelated library changes from the same refresh.
                         }
                         // A single unavailable enclosure must not abort the remaining feed refresh.
                         continue
