@@ -16,6 +16,7 @@ struct ContentView: View {
     @AppStorage("poddy.lastPlaybackPosition") private var persistedPlaybackPosition = 0.0
     @AppStorage("poddy.defaultIntroSkipSeconds") private var defaultIntroSkipSeconds = 0.0
     @AppStorage("poddy.defaultOutroSkipSeconds") private var defaultOutroSkipSeconds = 0.0
+    @AppStorage("poddy.automaticDownloadDefaultsMigrated") private var automaticDownloadDefaultsMigrated = false
     @StateObject private var playback = AudioPlaybackController()
 
     var body: some View {
@@ -90,11 +91,32 @@ struct ContentView: View {
         }
         .task {
             restorePlaybackSessionIfNeeded()
+            await migrateAutomaticDownloadDefaultsIfNeeded()
             await refreshSubscribedFeedsIfNeeded()
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             Task { await refreshSubscribedFeedsIfNeeded() }
+        }
+    }
+
+    /// Automatic downloads are enabled by default for existing libraries as
+    /// well as newly added podcasts. Run once so older subscriptions created
+    /// before this default existed receive the same behaviour.
+    @MainActor private func migrateAutomaticDownloadDefaultsIfNeeded() async {
+        guard !automaticDownloadDefaultsMigrated else { return }
+        for subscription in subscriptions {
+            subscription.automaticDownloadsEnabled = true
+        }
+        try? modelContext.save()
+        automaticDownloadDefaultsMigrated = true
+
+        // Also pick up automatic inbox episodes already waiting from an earlier refresh.
+        for subscription in subscriptions {
+            await PodcastLibraryService.downloadPendingAutomaticEpisodes(
+                for: subscription,
+                in: modelContext
+            )
         }
     }
 
