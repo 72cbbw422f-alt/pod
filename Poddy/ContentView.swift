@@ -25,6 +25,8 @@ struct ContentView: View {
                 switch selectedTab {
                 case 0: HomeView(
                     onPlay: play,
+                    onOpenInbox: { selectedTab = 1 },
+                    onOpenLibrary: { selectedTab = 3 },
                     isPlayingEpisode: { episode in
                         selectedEpisode?.persistentID == episode.persistentID && playback.isPlaying
                     },
@@ -373,6 +375,8 @@ struct ContentView: View {
 private struct HomeView: View {
     @Environment(\.modelContext) private var modelContext
     let onPlay: (Episode) -> Void
+    let onOpenInbox: () -> Void
+    let onOpenLibrary: () -> Void
     let isPlayingEpisode: (Episode) -> Bool
     let onTogglePlayback: (Episode) -> Void
     @Query(
@@ -625,39 +629,6 @@ private struct HomeView: View {
                         }
                     }
 
-                    NavigationLink { InboxView(onPlay: onPlay) } label: {
-                        HStack(spacing: 13) {
-                            Image(systemName: "tray.fill")
-                                .font(.system(size: 21, weight: .semibold))
-                                .foregroundStyle(PoddyTheme.accent)
-                                .frame(width: 48, height: 48)
-                                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 15))
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Inkorg")
-                                    .font(.system(size: 16, weight: .bold))
-                                    .foregroundStyle(PoddyTheme.ink)
-                                Text(inbox.isEmpty ? "Du är ikapp – inga nya avsnitt" : "\(inbox.count) nya avsnitt väntar på dig")
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(PoddyTheme.secondaryInk)
-                            }
-                            Spacer()
-                            if !inbox.isEmpty {
-                                Text("\(inbox.count)")
-                                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                                    .foregroundStyle(.white)
-                                    .frame(minWidth: 28, minHeight: 28)
-                                    .background(PoddyTheme.accent, in: Circle())
-                            }
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundStyle(PoddyTheme.secondaryInk)
-                        }
-                        .padding(13)
-                        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 19).stroke(PoddyTheme.separator, lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-
                     if !inbox.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack {
@@ -665,13 +636,12 @@ private struct HomeView: View {
                                     .font(.system(size: 18, weight: .bold, design: .rounded))
                                     .foregroundStyle(PoddyTheme.ink)
                                 Spacer()
-                                NavigationLink {
-                                    InboxView(onPlay: onPlay)
-                                } label: {
+                                Button(action: onOpenInbox) {
                                     Text("Visa alla")
                                         .font(.system(size: 12, weight: .semibold))
                                         .foregroundStyle(PoddyTheme.accent)
                                 }
+                                .buttonStyle(.plain)
                             }
                             ForEach(inbox.prefix(3)) { stored in
                                 Button { onPlay(makeEpisode(stored)) } label: {
@@ -717,17 +687,19 @@ private struct HomeView: View {
                         }
                     }
 
-                    HStack {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("DINA PODDAR").font(.system(size: 10, weight: .bold)).tracking(1).foregroundStyle(PoddyTheme.secondaryInk)
-                            Text("\(subscriptions.count) prenumerationer")
-                                .font(.system(size: 16, weight: .semibold)).foregroundStyle(PoddyTheme.ink)
-                        }
-                        Spacer()
-                        NavigationLink { LibraryView(onPlay: onPlay) } label: {
+                    Button(action: onOpenLibrary) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("DINA PODDAR").font(.system(size: 10, weight: .bold)).tracking(1).foregroundStyle(PoddyTheme.secondaryInk)
+                                Text("\(subscriptions.count) prenumerationer")
+                                    .font(.system(size: 16, weight: .semibold)).foregroundStyle(PoddyTheme.ink)
+                            }
+                            Spacer()
                             Image(systemName: "arrow.right").foregroundStyle(PoddyTheme.accent)
                         }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                     .padding(.top, 4)
                 }
                 .frame(maxWidth: .infinity)
