@@ -862,6 +862,7 @@ private struct DiscoverView: View {
     @State private var personalizedPodcastRecommendations: [PodcastDirectoryResult] = []
     @State private var personalizedPodcastReasons: [Int: String] = [:]
     @State private var isLoadingPersonalizedPodcasts = false
+    @State private var personalizedRecommendationsFailed = false
     @State private var personalizedRequestID = UUID()
     @State private var isLoadingCharts = false
     @State private var lastChartsRefresh: Date?
@@ -1229,6 +1230,22 @@ private struct DiscoverView: View {
                                         .foregroundStyle(PoddyTheme.secondaryInk)
                                 }
                                 .padding(.vertical, 4)
+                            } else if personalizedRecommendationsFailed {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "wifi.exclamationmark")
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                    Text("Personliga förslag kunde inte hämtas just nu.")
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                    Spacer(minLength: 0)
+                                    Button("Försök igen") {
+                                        refreshPersonalizedPodcastRecommendations()
+                                    }
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(PoddyTheme.accent)
+                                    .buttonStyle(.plain)
+                                }
+                                .padding(.vertical, 4)
                             }
                             ForEach(personalizedSuggestions, id: \.query) { suggestion in
                                 Button {
@@ -1483,6 +1500,7 @@ private struct DiscoverView: View {
         let requestID = personalizedRequestID
         personalizedPodcastRecommendations = []
         personalizedPodcastReasons = [:]
+        personalizedRecommendationsFailed = false
         Task { await loadPersonalizedPodcastRecommendations(requestID: requestID) }
     }
 
@@ -1491,8 +1509,10 @@ private struct DiscoverView: View {
         let suggestions = personalizedSuggestions
         guard !suggestions.isEmpty else {
             isLoadingPersonalizedPodcasts = false
+            personalizedRecommendationsFailed = false
             return
         }
+        personalizedRecommendationsFailed = false
         isLoadingPersonalizedPodcasts = true
         defer {
             if requestID == personalizedRequestID {
@@ -1503,6 +1523,7 @@ private struct DiscoverView: View {
         var collected: [PodcastDirectoryResult] = []
         var reasons: [Int: String] = [:]
         var seenFeedURLs = Set<String>()
+        var successfulTopicLookups = 0
         guard let endpoint = URL(string: "https://itunes.apple.com/search") else { return }
 
         // Limit this to the strongest three inferred interests and a small result
@@ -1525,6 +1546,7 @@ private struct DiscoverView: View {
                 guard !Task.isCancelled, requestID == personalizedRequestID else { return }
                 guard (response as? HTTPURLResponse)?.statusCode == 200 else { continue }
                 let decoded = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data)
+                successfulTopicLookups += 1
                 for result in decoded.results {
                     guard let feedURL = result.feedURL,
                           !isSubscribed(result),
@@ -1543,6 +1565,7 @@ private struct DiscoverView: View {
         guard !Task.isCancelled, requestID == personalizedRequestID else { return }
         personalizedPodcastRecommendations = Array(collected.prefix(6))
         personalizedPodcastReasons = reasons
+        personalizedRecommendationsFailed = successfulTopicLookups == 0
     }
 
     private var shouldRefreshCharts: Bool {
