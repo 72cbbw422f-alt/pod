@@ -29,6 +29,7 @@ final class PodcastDirectoryTests: XCTestCase {
         XCTAssertEqual(result.feedURL, "https://example.com/feed.xml")
         XCTAssertEqual(result.artworkURL?.absoluteString, "https://example.com/artwork.jpg")
         XCTAssertEqual(result.genre, "Technology")
+        XCTAssertNil(result.releaseDate)
     }
 
     func testOptionalDirectoryFieldsMayBeMissing() throws {
@@ -50,6 +51,7 @@ final class PodcastDirectoryTests: XCTestCase {
         XCTAssertNil(result.feedURL)
         XCTAssertNil(result.artworkURL)
         XCTAssertNil(result.genre)
+        XCTAssertNil(result.releaseDate)
     }
 
     func testMalformedRequiredFieldsFailDecoding() {
@@ -70,8 +72,26 @@ final class PodcastDirectoryTests: XCTestCase {
         )
     }
 
+    func testDecodesPodcastReleaseDateForNewPodcastRanking() throws {
+        let json = """
+        {
+          "results": [
+            {
+              "collectionId": 99,
+              "collectionName": "Nya röster",
+              "artistName": "Test",
+              "feedUrl": "https://example.com/feed.xml",
+              "releaseDate": "2026-12-06T20:00:00Z"
+            }
+          ]
+        }
+        """
+        let response = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: Data(json.utf8))
+        XCTAssertEqual(response.results.first?.releaseDate, "2026-12-06T20:00:00Z")
+    }
+
     func testUsableFeedURLAcceptsOnlyHTTPAndHTTPSURLsWithoutCredentials() throws {
-        let valid = PodcastDirectoryResult(id: 1, title: "Valid", artist: "Test", feedURL: "HTTPS://Example.com/feed.xml", artworkURL: nil, genre: nil)
+        let valid = PodcastDirectoryResult(id: 1, title: "Valid", artist: "Test", feedURL: "HTTPS://Example.com/feed.xml", artworkURL: nil, genre: nil, releaseDate: nil)
         XCTAssertEqual(valid.usableFeedURL, "HTTPS://Example.com/feed.xml")
 
         let insecure = PodcastDirectoryResult(id: 2, title: "Insecure", artist: "Test", feedURL: "ftp://example.com/feed.xml", artworkURL: nil, genre: nil)
