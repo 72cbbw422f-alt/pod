@@ -388,19 +388,30 @@ struct LibraryView: View {
             refreshTotal = 0
         }
 
+        let titlesByFeedURL = Dictionary(
+            subscriptions.map { ($0.feedURL, $0.title) },
+            uniquingKeysWith: { first, _ in first }
+        )
         var updated = 0
-        var failed = 0
+        var failedFeedTitles: [String] = []
         for feedURL in feedURLs {
             do {
                 try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
                 updated += 1
             } catch {
                 // Keep processing the remaining subscriptions if one feed is unavailable.
-                failed += 1
+                failedFeedTitles.append(titlesByFeedURL[feedURL] ?? "Okänd podd")
             }
             refreshProgress += 1
         }
-        refreshMessage = failed == 0 ? "\(updated) poddar uppdaterade" : "\(updated) uppdaterade · \(failed) misslyckades"
+        if failedFeedTitles.isEmpty {
+            refreshMessage = "\(updated) poddar uppdaterade"
+        } else {
+            let visibleFailures = failedFeedTitles.prefix(3).joined(separator: ", ")
+            let remainingCount = failedFeedTitles.count - min(failedFeedTitles.count, 3)
+            let suffix = remainingCount > 0 ? " och \(remainingCount) till" : ""
+            refreshMessage = "\(updated) uppdaterade · Misslyckades: \(visibleFailures)\(suffix)"
+        }
     }
 
 }
