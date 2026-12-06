@@ -195,6 +195,53 @@ enum PodcastLibraryService {
         return newReleaseIDs
     }
 
+    /// Downloads already-discovered automatic inbox episodes as soon as the
+    /// listener enables automatic downloads, without waiting for another RSS refresh.
+    static func downloadPendingAutomaticEpisodes(
+        for subscription: PodcastSubscription,
+        in context: ModelContext
+    ) async {
+        guard subscription.automaticDownloadsEnabled else { return }
+        let feedURL = subscription.feedURL
+        let descriptor = FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate {
+                $0.podcastFeedURL == feedURL && $0.isAutomaticInboxEpisode
+            }
+        )
+        guard let pendingEpisodes = try? context.fetch(descriptor) else { return }
+        let eligibleEpisodes = pendingEpisodes
+            .filter {
+                !$0.isSaved &&
+                $0.downloadedAudioPath == nil &&
+                $0.audioURL != nil
+            }
+            .sorted {
+                ($0.publishedAt ?? .distantPast) > ($1.publishedAt ?? .distantPast)
+            }
+        let limit = subscription.episodeLimit > 0
+            ? subscription.episodeLimit
+            : eligibleEpisodes.count
+        for episode in eligibleEpisodes.prefix(limit) {
+            guard let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
+            var completedDownloadURL: URL?
+            do {
+                let localURL = try await EpisodeDownloadService.download(from: audioURL)
+                completedDownloadURL = localURL
+                episode.downloadedAudioPath = localURL.path
+                episode.downloadedAt = .now
+                try context.save()
+                completedDownloadURL = nil
+            } catch {
+                if let completedDownloadURL {
+                    try? FileManager.default.removeItem(at: completedDownloadURL)
+                    episode.downloadedAudioPath = nil
+                    episode.downloadedAt = nil
+                }
+                continue
+            }
+        }
+    }
+
     /// Explicit plus action: activates an archived episode in Current/Inbox.
     static func addToCurrent(_ episode: StoredEpisode, in context: ModelContext) throws {
         episode.isInInbox = true
