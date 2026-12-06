@@ -10,6 +10,7 @@ enum OPMLTransferError: LocalizedError, Equatable {
     case invalidDocument
     case noFeeds
     case documentTooLarge
+    case tooManySubscriptions
     case exportFailed
 
     var errorDescription: String? {
@@ -17,6 +18,7 @@ enum OPMLTransferError: LocalizedError, Equatable {
         case .invalidDocument: return "Filen är inte en giltig OPML-fil."
         case .noFeeds: return "Filen innehåller inga podcastflöden."
         case .documentTooLarge: return "OPML-filen är för stor. Maximal storlek är 10 MB."
+        case .tooManySubscriptions: return "OPML-filen innehåller fler än 5 000 poddar. Dela upp importen i mindre filer."
         case .exportFailed: return "Kunde inte skapa OPML-filen."
         }
     }
@@ -28,6 +30,7 @@ final class OPMLParser: NSObject, XMLParserDelegate {
 
     private var subscriptions: [OPMLSubscription] = []
     private var parseError: Error?
+    private var exceededSubscriptionLimit = false
 
     static func parse(data: Data) throws -> [OPMLSubscription] {
         guard !data.isEmpty else { throw OPMLTransferError.invalidDocument }
@@ -37,6 +40,9 @@ final class OPMLParser: NSObject, XMLParserDelegate {
         let delegate = OPMLParser()
         parser.delegate = delegate
         guard parser.parse(), delegate.parseError == nil else {
+            if delegate.exceededSubscriptionLimit {
+                throw OPMLTransferError.tooManySubscriptions
+            }
             throw delegate.parseError ?? OPMLTransferError.invalidDocument
         }
         let unique = Dictionary(
@@ -49,8 +55,13 @@ final class OPMLParser: NSObject, XMLParserDelegate {
     }
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String : String] = [:]) {
-        guard elementName.lowercased() == "outline",
-              subscriptions.count < Self.maximumSubscriptionCount else { return }
+        guard elementName.lowercased() == "outline" else { return }
+        guard subscriptions.count < Self.maximumSubscriptionCount else {
+            // Stop instead of silently importing a truncated subscription list.
+            exceededSubscriptionLimit = true
+            parser.abortParsing()
+            return
+        }
         guard let rawURL = attributeDict["xmlUrl"] ?? attributeDict["xmlurl"] ?? attributeDict["feedUrl"] ?? attributeDict["feedurl"],
               let url = URL(string: rawURL.trimmingCharacters(in: .whitespacesAndNewlines)),
               let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
