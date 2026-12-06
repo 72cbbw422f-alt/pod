@@ -24,11 +24,17 @@ struct QueueView: View {
                         message: "Lägg avsnitt i kön från inkorgen. De spelas sedan i den ordning du väljer."
                     )
                 } else {
+                    let episodesByID = storedEpisodes.reduce(into: [String: StoredEpisode]()) { result, episode in
+                        result[episode.stableID] = episode
+                    }
+                    let positionsByID = queuedItems.enumerated().reduce(into: [String: Int]()) { result, entry in
+                        result[entry.element.episodeID] = entry.offset
+                    }
                     List {
                         Section {
                             ForEach(queuedItems) { item in
-                                let index = queuedItems.firstIndex(where: { $0.episodeID == item.episodeID }) ?? 0
-                                if let stored = storedEpisodes.first(where: { $0.stableID == item.episodeID }) {
+                                let index = positionsByID[item.episodeID] ?? 0
+                                if let stored = episodesByID[item.episodeID] {
                                     Button { onPlay(makeEpisode(stored)) } label: {
                                         HStack(spacing: 12) {
                                             Text("\(index + 1)")
@@ -128,8 +134,11 @@ struct QueueView: View {
     }
 
     private var queueDurationLabel: String {
+        let episodesByID = storedEpisodes.reduce(into: [String: StoredEpisode]()) { result, episode in
+            result[episode.stableID] = episode
+        }
         let seconds = queuedItems.reduce(0.0) { total, item in
-            total + (storedEpisodes.first(where: { $0.stableID == item.episodeID })?.duration ?? 0)
+            total + (episodesByID[item.episodeID]?.duration ?? 0)
         }
         let minutes = Int(seconds / 60)
         let hours = minutes / 60
