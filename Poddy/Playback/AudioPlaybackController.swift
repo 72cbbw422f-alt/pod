@@ -41,6 +41,7 @@ final class AudioPlaybackController: ObservableObject {
     private var didApplyOutroSkip = false
     private var artworkTask: Task<Void, Never>?
     private var artworkRequestID = UUID()
+    private let maximumArtworkBytes = 4 * 1_024 * 1_024
 
     init() {
         // UserDefaults may contain stale or malformed values from an older build.
@@ -532,9 +533,27 @@ final class AudioPlaybackController: ObservableObject {
                 var request = URLRequest(url: url)
                 request.cachePolicy = .returnCacheDataElseLoad
                 request.timeoutInterval = 12
-                let (data, response) = try await URLSession.shared.data(for: request)
+                // Stream artwork instead of using data(for:), which buffers an
+                // unbounded response before we can inspect its size. Podcast feeds
+                // are remote input; reject oversized images to protect memory.
+                let (bytes, response) = try await URLSession.shared.bytes(for: request)
+                guard let http = response as? HTTPURLResponse,
+                      (200...299).contains(http.statusCode),
+                      http.expectedContentLength <= Int64(maximumArtworkBytes) || http.expectedContentLength < 0 else {
+                    return
+                }
+
+                var data = Data()
+                let expectedSize = http.expectedContentLength > 0
+                    ? Int(http.expectedContentLength)
+                    : 256 * 1_024
+                data.reserveCapacity(min(expectedSize, maximumArtworkBytes))
+                for try await byte in bytes {
+                    guard !Task.isCancelled, data.count < maximumArtworkBytes else { return }
+                    data.append(byte)
+                }
+
                 guard !Task.isCancelled,
-                      (response as? HTTPURLResponse).map({ (200...299).contains($0.statusCode) }) == true,
                       let image = UIImage(data: data),
                       let self,
                       self.artworkRequestID == requestID else { return }
