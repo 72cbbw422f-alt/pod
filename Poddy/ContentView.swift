@@ -2144,12 +2144,25 @@ private struct PodcastDirectoryDetailView: View {
     }
 
     @MainActor private func loadPreview() async {
-        guard let feedURL = result.usableFeedURL else { return }
+        guard let feedURL = result.usableFeedURL else {
+            previewFeed = nil
+            isLoadingPreview = false
+            return
+        }
+        // A new directory result must not briefly show the previous podcast's
+        // preview or error while its own feed is loading.
+        previewFeed = nil
+        errorMessage = nil
         isLoadingPreview = true
         defer { isLoadingPreview = false }
         do {
-            previewFeed = try await PodcastLibraryService.preview(from: feedURL)
+            let loadedFeed = try await PodcastLibraryService.preview(from: feedURL)
+            guard !Task.isCancelled else { return }
+            previewFeed = loadedFeed
+        } catch is CancellationError {
+            // SwiftUI cancels this task when the selected result changes or the sheet closes.
         } catch {
+            guard !Task.isCancelled else { return }
             errorMessage = "Kunde inte hämta avsnitten: \(error.localizedDescription)"
         }
     }
