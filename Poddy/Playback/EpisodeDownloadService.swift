@@ -42,7 +42,7 @@ enum EpisodeDownloadService {
         // receiving data. URLSession.download(from:) writes the entire response
         // before returning, which is too late to protect device storage.
         let maximumEpisodeBytes: Int64 = 2 * 1_024 * 1_024 * 1_024
-        let (bytes, response) = try await session.bytes(for: remoteURL)
+        let (bytes, response) = try await session.bytes(for: URLRequest(url: remoteURL))
         guard let finalURL = response.url,
               isSafeDownloadRedirect(from: remoteURL, to: finalURL) else {
             throw URLError(.badURL)
