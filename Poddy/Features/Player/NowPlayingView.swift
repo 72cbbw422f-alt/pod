@@ -254,7 +254,9 @@ struct NowPlayingView: View {
 
     private func loadChapters() async {
         chapters = []
-        guard let url = episode.chapterURL else { return }
+        guard let url = episode.chapterURL,
+              let scheme = url.scheme?.lowercased(),
+              scheme == "https" || scheme == "http" else { return }
 
         do {
             var request = URLRequest(url: url)
@@ -279,11 +281,17 @@ struct NowPlayingView: View {
             }
             try Task.checkCancellation()
             let document = try JSONDecoder().decode(ChapterDocument.self, from: data)
+            // Ignore nonsensical timestamps and cap the number of rows a feed
+            // can inject into the player UI. The source document is remote input.
             let parsedChapters = document.chapters
-                .filter { $0.start.isFinite && $0.start >= 0 && !$0.title.isEmpty }
+                .filter {
+                    $0.start.isFinite && $0.start >= 0 && $0.start < 604_800
+                        && !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                }
                 .sorted { $0.start < $1.start }
+                .prefix(500)
             try Task.checkCancellation()
-            chapters = parsedChapters
+            chapters = Array(parsedChapters)
         } catch is CancellationError {
             return
         } catch {
@@ -344,8 +352,10 @@ struct NowPlayingView: View {
     }
 
     private func timeLabel(_ time: TimeInterval) -> String {
-        guard time.isFinite else { return "0:00" }
-        let total = max(0, Int(time))
+        // Int(Double) traps for finite values outside the platform Int range.
+        // Clamp malformed media/feed timestamps before converting.
+        guard time.isFinite, time >= 0, time < 604_800 else { return "0:00" }
+        let total = Int(time)
         return String(format: "%d:%02d", total / 60, total % 60)
     }
 }
