@@ -12,6 +12,20 @@ struct PodcastDirectoryResult: Decodable, Identifiable {
     let artworkURL: URL?
     let genre: String?
 
+    /// Only expose feed URLs that can safely be used by the app's network clients.
+    /// Apple directory metadata is external input and may contain malformed or non-web URLs.
+    var usableFeedURL: String? {
+        guard let feedURL,
+              let components = URLComponents(string: feedURL),
+              let scheme = components.scheme?.lowercased(),
+              scheme == "http" || scheme == "https",
+              let host = components.host, !host.isEmpty,
+              components.user == nil, components.password == nil,
+              let url = components.url,
+              url.host != nil else { return nil }
+        return url.absoluteString
+    }
+
     enum CodingKeys: String, CodingKey {
         case id = "collectionId"
         case title = "collectionName"
