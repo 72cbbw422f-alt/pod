@@ -11,6 +11,43 @@ final class PodcastLibraryServiceTests: XCTestCase {
         return ModelContext(container)
     }
 
+    func testStaleTemporaryDownloadCleanupOnlyRemovesOldPoddyFiles() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("poddy-cleanup-test-\\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let oldFile = directory.appendingPathComponent("poddy-download-old.tmp")
+        let recentFile = directory.appendingPathComponent("poddy-download-recent.tmp")
+        let unrelatedFile = directory.appendingPathComponent("other-download-old.tmp")
+        for url in [oldFile, recentFile, unrelatedFile] {
+            try Data("temporary".utf8).write(to: url)
+        }
+
+        let now = Date()
+        try FileManager.default.setAttributes(
+            [.modificationDate: now.addingTimeInterval(-48 * 60 * 60)],
+            ofItemAtPath: oldFile.path
+        )
+        try FileManager.default.setAttributes(
+            [.modificationDate: now.addingTimeInterval(-60)],
+            ofItemAtPath: recentFile.path
+        )
+        try FileManager.default.setAttributes(
+            [.modificationDate: now.addingTimeInterval(-48 * 60 * 60)],
+            ofItemAtPath: unrelatedFile.path
+        )
+
+        EpisodeDownloadService.cleanStaleTemporaryDownloads(
+            in: directory,
+            olderThan: now.addingTimeInterval(-24 * 60 * 60)
+        )
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: oldFile.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: recentFile.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: unrelatedFile.path))
+    }
+
     func testAudioDownloadRejectsClearlyNonAudioMIMEAndAllowsGenericAudioHosts() {
         XCTAssertTrue(EpisodeDownloadService.isClearlyNotAudio("text/html"))
         XCTAssertTrue(EpisodeDownloadService.isClearlyNotAudio("application/json"))
