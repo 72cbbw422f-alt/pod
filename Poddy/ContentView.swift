@@ -904,16 +904,30 @@ private struct DiscoverView: View {
 
     /// Match complete words/phrases. This prevents short terms such as "AI"
     /// from matching unrelated text in words like "familj" or "mail".
-    private func containsTopic(_ tokens: [String], keywords: [String]) -> Bool {
-        keywords.contains { keyword in
+    /// Stronger evidence comes from specific phrases and multiple distinct topic terms.
+    private func topicMatchStrength(_ tokens: [String], keywords: [String]) -> Double {
+        var matchedKeywords = 0
+        var phraseMatches = 0
+
+        for keyword in keywords {
             let phrase = normalizedTokens(keyword)
-            guard !phrase.isEmpty, phrase.count <= tokens.count else { return false }
-            if phrase.count == 1 { return tokens.contains(phrase[0]) }
-            for start in 0...(tokens.count - phrase.count) {
-                if tokens[start..<(start + phrase.count)].elementsEqual(phrase) { return true }
+            guard !phrase.isEmpty, phrase.count <= tokens.count else { continue }
+            let matches: Bool
+            if phrase.count == 1 {
+                matches = tokens.contains(phrase[0])
+            } else {
+                matches = (0...(tokens.count - phrase.count)).contains { start in
+                    tokens[start..<(start + phrase.count)].elementsEqual(phrase)
+                }
             }
-            return false
+            if matches {
+                matchedKeywords += 1
+                if phrase.count > 1 { phraseMatches += 1 }
+            }
         }
+
+        guard matchedKeywords > 0 else { return 0 }
+        return min(2.4, 1.0 + Double(matchedKeywords - 1) * 0.35 + Double(phraseMatches) * 0.45)
     }
 
     private var personalizedSuggestions: [(title: String, query: String, detail: String)] {
@@ -938,7 +952,8 @@ private struct DiscoverView: View {
 
             for episode in listened {
                 let searchable = normalizedTokens("\(episode.podcastTitle) \(episode.title) \(episode.summary)")
-                guard containsTopic(searchable, keywords: candidate.2) else { continue }
+                let topicStrength = topicMatchStrength(searchable, keywords: candidate.2)
+                guard topicStrength > 0 else { continue }
 
                 matchingEpisodeCount += 1
                 matchingShows.insert(episode.podcastFeedURL)
@@ -956,7 +971,7 @@ private struct DiscoverView: View {
                 // StoredEpisode currently has no last-played timestamp. Do not
                 // pretend firstSeenAt is the listening date; score only recorded
                 // completion and playback progress until the model can track it.
-                engagementByShow[episode.podcastFeedURL, default: []].append(engagement)
+                engagementByShow[episode.podcastFeedURL, default: []].append(engagement * topicStrength)
             }
 
             // Require multiple shows: a large archive from one podcast must not
