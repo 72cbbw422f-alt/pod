@@ -1476,7 +1476,7 @@ private struct DiscoverView: View {
 
         var collected: [PodcastDirectoryResult] = []
         var reasons: [Int: String] = [:]
-        var seen = Set<Int>()
+        var seenFeedURLs = Set<String>()
         guard let endpoint = URL(string: "https://itunes.apple.com/search") else { return }
 
         // Limit this to the strongest three inferred interests and a small result
@@ -1499,9 +1499,9 @@ private struct DiscoverView: View {
                 guard (response as? HTTPURLResponse)?.statusCode == 200 else { continue }
                 let decoded = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data)
                 for result in decoded.results {
-                    guard result.feedURL != nil,
+                    guard let feedURL = result.feedURL,
                           !isSubscribed(result),
-                          seen.insert(result.id).inserted else { continue }
+                          seenFeedURLs.insert(feedURL).inserted else { continue }
                     collected.append(result)
                     reasons[result.id] = "Förslag inom \(suggestion.title.lowercased())"
                     if collected.count >= 6 { break }
