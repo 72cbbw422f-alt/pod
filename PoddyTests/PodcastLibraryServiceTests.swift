@@ -11,6 +11,14 @@ final class PodcastLibraryServiceTests: XCTestCase {
         return ModelContext(container)
     }
 
+    func testNewSubscriptionsEnableAutomaticDownloadsByDefault() {
+        let subscription = PodcastSubscription(
+            feedURL: "https://example.com/automatic-default.xml",
+            title: "Automatiktest"
+        )
+        XCTAssertTrue(subscription.automaticDownloadsEnabled)
+    }
+
     func testStaleTemporaryDownloadCleanupOnlyRemovesOldPoddyFiles() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("poddy-cleanup-test-\\(UUID().uuidString)", isDirectory: true)
