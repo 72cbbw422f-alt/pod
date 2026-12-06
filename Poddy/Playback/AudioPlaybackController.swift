@@ -58,6 +58,9 @@ final class AudioPlaybackController: ObservableObject {
 
     func load(url: URL, title: String, artist: String, artworkURL: String? = nil, startAt: TimeInterval = 0, introSkipSeconds: TimeInterval = 0, outroSkipSeconds: TimeInterval = 0, autoplay: Bool = true) {
         errorMessage = nil
+        // A newly selected episode must not inherit an interruption's
+        // automatic-resume permission from the episode that was playing before.
+        shouldResumeAfterInterruption = false
         artworkTask?.cancel()
         artworkRequestID = UUID()
         let artworkID = artworkRequestID
@@ -142,6 +145,9 @@ final class AudioPlaybackController: ObservableObject {
 
     func pause() {
         shouldAutoplayWhenReady = false
+        // An explicit pause is a user decision, including during an iOS audio
+        // interruption. Do not restart unexpectedly when the interruption ends.
+        shouldResumeAfterInterruption = false
         player.pause()
         isPlaying = false
         updatePlaybackState()
