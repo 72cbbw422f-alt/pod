@@ -48,11 +48,12 @@ struct SavedEpisodesView: View {
                         }
                         List {
                             ForEach(episodes) { stored in
+                            let downloadedURL = localAudioURL(for: stored)
                             EpisodeRow(
-                                episode: makeEpisode(stored),
+                                episode: makeEpisode(stored, localAudioURL: downloadedURL),
                                 isExpanded: expandedEpisodeID == stored.stableID,
                                 isSaved: stored.isSaved,
-                                isDownloaded: stored.downloadedAudioPath.map { FileManager.default.fileExists(atPath: $0) } ?? false,
+                                isDownloaded: downloadedURL != nil,
                                 isDownloading: false,
                                 onToggle: { expandedEpisodeID = expandedEpisodeID == stored.stableID ? nil : stored.stableID },
                                 onPlay: { onPlay(makeEpisode(stored)) },
@@ -182,7 +183,7 @@ struct SavedEpisodesView: View {
         return URL(fileURLWithPath: path)
     }
 
-    private func makeEpisode(_ stored: StoredEpisode) -> Episode {
+    private func makeEpisode(_ stored: StoredEpisode, localAudioURL: URL? = nil) -> Episode {
         Episode(
             persistentID: stored.stableID,
             podcast: stored.podcastTitle,
@@ -192,7 +193,7 @@ struct SavedEpisodesView: View {
             artworkSymbol: "waveform",
             artworkTint: "orange",
             artworkURL: stored.artworkURL,
-            audioURL: localAudioURL(for: stored) ?? stored.audioURL.flatMap(URL.init(string:)),
+            audioURL: localAudioURL ?? stored.audioURL.flatMap(URL.init(string:)),
             chapterURL: stored.chapterURL.flatMap(URL.init(string:)),
             isPlayed: stored.isPlayed,
             isSaved: stored.isSaved,
