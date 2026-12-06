@@ -33,6 +33,11 @@ struct PoddyApp: App {
             )
             let storeURL = poddyDirectory.appendingPathComponent("PoddyStore.store")
 
+            // Apply a user-requested restore before SwiftData opens the store.
+            // If validation or replacement fails, keep launching with the intact
+            // existing store and expose the failure through backup diagnostics.
+            _ = PodcastStoreBackup.performPendingRestore(storeURL: storeURL)
+
             let configuration = ModelConfiguration(
                 "PoddyPrivateStore",
                 schema: schema,
