@@ -65,7 +65,9 @@ enum PodcastStoreBackup {
         }
 
         let safetySnapshot = manager.fileExists(atPath: destination.path)
-            ? try performSnapshot(storeURL: destination, keepLast: 5)
+            // Do not run normal retention while restoring: it could delete the
+            // older snapshot the user explicitly selected.
+            ? try performSnapshot(storeURL: destination, keepLast: Int.max)
             : nil
 
         let sidecars = ["-wal", "-shm"].compactMap { suffix -> (URL, URL)? in
