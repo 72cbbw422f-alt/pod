@@ -1012,7 +1012,9 @@ private struct DiscoverView: View {
                     engagement = 1.0
                 } else {
                     let duration = max(episode.duration ?? 0, 1)
-                    engagement = min(0.9, max(0.2, episode.playbackPosition / duration))
+                    // Do not give a short, abandoned start the same minimum weight
+                    // as a meaningful listen. Preserve its proportional contribution.
+                    engagement = min(0.9, max(0.05, episode.playbackPosition / duration))
                 }
 
                 // Recency is already reflected by the bounded sample ordering above.
