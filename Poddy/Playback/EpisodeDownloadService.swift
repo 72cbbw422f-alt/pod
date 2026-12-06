@@ -42,6 +42,10 @@ enum EpisodeDownloadService {
             try? FileManager.default.removeItem(at: temporaryURL)
         }
 
+        guard let finalURL = response.url,
+              isSafeDownloadRedirect(from: remoteURL, to: finalURL) else {
+            throw URLError(.badURL)
+        }
         if let http = response as? HTTPURLResponse,
            !(200...299).contains(http.statusCode) {
             throw URLError(.badServerResponse)
@@ -55,8 +59,14 @@ enum EpisodeDownloadService {
         let fileManager = FileManager.default
         let attributes = try fileManager.attributesOfItem(atPath: temporaryURL.path)
         let fileSize = (attributes[.size] as? NSNumber)?.int64Value ?? 0
-        guard fileSize > 0 else {
-            throw URLError(.zeroByteResource)
+        // Prevent a broken or hostile media URL from filling the device storage.
+        let maximumEpisodeBytes: Int64 = 2 * 1_024 * 1_024 * 1_024
+        guard fileSize > 0, fileSize <= maximumEpisodeBytes else {
+            throw URLError(.dataLengthExceedsMaximum)
+        }
+        if response.expectedContentLength >= 0,
+           response.expectedContentLength != fileSize {
+            throw URLError(.cannotDecodeContentData)
         }
 
         let supportDirectory = try fileManager.url(
@@ -94,6 +104,21 @@ enum EpisodeDownloadService {
             }
             monitor.start(queue: DispatchQueue.global(qos: .utility))
         }
+    }
+
+    private static func isSafeDownloadRedirect(from sourceURL: URL, to destinationURL: URL) -> Bool {
+        guard let components = URLComponents(url: destinationURL, resolvingAgainstBaseURL: false),
+              let scheme = components.scheme?.lowercased(),
+              scheme == "https" || scheme == "http",
+              let host = components.host, !host.isEmpty,
+              components.user == nil, components.password == nil else {
+            return false
+        }
+        // Do not allow secure media URLs to downgrade to an unencrypted connection.
+        if sourceURL.scheme?.lowercased() == "https", scheme != "https" {
+            return false
+        }
+        return true
     }
 
     private static func isClearlyNotAudio(_ mimeType: String) -> Bool {
