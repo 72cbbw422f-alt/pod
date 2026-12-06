@@ -23,6 +23,7 @@ struct OPMLDocument: FileDocument {
 }
 
 struct GlobalSettingsView: View {
+    let onPlay: (Episode) -> Void
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \PodcastSubscription.addedAt, order: .forward)
     private var subscriptions: [PodcastSubscription]
@@ -129,6 +130,29 @@ struct GlobalSettingsView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
+                }
+
+                VStack(alignment: .leading, spacing: 13) {
+                    Text("LAGRING")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.2)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+
+                    NavigationLink {
+                        DownloadsView(onPlay: onPlay)
+                    } label: {
+                        settingsRow(
+                            symbol: "externaldrive",
+                            title: "Hantera nedladdningar",
+                            subtitle: "Visa lagrat utrymme och rensa ljudfiler"
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 15)
+                    .padding(.vertical, 7)
+                    .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous)
+                        .stroke(PoddyTheme.separator, lineWidth: 0.8))
                 }
 
                 VStack(alignment: .leading, spacing: 13) {
