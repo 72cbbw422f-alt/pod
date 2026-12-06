@@ -418,7 +418,7 @@ struct GlobalSettingsView: View {
             error: &coordinationError
         ) { coordinatedURL in
             do {
-                fileData = try Data(contentsOf: coordinatedURL)
+                fileData = try Self.readBoundedOPMLData(at: coordinatedURL)
             } catch {
                 readError = error
             }
@@ -427,10 +427,25 @@ struct GlobalSettingsView: View {
         if let fileData { return fileData }
         // Some Files providers expose a readable security-scoped URL but fail coordinated reads.
         // Retry directly while the caller still holds the security scope.
-        if let directData = try? Data(contentsOf: url), !directData.isEmpty { return directData }
+        if let directData = try? Self.readBoundedOPMLData(at: url) { return directData }
         if let coordinationError { throw coordinationError }
         if let readError { throw readError }
         throw OPMLTransferError.invalidDocument
+    }
+
+
+    private static func readBoundedOPMLData(at url: URL) throws -> Data {
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        if let fileSize = attributes[.size] as? NSNumber,
+           fileSize.intValue > OPMLParser.maximumDocumentSize {
+            throw OPMLTransferError.documentTooLarge
+        }
+        let data = try Data(contentsOf: url)
+        guard !data.isEmpty else { throw OPMLTransferError.invalidDocument }
+        guard data.count <= OPMLParser.maximumDocumentSize else {
+            throw OPMLTransferError.documentTooLarge
+        }
+        return data
     }
 
     private func handleExport(_ result: Result<URL, Error>) {
