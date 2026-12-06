@@ -22,6 +22,7 @@ enum RSSFeedError: LocalizedError {
     case invalidURL
     case invalidResponse
     case emptyFeed
+    case tooManyEpisodes
     case parsingFailed
 
     var errorDescription: String? {
@@ -29,6 +30,7 @@ enum RSSFeedError: LocalizedError {
         case .invalidURL: return "Ange en giltig webbadress till ett podcastflöde."
         case .invalidResponse: return "Podcastflödet kunde inte hämtas."
         case .emptyFeed: return "Flödet verkar sakna podcastinformation."
+        case .tooManyEpisodes: return "Podcastflödet innehåller fler än 10 000 avsnitt och kan inte importeras säkert."
         case .parsingFailed: return "Podcastflödet kunde inte läsas."
         }
     }
@@ -54,6 +56,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
     private var artworkURL: URL?
     private var episodes: [ParsedPodcastEpisode] = []
     private var seenEpisodeIDs: Set<String> = []
+    private var exceededEpisodeLimit = false
     private var currentEpisode: DraftEpisode?
     private var textBuffer = ""
 
@@ -67,12 +70,14 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         artworkURL = nil
         episodes = []
         seenEpisodeIDs = []
+        exceededEpisodeLimit = false
         currentEpisode = nil
         textBuffer = ""
         let parser = XMLParser(data: data)
         parser.delegate = self
         parser.shouldResolveExternalEntities = false
         guard parser.parse() else {
+            if exceededEpisodeLimit { throw RSSFeedError.tooManyEpisodes }
             throw parser.parserError ?? RSSFeedError.parsingFailed
         }
         guard !feedTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -174,7 +179,10 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
     }
 
     private func appendEpisode(_ draft: DraftEpisode) {
-        guard episodes.count < Self.maximumEpisodeCount else { return }
+        guard episodes.count < Self.maximumEpisodeCount else {
+            exceededEpisodeLimit = true
+            return
+        }
         let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return }
         let identifier = draft.identifier.isEmpty
