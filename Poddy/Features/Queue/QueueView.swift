@@ -150,11 +150,14 @@ struct QueueView: View {
         let sortedItems = (try? modelContext.fetch(
             FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
         )) ?? queuedItems
+        let episodesByID = storedEpisodes.reduce(into: [String: StoredEpisode]()) { result, episode in
+            result[episode.stableID] = episode
+        }
         var seenEpisodeIDs = Set<String>()
         var itemsToDelete: [QueuedEpisode] = []
 
         for item in sortedItems {
-            guard let stored = storedEpisodes.first(where: { $0.stableID == item.episodeID }),
+            guard let stored = episodesByID[item.episodeID],
                   stored.isInCurrent, !stored.isPlayed,
                   seenEpisodeIDs.insert(item.episodeID).inserted else {
                 // Also collapse legacy duplicate queue entries, keeping the earliest one.
