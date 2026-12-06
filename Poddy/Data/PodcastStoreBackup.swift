@@ -84,6 +84,19 @@ enum PodcastStoreBackup {
         try data.write(to: requestURL, options: .atomic)
     }
 
+    static func hasPendingRestore(storeURL: URL) -> Bool {
+        let requestURL = storeURL.deletingLastPathComponent()
+            .appendingPathComponent("restore-request.json")
+        return FileManager.default.fileExists(atPath: requestURL.path)
+    }
+
+    static func cancelPendingRestore(storeURL: URL) throws {
+        let requestURL = storeURL.deletingLastPathComponent()
+            .appendingPathComponent("restore-request.json")
+        guard FileManager.default.fileExists(atPath: requestURL.path) else { return }
+        try FileManager.default.removeItem(at: requestURL)
+    }
+
     /// Must be called before ModelContainer is constructed.
     /// Returns an error message for diagnostics; the app can still open the
     /// existing store if a queued restore cannot be completed.
