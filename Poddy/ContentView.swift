@@ -982,8 +982,13 @@ private struct DiscoverView: View {
                 let showTokens = normalizedTokens(episode.podcastTitle)
                 let episodeStrength = topicMatchStrength(episodeTokens, keywords: candidate.2)
                 let showStrength = topicMatchStrength(showTokens, keywords: candidate.2) * 0.55
-                let topicStrength = max(episodeStrength, showStrength)
-                guard topicStrength > 0 else { continue }
+
+                // A podcast title alone must never create a listening-interest match.
+                // Require evidence in the actual listened episode, then let the show
+                // name provide only a small contextual boost. This avoids recommending
+                // a topic just because a feed happens to contain a broad keyword.
+                guard episodeStrength > 0 else { continue }
+                let topicStrength = episodeStrength + min(showStrength, 0.25)
 
                 matchingEpisodeCount += 1
                 matchingShows.insert(episode.podcastFeedURL)
