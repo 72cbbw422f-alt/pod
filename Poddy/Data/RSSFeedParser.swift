@@ -45,6 +45,9 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         var duration: TimeInterval?
     }
 
+    /// Bound parsed model growth even when a feed contains thousands of tiny or malformed items.
+    static let maximumEpisodeCount = 10_000
+
     private let feedURL: URL
     private var feedTitle = ""
     private var feedSummary = ""
@@ -171,6 +174,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
     }
 
     private func appendEpisode(_ draft: DraftEpisode) {
+        guard episodes.count < Self.maximumEpisodeCount else { return }
         let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return }
         let identifier = draft.identifier.isEmpty
