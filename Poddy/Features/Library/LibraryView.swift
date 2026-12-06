@@ -25,6 +25,8 @@ struct LibraryView: View {
     @Query(sort: \PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
     @State private var showingAddFeed = false
     @State private var isRefreshing = false
+    @State private var refreshProgress = 0
+    @State private var refreshTotal = 0
     @State private var refreshMessage: String?
     @State private var searchText = ""
     @State private var destination: LibraryDestination?
@@ -42,9 +44,18 @@ struct LibraryView: View {
                         }
                         Spacer()
                         Button { Task { await refreshAllFeeds() } } label: {
-                            Image(systemName: "arrow.clockwise").font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(PoddyTheme.ink).frame(width: 42, height: 42).background(PoddyTheme.surface, in: Circle())
-                        }.disabled(isRefreshing || subscriptions.isEmpty)
+                            if isRefreshing {
+                                ProgressView()
+                                    .tint(PoddyTheme.accent)
+                                    .frame(width: 42, height: 42)
+                                    .background(PoddyTheme.surface, in: Circle())
+                            } else {
+                                Image(systemName: "arrow.clockwise").font(.system(size: 16, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.ink).frame(width: 42, height: 42).background(PoddyTheme.surface, in: Circle())
+                            }
+                        }
+                        .disabled(isRefreshing || subscriptions.isEmpty)
+                        .accessibilityLabel(isRefreshing ? "Uppdaterar biblioteket" : "Uppdatera alla poddar")
                     }
                     libraryShortcuts
 
@@ -173,7 +184,23 @@ struct LibraryView: View {
                         }
                         }
                     }
-                    if let refreshMessage {
+                    if isRefreshing {
+                        VStack(alignment: .leading, spacing: 7) {
+                            HStack {
+                                Text("Uppdaterar poddar")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Spacer()
+                                Text("\(refreshProgress) av \(refreshTotal)")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                            }
+                            ProgressView(value: Double(refreshProgress), total: Double(max(refreshTotal, 1)))
+                                .tint(PoddyTheme.accent)
+                        }
+                        .padding(.top, 4)
+                        .accessibilityElement(children: .combine)
+                    } else if let refreshMessage {
                         Text(refreshMessage).font(.footnote.weight(.medium)).foregroundStyle(PoddyTheme.secondaryInk)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
@@ -348,15 +375,30 @@ struct LibraryView: View {
 
     @MainActor private func refreshAllFeeds() async {
         guard !isRefreshing else { return }
+        let feedURLs = subscriptions.map(\.feedURL)
+        guard !feedURLs.isEmpty else { return }
+
         isRefreshing = true
-        defer { isRefreshing = false }
+        refreshProgress = 0
+        refreshTotal = feedURLs.count
+        refreshMessage = nil
+        defer {
+            isRefreshing = false
+            refreshProgress = 0
+            refreshTotal = 0
+        }
+
         var updated = 0
         var failed = 0
-        for feedURL in subscriptions.map(\.feedURL) {
+        for feedURL in feedURLs {
             do {
                 try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
                 updated += 1
-            } catch { failed += 1 }
+            } catch {
+                // Keep processing the remaining subscriptions if one feed is unavailable.
+                failed += 1
+            }
+            refreshProgress += 1
         }
         refreshMessage = failed == 0 ? "\(updated) poddar uppdaterade" : "\(updated) uppdaterade · \(failed) misslyckades"
     }
