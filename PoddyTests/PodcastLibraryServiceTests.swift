@@ -36,6 +36,15 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertTrue(PodcastLibraryService.isSafeFeedRedirect(from: httpURL, to: secureDestination))
     }
 
+    func testFeedPayloadSizeRejectsEmptyOversizedAndTruncatedBodies() {
+        let maximum = 20 * 1_024 * 1_024
+        XCTAssertTrue(PodcastLibraryService.isValidFeedPayloadSize(actual: 120, expected: 120, maximum: maximum))
+        XCTAssertTrue(PodcastLibraryService.isValidFeedPayloadSize(actual: 120, expected: -1, maximum: maximum))
+        XCTAssertFalse(PodcastLibraryService.isValidFeedPayloadSize(actual: 0, expected: -1, maximum: maximum))
+        XCTAssertFalse(PodcastLibraryService.isValidFeedPayloadSize(actual: 119, expected: 120, maximum: maximum))
+        XCTAssertFalse(PodcastLibraryService.isValidFeedPayloadSize(actual: maximum + 1, expected: -1, maximum: maximum))
+    }
+
     func testRefreshPreservesListenerStateAndUpdatesFeedMetadata() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/feed.xml"
