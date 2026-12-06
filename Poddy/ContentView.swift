@@ -894,7 +894,13 @@ private struct DiscoverView: View {
     /// Prefer actual playback time; use firstSeenAt only for legacy records without it.
     private var boundedListeningSample: [StoredEpisode] {
         listeningHistory
-            .sorted { ($0.lastListenedAt ?? $0.firstSeenAt) > ($1.lastListenedAt ?? $1.firstSeenAt) }
+            .sorted {
+                let leftDate = $0.lastListenedAt ?? $0.firstSeenAt
+                let rightDate = $1.lastListenedAt ?? $1.firstSeenAt
+                if leftDate != rightDate { return leftDate > rightDate }
+                // A stable tie-break keeps the sample and its refresh signature deterministic.
+                return $0.stableID < $1.stableID
+            }
             .prefix(200)
             .map { $0 }
     }
