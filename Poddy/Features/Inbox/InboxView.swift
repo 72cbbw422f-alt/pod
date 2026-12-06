@@ -97,7 +97,7 @@ struct InboxView: View {
             }
             .sheet(isPresented: $showingSettings) {
                 NavigationStack {
-                    GlobalSettingsView()
+                    GlobalSettingsView(onPlay: { _ in })
                 }
             }
         }
