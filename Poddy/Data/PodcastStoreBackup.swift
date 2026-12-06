@@ -43,10 +43,39 @@ enum PodcastStoreBackup {
         let date = status.date.formatted(date: .abbreviated, time: .shortened)
         if status.succeeded {
             let snapshot = status.fileName ?? "okänd fil"
-            let exists = FileManager.default.fileExists(atPath: directory.appendingPathComponent(snapshot).path)
-            return "Senast lyckad: \(date). Fil: \(snapshot). Filen finns: \(exists ? "ja" : "nej")."
+            let snapshotURL = directory.appendingPathComponent(snapshot)
+            let exists = FileManager.default.fileExists(atPath: snapshotURL.path)
+            let integrity = exists ? (isIntegrityVerifiedSnapshot(at: snapshotURL) ? "godkänd" : "UNDERKÄND") : "saknas"
+            return "Senast lyckad: \(date). Fil: \(snapshot). Filen finns: \(exists ? "ja" : "nej"). Integritet: \(integrity)."
         }
         return "Senaste försöket misslyckades: \(date). \(status.message ?? "Okänt fel")"
+    }
+
+    /// Reopens the recorded snapshot read-only so diagnostics can detect a
+    /// missing, replaced, or corrupted backup instead of checking its filename alone.
+    private static func isIntegrityVerifiedSnapshot(at url: URL) -> Bool {
+        var database: OpaquePointer?
+        guard sqlite3_open_v2(url.path, &database, SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK,
+              let database else {
+            if let database { sqlite3_close(database) }
+            return false
+        }
+        defer { sqlite3_close(database) }
+
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(database, "PRAGMA integrity_check;", -1, &statement, nil) == SQLITE_OK,
+              let statement else {
+            if let statement { sqlite3_finalize(statement) }
+            return false
+        }
+        defer { sqlite3_finalize(statement) }
+
+        guard sqlite3_step(statement) == SQLITE_ROW,
+              let value = sqlite3_column_text(statement, 0),
+              String(cString: value) == "ok" else {
+            return false
+        }
+        return sqlite3_step(statement) == SQLITE_DONE
     }
 
     private static func writeStatus(_ status: BackupStatus, storeURL: URL) {
