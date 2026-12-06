@@ -109,7 +109,7 @@ enum PodcastStoreBackup {
             try? FileManager.default.removeItem(at: requestURL)
             writeStatus(
                 BackupStatus(succeeded: false, date: .now, fileName: nil,
-                             message: "Återställningen kunde inte genomföras: \\(error.localizedDescription)"),
+                             message: "Återställningen kunde inte genomföras: \(error.localizedDescription)"),
                 storeURL: storeURL
             )
             return error.localizedDescription
