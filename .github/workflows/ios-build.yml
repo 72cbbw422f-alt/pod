@@ -54,7 +54,7 @@ jobs:
               test
           fi
       - name: Archive unsigned iOS app
-        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh' || github.ref == 'refs/heads/feature/automated-discover' || github.ref == 'refs/heads/diagnostics/persistence-readonly'
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh' || github.ref == 'refs/heads/feature/automated-discover' || github.ref == 'refs/heads/diagnostics/persistence-readonly' || github.ref == 'refs/heads/fix/backup-restore-safety'
         run: |
           BUILD=$(awk '/^    CURRENT_PROJECT_VERSION:/ {gsub(/"/, "", $2); print $2; exit}' project.yml)
           if [ -z "$BUILD" ]; then echo "::error::Could not read build number from project.yml"; exit 1; fi
