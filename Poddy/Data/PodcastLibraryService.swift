@@ -59,21 +59,21 @@ enum PodcastLibraryService {
     static func save(_ feed: ParsedPodcastFeed, in context: ModelContext, saveChanges: Bool = true) async throws -> [String] {
         let feedURL = feed.id
         let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
+        // Complete every throwing read before mutating the ModelContext.
+        // During a multi-feed OPML import, a failed fetch must not leave a
+        // half-updated subscription behind for the caller's eventual batch save.
         let existingSubscription = try context.fetch(descriptor).first
+        let archiveDescriptor = FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.podcastFeedURL == feedURL }
+        )
+        let existingFeedEpisodes = try context.fetch(archiveDescriptor)
+
         let subscription = existingSubscription ?? PodcastSubscription(feedURL: feedURL, title: feed.title)
         let previousRefreshAt = existingSubscription?.lastRefreshedAt
         subscription.title = feed.title
         subscription.summary = feed.summary
         subscription.artworkURL = feed.artworkURL?.absoluteString
         if subscription.modelContext == nil { context.insert(subscription) }
-
-        // Fetch this feed's archive once. Fetching one SwiftData record per
-        // episode makes large OPML imports increasingly expensive (N database
-        // round-trips per feed) and can make the UI feel unresponsive.
-        let archiveDescriptor = FetchDescriptor<StoredEpisode>(
-            predicate: #Predicate { $0.podcastFeedURL == feedURL }
-        )
-        let existingFeedEpisodes = try context.fetch(archiveDescriptor)
         var episodesByStableID = Dictionary(
             existingFeedEpisodes.map { ($0.stableID, $0) },
             uniquingKeysWith: { first, _ in first }
