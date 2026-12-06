@@ -11,6 +11,19 @@ final class PodcastLibraryServiceTests: XCTestCase {
         return ModelContext(container)
     }
 
+    func testValidatedFeedURLAcceptsOnlyPublicHTTPURLsWithoutCredentials() {
+        XCTAssertEqual(
+            PodcastLibraryService.validatedFeedURL(from: "  HTTPS://example.com/feed.xml  ")?.absoluteString,
+            "HTTPS://example.com/feed.xml"
+        )
+        XCTAssertNil(PodcastLibraryService.validatedFeedURL(from: "file:///tmp/feed.xml"))
+        XCTAssertNil(PodcastLibraryService.validatedFeedURL(from: "https:///feed.xml"))
+        XCTAssertNil(PodcastLibraryService.validatedFeedURL(from: "https://user@example.com/feed.xml"))
+        XCTAssertNil(PodcastLibraryService.validatedFeedURL(from: "https://user:pass@example.com/feed.xml"))
+        XCTAssertNil(PodcastLibraryService.validatedFeedURL(from: "javascript:alert(1)"))
+        XCTAssertNil(PodcastLibraryService.validatedFeedURL(from: "   "))
+    }
+
     func testRefreshPreservesListenerStateAndUpdatesFeedMetadata() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/feed.xml"
