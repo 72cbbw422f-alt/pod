@@ -63,14 +63,25 @@ enum PodcastLibraryService {
                           !episode.isSaved,
                           episode.downloadedAudioPath == nil,
                           let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
+                    var completedDownloadURL: URL?
                     do {
                         let localURL = try await EpisodeDownloadService.download(from: audioURL)
+                        completedDownloadURL = localURL
                         episode.downloadedAudioPath = localURL.path
                         episode.downloadedAt = .now
                         // Save after each completed download so a later failure cannot
                         // discard earlier successful download metadata.
                         try context.save()
+                        completedDownloadURL = nil
                     } catch {
+                        // If persistence fails after the file was moved, remove the
+                        // orphaned audio file and restore the model's prior metadata.
+                        if let completedDownloadURL {
+                            try? FileManager.default.removeItem(at: completedDownloadURL)
+                            episode.downloadedAudioPath = nil
+                            episode.downloadedAt = nil
+                            try? context.rollback()
+                        }
                         // A single unavailable enclosure must not abort the remaining feed refresh.
                         continue
                     }
