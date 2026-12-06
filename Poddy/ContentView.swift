@@ -1654,7 +1654,7 @@ private struct DiscoverView: View {
         defer { isLoadingCharts = false }
 
         async let popular = fetchAppleChart("top")
-        async let fresh = fetchAppleChart("new-releases")
+        async let fresh = fetchRecentlyUpdatedPodcasts()
         let values = await (popular, fresh)
 
         // Keep the last known-good chart visible if Apple's endpoint temporarily
@@ -1669,8 +1669,60 @@ private struct DiscoverView: View {
         }
     }
 
+    /// Apple does not publish a "new podcasts" chart in its marketing RSS feed.
+    /// Search Swedish discovery topics and rank the results by their latest release.
+    private func fetchRecentlyUpdatedPodcasts() async -> [ApplePodcastChartItem] {
+        let terms = ["podcast", "dokumentär", "historia", "true crime", "nyheter", "humor"]
+        var collected: [PodcastDirectoryResult] = []
+        await withTaskGroup(of: [PodcastDirectoryResult].self) { group in
+            for term in terms { group.addTask { await fetchDirectoryResults(term: term) } }
+            for await results in group { collected.append(contentsOf: results) }
+        }
+        let unique = Dictionary(
+            collected.filter { $0.usableFeedURL != nil }.map { ($0.id, $0) },
+            uniquingKeysWith: { first, second in
+                let a = first.releaseDate.flatMap(Self.parseDirectoryDate) ?? .distantPast
+                let b = second.releaseDate.flatMap(Self.parseDirectoryDate) ?? .distantPast
+                return b > a ? second : first
+            }
+        )
+        return unique.values.sorted {
+            let a = $0.releaseDate.flatMap(Self.parseDirectoryDate) ?? .distantPast
+            let b = $1.releaseDate.flatMap(Self.parseDirectoryDate) ?? .distantPast
+            if a != b { return a > b }
+            return $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
+        }.prefix(25).map {
+            ApplePodcastChartItem(id: String($0.id), name: $0.title, artistName: $0.artist, artworkUrl100: $0.artworkURL, url: nil)
+        }
+    }
+
+    private func fetchDirectoryResults(term: String) async -> [PodcastDirectoryResult] {
+        guard var components = URLComponents(string: "https://itunes.apple.com/search") else { return [] }
+        components.queryItems = [
+            URLQueryItem(name: "term", value: term),
+            URLQueryItem(name: "media", value: "podcast"),
+            URLQueryItem(name: "entity", value: "podcast"),
+            URLQueryItem(name: "country", value: "se"),
+            URLQueryItem(name: "limit", value: "50")
+        ]
+        guard let url = components.url else { return [] }
+        do {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 15
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200,
+                  data.count <= 2 * 1_024 * 1_024 else { return [] }
+            return try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data).results
+        } catch { return [] }
+    }
+
+    private static func parseDirectoryDate(_ value: String) -> Date? {
+        ISO8601DateFormatter().date(from: value)
+    }
+
     private func fetchAppleChart(_ chart: String) async -> [ApplePodcastChartItem] {
-        guard let url = URL(string: "https://rss.applemarketingtools.com/api/v2/se/podcasts/\(chart)/25/podcasts.json") else { return [] }
+        guard let url = URL(string: "https://rss.marketingtools.apple.com/api/v2/se/podcasts/\(chart)/25/podcasts.json") else { return [] }
         do {
             var request = URLRequest(url: url)
             request.timeoutInterval = 15
