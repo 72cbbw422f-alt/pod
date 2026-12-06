@@ -41,7 +41,7 @@ final class AudioPlaybackController: ObservableObject {
     private var didApplyOutroSkip = false
     private var artworkTask: Task<Void, Never>?
     private var artworkRequestID = UUID()
-    private let maximumArtworkBytes = 4 * 1_024 * 1_024
+    private static let maximumArtworkBytes = 4 * 1_024 * 1_024
 
     init() {
         // UserDefaults may contain stale or malformed values from an older build.
@@ -539,7 +539,7 @@ final class AudioPlaybackController: ObservableObject {
                 let (bytes, response) = try await URLSession.shared.bytes(for: request)
                 guard let http = response as? HTTPURLResponse,
                       (200...299).contains(http.statusCode),
-                      http.expectedContentLength <= Int64(maximumArtworkBytes) || http.expectedContentLength < 0 else {
+                      http.expectedContentLength <= Int64(Self.maximumArtworkBytes) || http.expectedContentLength < 0 else {
                     return
                 }
 
@@ -547,9 +547,9 @@ final class AudioPlaybackController: ObservableObject {
                 let expectedSize = http.expectedContentLength > 0
                     ? Int(http.expectedContentLength)
                     : 256 * 1_024
-                data.reserveCapacity(min(expectedSize, maximumArtworkBytes))
+                data.reserveCapacity(min(expectedSize, Self.maximumArtworkBytes))
                 for try await byte in bytes {
-                    guard !Task.isCancelled, data.count < maximumArtworkBytes else { return }
+                    guard !Task.isCancelled, data.count < Self.maximumArtworkBytes else { return }
                     data.append(byte)
                 }
 
