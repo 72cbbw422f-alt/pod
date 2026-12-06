@@ -260,6 +260,24 @@ final class PodcastStoreBackupTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: snapshot.path))
     }
 
+    func testQueuedRestoreCanBeCancelledWithoutChangingStore() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PoddyQueuedRestoreCancel-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let storeURL = root.appendingPathComponent("PoddyStore.store")
+        try execute("CREATE TABLE marker (value INTEGER); INSERT INTO marker VALUES (17);", at: storeURL)
+        let snapshot = try PodcastStoreBackup.createSnapshot(storeURL: storeURL)
+        try PodcastStoreBackup.scheduleRestore(snapshotURL: snapshot, storeURL: storeURL)
+
+        XCTAssertTrue(PodcastStoreBackup.hasPendingRestore(storeURL: storeURL))
+        try PodcastStoreBackup.cancelPendingRestore(storeURL: storeURL)
+
+        XCTAssertFalse(PodcastStoreBackup.hasPendingRestore(storeURL: storeURL))
+        XCTAssertEqual(try readMarker(at: storeURL), 17)
+    }
+
     func testQueuedRestoreFailureKeepsOriginalAndConsumesRequest() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("PoddyQueuedRestoreFailure-\(UUID().uuidString)", isDirectory: true)
