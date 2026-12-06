@@ -11,6 +11,7 @@ struct PodcastDirectoryResult: Decodable, Identifiable {
     let feedURL: String?
     let artworkURL: URL?
     let genre: String?
+    let releaseDate: String?
 
     /// Only expose feed URLs that can safely be used by the app's network clients.
     /// Apple directory metadata is external input and may contain malformed or non-web URLs.
@@ -33,6 +34,7 @@ struct PodcastDirectoryResult: Decodable, Identifiable {
         case feedURL = "feedUrl"
         case artworkURL = "artworkUrl600"
         case genre = "primaryGenreName"
+        case releaseDate
     }
 }
 
