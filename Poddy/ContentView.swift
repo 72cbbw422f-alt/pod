@@ -1231,6 +1231,33 @@ private struct DiscoverView: View {
                         }
                     }
 
+                    if results.isEmpty
+                        && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        && personalizedSuggestions.isEmpty {
+                        HStack(spacing: 13) {
+                            Image(systemName: "waveform.path")
+                                .font(.system(size: 19, weight: .semibold))
+                                .foregroundStyle(PoddyTheme.accent)
+                                .frame(width: 44, height: 44)
+                                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Dina personliga poddtips växer fram här")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Text("Fortsätt lyssna som vanligt. När Poddy hittar återkommande ämnen i din lyssningshistorik visas rekommendationer här.")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .stroke(PoddyTheme.separator, lineWidth: 0.8))
+                    }
+
                     if results.isEmpty && !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isSearching {
                         ContentUnavailableView.search(text: query)
                             .frame(maxWidth: .infinity, minHeight: 180)
