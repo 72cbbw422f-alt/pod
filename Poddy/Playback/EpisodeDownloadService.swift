@@ -81,11 +81,17 @@ enum EpisodeDownloadService {
             }
         }
         if !buffer.isEmpty { try output.write(contentsOf: buffer) }
-        guard receivedBytes > 0 else { throw URLError(.zeroByteResource) }
-        if response.expectedContentLength >= 0,
-           response.expectedContentLength != receivedBytes {
+        guard isValidDownloadPayloadSize(
+            actual: receivedBytes,
+            expected: response.expectedContentLength,
+            maximum: maximumEpisodeBytes
+        ) else {
+            if receivedBytes == 0 { throw URLError(.zeroByteResource) }
+            if receivedBytes > maximumEpisodeBytes { throw URLError(.dataLengthExceedsMaximum) }
             throw URLError(.cannotDecodeContentData)
         }
+        // Close before moving the file into the persistent offline directory.
+        try output.close()
 
         let supportDirectory = try fileManager.url(
             for: .applicationSupportDirectory,
@@ -124,7 +130,7 @@ enum EpisodeDownloadService {
         }
     }
 
-    private static func isSafeDownloadRedirect(from sourceURL: URL, to destinationURL: URL) -> Bool {
+    static func isSafeDownloadRedirect(from sourceURL: URL, to destinationURL: URL) -> Bool {
         guard let components = URLComponents(url: destinationURL, resolvingAgainstBaseURL: false),
               let scheme = components.scheme?.lowercased(),
               scheme == "https" || scheme == "http",
@@ -137,6 +143,11 @@ enum EpisodeDownloadService {
             return false
         }
         return true
+    }
+
+    static func isValidDownloadPayloadSize(actual: Int64, expected: Int64, maximum: Int64) -> Bool {
+        guard actual > 0, actual <= maximum else { return false }
+        return expected < 0 || expected == actual
     }
 
     private static func isClearlyNotAudio(_ mimeType: String) -> Bool {
