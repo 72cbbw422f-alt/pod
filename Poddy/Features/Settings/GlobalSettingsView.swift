@@ -487,6 +487,7 @@ private struct BackupManagementView: View {
     @State private var statusMessage: String?
     @State private var statusIsError = false
     @State private var isWorking = false
+    @State private var isLoadingSnapshots = false
     @State private var restoreQueued = false
 
     private var storeURL: URL? {
@@ -502,7 +503,14 @@ private struct BackupManagementView: View {
             }
 
             Section("Tillgängliga säkerhetskopior") {
-                if snapshots.isEmpty {
+                if isLoadingSnapshots {
+                    HStack {
+                        ProgressView()
+                        Text("Kontrollerar säkerhetskopior…")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                } else if snapshots.isEmpty {
                     ContentUnavailableView(
                         "Inga verifierade kopior",
                         systemImage: "externaldrive.badge.questionmark",
@@ -592,7 +600,13 @@ private struct BackupManagementView: View {
 
     private func refreshSnapshots() {
         guard let storeURL else { snapshots = []; return }
-        snapshots = PodcastStoreBackup.availableSnapshots(storeURL: storeURL)
+        isLoadingSnapshots = true
+        Task { @MainActor in
+            defer { isLoadingSnapshots = false }
+            snapshots = await Task.detached(priority: .utility) {
+                PodcastStoreBackup.availableSnapshots(storeURL: storeURL)
+            }.value
+        }
     }
 
     private func createSnapshot() {
