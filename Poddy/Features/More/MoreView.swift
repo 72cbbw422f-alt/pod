@@ -77,7 +77,7 @@ struct MoreView: View {
                     PlaylistsView(onPlay: onPlay)
                 case .settings:
                     NavigationStack {
-                        GlobalSettingsView()
+                        GlobalSettingsView(onPlay: onPlay)
                     }
                 }
             }
