@@ -232,6 +232,13 @@ enum PodcastLibraryService {
         return true
     }
 
+    static func isValidFeedPayloadSize(actual: Int, expected: Int64, maximum: Int) -> Bool {
+        guard actual > 0, actual <= maximum else { return false }
+        // A missing Content-Length is common for chunked feeds. When supplied,
+        // require the streamed body to match it exactly.
+        return expected < 0 || expected == Int64(actual)
+    }
+
     private static func loadFeed(from rawValue: String) async throws -> ParsedPodcastFeed {
         guard let url = validatedFeedURL(from: rawValue) else {
             throw RSSFeedError.invalidURL
@@ -272,7 +279,13 @@ enum PodcastLibraryService {
             }
             data.append(byte)
         }
-        guard !data.isEmpty else { throw RSSFeedError.invalidResponse }
+        guard isValidFeedPayloadSize(
+            actual: data.count,
+            expected: httpResponse.expectedContentLength,
+            maximum: maximumFeedBytes
+        ) else {
+            throw RSSFeedError.invalidResponse
+        }
 
         // XML parsing and HTML cleanup can be CPU-heavy for large archives.
         // Run that work away from the main actor so importing a large feed does
