@@ -437,4 +437,35 @@ final class PodcastLibraryServiceTests: XCTestCase {
     }
 
 
+    func testImportBatchDoesNotSaveUntilCallerCommits() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/batch-import.xml"
+        let feed = ParsedPodcastFeed(
+            id: feedURL,
+            title: "Batchpodden",
+            summary: "",
+            artworkURL: nil,
+            episodes: [
+                ParsedPodcastEpisode(
+                    id: "batch-1",
+                    title: "Batchavsnitt",
+                    summary: "",
+                    audioURL: URL(string: "https://example.com/batch-1.mp3"),
+                    chapterURL: nil,
+                    publishedAt: nil,
+                    duration: nil
+                )
+            ]
+        )
+
+        try await PodcastLibraryService.save(feed, in: context, saveChanges: false)
+
+        XCTAssertTrue(context.hasChanges)
+        XCTAssertEqual(try context.fetch(FetchDescriptor<PodcastSubscription>()).count, 1)
+        XCTAssertEqual(try context.fetch(FetchDescriptor<StoredEpisode>()).count, 1)
+
+        try context.save()
+        XCTAssertFalse(context.hasChanges)
+    }
+
 }
