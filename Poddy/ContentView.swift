@@ -2009,6 +2009,7 @@ private struct PodcastDirectoryDetailView: View {
     @State private var errorMessage: String?
     @State private var previewFeed: ParsedPodcastFeed?
     @State private var isLoadingPreview = false
+    @State private var activePreviewRequestID = UUID()
 
     var body: some View {
         NavigationStack {
@@ -2144,9 +2145,18 @@ private struct PodcastDirectoryDetailView: View {
     }
 
     @MainActor private func loadPreview() async {
+        let requestID = UUID()
+        activePreviewRequestID = requestID
+        defer {
+            // A cancelled older request must not clear the loading state of a
+            // newer preview that has already started.
+            if activePreviewRequestID == requestID {
+                isLoadingPreview = false
+            }
+        }
         guard let feedURL = result.usableFeedURL else {
             previewFeed = nil
-            isLoadingPreview = false
+            if activePreviewRequestID == requestID { isLoadingPreview = false }
             return
         }
         // A new directory result must not briefly show the previous podcast's
@@ -2154,15 +2164,14 @@ private struct PodcastDirectoryDetailView: View {
         previewFeed = nil
         errorMessage = nil
         isLoadingPreview = true
-        defer { isLoadingPreview = false }
         do {
             let loadedFeed = try await PodcastLibraryService.preview(from: feedURL)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, activePreviewRequestID == requestID else { return }
             previewFeed = loadedFeed
         } catch is CancellationError {
             // SwiftUI cancels this task when the selected result changes or the sheet closes.
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, activePreviewRequestID == requestID else { return }
             errorMessage = "Kunde inte hämta avsnitten: \(error.localizedDescription)"
         }
     }
