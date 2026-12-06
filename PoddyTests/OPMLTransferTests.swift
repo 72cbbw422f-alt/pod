@@ -25,6 +25,13 @@ final class OPMLTransferTests: XCTestCase {
         ])
     }
 
+    func testRejectsOPMLDocumentLargerThanTenMegabytes() {
+        let data = Data(repeating: 0x20, count: OPMLParser.maximumDocumentSize + 1)
+        XCTAssertThrowsError(try OPMLParser.parse(data: data)) { error in
+            XCTAssertEqual(error as? OPMLTransferError, .documentTooLarge)
+        }
+    }
+
     func testRejectsOPMLWithoutPodcastFeeds() {
         let xml = """
         <opml version="2.0"><head/><body><outline text="Folder"/></body></opml>
