@@ -215,7 +215,7 @@ final class PodcastStoreBackupTests: XCTestCase {
 
     func testRestoreDoesNotPruneTheSelectedOlderSnapshot() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("PoddyRestoreRetention-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("PoddyRestoreRetention-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
 
@@ -224,7 +224,7 @@ final class PodcastStoreBackupTests: XCTestCase {
 
         var snapshots: [URL] = []
         for value in 1...5 {
-            try execute("UPDATE marker SET value = \\(value);", at: storeURL)
+            try execute("UPDATE marker SET value = \(value);", at: storeURL)
             snapshots.append(try PodcastStoreBackup.createSnapshot(storeURL: storeURL))
             Thread.sleep(forTimeInterval: 0.02)
         }
