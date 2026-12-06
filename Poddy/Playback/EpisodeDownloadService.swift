@@ -11,6 +11,7 @@ enum EpisodeDownloadService {
     }
 
     static func download(from remoteURL: URL) async throws -> URL {
+        cleanStaleTemporaryDownloads()
         let allowsCellular = UserDefaults.standard.bool(forKey: "poddy.downloadsOverCellular")
         if !allowsCellular {
             let path = await currentNetworkPath()
@@ -121,6 +122,25 @@ enum EpisodeDownloadService {
         return destination
     }
 
+
+    /// Removes only abandoned Poddy download staging files. The age threshold
+    /// avoids touching another download that may still be in progress.
+    static func cleanStaleTemporaryDownloads(
+        in directory: URL = FileManager.default.temporaryDirectory,
+        olderThan cutoff: Date = Date().addingTimeInterval(-24 * 60 * 60)
+    ) {
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: [.contentModificationDateKey],
+            options: [.skipsHiddenFiles]
+        ) else { return }
+
+        for file in files where file.lastPathComponent.hasPrefix("poddy-download-") && file.pathExtension == "tmp" {
+            guard let modifiedAt = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+                  modifiedAt < cutoff else { continue }
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
 
     private static func currentNetworkPath() async -> NWPath {
         await withCheckedContinuation { continuation in
