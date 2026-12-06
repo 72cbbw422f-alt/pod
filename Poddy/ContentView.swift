@@ -930,7 +930,7 @@ private struct DiscoverView: View {
         return min(2.4, 1.0 + Double(matchedKeywords - 1) * 0.35 + Double(phraseMatches) * 0.45)
     }
 
-    private var personalizedSuggestions: [(title: String, query: String, detail: String)] {
+    private var personalizedSuggestions: [(title: String, query: String, detail: String, podcastCount: Int, episodeCount: Int)] {
         let listened = boundedListeningSample
         guard listened.count >= 3 else { return [] }
 
@@ -1004,7 +1004,9 @@ private struct DiscoverView: View {
                 (
                     title: $0.title,
                     query: $0.query,
-                    detail: "Du har lyssnat på \($0.episodeCount) avsnitt från \($0.podcastCount) olika poddar"
+                    detail: "Du har lyssnat på \($0.episodeCount) avsnitt från \($0.podcastCount) olika poddar",
+                    podcastCount: $0.podcastCount,
+                    episodeCount: $0.episodeCount
                 )
             }
     }
@@ -1520,7 +1522,7 @@ private struct DiscoverView: View {
                           seenFeedURLs.insert(feedURL).inserted else { continue }
                     collected.append(result)
                     recommendationsForTopic += 1
-                    reasons[result.id] = "Förslag inom \(suggestion.title.lowercased())"
+                    reasons[result.id] = "Matchar \(suggestion.title.lowercased()) – \(suggestion.episodeCount) avsnitt från \(suggestion.podcastCount) poddar i din historik"
                     if recommendationsForTopic >= 2 || collected.count >= 6 { break }
                 }
             } catch {
