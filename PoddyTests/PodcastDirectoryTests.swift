@@ -70,6 +70,20 @@ final class PodcastDirectoryTests: XCTestCase {
         )
     }
 
+    func testUsableFeedURLAcceptsOnlyHTTPAndHTTPSURLsWithoutCredentials() throws {
+        let valid = PodcastDirectoryResult(id: 1, title: "Valid", artist: "Test", feedURL: "HTTPS://Example.com/feed.xml", artworkURL: nil, genre: nil)
+        XCTAssertEqual(valid.usableFeedURL, "HTTPS://Example.com/feed.xml")
+
+        let insecure = PodcastDirectoryResult(id: 2, title: "Insecure", artist: "Test", feedURL: "ftp://example.com/feed.xml", artworkURL: nil, genre: nil)
+        XCTAssertNil(insecure.usableFeedURL)
+
+        let missingHost = PodcastDirectoryResult(id: 3, title: "Invalid", artist: "Test", feedURL: "https:///feed.xml", artworkURL: nil, genre: nil)
+        XCTAssertNil(missingHost.usableFeedURL)
+
+        let credentials = PodcastDirectoryResult(id: 4, title: "Credentials", artist: "Test", feedURL: "https://user:pass@example.com/feed.xml", artworkURL: nil, genre: nil)
+        XCTAssertNil(credentials.usableFeedURL)
+    }
+
     func testEmptySearchResponseDecodesToEmptyResults() throws {
         let json = """
         {
