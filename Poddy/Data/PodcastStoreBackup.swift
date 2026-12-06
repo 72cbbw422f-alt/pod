@@ -187,18 +187,30 @@ enum PodcastStoreBackup {
             throw BackupError.restoreFailed(error.localizedDescription)
         }
 
-        if originalMoved { try? manager.removeItem(at: rollbackURL) }
-        for (_, parked) in parkedSidecars { try? manager.removeItem(at: parked) }
-
         guard isIntegrityVerifiedSnapshot(at: destination) else {
-            if let safetySnapshot {
-                let failedURL = parent.appendingPathComponent(".Poddy-failed-restore-\(token).store")
-                try? manager.moveItem(at: destination, to: failedURL)
+            if restoredStoreInstalled {
+                try? manager.removeItem(at: destination)
+            }
+            if originalMoved {
+                do {
+                    try manager.moveItem(at: rollbackURL, to: destination)
+                } catch {
+                    if let safetySnapshot {
+                        try? manager.copyItem(at: safetySnapshot, to: destination)
+                    }
+                }
+            } else if let safetySnapshot {
                 try? manager.copyItem(at: safetySnapshot, to: destination)
-                try? manager.removeItem(at: failedURL)
+            }
+            for (original, parked) in parkedSidecars.reversed() {
+                try? manager.moveItem(at: parked, to: original)
             }
             throw BackupError.restoredStoreIntegrity
         }
+
+        // Only discard rollback files after the replacement passes integrity.
+        if originalMoved { try? manager.removeItem(at: rollbackURL) }
+        for (_, parked) in parkedSidecars { try? manager.removeItem(at: parked) }
 
         // Point diagnostics at the snapshot that is now active. The selected
         // snapshot remains in Backups and is never deleted by the restore path.
