@@ -115,4 +115,28 @@ final class PodcastStoreBackupTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: missingStoreURL.path))
     }
 
+    func testStatusDetectsCorruptedSnapshot() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PoddyBackupIntegrity-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let storeURL = root.appendingPathComponent("PoddyStore.store")
+        var database: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(storeURL.path, &database), SQLITE_OK)
+        guard let database else {
+            XCTFail("Could not create fixture database")
+            return
+        }
+        sqlite3_close(database)
+
+        let snapshotURL = try PodcastStoreBackup.createSnapshot(storeURL: storeURL)
+        let validStatus = PodcastStoreBackup.statusDescription(storeURL: storeURL)
+        XCTAssertTrue(validStatus.contains("Integritet: godkänd"))
+
+        try Data("not a SQLite database".utf8).write(to: snapshotURL, options: .atomic)
+        let corruptedStatus = PodcastStoreBackup.statusDescription(storeURL: storeURL)
+        XCTAssertTrue(corruptedStatus.contains("Integritet: UNDERKÄND"))
+    }
+
 }
