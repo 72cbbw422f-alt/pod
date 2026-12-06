@@ -11,6 +11,25 @@ final class PodcastLibraryServiceTests: XCTestCase {
         return ModelContext(container)
     }
 
+    func testAudioDownloadPayloadSizeValidation() {
+        let maximum: Int64 = 2 * 1_024 * 1_024 * 1_024
+        XCTAssertTrue(EpisodeDownloadService.isValidDownloadPayloadSize(actual: 100, expected: 100, maximum: maximum))
+        XCTAssertTrue(EpisodeDownloadService.isValidDownloadPayloadSize(actual: 100, expected: -1, maximum: maximum))
+        XCTAssertFalse(EpisodeDownloadService.isValidDownloadPayloadSize(actual: 0, expected: -1, maximum: maximum))
+        XCTAssertFalse(EpisodeDownloadService.isValidDownloadPayloadSize(actual: maximum + 1, expected: -1, maximum: maximum))
+        XCTAssertFalse(EpisodeDownloadService.isValidDownloadPayloadSize(actual: 99, expected: 100, maximum: maximum))
+    }
+
+    func testAudioDownloadRedirectRejectsHTTPSDowngradeAndCredentials() throws {
+        let https = try XCTUnwrap(URL(string: "https://example.com/audio.mp3"))
+        let http = try XCTUnwrap(URL(string: "http://cdn.example.com/audio.mp3"))
+        let secureCDN = try XCTUnwrap(URL(string: "https://cdn.example.com/audio.mp3"))
+        let credentials = try XCTUnwrap(URL(string: "https://user:pass@example.com/audio.mp3"))
+        XCTAssertTrue(EpisodeDownloadService.isSafeDownloadRedirect(from: https, to: secureCDN))
+        XCTAssertFalse(EpisodeDownloadService.isSafeDownloadRedirect(from: https, to: http))
+        XCTAssertFalse(EpisodeDownloadService.isSafeDownloadRedirect(from: https, to: credentials))
+    }
+
     func testValidatedFeedURLAcceptsOnlyPublicHTTPURLsWithoutCredentials() {
         XCTAssertEqual(
             PodcastLibraryService.validatedFeedURL(from: "  HTTPS://example.com/feed.xml  ")?.absoluteString,
