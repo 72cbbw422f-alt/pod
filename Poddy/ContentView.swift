@@ -886,7 +886,7 @@ private struct DiscoverView: View {
     }
 
     private func isSubscribed(_ result: PodcastDirectoryResult) -> Bool {
-        guard let feedURL = result.feedURL else { return false }
+        guard let feedURL = result.usableFeedURL else { return false }
         let identity = normalizedFeedIdentity(feedURL)
         return subscriptions.contains { normalizedFeedIdentity($0.feedURL) == identity }
     }
@@ -1617,7 +1617,8 @@ private struct DiscoverView: View {
                 let decoded = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data)
                 successfulTopicLookups += 1
                 for result in decoded.results {
-                    guard let feedURL = result.feedURL,
+                    guard let feedURL = result.usableFeedURL,
+                          !result.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                           !isSubscribed(result),
                           seenFeedURLs.insert(normalizedFeedIdentity(feedURL)).inserted else { continue }
                     collected.append(result)
