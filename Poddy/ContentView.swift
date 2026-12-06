@@ -875,9 +875,20 @@ private struct DiscoverView: View {
     ) private var listeningHistory: [StoredEpisode]
     @Query private var subscriptions: [PodcastSubscription]
 
+    /// Normalize only URL components that are case-insensitive or non-identifying.
+    /// Keep the path and query intact because podcast hosts may use them to identify a feed.
+    private func normalizedFeedIdentity(_ rawURL: String) -> String {
+        guard var components = URLComponents(string: rawURL) else { return rawURL }
+        components.scheme = components.scheme?.lowercased()
+        components.host = components.host?.lowercased()
+        components.fragment = nil
+        return components.string ?? rawURL
+    }
+
     private func isSubscribed(_ result: PodcastDirectoryResult) -> Bool {
         guard let feedURL = result.feedURL else { return false }
-        return subscriptions.contains { $0.feedURL == feedURL }
+        let identity = normalizedFeedIdentity(feedURL)
+        return subscriptions.contains { normalizedFeedIdentity($0.feedURL) == identity }
     }
     private var visibleResults: [PodcastDirectoryResult] { results }
     /// A feed-level signature catches subscription replacement as well as count changes.
@@ -1575,7 +1586,7 @@ private struct DiscoverView: View {
                 for result in decoded.results {
                     guard let feedURL = result.feedURL,
                           !isSubscribed(result),
-                          seenFeedURLs.insert(feedURL).inserted else { continue }
+                          seenFeedURLs.insert(normalizedFeedIdentity(feedURL)).inserted else { continue }
                     collected.append(result)
                     recommendationsForTopic += 1
                     reasons[result.id] = "Matchar \(suggestion.title.lowercased()) – \(suggestion.episodeCount) avsnitt från \(suggestion.podcastCount) poddar i din historik"
