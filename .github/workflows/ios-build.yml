@@ -1,8 +1,10 @@
 name: iOS Build
 
 concurrency:
-  group: poddy-ios-${{ github.ref }}-${{ github.sha }}
-  cancel-in-progress: false
+  # Keep only the newest build for a branch; rapid commits should not
+  # leave several obsolete macOS builds waiting in the runner queue.
+  group: poddy-ios-${{ github.ref }}
+  cancel-in-progress: true
 
 on:
   push:
