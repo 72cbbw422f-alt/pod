@@ -33,6 +33,86 @@ enum PodcastStoreBackup {
         }
     }
 
+
+    /// Restores a verified snapshot while preserving the current store first.
+    ///
+    /// Call only before creating the SwiftData ModelContainer (or after fully
+    /// tearing it down). Replacing a database with live SwiftData connections is unsafe.
+    @discardableResult
+    static func restoreSnapshot(snapshotURL: URL, storeURL: URL) throws -> URL? {
+        snapshotLock.lock()
+        defer { snapshotLock.unlock() }
+
+        let manager = FileManager.default
+        let source = snapshotURL.standardizedFileURL
+        let destination = storeURL.standardizedFileURL
+        guard source != destination,
+              manager.fileExists(atPath: source.path),
+              isIntegrityVerifiedSnapshot(at: source) else {
+            throw BackupError.invalidRestoreSnapshot
+        }
+
+        let parent = destination.deletingLastPathComponent()
+        try manager.createDirectory(at: parent, withIntermediateDirectories: true)
+        let token = UUID().uuidString
+        let stagingURL = parent.appendingPathComponent(".Poddy-restore-\\(token).sqlite")
+        let rollbackURL = parent.appendingPathComponent(".Poddy-before-restore-\\(token).store")
+        defer { try? manager.removeItem(at: stagingURL) }
+
+        try manager.copyItem(at: source, to: stagingURL)
+        guard isIntegrityVerifiedSnapshot(at: stagingURL) else {
+            throw BackupError.invalidRestoreSnapshot
+        }
+
+        let safetySnapshot = manager.fileExists(atPath: destination.path)
+            ? try performSnapshot(storeURL: destination, keepLast: 5)
+            : nil
+
+        let sidecars = ["-wal", "-shm"].compactMap { suffix -> (URL, URL)? in
+            let original = URL(fileURLWithPath: destination.path + suffix)
+            guard manager.fileExists(atPath: original.path) else { return nil }
+            let parked = URL(fileURLWithPath: original.path + ".pre-restore-\\(token)")
+            return (original, parked)
+        }
+
+        var originalMoved = false
+        var parkedSidecars: [(URL, URL)] = []
+        do {
+            if manager.fileExists(atPath: destination.path) {
+                try manager.moveItem(at: destination, to: rollbackURL)
+                originalMoved = true
+            }
+            for (original, parked) in sidecars {
+                try manager.moveItem(at: original, to: parked)
+                parkedSidecars.append((original, parked))
+            }
+            try manager.moveItem(at: stagingURL, to: destination)
+        } catch {
+            try? manager.removeItem(at: destination)
+            if originalMoved {
+                try? manager.moveItem(at: rollbackURL, to: destination)
+            }
+            for (original, parked) in parkedSidecars.reversed() {
+                try? manager.moveItem(at: parked, to: original)
+            }
+            throw BackupError.restoreFailed(error.localizedDescription)
+        }
+
+        if originalMoved { try? manager.removeItem(at: rollbackURL) }
+        for (_, parked) in parkedSidecars { try? manager.removeItem(at: parked) }
+
+        guard isIntegrityVerifiedSnapshot(at: destination) else {
+            if let safetySnapshot {
+                let failedURL = parent.appendingPathComponent(".Poddy-failed-restore-\\(token).store")
+                try? manager.moveItem(at: destination, to: failedURL)
+                try? manager.copyItem(at: safetySnapshot, to: destination)
+                try? manager.removeItem(at: failedURL)
+            }
+            throw BackupError.restoredStoreIntegrity
+        }
+        return safetySnapshot
+    }
+
     static func statusDescription(storeURL: URL) -> String {
         let directory = storeURL.deletingLastPathComponent().appendingPathComponent("Backups", isDirectory: true)
         let statusURL = directory.appendingPathComponent("backup-status.json")
@@ -168,7 +248,8 @@ enum PodcastStoreBackup {
     }
 
     private enum BackupError: LocalizedError {
-        case storeMissing, sourceOpen, destinationOpen, backupStart, backupFailed, integrity
+        case storeMissing, sourceOpen, destinationOpen, backupStart, backupFailed, integrity, invalidRestoreSnapshot, restoredStoreIntegrity
+        case restoreFailed(String)
         var errorDescription: String? {
             switch self {
             case .storeMissing: return "Poddy-databasen hittades inte."
@@ -177,6 +258,9 @@ enum PodcastStoreBackup {
             case .backupStart: return "SQLite kunde inte starta säkerhetskopieringen."
             case .backupFailed: return "SQLite kunde inte slutföra säkerhetskopieringen."
             case .integrity: return "Säkerhetskopian klarade inte integritetskontrollen."
+            case .invalidRestoreSnapshot: return "Den valda återställningskopian saknas eller har underkänd integritet."
+            case .restoredStoreIntegrity: return "Den återställda databasen klarade inte integritetskontrollen."
+            case .restoreFailed(let reason): return "Återställningen avbröts och originalet återställdes: \\(reason)"
             }
         }
     }
