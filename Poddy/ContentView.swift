@@ -1538,8 +1538,8 @@ private struct DiscoverView: View {
     @MainActor private func refreshPersonalizedPodcastRecommendations() {
         personalizedRequestID = UUID()
         let requestID = personalizedRequestID
-        personalizedPodcastRecommendations = []
-        personalizedPodcastReasons = [:]
+        // Keep the last successful recommendations visible while a refresh runs.
+        // A transient catalogue failure should not make the section flash empty.
         personalizedRecommendationsFailed = false
         Task { await loadPersonalizedPodcastRecommendations(requestID: requestID) }
     }
@@ -1548,6 +1548,8 @@ private struct DiscoverView: View {
         guard requestID == personalizedRequestID else { return }
         let suggestions = personalizedSuggestions
         guard !suggestions.isEmpty else {
+            personalizedPodcastRecommendations = []
+            personalizedPodcastReasons = [:]
             isLoadingPersonalizedPodcasts = false
             personalizedRecommendationsFailed = false
             return
@@ -1603,8 +1605,12 @@ private struct DiscoverView: View {
             if collected.count >= 6 { break }
         }
         guard !Task.isCancelled, requestID == personalizedRequestID else { return }
-        personalizedPodcastRecommendations = Array(collected.prefix(6))
-        personalizedPodcastReasons = reasons
+        // Replace the previous set only after at least one topic lookup succeeds.
+        // If every request fails, retain the last known-good recommendations.
+        if successfulTopicLookups > 0 {
+            personalizedPodcastRecommendations = Array(collected.prefix(6))
+            personalizedPodcastReasons = reasons
+        }
         personalizedRecommendationsFailed = successfulTopicLookups == 0
     }
 
