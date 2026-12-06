@@ -68,4 +68,51 @@ final class PodcastStoreBackupTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: first.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: second.path))
     }
+    func testRetentionKeepsOnlyMostRecentSnapshots() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PoddyBackupRetention-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let storeURL = root.appendingPathComponent("PoddyStore.store")
+        var database: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(storeURL.path, &database), SQLITE_OK)
+        guard let database else {
+            XCTFail("Could not create fixture database")
+            return
+        }
+        sqlite3_close(database)
+
+        let first = try PodcastStoreBackup.createSnapshot(storeURL: storeURL, keepLast: 2)
+        Thread.sleep(forTimeInterval: 0.02)
+        let second = try PodcastStoreBackup.createSnapshot(storeURL: storeURL, keepLast: 2)
+        Thread.sleep(forTimeInterval: 0.02)
+        let third = try PodcastStoreBackup.createSnapshot(storeURL: storeURL, keepLast: 2)
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: first.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: second.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: third.path))
+
+        let backupDirectory = root.appendingPathComponent("Backups", isDirectory: true)
+        let snapshots = try FileManager.default.contentsOfDirectory(
+            at: backupDirectory,
+            includingPropertiesForKeys: nil
+        ).filter { $0.pathExtension == "sqlite" }
+        XCTAssertEqual(snapshots.count, 2)
+    }
+
+    func testFailedSnapshotIsReportedWithoutTouchingMissingStore() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PoddyBackupFailure-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let missingStoreURL = root.appendingPathComponent("Missing.store")
+        XCTAssertThrowsError(try PodcastStoreBackup.createSnapshot(storeURL: missingStoreURL))
+
+        let status = PodcastStoreBackup.statusDescription(storeURL: missingStoreURL)
+        XCTAssertTrue(status.localizedCaseInsensitiveContains("misslyckades"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: missingStoreURL.path))
+    }
+
 }
