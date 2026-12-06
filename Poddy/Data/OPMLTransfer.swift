@@ -9,22 +9,28 @@ struct OPMLSubscription: Equatable {
 enum OPMLTransferError: LocalizedError {
     case invalidDocument
     case noFeeds
+    case documentTooLarge
     case exportFailed
 
     var errorDescription: String? {
         switch self {
         case .invalidDocument: return "Filen är inte en giltig OPML-fil."
         case .noFeeds: return "Filen innehåller inga podcastflöden."
+        case .documentTooLarge: return "OPML-filen är för stor. Maximal storlek är 10 MB."
         case .exportFailed: return "Kunde inte skapa OPML-filen."
         }
     }
 }
 
 final class OPMLParser: NSObject, XMLParserDelegate {
+    static let maximumDocumentSize = 10 * 1_024 * 1_024
+
     private var subscriptions: [OPMLSubscription] = []
     private var parseError: Error?
 
     static func parse(data: Data) throws -> [OPMLSubscription] {
+        guard !data.isEmpty else { throw OPMLTransferError.invalidDocument }
+        guard data.count <= maximumDocumentSize else { throw OPMLTransferError.documentTooLarge }
         let parser = XMLParser(data: data)
         let delegate = OPMLParser()
         parser.delegate = delegate
