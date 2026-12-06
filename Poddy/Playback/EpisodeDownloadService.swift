@@ -64,7 +64,10 @@ enum EpisodeDownloadService {
         defer { try? fileManager.removeItem(at: temporaryURL) }
 
         let output = try FileHandle(forWritingTo: temporaryURL)
-        defer { try? output.close() }
+        var outputIsOpen = true
+        defer {
+            if outputIsOpen { try? output.close() }
+        }
         var buffer = Data()
         buffer.reserveCapacity(64 * 1_024)
         var receivedBytes: Int64 = 0
@@ -92,6 +95,7 @@ enum EpisodeDownloadService {
         }
         // Close before moving the file into the persistent offline directory.
         try output.close()
+        outputIsOpen = false
 
         let supportDirectory = try fileManager.url(
             for: .applicationSupportDirectory,
