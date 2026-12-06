@@ -53,9 +53,9 @@ final class OPMLTransferTests: XCTestCase {
         }.joined(separator: "\n")
         let xml = "<opml version=\"2.0\"><body>\(outlines)</body></opml>"
 
-        let subscriptions = try OPMLParser.parse(data: Data(xml.utf8))
-
-        XCTAssertEqual(subscriptions.count, OPMLParser.maximumSubscriptionCount)
+        XCTAssertThrowsError(try OPMLParser.parse(data: Data(xml.utf8))) { error in
+            XCTAssertEqual(error as? OPMLTransferError, .tooManySubscriptions)
+        }
     }
 
     func testFallsBackToHostWhenOPMLTitleIsBlank() throws {
