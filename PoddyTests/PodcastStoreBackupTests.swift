@@ -208,6 +208,9 @@ final class PodcastStoreBackupTests: XCTestCase {
         XCTAssertNotNil(safetySnapshot)
         XCTAssertEqual(try readMarker(at: try XCTUnwrap(safetySnapshot)), 2)
         XCTAssertTrue(FileManager.default.fileExists(atPath: selectedSnapshot.path))
+        let restoreStatus = PodcastStoreBackup.statusDescription(storeURL: storeURL)
+        XCTAssertTrue(restoreStatus.contains(selectedSnapshot.lastPathComponent))
+        XCTAssertTrue(restoreStatus.contains("Integritet: godkänd"))
     }
 
     func testCorruptRestoreSnapshotCannotChangeOriginalStore() throws {
