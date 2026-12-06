@@ -213,11 +213,17 @@ struct DownloadsView: View {
     }
 
     private func removeMissingFiles() {
+        var didChange = false
         for episode in episodes where !fileExists(for: episode) {
             episode.downloadedAudioPath = nil
             episode.downloadedAt = nil
+            didChange = true
         }
-        try? modelContext.save()
+        // Avoid a SwiftData write every time this screen reappears when the
+        // download records are already consistent with the filesystem.
+        if didChange {
+            try? modelContext.save()
+        }
     }
 
     private func deleteAllDownloads() {
