@@ -1597,15 +1597,22 @@ private struct DiscoverView: View {
     @MainActor private func loadDiscoverCharts() async {
         guard !isLoadingCharts else { return }
         isLoadingCharts = true
-        defer {
-            isLoadingCharts = false
-            lastChartsRefresh = Date()
-        }
+        defer { isLoadingCharts = false }
+
         async let popular = fetchAppleChart("top")
         async let fresh = fetchAppleChart("new-releases")
         let values = await (popular, fresh)
-        popularPodcasts = values.0
-        newPodcasts = values.1
+
+        // Keep the last known-good chart visible if Apple's endpoint temporarily
+        // fails. An empty response is treated as unavailable, not as an instruction
+        // to erase useful content already on screen.
+        if !values.0.isEmpty { popularPodcasts = values.0 }
+        if !values.1.isEmpty { newPodcasts = values.1 }
+
+        // Failed requests should remain eligible for retry on the next visit.
+        if !values.0.isEmpty || !values.1.isEmpty {
+            lastChartsRefresh = Date()
+        }
     }
 
     private func fetchAppleChart(_ chart: String) async -> [ApplePodcastChartItem] {
