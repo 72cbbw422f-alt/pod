@@ -34,6 +34,88 @@ enum PodcastStoreBackup {
     }
 
 
+
+    struct Snapshot: Identifiable {
+        let url: URL
+        let date: Date
+        var id: String { url.lastPathComponent }
+    }
+
+    private struct RestoreRequest: Codable {
+        let fileName: String
+        let requestedAt: Date
+    }
+
+    static func availableSnapshots(storeURL: URL) -> [Snapshot] {
+        let directory = storeURL.deletingLastPathComponent()
+            .appendingPathComponent("Backups", isDirectory: true)
+        let urls = (try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: [.contentModificationDateKey],
+            options: [.skipsHiddenFiles]
+        )) ?? []
+
+        return urls.compactMap { url in
+            guard url.pathExtension == "sqlite",
+                  isIntegrityVerifiedSnapshot(at: url) else { return nil }
+            let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+                ?? .distantPast
+            return Snapshot(url: url, date: date)
+        }.sorted { $0.date > $1.date }
+    }
+
+    /// Queues a restore for the next process launch. The active SwiftData store
+    /// is never replaced while its ModelContainer is alive.
+    static func scheduleRestore(snapshotURL: URL, storeURL: URL) throws {
+        let backupDirectory = storeURL.deletingLastPathComponent()
+            .appendingPathComponent("Backups", isDirectory: true)
+            .standardizedFileURL
+        let source = snapshotURL.standardizedFileURL
+        guard source.deletingLastPathComponent() == backupDirectory,
+              source.pathExtension == "sqlite",
+              isIntegrityVerifiedSnapshot(at: source) else {
+            throw BackupError.invalidRestoreSnapshot
+        }
+
+        let request = RestoreRequest(fileName: source.lastPathComponent, requestedAt: .now)
+        let requestURL = storeURL.deletingLastPathComponent()
+            .appendingPathComponent("restore-request.json")
+        let data = try JSONEncoder().encode(request)
+        try data.write(to: requestURL, options: .atomic)
+    }
+
+    /// Must be called before ModelContainer is constructed.
+    /// Returns an error message for diagnostics; the app can still open the
+    /// existing store if a queued restore cannot be completed.
+    static func performPendingRestore(storeURL: URL) -> String? {
+        let requestURL = storeURL.deletingLastPathComponent()
+            .appendingPathComponent("restore-request.json")
+        guard let data = try? Data(contentsOf: requestURL) else { return nil }
+
+        do {
+            let request = try JSONDecoder().decode(RestoreRequest.self, from: data)
+            guard !request.fileName.contains("/"),
+                  !request.fileName.contains("\\\\"),
+                  request.fileName.hasSuffix(".sqlite") else {
+                throw BackupError.invalidRestoreSnapshot
+            }
+            let snapshotURL = storeURL.deletingLastPathComponent()
+                .appendingPathComponent("Backups", isDirectory: true)
+                .appendingPathComponent(request.fileName)
+            _ = try restoreSnapshot(snapshotURL: snapshotURL, storeURL: storeURL)
+            try? FileManager.default.removeItem(at: requestURL)
+            return nil
+        } catch {
+            try? FileManager.default.removeItem(at: requestURL)
+            writeStatus(
+                BackupStatus(succeeded: false, date: .now, fileName: nil,
+                             message: "Återställningen kunde inte genomföras: \\(error.localizedDescription)"),
+                storeURL: storeURL
+            )
+            return error.localizedDescription
+        }
+    }
+
     /// Restores a verified snapshot while preserving the current store first.
     ///
     /// Call only before creating the SwiftData ModelContainer (or after fully
