@@ -578,7 +578,7 @@ private struct SubscriptionPreferencesView: View {
                     description: Text("Lägg till poddar i biblioteket för att hantera deras inställningar här.")
                 )
             } else {
-                ForEach(subscriptions, id: \\.persistentModelID) { subscription in
+                ForEach(subscriptions, id: \.persistentModelID) { subscription in
                     NavigationLink {
                         PodcastSettingsView(subscription: subscription)
                     } label: {
