@@ -188,7 +188,8 @@ struct PodcastSettingsView: View {
             settingsLabel(symbol: symbol, title: title, subtitle: subtitle)
         }
         .tint(PoddyTheme.accent)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 15)
+        .padding(.vertical, 16)
     }
 
     private func secondsPicker(title: String, value: Binding<Double>) -> some View {
