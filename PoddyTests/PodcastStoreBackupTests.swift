@@ -187,4 +187,67 @@ final class PodcastStoreBackupTests: XCTestCase {
         XCTAssertEqual(sqlite3_column_int(statement, 0), 7)
     }
 
+
+    func testRestoreUsesVerifiedStagingAndKeepsPreRestoreSnapshot() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PoddyRestoreTests-\\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let storeURL = root.appendingPathComponent("PoddyStore.store")
+        try execute("CREATE TABLE marker (value INTEGER); INSERT INTO marker VALUES (1);", at: storeURL)
+        let selectedSnapshot = try PodcastStoreBackup.createSnapshot(storeURL: storeURL)
+
+        try execute("UPDATE marker SET value = 2;", at: storeURL)
+        let safetySnapshot = try PodcastStoreBackup.restoreSnapshot(
+            snapshotURL: selectedSnapshot,
+            storeURL: storeURL
+        )
+
+        XCTAssertEqual(try readMarker(at: storeURL), 1)
+        XCTAssertNotNil(safetySnapshot)
+        XCTAssertEqual(try readMarker(at: try XCTUnwrap(safetySnapshot)), 2)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: selectedSnapshot.path))
+    }
+
+    func testCorruptRestoreSnapshotCannotChangeOriginalStore() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PoddyRestoreRejectTests-\\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let storeURL = root.appendingPathComponent("PoddyStore.store")
+        try execute("CREATE TABLE marker (value INTEGER); INSERT INTO marker VALUES (9);", at: storeURL)
+        let corruptSnapshot = root.appendingPathComponent("corrupt.sqlite")
+        try Data("not a SQLite database".utf8).write(to: corruptSnapshot)
+
+        XCTAssertThrowsError(try PodcastStoreBackup.restoreSnapshot(
+            snapshotURL: corruptSnapshot,
+            storeURL: storeURL
+        ))
+        XCTAssertEqual(try readMarker(at: storeURL), 9)
+    }
+
+    private func execute(_ sql: String, at url: URL) throws {
+        var database: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(url.path, &database), SQLITE_OK)
+        guard let database else { throw NSError(domain: "PodcastStoreBackupTests", code: 1) }
+        defer { sqlite3_close(database) }
+        XCTAssertEqual(sqlite3_exec(database, sql, nil, nil, nil), SQLITE_OK)
+    }
+
+    private func readMarker(at url: URL) throws -> Int {
+        var database: OpaquePointer?
+        XCTAssertEqual(sqlite3_open_v2(url.path, &database, SQLITE_OPEN_READONLY, nil), SQLITE_OK)
+        guard let database else { throw NSError(domain: "PodcastStoreBackupTests", code: 2) }
+        defer { sqlite3_close(database) }
+
+        var statement: OpaquePointer?
+        XCTAssertEqual(sqlite3_prepare_v2(database, "SELECT value FROM marker LIMIT 1;", -1, &statement, nil), SQLITE_OK)
+        guard let statement else { throw NSError(domain: "PodcastStoreBackupTests", code: 3) }
+        defer { sqlite3_finalize(statement) }
+        XCTAssertEqual(sqlite3_step(statement), SQLITE_ROW)
+        return Int(sqlite3_column_int(statement, 0))
+    }
+
 }
