@@ -518,6 +518,12 @@ final class AudioPlaybackController: ObservableObject {
     }
 
     private func updateNowPlaying(title: String, artist: String, artworkURL: String?, requestID: UUID) {
+        // load() publishes provisional metadata before AVPlayerItem is ready,
+        // then publishes it again when duration becomes known. Cancel the
+        // earlier artwork fetch so only the newest metadata update can install it.
+        artworkTask?.cancel()
+        artworkTask = nil
+
         MPNowPlayingInfoCenter.default().nowPlayingInfo = [
             MPMediaItemPropertyTitle: title,
             MPMediaItemPropertyArtist: artist,
