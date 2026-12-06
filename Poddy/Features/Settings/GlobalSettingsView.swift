@@ -577,13 +577,24 @@ private struct BackupManagementView: View {
                         Text("Stäng Poddy helt och öppna appen igen för att genomföra återställningen.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
+                        Button("Avbryt planerad återställning", role: .cancel) {
+                            cancelQueuedRestore()
+                        }
+                        .font(.footnote.weight(.semibold))
                     }
                 }
             }
         }
         .navigationTitle("Säkerhetskopior")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear(perform: refreshSnapshots)
+        .onAppear {
+            refreshSnapshots()
+            restoreQueued = storeURL.map(PodcastStoreBackup.hasPendingRestore(storeURL:)) ?? false
+            if restoreQueued {
+                statusMessage = "En återställning väntar på att genomföras vid nästa appstart."
+                statusIsError = false
+            }
+        }
         .confirmationDialog(
             "Återställa biblioteket?",
             isPresented: $showingRestoreConfirmation,
@@ -627,6 +638,19 @@ private struct BackupManagementView: View {
                 statusIsError = true
                 restoreQueued = false
             }
+        }
+    }
+
+    private func cancelQueuedRestore() {
+        guard let storeURL else { return }
+        do {
+            try PodcastStoreBackup.cancelPendingRestore(storeURL: storeURL)
+            restoreQueued = false
+            statusMessage = "Den planerade återställningen har avbrutits. Ditt nuvarande bibliotek är oförändrat."
+            statusIsError = false
+        } catch {
+            statusMessage = "Kunde inte avbryta återställningen: \(error.localizedDescription)"
+            statusIsError = true
         }
     }
 
