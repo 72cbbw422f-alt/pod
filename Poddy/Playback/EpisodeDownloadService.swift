@@ -35,13 +35,11 @@ enum EpisodeDownloadService {
         let session = URLSession(configuration: configuration)
         defer { session.finishTasksAndInvalidate() }
 
-        let (temporaryURL, response) = try await session.download(from: remoteURL)
-        defer {
-            // URLSession's temporary download is only valid for a short time.
-            // Remove it on every exit path unless it has already been moved.
-            try? FileManager.default.removeItem(at: temporaryURL)
-        }
-
+        // Stream directly to a temporary file and enforce the byte cap while
+        // receiving data. URLSession.download(from:) writes the entire response
+        // before returning, which is too late to protect device storage.
+        let maximumEpisodeBytes: Int64 = 2 * 1_024 * 1_024 * 1_024
+        let (bytes, response) = try await session.bytes(for: remoteURL)
         guard let finalURL = response.url,
               isSafeDownloadRedirect(from: remoteURL, to: finalURL) else {
             throw URLError(.badURL)
@@ -50,22 +48,42 @@ enum EpisodeDownloadService {
            !(200...299).contains(http.statusCode) {
             throw URLError(.badServerResponse)
         }
-
-        if let mimeType = response.mimeType?.lowercased(),
-           isClearlyNotAudio(mimeType) {
+        if let mimeType = response.mimeType?.lowercased(), isClearlyNotAudio(mimeType) {
             throw URLError(.cannotDecodeContentData)
+        }
+        if response.expectedContentLength > maximumEpisodeBytes {
+            throw URLError(.dataLengthExceedsMaximum)
         }
 
         let fileManager = FileManager.default
-        let attributes = try fileManager.attributesOfItem(atPath: temporaryURL.path)
-        let fileSize = (attributes[.size] as? NSNumber)?.int64Value ?? 0
-        // Prevent a broken or hostile media URL from filling the device storage.
-        let maximumEpisodeBytes: Int64 = 2 * 1_024 * 1_024 * 1_024
-        guard fileSize > 0, fileSize <= maximumEpisodeBytes else {
-            throw URLError(.dataLengthExceedsMaximum)
+        let temporaryURL = fileManager.temporaryDirectory
+            .appendingPathComponent("poddy-download-\\(UUID().uuidString).tmp")
+        guard fileManager.createFile(atPath: temporaryURL.path, contents: nil) else {
+            throw CocoaError(.fileWriteUnknown)
         }
+        defer { try? fileManager.removeItem(at: temporaryURL) }
+
+        let output = try FileHandle(forWritingTo: temporaryURL)
+        defer { try? output.close() }
+        var buffer = Data()
+        buffer.reserveCapacity(64 * 1_024)
+        var receivedBytes: Int64 = 0
+        for try await byte in bytes {
+            try Task.checkCancellation()
+            receivedBytes += 1
+            guard receivedBytes <= maximumEpisodeBytes else {
+                throw URLError(.dataLengthExceedsMaximum)
+            }
+            buffer.append(byte)
+            if buffer.count >= 64 * 1_024 {
+                try output.write(contentsOf: buffer)
+                buffer.removeAll(keepingCapacity: true)
+            }
+        }
+        if !buffer.isEmpty { try output.write(contentsOf: buffer) }
+        guard receivedBytes > 0 else { throw URLError(.zeroByteResource) }
         if response.expectedContentLength >= 0,
-           response.expectedContentLength != fileSize {
+           response.expectedContentLength != receivedBytes {
             throw URLError(.cannotDecodeContentData)
         }
 
