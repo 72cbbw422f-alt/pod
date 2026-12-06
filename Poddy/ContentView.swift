@@ -1483,6 +1483,7 @@ private struct DiscoverView: View {
         // count per topic. Discovery should not generate a burst of catalogue calls.
         for suggestion in suggestions.prefix(3) {
             guard !Task.isCancelled, requestID == personalizedRequestID else { return }
+            var recommendationsForTopic = 0
             var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false)!
             components.queryItems = [
                 URLQueryItem(name: "term", value: suggestion.query),
@@ -1503,8 +1504,9 @@ private struct DiscoverView: View {
                           !isSubscribed(result),
                           seenFeedURLs.insert(feedURL).inserted else { continue }
                     collected.append(result)
+                    recommendationsForTopic += 1
                     reasons[result.id] = "Förslag inom \(suggestion.title.lowercased())"
-                    if collected.count >= 6 { break }
+                    if recommendationsForTopic >= 2 || collected.count >= 6 { break }
                 }
             } catch {
                 // A failed topic lookup must not prevent other recommendations.
