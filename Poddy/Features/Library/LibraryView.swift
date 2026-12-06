@@ -215,31 +215,34 @@ struct LibraryView: View {
     }
 
     private var libraryShortcuts: some View {
-        LazyVGrid(
+        let counts = libraryCounts
+        return LazyVGrid(
             columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 2),
             spacing: 10
         ) {
             shortcutButton("Poddar", symbol: "mic", destination: nil, selected: true)
-            shortcutButton("Inkorg", symbol: "tray.full", destination: .inbox, count: inboxCount)
-            shortcutButton("Påbörjade", symbol: "play.circle", destination: .inProgress, count: inProgressCount)
-            shortcutButton("Sparade", symbol: "bookmark", destination: .saved, count: savedCount)
-            shortcutButton("Historik", symbol: "clock.arrow.circlepath", destination: .history, count: historyCount)
-            shortcutButton("Nedladdat", symbol: "arrow.down.circle", destination: .downloads, count: downloadCount)
+            shortcutButton("Inkorg", symbol: "tray.full", destination: .inbox, count: counts.inbox)
+            shortcutButton("Påbörjade", symbol: "play.circle", destination: .inProgress, count: counts.inProgress)
+            shortcutButton("Sparade", symbol: "bookmark", destination: .saved, count: counts.saved)
+            shortcutButton("Historik", symbol: "clock.arrow.circlepath", destination: .history, count: counts.history)
+            shortcutButton("Nedladdat", symbol: "arrow.down.circle", destination: .downloads, count: counts.downloads)
             shortcutButton("Spellistor", symbol: "music.note.list", destination: .playlists, count: playlists.count)
             shortcutButton("Kö", symbol: "text.line.first.and.arrowtriangle.forward", destination: .queue, count: queuedItems.count)
         }
         .accessibilityLabel("Bibliotekets avdelningar")
     }
 
-    private var inboxCount: Int { allEpisodes.filter { $0.isInInbox && !$0.isPlayed }.count }
-    private var inProgressCount: Int { allEpisodes.filter { !$0.isPlayed && $0.playbackPosition > 5 }.count }
-    private var savedCount: Int { allEpisodes.filter(\.isSaved).count }
-    private var historyCount: Int { allEpisodes.filter(\.isPlayed).count }
-    private var downloadCount: Int {
-        allEpisodes.filter { stored in
-            guard let path = stored.downloadedAudioPath else { return false }
-            return FileManager.default.fileExists(atPath: path)
-        }.count
+    private var libraryCounts: (inbox: Int, inProgress: Int, saved: Int, history: Int, downloads: Int) {
+        allEpisodes.reduce(into: (inbox: 0, inProgress: 0, saved: 0, history: 0, downloads: 0)) { counts, stored in
+            if stored.isInInbox && !stored.isPlayed { counts.inbox += 1 }
+            if !stored.isPlayed && stored.playbackPosition > 5 { counts.inProgress += 1 }
+            if stored.isSaved { counts.saved += 1 }
+            if stored.isPlayed { counts.history += 1 }
+            if let path = stored.downloadedAudioPath,
+               FileManager.default.fileExists(atPath: path) {
+                counts.downloads += 1
+            }
+        }
     }
 
     @ViewBuilder
