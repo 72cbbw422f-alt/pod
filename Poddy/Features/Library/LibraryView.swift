@@ -396,12 +396,11 @@ private struct PodcastDetailView: View {
     @State private var infoEpisode: StoredEpisode?
     @State private var showingUnsubscribeConfirmation = false
 
+    // Keep the query result unsorted. The visible episode section applies
+    // the user's selected sort order once in orderedEpisodes; sorting here as
+    // well caused two full O(n log n) sorts whenever the view was evaluated.
     private var episodes: [StoredEpisode] {
-        return allEpisodes.sorted { left, right in
-            let leftDate: Date = left.publishedAt ?? left.firstSeenAt
-            let rightDate: Date = right.publishedAt ?? right.firstSeenAt
-            return leftDate > rightDate
-        }
+        allEpisodes
     }
 
     var body: some View {
