@@ -154,7 +154,7 @@ enum EpisodeDownloadService {
         return expected < 0 || expected == actual
     }
 
-    private static func isClearlyNotAudio(_ mimeType: String) -> Bool {
+    static func isClearlyNotAudio(_ mimeType: String) -> Bool {
         // Podcast hosts sometimes use application/octet-stream or omit the MIME
         // type entirely, so reject only types that unambiguously aren't audio.
         mimeType.hasPrefix("text/") ||
