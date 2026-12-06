@@ -24,6 +24,18 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertNil(PodcastLibraryService.validatedFeedURL(from: "   "))
     }
 
+    func testFeedRedirectCannotDowngradeHTTPSOrIntroduceCredentials() throws {
+        let secureURL = try XCTUnwrap(URL(string: "https://example.com/feed.xml"))
+        let httpURL = try XCTUnwrap(URL(string: "http://example.com/feed.xml"))
+        let secureDestination = try XCTUnwrap(URL(string: "https://cdn.example.com/feed.xml"))
+        let credentialURL = try XCTUnwrap(URL(string: "https://user:pass@example.com/feed.xml"))
+
+        XCTAssertTrue(PodcastLibraryService.isSafeFeedRedirect(from: secureURL, to: secureDestination))
+        XCTAssertFalse(PodcastLibraryService.isSafeFeedRedirect(from: secureURL, to: httpURL))
+        XCTAssertFalse(PodcastLibraryService.isSafeFeedRedirect(from: secureURL, to: credentialURL))
+        XCTAssertTrue(PodcastLibraryService.isSafeFeedRedirect(from: httpURL, to: secureDestination))
+    }
+
     func testRefreshPreservesListenerStateAndUpdatesFeedMetadata() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/feed.xml"
