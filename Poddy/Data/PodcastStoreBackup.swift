@@ -55,8 +55,8 @@ enum PodcastStoreBackup {
         let parent = destination.deletingLastPathComponent()
         try manager.createDirectory(at: parent, withIntermediateDirectories: true)
         let token = UUID().uuidString
-        let stagingURL = parent.appendingPathComponent(".Poddy-restore-\\(token).sqlite")
-        let rollbackURL = parent.appendingPathComponent(".Poddy-before-restore-\\(token).store")
+        let stagingURL = parent.appendingPathComponent(".Poddy-restore-\(token).sqlite")
+        let rollbackURL = parent.appendingPathComponent(".Poddy-before-restore-\(token).store")
         defer { try? manager.removeItem(at: stagingURL) }
 
         try manager.copyItem(at: source, to: stagingURL)
@@ -71,7 +71,7 @@ enum PodcastStoreBackup {
         let sidecars = ["-wal", "-shm"].compactMap { suffix -> (URL, URL)? in
             let original = URL(fileURLWithPath: destination.path + suffix)
             guard manager.fileExists(atPath: original.path) else { return nil }
-            let parked = URL(fileURLWithPath: original.path + ".pre-restore-\\(token)")
+            let parked = URL(fileURLWithPath: original.path + ".pre-restore-\(token)")
             return (original, parked)
         }
 
@@ -103,7 +103,7 @@ enum PodcastStoreBackup {
 
         guard isIntegrityVerifiedSnapshot(at: destination) else {
             if let safetySnapshot {
-                let failedURL = parent.appendingPathComponent(".Poddy-failed-restore-\\(token).store")
+                let failedURL = parent.appendingPathComponent(".Poddy-failed-restore-\(token).store")
                 try? manager.moveItem(at: destination, to: failedURL)
                 try? manager.copyItem(at: safetySnapshot, to: destination)
                 try? manager.removeItem(at: failedURL)
@@ -260,7 +260,7 @@ enum PodcastStoreBackup {
             case .integrity: return "Säkerhetskopian klarade inte integritetskontrollen."
             case .invalidRestoreSnapshot: return "Den valda återställningskopian saknas eller har underkänd integritet."
             case .restoredStoreIntegrity: return "Den återställda databasen klarade inte integritetskontrollen."
-            case .restoreFailed(let reason): return "Återställningen avbröts och originalet återställdes: \\(reason)"
+            case .restoreFailed(let reason): return "Återställningen avbröts och originalet återställdes: \(reason)"
             }
         }
     }
