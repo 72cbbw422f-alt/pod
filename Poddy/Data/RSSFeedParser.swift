@@ -157,6 +157,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
             case "item", "entry":
                 if let draft = currentEpisode { appendEpisode(draft) }
                 currentEpisode = nil
+                if exceededEpisodeLimit { parser.abortParsing() }
             default:
                 break
             }
