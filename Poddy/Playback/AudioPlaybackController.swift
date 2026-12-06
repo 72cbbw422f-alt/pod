@@ -140,6 +140,9 @@ final class AudioPlaybackController: ObservableObject {
             errorMessage = error.localizedDescription
             return
         }
+        // A deliberate user retry clears stale interruption/session messages.
+        errorMessage = nil
+        isRecoveringFromStall = false
         player.playImmediately(atRate: playbackRate)
         isPlaying = true
         updatePlaybackState()
