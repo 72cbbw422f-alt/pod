@@ -961,8 +961,14 @@ private struct DiscoverView: View {
             var matchingEpisodeCount = 0
 
             for episode in listened {
-                let searchable = normalizedTokens("\(episode.podcastTitle) \(episode.title) \(episode.summary)")
-                let topicStrength = topicMatchStrength(searchable, keywords: candidate.2)
+                // Episode title and description are the strongest evidence of topic.
+                // A podcast's name is useful context, but alone it is weaker evidence:
+                // a show can mention a subject without every episode being about it.
+                let episodeTokens = normalizedTokens("\(episode.title) \(episode.summary)")
+                let showTokens = normalizedTokens(episode.podcastTitle)
+                let episodeStrength = topicMatchStrength(episodeTokens, keywords: candidate.2)
+                let showStrength = topicMatchStrength(showTokens, keywords: candidate.2) * 0.55
+                let topicStrength = max(episodeStrength, showStrength)
                 guard topicStrength > 0 else { continue }
 
                 matchingEpisodeCount += 1
