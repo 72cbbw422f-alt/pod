@@ -3,6 +3,7 @@ import MediaPlayer
 import Combine
 import Foundation
 import UIKit
+import ImageIO
 
 @MainActor
 final class AudioPlaybackController: ObservableObject {
@@ -554,9 +555,21 @@ final class AudioPlaybackController: ObservableObject {
                 }
 
                 guard !Task.isCancelled,
-                      let image = UIImage(data: data),
-                      let self,
-                      self.artworkRequestID == requestID else { return }
+                      let imageSource = CGImageSourceCreateWithData(data as CFData, nil) else { return }
+                let thumbnailOptions: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 1_200,
+                    kCGImageSourceShouldCacheImmediately: true
+                ]
+                guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(
+                    imageSource,
+                    0,
+                    thumbnailOptions as CFDictionary
+                ), let self, self.artworkRequestID == requestID else { return }
+                // Downsample before handing artwork to MediaPlayer. A small
+                // compressed image can still decode to a very large bitmap.
+                let image = UIImage(cgImage: thumbnail)
                 let artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
                 var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
                 info[MPMediaItemPropertyArtwork] = artwork
