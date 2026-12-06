@@ -31,6 +31,10 @@ struct PoddyApp: App {
                 at: poddyDirectory,
                 withIntermediateDirectories: true
             )
+
+            // Run staging cleanup once at launch, before any new downloads can
+            // start. This prevents cleanup from racing an active transfer.
+            EpisodeDownloadService.cleanStaleTemporaryDownloads()
             let storeURL = poddyDirectory.appendingPathComponent("PoddyStore.store")
 
             // Apply a user-requested restore before SwiftData opens the store.
