@@ -623,7 +623,7 @@ private struct BackupManagementView: View {
                 restoreQueued = false
                 refreshSnapshots()
             } catch {
-                statusMessage = "Kunde inte skapa säkerhetskopia: \\(error.localizedDescription)"
+                statusMessage = "Kunde inte skapa säkerhetskopia: \(error.localizedDescription)"
                 statusIsError = true
                 restoreQueued = false
             }
@@ -637,11 +637,11 @@ private struct BackupManagementView: View {
                 snapshotURL: selectedSnapshot.url,
                 storeURL: storeURL
             )
-            statusMessage = "Återställningen är förberedd från \\(selectedSnapshot.date.formatted(date: .abbreviated, time: .shortened))."
+            statusMessage = "Återställningen är förberedd från \(selectedSnapshot.date.formatted(date: .abbreviated, time: .shortened))."
             statusIsError = false
             restoreQueued = true
         } catch {
-            statusMessage = "Kunde inte förbereda återställningen: \\(error.localizedDescription)"
+            statusMessage = "Kunde inte förbereda återställningen: \(error.localizedDescription)"
             statusIsError = true
             restoreQueued = false
         }
