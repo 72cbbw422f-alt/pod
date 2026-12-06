@@ -26,7 +26,8 @@ final class PodcastLibraryServiceTests: XCTestCase {
             isInCurrent: true,
             playbackPosition: 245,
             downloadedAudioPath: "/tmp/episode.mp3",
-            downloadedAt: Date(timeIntervalSince1970: 100)
+            downloadedAt: Date(timeIntervalSince1970: 100),
+            lastListenedAt: Date(timeIntervalSince1970: 150)
         )
         context.insert(stored)
 
@@ -69,6 +70,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertEqual(result.playbackPosition, 245)
         XCTAssertEqual(result.downloadedAudioPath, "/tmp/episode.mp3")
         XCTAssertEqual(result.downloadedAt, Date(timeIntervalSince1970: 100))
+        XCTAssertEqual(result.lastListenedAt, Date(timeIntervalSince1970: 150))
     }
 
     func testImportingSameFeedTwiceDoesNotCreateDuplicateRecords() async throws {
