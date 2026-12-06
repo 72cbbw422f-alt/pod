@@ -57,12 +57,29 @@ enum PodcastLibraryService {
                 await notifyNewEpisodes(for: subscription, episodeTitles: titles)
             }
             if subscription.automaticDownloadsEnabled {
-                let limit = subscription.episodeLimit > 0 ? subscription.episodeLimit : newReleaseIDs.count
-                for episodeID in newReleaseIDs.prefix(limit) {
-                    guard let episode = newEpisodesByID[episodeID],
-                          !episode.isSaved,
-                          episode.downloadedAudioPath == nil,
-                          let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
+                // Retry every pending automatic inbox download, not only IDs first
+                // discovered in this refresh. This recovers from Wi-Fi loss, host
+                // errors, and a previous failed transfer without requiring a new RSS release.
+                let pendingDescriptor = FetchDescriptor<StoredEpisode>(
+                    predicate: #Predicate {
+                        $0.podcastFeedURL == feedURL && $0.isAutomaticInboxEpisode
+                    }
+                )
+                let pendingEpisodes = (try? context.fetch(pendingDescriptor)) ?? []
+                let eligibleEpisodes = pendingEpisodes
+                    .filter {
+                        !$0.isSaved &&
+                        $0.downloadedAudioPath == nil &&
+                        $0.audioURL != nil
+                    }
+                    .sorted {
+                        ($0.publishedAt ?? .distantPast) > ($1.publishedAt ?? .distantPast)
+                    }
+                let limit = subscription.episodeLimit > 0
+                    ? subscription.episodeLimit
+                    : eligibleEpisodes.count
+                for episode in eligibleEpisodes.prefix(limit) {
+                    guard let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
                     var completedDownloadURL: URL?
                     do {
                         let localURL = try await EpisodeDownloadService.download(from: audioURL)
