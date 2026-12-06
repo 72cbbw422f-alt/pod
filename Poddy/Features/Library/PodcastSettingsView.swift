@@ -58,7 +58,26 @@ struct PodcastSettingsView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         settingsHeading("NEDLADDNING OCH LAGRING")
                         VStack(spacing: 0) {
-                            preferenceToggle($subscription.automaticDownloadsEnabled, symbol: "arrow.down.circle", title: "Automatisk nedladdning", subtitle: "Hämta nya avsnitt automatiskt")
+                            preferenceToggle(
+                                Binding(
+                                    get: { subscription.automaticDownloadsEnabled },
+                                    set: { enabled in
+                                        subscription.automaticDownloadsEnabled = enabled
+                                        try? modelContext.save()
+                                        if enabled {
+                                            Task {
+                                                await PodcastLibraryService.downloadPendingAutomaticEpisodes(
+                                                    for: subscription,
+                                                    in: modelContext
+                                                )
+                                            }
+                                        }
+                                    }
+                                ),
+                                symbol: "arrow.down.circle",
+                                title: "Automatisk nedladdning",
+                                subtitle: "Hämta nya avsnitt automatiskt"
+                            )
                             Divider().overlay(PoddyTheme.separator)
                             preferenceToggle($subscription.deleteAfterListening, symbol: "trash", title: "Radera efter lyssning", subtitle: "Ta bort automatisk nedladdning när avsnittet är klart")
                             Divider().overlay(PoddyTheme.separator)
