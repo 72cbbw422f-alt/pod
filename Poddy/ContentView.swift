@@ -2262,7 +2262,7 @@ private struct SettingsView: View {
             var readError: Error?
             var fileData: Data?
             NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) { coordinatedURL in
-                do { fileData = try Data(contentsOf: coordinatedURL) }
+                do { fileData = try readOPMLFileBounded(at: coordinatedURL) }
                 catch { readError = error }
             }
             if let coordinationError { throw coordinationError }
@@ -2295,6 +2295,24 @@ private struct SettingsView: View {
         } catch {
             transferMessage = error.localizedDescription
         }
+    }
+
+    /// Read imported OPML in bounded chunks. Checking the size only after
+    /// Data(contentsOf:) would be too late: the oversized file is already in RAM.
+    private func readOPMLFileBounded(at url: URL) throws -> Data {
+        let maximumBytes = 10 * 1_024 * 1_024
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+
+        var data = Data()
+        data.reserveCapacity( min(maximumBytes, 64 * 1_024) )
+        while let chunk = try handle.read(upToCount: 64 * 1_024), !chunk.isEmpty {
+            guard data.count <= maximumBytes - chunk.count else {
+                throw OPMLTransferError.documentTooLarge
+            }
+            data.append(chunk)
+        }
+        return data
     }
 
     private func exportOPML() {
