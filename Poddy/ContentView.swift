@@ -1584,9 +1584,30 @@ private struct DiscoverView: View {
             do {
                 var request = URLRequest(url: url)
                 request.timeoutInterval = 12
-                let (data, response) = try await URLSession.shared.data(for: request)
+                request.setValue("application/json", forHTTPHeaderField: "Accept")
+                let (bytes, response) = try await URLSession.shared.bytes(for: request)
                 guard !Task.isCancelled, requestID == personalizedRequestID else { return }
                 guard (response as? HTTPURLResponse)?.statusCode == 200 else { continue }
+
+                // Keep directory responses bounded just like the Apple chart feeds.
+                // A catalogue response should never be able to allocate unbounded memory.
+                let maximumBytes = 2 * 1_024 * 1_024
+                if response.expectedContentLength > Int64(maximumBytes) { continue }
+                var data = Data()
+                if response.expectedContentLength > 0 {
+                    data.reserveCapacity(min(Int(response.expectedContentLength), maximumBytes))
+                }
+                var responseTooLarge = false
+                for try await byte in bytes {
+                    try Task.checkCancellation()
+                    guard requestID == personalizedRequestID else { return }
+                    if data.count >= maximumBytes {
+                        responseTooLarge = true
+                        break
+                    }
+                    data.append(byte)
+                }
+                guard !responseTooLarge, !data.isEmpty else { continue }
                 let decoded = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data)
                 successfulTopicLookups += 1
                 for result in decoded.results {
