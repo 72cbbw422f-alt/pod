@@ -187,21 +187,35 @@ enum PodcastLibraryService {
             "application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.8",
             forHTTPHeaderField: "Accept"
         )
-        let (data, response) = try await URLSession.shared.data(for: request)
+        // Stream the feed with a hard byte limit. data(for:) buffers the entire
+        // response before returning, so checking data.count afterwards does not
+        // protect memory when a server sends a huge or unbounded response.
+        let (bytes, response) = try await URLSession.shared.bytes(for: request)
         guard let httpResponse = response as? HTTPURLResponse,
               (200..<300).contains(httpResponse.statusCode) else {
             throw RSSFeedError.invalidResponse
         }
 
-        // A number of hosts return a successful HTML login/error page instead of
-        // the requested feed. Surface that as a fetch error rather than a vague
-        // XML parsing failure. Keep XML and RSS-specific MIME types fully supported.
-        let mimeType = response.mimeType?.lowercased()
-        guard mimeType != "text/html",
-              !data.isEmpty,
-              data.count <= 20 * 1_024 * 1_024 else {
+        let maximumFeedBytes = 20 * 1_024 * 1_024
+        guard httpResponse.expectedContentLength < 0
+                || httpResponse.expectedContentLength <= Int64(maximumFeedBytes),
+              response.mimeType?.lowercased() != "text/html" else {
             throw RSSFeedError.invalidResponse
         }
+
+        var data = Data()
+        let expectedSize = httpResponse.expectedContentLength > 0
+            ? Int(httpResponse.expectedContentLength)
+            : 256 * 1_024
+        data.reserveCapacity(min(expectedSize, maximumFeedBytes))
+        for try await byte in bytes {
+            try Task.checkCancellation()
+            guard data.count < maximumFeedBytes else {
+                throw RSSFeedError.invalidResponse
+            }
+            data.append(byte)
+        }
+        guard !data.isEmpty else { throw RSSFeedError.invalidResponse }
 
         // XML parsing and HTML cleanup can be CPU-heavy for large archives.
         // Run that work away from the main actor so importing a large feed does
