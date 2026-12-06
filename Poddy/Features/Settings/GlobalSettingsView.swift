@@ -480,7 +480,7 @@ private struct OPMLDocumentPicker: UIViewControllerRepresentable {
 /// Backup browser. Restores are queued and executed on the next cold launch,
 /// before the app creates its SwiftData ModelContainer.
 private struct BackupManagementView: View {
-    @Environment(\\.modelContext) private var modelContext
+    @Environment(\.modelContext) private var modelContext
     @State private var snapshots: [PodcastStoreBackup.Snapshot] = []
     @State private var selectedSnapshot: PodcastStoreBackup.Snapshot?
     @State private var showingRestoreConfirmation = false
