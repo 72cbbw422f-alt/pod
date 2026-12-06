@@ -139,4 +139,52 @@ final class PodcastStoreBackupTests: XCTestCase {
         XCTAssertTrue(corruptedStatus.contains("Integritet: UNDERKÄND"))
     }
 
+    func testZeroRetentionLimitStillKeepsOneVerifiedSnapshot() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PoddyBackupMinimumRetention-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let storeURL = root.appendingPathComponent("PoddyStore.store")
+        var database: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(storeURL.path, &database), SQLITE_OK)
+        guard let database else {
+            XCTFail("Could not create fixture database")
+            return
+        }
+        XCTAssertEqual(
+            sqlite3_exec(database, "CREATE TABLE keep_me (id INTEGER PRIMARY KEY); INSERT INTO keep_me VALUES (7);", nil, nil, nil),
+            SQLITE_OK
+        )
+        sqlite3_close(database)
+
+        let snapshotURL = try PodcastStoreBackup.createSnapshot(storeURL: storeURL, keepLast: 0)
+        let backupDirectory = root.appendingPathComponent("Backups", isDirectory: true)
+        let snapshots = try FileManager.default.contentsOfDirectory(
+            at: backupDirectory,
+            includingPropertiesForKeys: nil
+        ).filter { $0.pathExtension == "sqlite" }
+
+        XCTAssertEqual(snapshots.count, 1)
+        XCTAssertEqual(snapshots.first?.standardizedFileURL, snapshotURL.standardizedFileURL)
+
+        var source: OpaquePointer?
+        XCTAssertEqual(sqlite3_open_v2(storeURL.path, &source, SQLITE_OPEN_READONLY, nil), SQLITE_OK)
+        guard let source else {
+            XCTFail("Could not reopen original store")
+            return
+        }
+        defer { sqlite3_close(source) }
+
+        var statement: OpaquePointer?
+        XCTAssertEqual(sqlite3_prepare_v2(source, "SELECT id FROM keep_me;", -1, &statement, nil), SQLITE_OK)
+        guard let statement else {
+            XCTFail("Could not inspect original store")
+            return
+        }
+        defer { sqlite3_finalize(statement) }
+        XCTAssertEqual(sqlite3_step(statement), SQLITE_ROW)
+        XCTAssertEqual(sqlite3_column_int(statement, 0), 7)
+    }
+
 }
