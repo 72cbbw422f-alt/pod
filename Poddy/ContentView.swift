@@ -923,12 +923,12 @@ private struct DiscoverView: View {
         let candidates: [(String, String, [String])] = [
             ("True Crime", "true crime", ["true crime", "krim", "mord", "brott", "rättegång", "polis", "utredning"]),
             ("Historia", "historia", ["historia", "historisk", "viking", "romarriket", "andra världskriget", "medeltiden"]),
-            ("Samhälle", "samhälle", ["samhälle", "politik", "nyheter", "debatt", "dokumentär", "omvärld"]),
+            ("Samhälle", "samhälle", ["samhälle", "politik", "nyheter", "debatt", "omvärld", "granskning", "riksdag", "ekonomi"]),
             ("Vetenskap", "vetenskap", ["vetenskap", "forskning", "science", "rymden", "psykologi", "biologi", "fysik"]),
             ("Teknik", "teknik", ["teknik", "teknologi", "digitalisering", "artificiell intelligens", "ai", "apple", "dator"]),
             ("Hälsa", "hälsa", ["hälsa", "träning", "meditation", "välmående", "kost", "motion", "sömn"]),
-            ("Sport", "sport", ["sport", "fotboll", "hockey", "ishockey", "idrott", "allsvenskan", "match"]),
-            ("Humor", "humor", ["humor", "komedi", "standup", "underhållning", "satir", "skämt"])
+            ("Sport", "sport", ["sport", "fotboll", "hockey", "ishockey", "idrott", "allsvenskan", "basket", "tennis", "motorsport"]),
+            ("Humor", "humor", ["humor", "komedi", "standup", "satir", "skämt", "improvisation"])
         ]
 
         let scored = candidates.compactMap { candidate -> (title: String, query: String, score: Double, podcastCount: Int, episodeCount: Int)? in
