@@ -45,16 +45,18 @@ struct InboxView: View {
         }
     }
 
-    private var newCount: Int {
-        allEpisodes.filter { $0.isInInbox && !$0.isPlayed }.count
-    }
-
-    private var savedCount: Int {
-        allEpisodes.filter { $0.isSaved }.count
-    }
-
-    private var inProgressCount: Int {
-        allEpisodes.filter { !$0.isPlayed && $0.playbackPosition > 5 }.count
+    private var filterCounts: (new: Int, saved: Int, inProgress: Int) {
+        allEpisodes.reduce(into: (new: 0, saved: 0, inProgress: 0)) { counts, episode in
+            if episode.isInInbox && !episode.isPlayed {
+                counts.new += 1
+            }
+            if episode.isSaved {
+                counts.saved += 1
+            }
+            if !episode.isPlayed && episode.playbackPosition > 5 {
+                counts.inProgress += 1
+            }
+        }
     }
 
     let onPlay: (Episode) -> Void
@@ -196,7 +198,8 @@ struct InboxView: View {
     }
 
     private var filterButtons: some View {
-        HStack(spacing: 8) {
+        let counts = filterCounts
+        return HStack(spacing: 8) {
             ForEach(InboxFilter.allCases, id: \.self) { filter in
                 Button {
                     withAnimation(.easeInOut(duration: 0.16)) {
@@ -206,7 +209,7 @@ struct InboxView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Text(filter.title)
-                        let count = filter == .new ? newCount : filter == .saved ? savedCount : inProgressCount
+                        let count = filter == .new ? counts.new : filter == .saved ? counts.saved : counts.inProgress
                         Text("\(count)")
                             .font(.system(size: 10, weight: .bold, design: .rounded))
                     }
