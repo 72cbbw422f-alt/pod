@@ -95,7 +95,7 @@ enum PodcastStoreBackup {
         do {
             let request = try JSONDecoder().decode(RestoreRequest.self, from: data)
             guard !request.fileName.contains("/"),
-                  !request.fileName.contains("\\\\"),
+                  !request.fileName.contains("\\"),
                   request.fileName.hasSuffix(".sqlite") else {
                 throw BackupError.invalidRestoreSnapshot
             }
