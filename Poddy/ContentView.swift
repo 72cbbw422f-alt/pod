@@ -1380,7 +1380,7 @@ private struct DiscoverView: View {
                             .frame(maxWidth: .infinity, minHeight: 180)
                     } else if results.isEmpty {
                         chartSection("Populära poddar", subtitle: "Sveriges topplista just nu", podcasts: popularPodcasts, style: .ranked)
-                        chartSection("Nya poddar", subtitle: "Nya röster att upptäcka", podcasts: newPodcasts, style: .new)
+                        chartSection("Nya poddar", subtitle: "Poddar med färska avsnitt att upptäcka", podcasts: newPodcasts, style: .new)
 
                         VStack(alignment: .leading, spacing: 13) {
                             HStack {
