@@ -998,9 +998,9 @@ private struct DiscoverView: View {
                     engagement = min(0.9, max(0.2, episode.playbackPosition / duration))
                 }
 
-                // StoredEpisode currently has no last-played timestamp. Do not
-                // pretend firstSeenAt is the listening date; score only recorded
-                // completion and playback progress until the model can track it.
+                // Recency is already reflected by the bounded sample ordering above.
+                // Keep engagement based on explicit completion/progress; do not treat
+                // the import timestamp as proof that an episode was listened to.
                 engagementByShow[episode.podcastFeedURL, default: []].append(engagement * topicStrength)
             }
 
