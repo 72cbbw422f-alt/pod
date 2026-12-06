@@ -1641,8 +1641,21 @@ private struct DiscoverView: View {
             var request = URLRequest(url: url)
             request.timeoutInterval = 15
             request.setValue("application/json", forHTTPHeaderField: "Accept")
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (bytes, response) = try await URLSession.shared.bytes(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { return [] }
+            let maximumBytes = 2 * 1_024 * 1_024
+            if response.expectedContentLength > Int64(maximumBytes) { return [] }
+
+            var data = Data()
+            if response.expectedContentLength > 0 {
+                data.reserveCapacity(min(Int(response.expectedContentLength), maximumBytes))
+            }
+            for try await byte in bytes {
+                try Task.checkCancellation()
+                guard data.count < maximumBytes else { return [] }
+                data.append(byte)
+            }
+            guard !data.isEmpty else { return [] }
             return try JSONDecoder().decode(ApplePodcastChartResponse.self, from: data).feed.results
         } catch {
             return []
