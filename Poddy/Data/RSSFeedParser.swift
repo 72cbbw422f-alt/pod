@@ -18,7 +18,7 @@ struct ParsedPodcastFeed: Identifiable, Hashable, Sendable {
     let episodes: [ParsedPodcastEpisode]
 }
 
-enum RSSFeedError: LocalizedError {
+enum RSSFeedError: LocalizedError, Equatable {
     case invalidURL
     case invalidResponse
     case emptyFeed
