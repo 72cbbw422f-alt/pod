@@ -417,8 +417,14 @@ final class AudioPlaybackController: ObservableObject {
 
     private func configureAudioSession() {
         do {
-            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.allowAirPlay, .allowBluetoothA2DP])
-            try AVAudioSession.sharedInstance().setActive(true)
+            // Configure playback capability at launch, but do not activate the
+            // shared audio session until the user actually starts listening.
+            // play() activates it immediately before starting AVPlayer.
+            try AVAudioSession.sharedInstance().setCategory(
+                .playback,
+                mode: .spokenAudio,
+                options: [.allowAirPlay, .allowBluetoothA2DP]
+            )
         } catch {
             errorMessage = error.localizedDescription
         }
