@@ -47,4 +47,27 @@ final class OPMLTransferTests: XCTestCase {
         """
         XCTAssertThrowsError(try OPMLParser.parse(data: Data(xml.utf8)))
     }
+    func testCapsNumberOfImportedSubscriptions() throws {
+        let outlines = (0...OPMLParser.maximumSubscriptionCount).map { index in
+            #"<outline type="rss" text="Feed \#(index)" xmlUrl="https://example.com/feed-\#(index).xml" />"#
+        }.joined(separator: "\n")
+        let xml = "<opml version=\"2.0\"><body>\(outlines)</body></opml>"
+
+        let subscriptions = try OPMLParser.parse(data: Data(xml.utf8))
+
+        XCTAssertEqual(subscriptions.count, OPMLParser.maximumSubscriptionCount)
+    }
+
+    func testFallsBackToHostWhenOPMLTitleIsBlank() throws {
+        let xml = """
+        <opml version="2.0"><body>
+          <outline type="rss" text="   " xmlUrl="https://example.com/feed.xml"/>
+        </body></opml>
+        """
+
+        let subscriptions = try OPMLParser.parse(data: Data(xml.utf8))
+
+        XCTAssertEqual(subscriptions.first?.title, "example.com")
+    }
+
 }
