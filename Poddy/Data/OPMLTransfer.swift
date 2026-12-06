@@ -6,7 +6,7 @@ struct OPMLSubscription: Equatable {
     let feedURL: URL
 }
 
-enum OPMLTransferError: LocalizedError {
+enum OPMLTransferError: LocalizedError, Equatable {
     case invalidDocument
     case noFeeds
     case documentTooLarge
