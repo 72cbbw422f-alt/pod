@@ -60,8 +60,6 @@ struct InboxView: View {
         }
     }
 
-    let onPlay: (Episode) -> Void
-
     var body: some View {
         NavigationStack {
             ScrollView {
