@@ -986,7 +986,12 @@ private struct DiscoverView: View {
             var engagementByShow: [String: [Double]] = [:]
             var matchingEpisodeCount = 0
 
-            for episode in listened {
+            for (listeningIndex, episode) in listened.enumerated() {
+                // The sample is ordered newest first. Give recent listening more
+                // influence while retaining a meaningful signal from older history.
+                let recencyProgress = Double(listeningIndex) / Double(max(listened.count - 1, 1))
+                let recencyWeight = 1.0 - (0.35 * recencyProgress)
+
                 // Episode title and description are the strongest evidence of topic.
                 // A podcast's name is useful context, but alone it is weaker evidence:
                 // a show can mention a subject without every episode being about it.
@@ -1018,10 +1023,11 @@ private struct DiscoverView: View {
                     engagement = min(0.9, max(0.05, episode.playbackPosition / duration))
                 }
 
-                // Recency is already reflected by the bounded sample ordering above.
-                // Keep engagement based on explicit completion/progress; do not treat
-                // the import timestamp as proof that an episode was listened to.
-                engagementByShow[feedIdentity, default: []].append(engagement * topicStrength)
+                // Combine explicit completion/progress, topic evidence and recency.
+                // Import timestamps alone are never treated as proof of listening.
+                engagementByShow[feedIdentity, default: []].append(
+                    engagement * topicStrength * recencyWeight
+                )
             }
 
             // Require multiple shows: a large archive from one podcast must not
