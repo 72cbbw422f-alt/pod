@@ -877,6 +877,15 @@ private struct DiscoverView: View {
         return subscriptions.contains { $0.feedURL == feedURL }
     }
     private var visibleResults: [PodcastDirectoryResult] { results }
+    /// A feed-level signature catches subscription replacement as well as count changes.
+    private var subscriptionSignature: String {
+        subscriptions.map(\.feedURL).sorted().joined(separator: "|")
+    }
+    /// Hide a recommendation immediately if its feed has entered the library,
+    /// even before the asynchronous recommendation refresh completes.
+    private var visiblePersonalizedRecommendations: [PodcastDirectoryResult] {
+        personalizedPodcastRecommendations.filter { !isSubscribed($0) }
+    }
 
     /// Score a bounded sample of listened episodes. The archive itself remains untouched.
     /// Ordering uses firstSeenAt because the current model has no last-played timestamp.
@@ -1172,9 +1181,9 @@ private struct DiscoverView: View {
                                     .font(.system(size: 15, weight: .semibold))
                                     .foregroundStyle(PoddyTheme.accent)
                             }
-                            if !personalizedPodcastRecommendations.isEmpty {
+                            if !visiblePersonalizedRecommendations.isEmpty {
                                 LazyVStack(spacing: 10) {
-                                    ForEach(personalizedPodcastRecommendations) { recommendation in
+                                    ForEach(visiblePersonalizedRecommendations) { recommendation in
                                         Button {
                                             selectedResult = recommendation
                                         } label: {
@@ -1438,7 +1447,7 @@ private struct DiscoverView: View {
             .onChange(of: listeningHistorySignature) { _, _ in
                 refreshPersonalizedPodcastRecommendations()
             }
-            .onChange(of: subscriptions.count) { _, _ in
+            .onChange(of: subscriptionSignature) { _, _ in
                 refreshPersonalizedPodcastRecommendations()
             }
             .onChange(of: query) { _, value in
