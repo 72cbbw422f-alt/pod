@@ -160,9 +160,9 @@ final class RSSFeedParserTests: XCTestCase {
     func testRejectsFeedExceedingMaximumEpisodeCount() {
         let feedURL = URL(string: "https://example.com/large.xml")!
         let items = (0...RSSFeedParser.maximumEpisodeCount).map { index in
-            "<item><title>Avsnitt \\(index)</title><guid>episode-\\(index)</guid></item>"
+            "<item><title>Avsnitt " + String(index) + "</title><guid>episode-" + String(index) + "</guid></item>"
         }.joined()
-        let xml = "<rss><channel><title>Stor podd</title>\\(items)</channel></rss>"
+        let xml = "<rss><channel><title>Stor podd</title>" + items + "</channel></rss>"
 
         XCTAssertThrowsError(
             try RSSFeedParser(feedURL: feedURL).parse(data: Data(xml.utf8))
@@ -170,5 +170,4 @@ final class RSSFeedParserTests: XCTestCase {
             XCTAssertEqual(error as? RSSFeedError, .tooManyEpisodes)
         }
     }
-
 }
