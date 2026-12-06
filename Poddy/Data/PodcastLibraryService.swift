@@ -4,6 +4,16 @@ import UserNotifications
 
 @MainActor
 enum PodcastLibraryService {
+    // Shared ephemeral session: no feed response is persisted in URLCache, and
+    // resource timeout bounds the total lifetime of slow or stalled responses.
+    private static let feedSession: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 20
+        configuration.timeoutIntervalForResource = 60
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: configuration)
+    }()
     static func preview(from rawValue: String) async throws -> ParsedPodcastFeed {
         try await loadFeed(from: rawValue)
     }
@@ -235,7 +245,7 @@ enum PodcastLibraryService {
         // Stream the feed with a hard byte limit. data(for:) buffers the entire
         // response before returning, so checking data.count afterwards does not
         // protect memory when a server sends a huge or unbounded response.
-        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        let (bytes, response) = try await feedSession.bytes(for: request)
         guard let httpResponse = response as? HTTPURLResponse,
               (200..<300).contains(httpResponse.statusCode),
               let finalURL = httpResponse.url,
