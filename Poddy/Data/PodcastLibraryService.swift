@@ -304,26 +304,26 @@ enum PodcastLibraryService {
         let updatedSettings = await center.notificationSettings()
         guard updatedSettings.authorizationStatus == .authorized ||
               updatedSettings.authorizationStatus == .provisional else { return }
-        let content = UNMutableNotificationContent()
-        content.title = subscription.title
+        // Deliver one notification per newly discovered episode, like
+        // dedicated podcast clients. A shared thread groups alerts by show
+        // in Notification Center without merging their individual messages.
+        for (index, episodeTitle) in episodeTitles.enumerated() {
+            let title = episodeTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !title.isEmpty else { continue }
 
-        // Keep lock-screen alerts concise. Long RSS episode titles often
-        // contain publisher labels and episode numbers already; listing
-        // several full titles in one alert makes the notification unreadable.
-        if episodeTitles.count == 1, let title = episodeTitles.first {
-            content.body = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        } else if episodeTitles.count > 1 {
-            content.body = "\(episodeTitles.count) nya avsnitt finns i inkorgen."
-        } else {
-            content.body = "Nya avsnitt finns i din inkorg."
+            let content = UNMutableNotificationContent()
+            content.title = subscription.title
+            content.body = title
+            content.sound = .default
+            content.threadIdentifier = "poddy.new.\(subscription.feedURL)"
+
+            let request = UNNotificationRequest(
+                identifier: "poddy.new.\(subscription.feedURL.hashValue).\(UUID().uuidString).\(index)",
+                content: content,
+                trigger: nil
+            )
+            try? await center.add(request)
         }
-        content.sound = .default
-        let request = UNNotificationRequest(
-            identifier: "poddy.new.\(subscription.feedURL.hashValue).\(UUID().uuidString)",
-            content: content,
-            trigger: nil
-        )
-        try? await center.add(request)
     }
 
     static func validatedFeedURL(from rawValue: String) -> URL? {
