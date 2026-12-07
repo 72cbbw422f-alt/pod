@@ -37,6 +37,7 @@ struct GlobalSettingsView: View {
     @AppStorage("poddy.defaultAutomaticDownloadsEnabled") private var defaultAutomaticDownloadsEnabled = true
     @AppStorage("poddy.defaultNotificationsEnabled") private var defaultNotificationsEnabled = false
     @AppStorage("poddy.defaultEpisodeLimit") private var defaultEpisodeLimit = 0
+    @AppStorage("poddy.defaultDeleteAfterListening") private var defaultDeleteAfterListening = false
 
     @State private var showingImporter = false
     @State private var showingNotificationPermissionAlert = false
@@ -270,6 +271,30 @@ struct GlobalSettingsView: View {
                         }
                         .padding(.horizontal, 15)
                         .padding(.vertical, 14)
+
+                        Rectangle().fill(PoddyTheme.separator).frame(height: 1)
+                            .padding(.leading, 70)
+
+                        Toggle(isOn: $defaultDeleteAfterListening) {
+                            HStack(spacing: 13) {
+                                Image(systemName: "trash")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.accent)
+                                    .frame(width: 42, height: 42)
+                                    .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Radera efter lyssning som standard")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(PoddyTheme.ink)
+                                    Text(defaultDeleteAfterListening ? "Automatiska nedladdningar tas bort när avsnitt är färdiglyssnade" : "Nedladdningar behålls efter lyssning")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                }
+                            }
+                        }
+                        .tint(PoddyTheme.accent)
+                        .padding(.horizontal, 15)
+                        .padding(.vertical, 16)
 
                         NavigationLink {
                             SubscriptionPreferencesView()
