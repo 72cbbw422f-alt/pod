@@ -113,9 +113,9 @@ struct ContentView: View {
         try? modelContext.save()
         automaticDownloadDefaultsMigrated = true
 
-        // Also pick up automatic inbox episodes already waiting from an earlier refresh.
+        // Queue pending audio transfers without blocking launch or the first RSS refresh.
         for subscription in subscriptions {
-            await PodcastLibraryService.downloadPendingAutomaticEpisodes(
+            PodcastLibraryService.schedulePendingAutomaticDownloads(
                 for: subscription,
                 in: modelContext
             )
