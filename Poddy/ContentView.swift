@@ -89,7 +89,7 @@ struct ContentView: View {
                 onTogglePlayback: toggleEpisodePlayback
             )
         case 2:
-            DiscoverView(onAddPodcast: addPodcastFromDirectory, onPlay: play, resetToken: discoverResetToken)
+            DiscoverView(onAddPodcast: addPodcastFromDirectoryURL, onPlay: play, resetToken: discoverResetToken)
         case 3:
             LibraryView(
                 onPlay: play,
@@ -237,6 +237,10 @@ struct ContentView: View {
 
     @MainActor private func addPodcastFromDirectory(_ feed: ParsedPodcastFeed) async throws {
         try await PodcastLibraryService.addOrRefresh(feed, in: modelContext)
+    }
+
+    @MainActor private func addPodcastFromDirectoryURL(_ feedURL: String) async throws {
+        _ = try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
     }
 
     private func play(_ episode: Episode) {
