@@ -135,8 +135,36 @@ enum PodcastLibraryService {
             uniquingKeysWith: { first, _ in first }
         )
 
+        // Determine the feed's ordering from both current publication dates and
+        // dates already stored for known episodes. This also supports feeds that
+        // stop sending dates for older entries after an initial successful import.
+        let orderedPublicationDates = feed.episodes.enumerated().compactMap { index, episode -> (index: Int, date: Date)? in
+            let stableID = "\(feed.id)#\(episode.id)"
+            guard let date = episode.publishedAt ?? episodesByStableID[stableID]?.publishedAt else {
+                return nil
+            }
+            return (index, date)
+        }
+        let newestFirst: Bool? = {
+            guard orderedPublicationDates.count >= 2 else { return nil }
+            let pairs = zip(orderedPublicationDates, orderedPublicationDates.dropFirst())
+            let descending = pairs.allSatisfy { $0.date >= $1.date }
+            let ascending = pairs.allSatisfy { $0.date <= $1.date }
+            if descending && !ascending { return true }
+            if ascending && !descending { return false }
+            return nil
+        }()
+        let knownEpisodeIndexes = feed.episodes.indices.filter { index in
+            let stableID = "\(feed.id)#\(feed.episodes[index].id)"
+            return episodesByStableID[stableID] != nil
+        }
+        let firstKnownEpisodeIndex = knownEpisodeIndexes.first
+        let lastKnownEpisodeIndex = knownEpisodeIndexes.last
+
         // First subscription imports the full back catalogue without inbox noise.
-        // Later, only unseen releases newer than the last successful refresh enter the inbox.
+        // Later, dated releases use the last successful refresh; undated releases
+        // are inferred only when a consistently ordered feed places them beyond
+        // the known-episode boundary. Unknown archive entries never flood the inbox.
         var newReleaseIDs: [String] = []
         for (index, episode) in feed.episodes.enumerated() {
             // Large podcast archives can contain hundreds or thousands of episodes.
@@ -147,15 +175,23 @@ enum PodcastLibraryService {
             }
             let stableID = "\(feed.id)#\(episode.id)"
             let existingEpisode = episodesByStableID[stableID]
-            // Only classify an unseen episode as a new release when its
-            // publication date is strictly newer than the last successful refresh.
             // Do not use a fixed look-back window: listeners may go offline for
             // several days and must still receive every release published meanwhile.
+            let isNewByDate = previousRefreshAt.map { lastRefresh in
+                episode.publishedAt.map { $0 > lastRefresh } == true
+            } ?? false
+            let isNewByFeedOrder: Bool = {
+                guard episode.publishedAt == nil,
+                      let newestFirst,
+                      let firstKnownEpisodeIndex,
+                      let lastKnownEpisodeIndex else { return false }
+                return newestFirst
+                    ? index < firstKnownEpisodeIndex
+                    : index > lastKnownEpisodeIndex
+            }()
             let isNewRelease = subscription.followsNewEpisodes
                 && existingEpisode == nil
-                && previousRefreshAt.map { lastRefresh in
-                    episode.publishedAt.map { $0 > lastRefresh } == true
-                } == true
+                && (isNewByDate || isNewByFeedOrder)
             if isNewRelease { newReleaseIDs.append(stableID) }
             let stored = existingEpisode ?? StoredEpisode(
                 stableID: stableID,
