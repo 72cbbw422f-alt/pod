@@ -79,6 +79,45 @@ final class RSSFeedParserTests: XCTestCase {
         )
     }
 
+    func testParsesCommonRSSDateVariantsAndAtomPublicationDatePrecedence() throws {
+        let feedURL = URL(string: "https://example.com/date-variants.xml")!
+        let xml = """
+        <rss><channel><title>Datumspodden</title>
+          <item><title>RFC 1123</title><guid>rfc1123</guid><pubDate>Sun, 06 Nov 1994 08:49:37 GMT</pubDate></item>
+          <item><title>RFC short day</title><guid>short-day</guid><pubDate>6 Nov 1994 08:49:37 GMT</pubDate></item>
+          <item><title>ISO offset</title><guid>iso-offset</guid><pubDate>2026-11-29T09:30:15+01:00</pubDate></item>
+        </channel></rss>
+        """
+        let feed = try RSSFeedParser(feedURL: feedURL).parse(data: Data(xml.utf8))
+
+        let expectedRFCDate = ISO8601DateFormatter().date(from: "1994-11-06T08:49:37Z")
+        let expectedOffsetDate = ISO8601DateFormatter().date(from: "2026-11-29T08:30:15Z")
+        XCTAssertEqual(feed.episodes.first { $0.id == "rfc1123" }?.publishedAt, expectedRFCDate)
+        XCTAssertEqual(feed.episodes.first { $0.id == "short-day" }?.publishedAt, expectedRFCDate)
+        XCTAssertEqual(feed.episodes.first { $0.id == "iso-offset" }?.publishedAt, expectedOffsetDate)
+    }
+
+    func testAtomPublishedDateTakesPrecedenceOverUpdatedDate() throws {
+        let feedURL = URL(string: "https://example.com/atom-date-precedence.xml")!
+        let xml = """
+        <feed xmlns="http://www.w3.org/2005/Atom">
+          <title>Atomdatum</title>
+          <entry>
+            <title>Äldre avsnitt som uppdaterats</title>
+            <id>old-but-updated</id>
+            <updated>2026-12-06T10:00:00Z</updated>
+            <published>2025-03-04T08:00:00Z</published>
+          </entry>
+        </feed>
+        """
+        let feed = try RSSFeedParser(feedURL: feedURL).parse(data: Data(xml.utf8))
+
+        XCTAssertEqual(
+            feed.episodes.first?.publishedAt,
+            ISO8601DateFormatter().date(from: "2025-03-04T08:00:00Z")
+        )
+    }
+
     func testDuplicateEpisodeIdentifiersAreImportedOnlyOnce() throws {
         let feedURL = URL(string: "https://example.com/duplicate.xml")!
         let xml = """
