@@ -233,8 +233,8 @@ struct ContentView: View {
             artist: episode.podcast,
             artworkURL: episode.artworkURL,
             startAt: startAt,
-            introSkipSeconds: subscription?.introSkipSeconds ?? defaultIntroSkipSeconds,
-            outroSkipSeconds: subscription?.outroSkipSeconds ?? defaultOutroSkipSeconds
+            introSkipSeconds: subscription?.usesGlobalPlaybackSkips == false ? subscription!.introSkipSeconds : defaultIntroSkipSeconds,
+            outroSkipSeconds: subscription?.usesGlobalPlaybackSkips == false ? subscription!.outroSkipSeconds : defaultOutroSkipSeconds
         )
     }
 
