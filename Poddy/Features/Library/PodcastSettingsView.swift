@@ -131,6 +131,17 @@ struct PodcastSettingsView: View {
                             Divider().overlay(PoddyTheme.separator)
                             preferenceToggle($subscription.deleteAfterListening, symbol: "trash", title: "Radera efter lyssning", subtitle: "Ta bort automatisk nedladdning när avsnittet är klart")
                             Divider().overlay(PoddyTheme.separator)
+                            Toggle(isOn: $subscription.usesGlobalEpisodeLimit) {
+                                settingsLabel(
+                                    symbol: "slider.horizontal.3",
+                                    title: "Följ global standard",
+                                    subtitle: subscription.usesGlobalEpisodeLimit ? "Ändras från huvudinställningarna" : "Egen avsnittsgräns för den här podden"
+                                )
+                            }
+                            .tint(PoddyTheme.accent)
+                            .padding(.horizontal, 15)
+                            .padding(.vertical, 14)
+                            Divider().overlay(PoddyTheme.separator)
                             HStack {
                                 settingsLabel(symbol: "number", title: "Avsnittsgräns", subtitle: "0 betyder obegränsat")
                                 Spacer()
@@ -141,8 +152,10 @@ struct PodcastSettingsView: View {
                                 .labelsHidden()
                                 .pickerStyle(.menu)
                                 .tint(PoddyTheme.accent)
+                                .disabled(subscription.usesGlobalEpisodeLimit)
                             }
                             .padding(15)
+                            .opacity(subscription.usesGlobalEpisodeLimit ? 0.55 : 1)
                         }
                         .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(PoddyTheme.separator, lineWidth: 0.8))
