@@ -238,8 +238,8 @@ struct ContentView: View {
         .accessibilityAddTraits(selectedTab == index ? .isSelected : [])
     }
 
-    @MainActor private func addPodcastFromDirectory(_ feedURL: String) async throws {
-        try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
+    @MainActor private func addPodcastFromDirectory(_ feed: ParsedPodcastFeed) async throws {
+        try await PodcastLibraryService.addOrRefresh(feed, in: modelContext)
     }
 
     private func play(_ episode: Episode) {
@@ -911,7 +911,7 @@ private struct HomeView: View {
 }
 private struct DiscoverView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    let onAddPodcast: (String) async throws -> Void
+    let onAddPodcast: (ParsedPodcastFeed) async throws -> Void
     let onPlay: (Episode) -> Void
     let resetToken: Int
     @State private var query = ""
@@ -2100,7 +2100,7 @@ private struct PodcastDirectoryDetailView: View {
                             .foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 14)
                             .background(PoddyTheme.accent, in: Capsule())
                         }
-                        .disabled(isAdding || result.usableFeedURL == nil)
+                        .disabled(isAdding || isLoadingPreview || previewFeed == nil || result.usableFeedURL == nil)
                     }
                     if let previewFeed {
                         Text(previewFeed.summary)
@@ -2222,12 +2222,15 @@ private struct PodcastDirectoryDetailView: View {
     }
 
     @MainActor private func addPodcast() {
-        guard let feedURL = result.usableFeedURL else { return }
+        guard let previewFeed else {
+            errorMessage = "Podcastens avsnitt har inte hämtats ännu. Försök igen."
+            return
+        }
         isAdding = true
         errorMessage = nil
         Task {
             do {
-                try await onAddPodcast(feedURL)
+                try await onAddPodcast(previewFeed)
                 dismiss()
             } catch {
                 errorMessage = "Kunde inte lägga till podden: \(error.localizedDescription)"
