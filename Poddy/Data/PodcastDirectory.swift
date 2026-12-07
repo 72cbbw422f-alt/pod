@@ -38,6 +38,51 @@ struct PodcastDirectoryResult: Decodable, Identifiable {
     }
 }
 
+
+
+/// Minimal subscription identity used by discovery matching and its unit tests.
+struct PodcastSubscriptionIdentity: Equatable {
+    let feedURL: String
+    let title: String
+}
+
+/// Matches Apple catalogue entries against the user's library. Feed URLs are
+/// authoritative when equal; exact normalized titles are a fallback for RSS
+/// redirects and alternate catalogue feed URLs.
+enum PodcastSubscriptionMatcher {
+    static func normalizedFeedIdentity(_ rawURL: String) -> String {
+        guard var components = URLComponents(string: rawURL) else { return rawURL }
+        components.scheme = components.scheme?.lowercased()
+        components.host = components.host?.lowercased()
+        components.fragment = nil
+        return components.string ?? rawURL
+    }
+
+    static func normalizedTitle(_ value: String) -> String {
+        value
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+            .joined()
+    }
+
+    static func isSubscribed(
+        _ result: PodcastDirectoryResult,
+        subscriptions: [PodcastSubscriptionIdentity]
+    ) -> Bool {
+        let candidateTitle = normalizedTitle(result.title)
+        let candidateFeed = result.usableFeedURL.map(normalizedFeedIdentity)
+        return subscriptions.contains { subscription in
+            if let candidateFeed,
+               normalizedFeedIdentity(subscription.feedURL) == candidateFeed {
+                return true
+            }
+            return !candidateTitle.isEmpty &&
+                normalizedTitle(subscription.title) == candidateTitle
+        }
+    }
+}
+
 enum PodcastDirectoryError: Error {
     case invalidEndpoint
     case requestFailed
