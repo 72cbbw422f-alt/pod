@@ -238,8 +238,8 @@ struct ContentView: View {
                 stored.playbackPosition = 0
             }
             // Explicit playback from a playlist or archive activates the episode.
+            // Keep inbox membership until the listener marks it played or archives it.
             stored.isInCurrent = true
-            stored.isInInbox = false
             try? modelContext.save()
         }
         let stored = storedEpisode(for: episode)
