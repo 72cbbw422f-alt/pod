@@ -137,12 +137,36 @@ struct ContentView: View {
 
         isRefreshingFeeds = true
         defer { isRefreshingFeeds = false }
-        for subscription in feedsToRefresh {
-            do {
-                try await PodcastLibraryService.addOrRefresh(from: subscription.feedURL, in: modelContext)
-            } catch {
-                // Keep going: one unavailable podcast must not block other feeds.
-                continue
+
+        // Refresh a small batch concurrently so slow hosts do not make startup
+        // wait for every preceding podcast. SwiftData writes remain serialized
+        // by PodcastLibraryService's MainActor isolation.
+        let feedURLs = feedsToRefresh.map(\.feedURL)
+        let maximumConcurrentRefreshes = 4
+        await withTaskGroup(of: Void.self) { group in
+            var nextIndex = 0
+            for _ in 0..<min(maximumConcurrentRefreshes, feedURLs.count) {
+                let feedURL = feedURLs[nextIndex]
+                nextIndex += 1
+                group.addTask {
+                    try? await PodcastLibraryService.addOrRefresh(
+                        from: feedURL,
+                        in: modelContext
+                    )
+                }
+            }
+
+            for await _ in group {
+                if nextIndex < feedURLs.count {
+                    let feedURL = feedURLs[nextIndex]
+                    nextIndex += 1
+                    group.addTask {
+                        try? await PodcastLibraryService.addOrRefresh(
+                            from: feedURL,
+                            in: modelContext
+                        )
+                    }
+                }
             }
         }
     }
