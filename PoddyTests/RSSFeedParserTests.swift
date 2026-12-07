@@ -57,6 +57,7 @@ final class RSSFeedParserTests: XCTestCase {
         XCTAssertEqual(feed.episodes[0].id, "tag:example.com,2026:episode-2")
         XCTAssertEqual(feed.episodes[0].audioURL?.absoluteString, "https://example.com/audio/atom.mp3")
         XCTAssertNotNil(feed.episodes[0].publishedAt)
+        XCTAssertFalse(feed.episodes[0].hasExplicitPublicationDate)
     }
 
     func testParsesISO8601DateWithFractionalSeconds() throws {
