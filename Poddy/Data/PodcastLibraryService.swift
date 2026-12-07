@@ -56,7 +56,7 @@ enum PodcastLibraryService {
                 let titles = newReleaseIDs.compactMap { newEpisodesByID[$0]?.title }
                 await notifyNewEpisodes(for: subscription, episodeTitles: titles)
             }
-            if subscription.automaticDownloadsEnabled {
+            if subscription.effectiveAutomaticDownloadsEnabled {
                 // Retry every pending automatic inbox download, not only IDs first
                 // discovered in this refresh. This recovers from Wi-Fi loss, host
                 // errors, and a previous failed transfer without requiring a new RSS release.
@@ -201,7 +201,7 @@ enum PodcastLibraryService {
         for subscription: PodcastSubscription,
         in context: ModelContext
     ) async {
-        guard subscription.automaticDownloadsEnabled else { return }
+        guard subscription.effectiveAutomaticDownloadsEnabled else { return }
         let feedURL = subscription.feedURL
         let descriptor = FetchDescriptor<StoredEpisode>(
             predicate: #Predicate {
