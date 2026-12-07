@@ -939,10 +939,28 @@ private struct DiscoverView: View {
         return components.string ?? rawURL
     }
 
+    /// Compare both feed identity and catalogue title. Apple can expose the same
+    /// podcast through a different RSS redirect or URL, so URL-only matching
+    /// can incorrectly offer an existing subscription again.
+    private func normalizedPodcastTitle(_ value: String) -> String {
+        value
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+            .joined()
+    }
+
     private func isSubscribed(_ result: PodcastDirectoryResult) -> Bool {
-        guard let feedURL = result.usableFeedURL else { return false }
-        let identity = normalizedFeedIdentity(feedURL)
-        return subscriptions.contains { normalizedFeedIdentity($0.feedURL) == identity }
+        let candidateTitle = normalizedPodcastTitle(result.title)
+        let candidateFeed = result.usableFeedURL.map(normalizedFeedIdentity)
+        return subscriptions.contains { subscription in
+            if let candidateFeed,
+               normalizedFeedIdentity(subscription.feedURL) == candidateFeed {
+                return true
+            }
+            return !candidateTitle.isEmpty &&
+                normalizedPodcastTitle(subscription.title) == candidateTitle
+        }
     }
     private var visibleResults: [PodcastDirectoryResult] { results }
     /// A feed-level signature catches subscription replacement as well as count changes.
