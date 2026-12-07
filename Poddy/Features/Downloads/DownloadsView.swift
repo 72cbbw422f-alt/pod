@@ -23,6 +23,22 @@ struct DownloadsView: View {
 
     var body: some View {
         List {
+            Section {
+                HStack(spacing: 14) {
+                    PoddyMascotView(pose: .downloads, size: 62)
+                    Text("Nedladdningar")
+                        .font(.system(size: 36, weight: .bold, design: .rounded))
+                        .foregroundStyle(PoddyTheme.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 0)
+                }
+                .padding(.top, 8)
+                .padding(.bottom, 12)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+            }
+
             if !episodes.isEmpty {
                 Section {
                     VStack(alignment: .leading, spacing: 12) {
@@ -149,15 +165,7 @@ struct DownloadsView: View {
             // as playable offline episodes when their local file is gone.
             removeMissingFiles()
         }
-         .navigationTitle("Nedladdningar")
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    HStack(spacing: 8) {
-                        PoddyMascotView(pose: .downloads, size: 58)
-                        Text("Nedladdningar").font(.headline)
-                    }
-                }
-            }
+        .navigationTitle("")
         .confirmationDialog(
             "Radera alla nedladdningar?",
             isPresented: $showingDeleteAllConfirmation,
