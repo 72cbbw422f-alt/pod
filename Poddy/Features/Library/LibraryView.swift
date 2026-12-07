@@ -480,9 +480,9 @@ struct LibraryView: View {
         if failedFeedErrors.isEmpty {
             refreshMessage = "\(updated) poddar uppdaterade"
         } else {
-            let failures = failedFeedErrors.prefix(3).map { feedURL, error in
-                let title = titlesByFeedURL[feedURL] ?? "Okänd podd"
-                return "\(title): \(error)"
+            let failures = failedFeedErrors.prefix(3).map { entry in
+                let title = titlesByFeedURL[entry.key] ?? "Okänd podd"
+                return "\(title): \(entry.value)"
             }
             let remainingCount = failedFeedErrors.count - failures.count
             let suffix = remainingCount > 0 ? " · +\(remainingCount) till" : ""
