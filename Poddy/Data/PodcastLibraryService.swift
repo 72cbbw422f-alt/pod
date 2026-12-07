@@ -8,8 +8,8 @@ enum PodcastLibraryService {
     // resource timeout bounds the total lifetime of slow or stalled responses.
     private static let feedSession: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = 20
-        configuration.timeoutIntervalForResource = 60
+        configuration.timeoutIntervalForRequest = 45
+        configuration.timeoutIntervalForResource = 120
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         return URLSession(configuration: configuration)
@@ -364,11 +364,14 @@ enum PodcastLibraryService {
             throw RSSFeedError.invalidURL
         }
         var request = URLRequest(url: url)
-        request.timeoutInterval = 20
+        request.timeoutInterval = 45
         request.setValue(
             "application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.8",
             forHTTPHeaderField: "Accept"
         )
+        // Some podcast hosts delay or reject requests that do not identify
+        // themselves as a podcast client. Keep this stable across refreshes.
+        request.setValue("Poddy/1.2 (iOS; Podcast RSS reader)", forHTTPHeaderField: "User-Agent")
         let validatorKey = "poddy.feed.validators.\(url.absoluteString)"
         if useConditionalRequest {
             let defaults = UserDefaults.standard
