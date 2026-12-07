@@ -152,34 +152,43 @@ struct ContentView: View {
         isRefreshingFeeds = true
         defer { isRefreshingFeeds = false }
 
-        // Refresh a small batch concurrently so slow hosts do not make startup
-        // wait for every preceding podcast. SwiftData writes remain serialized
-        // by PodcastLibraryService's MainActor isolation.
-        let feedURLs = feedsToRefresh.map(\.feedURL)
+        // Keep the podcast title with each URL so diagnostics can identify
+        // failures without querying SwiftData from child tasks.
+        let feeds = feedsToRefresh.map { (url: $0.feedURL, title: $0.title) }
         let maximumConcurrentRefreshes = 6
+
+        func refresh(_ feed: (url: String, title: String)) async {
+            do {
+                try Task.checkCancellation()
+                _ = try await PodcastLibraryService.addOrRefresh(
+                    from: feed.url,
+                    in: modelContext
+                )
+                PodcastLibraryService.clearRefreshFailure(feedURL: feed.url)
+            } catch is CancellationError {
+                // App shutdown/cancellation is not a feed failure.
+            } catch {
+                PodcastLibraryService.recordRefreshFailure(
+                    error,
+                    feedURL: feed.url,
+                    podcastTitle: feed.title
+                )
+            }
+        }
+
         await withTaskGroup(of: Void.self) { group in
             var nextIndex = 0
-            for _ in 0..<min(maximumConcurrentRefreshes, feedURLs.count) {
-                let feedURL = feedURLs[nextIndex]
+            for _ in 0..<min(maximumConcurrentRefreshes, feeds.count) {
+                let feed = feeds[nextIndex]
                 nextIndex += 1
-                group.addTask {
-                    try? await PodcastLibraryService.addOrRefresh(
-                        from: feedURL,
-                        in: modelContext
-                    )
-                }
+                group.addTask { await refresh(feed) }
             }
 
             for await _ in group {
-                if nextIndex < feedURLs.count {
-                    let feedURL = feedURLs[nextIndex]
+                if nextIndex < feeds.count {
+                    let feed = feeds[nextIndex]
                     nextIndex += 1
-                    group.addTask {
-                        try? await PodcastLibraryService.addOrRefresh(
-                            from: feedURL,
-                            in: modelContext
-                        )
-                    }
+                    group.addTask { await refresh(feed) }
                 }
             }
         }
