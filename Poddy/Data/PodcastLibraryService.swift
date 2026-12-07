@@ -369,7 +369,7 @@ enum PodcastLibraryService {
             "application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.8",
             forHTTPHeaderField: "Accept"
         )
-        let validatorKey = "poddy.feed.validators.\\(url.absoluteString)"
+        let validatorKey = "poddy.feed.validators.\(url.absoluteString)"
         if useConditionalRequest {
             let defaults = UserDefaults.standard
             if let etag = defaults.string(forKey: validatorKey + ".etag") {
@@ -394,16 +394,6 @@ enum PodcastLibraryService {
         guard (200..<300).contains(httpResponse.statusCode) else {
             throw RSSFeedError.invalidResponse
         }
-        if useConditionalRequest {
-            let defaults = UserDefaults.standard
-            if let etag = httpResponse.value(forHTTPHeaderField: "ETag") {
-                defaults.set(etag, forKey: validatorKey + ".etag")
-            }
-            if let lastModified = httpResponse.value(forHTTPHeaderField: "Last-Modified") {
-                defaults.set(lastModified, forKey: validatorKey + ".lastModified")
-            }
-        }
-
         let maximumFeedBytes = 20 * 1_024 * 1_024
         guard httpResponse.expectedContentLength < 0
                 || httpResponse.expectedContentLength <= Int64(maximumFeedBytes),
@@ -434,8 +424,22 @@ enum PodcastLibraryService {
         // XML parsing and HTML cleanup can be CPU-heavy for large archives.
         // Run that work away from the main actor so importing a large feed does
         // not freeze navigation, scrolling, or playback controls.
-        return try await Task.detached(priority: .userInitiated) {
+        let parsedFeed = try await Task.detached(priority: .userInitiated) {
             try RSSFeedParser(feedURL: url).parse(data: data)
         }.value
+
+        // Store validators only after the body has been fully downloaded and
+        // parsed. A malformed response must never make the next refresh treat
+        // an unchanged/invalid response as a successful 304.
+        if useConditionalRequest {
+            let defaults = UserDefaults.standard
+            if let etag = httpResponse.value(forHTTPHeaderField: "ETag") {
+                defaults.set(etag, forKey: validatorKey + ".etag")
+            }
+            if let lastModified = httpResponse.value(forHTTPHeaderField: "Last-Modified") {
+                defaults.set(lastModified, forKey: validatorKey + ".lastModified")
+            }
+        }
+        return parsedFeed
     }
 }
