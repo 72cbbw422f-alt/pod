@@ -58,10 +58,37 @@ struct PodcastSettingsView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         settingsHeading("NEDLADDNING OCH LAGRING")
                         VStack(spacing: 0) {
+                            Toggle(isOn: Binding(
+                                get: { subscription.usesGlobalAutomaticDownloads },
+                                set: { followsGlobal in
+                                    subscription.usesGlobalAutomaticDownloads = followsGlobal
+                                    try? modelContext.save()
+                                    if followsGlobal ? (UserDefaults.standard.object(forKey: "poddy.defaultAutomaticDownloadsEnabled") as? Bool ?? true) : subscription.automaticDownloadsEnabled {
+                                        Task {
+                                            await PodcastLibraryService.downloadPendingAutomaticEpisodes(
+                                                for: subscription,
+                                                in: modelContext
+                                            )
+                                        }
+                                    }
+                                }
+                            )) {
+                                settingsLabel(
+                                    symbol: "slider.horizontal.3",
+                                    title: "Följ global standard",
+                                    subtitle: subscription.usesGlobalAutomaticDownloads ? "Ändras från huvudinställningarna" : "Eget undantag för den här podden"
+                                )
+                            }
+                            .tint(PoddyTheme.accent)
+                            .padding(.horizontal, 15)
+                            .padding(.vertical, 14)
+
+                            Divider().overlay(PoddyTheme.separator)
                             preferenceToggle(
                                 Binding(
                                     get: { subscription.automaticDownloadsEnabled },
                                     set: { enabled in
+                                        subscription.usesGlobalAutomaticDownloads = false
                                         subscription.automaticDownloadsEnabled = enabled
                                         try? modelContext.save()
                                         if enabled {
@@ -76,8 +103,10 @@ struct PodcastSettingsView: View {
                                 ),
                                 symbol: "arrow.down.circle",
                                 title: "Automatisk nedladdning",
-                                subtitle: "Hämta nya avsnitt automatiskt"
+                                subtitle: subscription.usesGlobalAutomaticDownloads ? "Ärvd från global standard" : "Egen inställning för den här podden"
                             )
+                            .disabled(subscription.usesGlobalAutomaticDownloads)
+                            .opacity(subscription.usesGlobalAutomaticDownloads ? 0.55 : 1)
                             Divider().overlay(PoddyTheme.separator)
                             preferenceToggle($subscription.deleteAfterListening, symbol: "trash", title: "Radera efter lyssning", subtitle: "Ta bort automatisk nedladdning när avsnittet är klart")
                             Divider().overlay(PoddyTheme.separator)
