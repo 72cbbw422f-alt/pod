@@ -140,9 +140,13 @@ enum PodcastLibraryService {
         // stop sending dates for older entries after an initial successful import.
         let orderedPublicationDates = feed.episodes.enumerated().compactMap { index, episode -> (index: Int, date: Date)? in
             let stableID = "\(feed.id)#\(episode.id)"
-            guard let date = episode.publishedAt ?? episodesByStableID[stableID]?.publishedAt else {
-                return nil
-            }
+            // Only trust an incoming timestamp as publication time when the
+            // feed supplied an explicit publication field. Otherwise use a
+            // previously stored date solely as historical ordering evidence.
+            let date = episode.hasExplicitPublicationDate
+                ? episode.publishedAt
+                : episodesByStableID[stableID]?.publishedAt
+            guard let date else { return nil }
             return (index, date)
         }
         let newestFirst: Bool? = {
@@ -177,11 +181,12 @@ enum PodcastLibraryService {
             let existingEpisode = episodesByStableID[stableID]
             // Do not use a fixed look-back window: listeners may go offline for
             // several days and must still receive every release published meanwhile.
-            let isNewByDate = previousRefreshAt.map { lastRefresh in
-                episode.publishedAt.map { $0 > lastRefresh } == true
-            } ?? false
+            let isNewByDate = episode.hasExplicitPublicationDate
+                && (previousRefreshAt.map { lastRefresh in
+                    episode.publishedAt.map { $0 > lastRefresh } == true
+                } ?? false)
             let isNewByFeedOrder: Bool = {
-                guard episode.publishedAt == nil,
+                guard !episode.hasExplicitPublicationDate,
                       let newestFirst,
                       let firstKnownEpisodeIndex,
                       let lastKnownEpisodeIndex else { return false }
