@@ -239,7 +239,7 @@ final class RSSFeedParserTests: XCTestCase {
         XCTAssertEqual(feed.episodes.count, 1)
         XCTAssertEqual(
             feed.episodes[0].summary,
-            "Första stycket med viktig text . Andra stycket med en länk ."
+            "Första stycket med viktig text. Andra stycket med en länk."
         )
     }
 
