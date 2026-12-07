@@ -1218,6 +1218,83 @@ private struct DiscoverView: View {
                         chartSection("Populära poddar", subtitle: "Sveriges topplista just nu", podcasts: popularPodcasts, style: .ranked)
                         chartSection("Nya poddar", subtitle: "Poddar med färska avsnitt att upptäcka", podcasts: newPodcasts, style: .new)
 
+                        if !personalizedSuggestions.isEmpty {
+                            VStack(alignment: .leading, spacing: 11) {
+                                HStack(alignment: .firstTextBaseline) {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text("Rekommenderat för dig")
+                                            .font(PoddyTheme.sectionFont())
+                                            .foregroundStyle(PoddyTheme.ink)
+                                        Text("Utifrån din lyssningshistorik")
+                                            .font(.system(size: 11, weight: .medium))
+                                            .foregroundStyle(PoddyTheme.secondaryInk)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "sparkles")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(PoddyTheme.accent)
+                                }
+
+                                if !visiblePersonalizedRecommendations.isEmpty {
+                                    ScrollView(.horizontal, showsIndicators: false) {
+                                        HStack(alignment: .top, spacing: 12) {
+                                            ForEach(visiblePersonalizedRecommendations.prefix(8)) { recommendation in
+                                                Button {
+                                                    selectedResult = recommendation
+                                                } label: {
+                                                    VStack(alignment: .leading, spacing: 7) {
+                                                        AsyncImage(url: recommendation.artworkURL) { phase in
+                                                            if let image = phase.image {
+                                                                image.resizable().scaledToFill()
+                                                            } else {
+                                                                artworkFallback
+                                                            }
+                                                        }
+                                                        .frame(width: 132, height: 132)
+                                                        .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                                                        Text(recommendation.title)
+                                                            .font(.system(size: 12, weight: .semibold))
+                                                            .foregroundStyle(PoddyTheme.ink)
+                                                            .lineLimit(2)
+                                                            .multilineTextAlignment(.leading)
+                                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                                        Text(recommendation.artist)
+                                                            .font(.system(size: 10, weight: .medium))
+                                                            .foregroundStyle(PoddyTheme.secondaryInk)
+                                                            .lineLimit(1)
+                                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                                    }
+                                                    .frame(width: 132, alignment: .leading)
+                                                    .contentShape(Rectangle())
+                                                }
+                                                .buttonStyle(.plain)
+                                            }
+                                        }
+                                    }
+                                } else if isLoadingPersonalizedPodcasts {
+                                    HStack(spacing: 8) {
+                                        ProgressView().tint(PoddyTheme.accent)
+                                        Text("Hämtar poddtips utifrån din lyssning…")
+                                            .font(.system(size: 11, weight: .medium))
+                                            .foregroundStyle(PoddyTheme.secondaryInk)
+                                    }
+                                    .padding(.vertical, 8)
+                                } else if personalizedRecommendationsFailed {
+                                    HStack(spacing: 8) {
+                                        Text("Kunde inte hämta personliga poddtips just nu.")
+                                            .font(.system(size: 11, weight: .medium))
+                                            .foregroundStyle(PoddyTheme.secondaryInk)
+                                        Button("Försök igen") {
+                                            refreshPersonalizedPodcastRecommendations()
+                                        }
+                                        .font(.system(size: 11, weight: .bold))
+                                        .foregroundStyle(PoddyTheme.accent)
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                        }
+
                         VStack(alignment: .leading, spacing: 13) {
                             HStack {
                                 Text("Utforska kategorier")
