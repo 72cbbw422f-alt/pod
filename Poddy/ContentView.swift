@@ -1137,328 +1137,28 @@ private struct DiscoverView: View {
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 27) {
-                    HStack(alignment: .center, spacing: 12) {
-                        PoddyMascotView(pose: .discover, size: 82)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Upptäck")
-                                .font(.system(size: 36, weight: .bold, design: .rounded))
-                                .tracking(-1.2)
-                                .foregroundStyle(PoddyTheme.ink)
-                            Text("Hitta nästa favorit att lyssna på")
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(PoddyTheme.secondaryInk)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.top, 18)
-
-                    HStack(spacing: 11) {
-                        Image(systemName: "magnifyingglass").font(.system(size: 17)).foregroundStyle(PoddyTheme.secondaryInk)
-                        TextField("Sök poddar och avsnitt", text: $query)
-                            .font(.system(size: 14)).foregroundStyle(PoddyTheme.ink)
-                            .tint(PoddyTheme.accent).textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .submitLabel(.search).onSubmit { Task { await search() } }
-                        if !query.isEmpty {
-                            Button {
-                                // Invalidate any in-flight request so clearing the field
-                                // cannot be followed by stale results from the old query.
-                                activeSearchID = UUID()
-                                isSearching = false
-                                query = ""
-                                results = []
-                                message = nil
-                            } label: {
-                                Image(systemName: "xmark.circle.fill").foregroundStyle(PoddyTheme.secondaryInk)
-                            }
-                            .accessibilityLabel("Rensa sökning")
-                        }
-                        Button { Task { await search() } } label: {
-                            if isSearching { ProgressView().tint(PoddyTheme.accent) }
-                            else { Text("Sök").font(.system(size: 13, weight: .bold)).foregroundStyle(PoddyTheme.accent) }
-                        }
-                        .disabled(isSearching || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                    .padding(.horizontal, 15).padding(.vertical, 15)
-                    .background(PoddyTheme.surface, in: Capsule())
-                    .overlay(Capsule().stroke(PoddyTheme.separator, lineWidth: 1))
-
-                    if let message {
-                        HStack(alignment: .center, spacing: 10) {
-                            Image(systemName: message.hasPrefix("Sökningen kunde inte") ? "wifi.exclamationmark" : "info.circle")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(PoddyTheme.accent)
-                            Text(message)
-                                .font(.system(size: 12))
-                                .foregroundStyle(PoddyTheme.secondaryInk)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            if message.hasPrefix("Sökningen kunde inte") {
-                                Button {
-                                    Task { await search() }
-                                } label: {
-                                    Text("Försök igen")
-                                        .font(.system(size: 11, weight: .bold))
-                                        .foregroundStyle(PoddyTheme.accent)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Försök söka igen")
-                            }
-                        }
-                        .padding(.horizontal, 13)
-                        .padding(.vertical, 11)
-                        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(PoddyTheme.separator, lineWidth: 0.8))
-                    }
-
-                    if results.isEmpty
-                        && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        && personalizedSuggestions.isEmpty {
-                        HStack(spacing: 13) {
-                            Image(systemName: "waveform.path")
-                                .font(.system(size: 19, weight: .semibold))
-                                .foregroundStyle(PoddyTheme.accent)
-                                .frame(width: 44, height: 44)
-                                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Dina personliga poddtips växer fram här")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(PoddyTheme.ink)
-                                Text("Fortsätt lyssna som vanligt. När Poddy hittar återkommande ämnen i din lyssningshistorik visas rekommendationer här.")
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(PoddyTheme.secondaryInk)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            Spacer(minLength: 0)
-                        }
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .stroke(PoddyTheme.separator, lineWidth: 0.8))
-                    }
-
-                    if results.isEmpty && !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isSearching {
-                        ContentUnavailableView.search(text: query)
-                            .frame(maxWidth: .infinity, minHeight: 180)
-                    } else if results.isEmpty {
-                        chartSection("Populära poddar", subtitle: "Sveriges topplista just nu", podcasts: popularPodcasts, style: .ranked)
-                        chartSection("Nya poddar", subtitle: "Poddar med färska avsnitt att upptäcka", podcasts: newPodcasts, style: .new)
-
-                        if !personalizedSuggestions.isEmpty {
-                            VStack(alignment: .leading, spacing: 11) {
-                                HStack(alignment: .firstTextBaseline) {
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text("Rekommenderat för dig")
-                                            .font(PoddyTheme.sectionFont())
-                                            .foregroundStyle(PoddyTheme.ink)
-                                        Text("Utifrån din lyssningshistorik")
-                                            .font(.system(size: 11, weight: .medium))
-                                            .foregroundStyle(PoddyTheme.secondaryInk)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "sparkles")
-                                        .font(.system(size: 14, weight: .semibold))
-                                        .foregroundStyle(PoddyTheme.accent)
-                                }
-
-                                if !visiblePersonalizedRecommendations.isEmpty {
-                                    ScrollView(.horizontal, showsIndicators: false) {
-                                        HStack(alignment: .top, spacing: 12) {
-                                            ForEach(visiblePersonalizedRecommendations.prefix(8)) { recommendation in
-                                                Button {
-                                                    selectedResult = recommendation
-                                                } label: {
-                                                    VStack(alignment: .leading, spacing: 7) {
-                                                        AsyncImage(url: recommendation.artworkURL) { phase in
-                                                            if let image = phase.image {
-                                                                image.resizable().scaledToFill()
-                                                            } else {
-                                                                artworkFallback
-                                                            }
-                                                        }
-                                                        .frame(width: 132, height: 132)
-                                                        .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-                                                        Text(recommendation.title)
-                                                            .font(.system(size: 12, weight: .semibold))
-                                                            .foregroundStyle(PoddyTheme.ink)
-                                                            .lineLimit(2)
-                                                            .multilineTextAlignment(.leading)
-                                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                                        Text(recommendation.artist)
-                                                            .font(.system(size: 10, weight: .medium))
-                                                            .foregroundStyle(PoddyTheme.secondaryInk)
-                                                            .lineLimit(1)
-                                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                                    }
-                                                    .frame(width: 132, alignment: .leading)
-                                                    .contentShape(Rectangle())
-                                                }
-                                                .buttonStyle(.plain)
-                                            }
-                                        }
-                                    }
-                                } else if isLoadingPersonalizedPodcasts {
-                                    HStack(spacing: 8) {
-                                        ProgressView().tint(PoddyTheme.accent)
-                                        Text("Hämtar poddtips utifrån din lyssning…")
-                                            .font(.system(size: 11, weight: .medium))
-                                            .foregroundStyle(PoddyTheme.secondaryInk)
-                                    }
-                                    .padding(.vertical, 8)
-                                } else if personalizedRecommendationsFailed {
-                                    HStack(spacing: 8) {
-                                        Text("Kunde inte hämta personliga poddtips just nu.")
-                                            .font(.system(size: 11, weight: .medium))
-                                            .foregroundStyle(PoddyTheme.secondaryInk)
-                                        Button("Försök igen") {
-                                            refreshPersonalizedPodcastRecommendations()
-                                        }
-                                        .font(.system(size: 11, weight: .bold))
-                                        .foregroundStyle(PoddyTheme.accent)
-                                        .buttonStyle(.plain)
-                                    }
-                                }
-                            }
-                        }
-
-                        VStack(alignment: .leading, spacing: 13) {
-                            HStack {
-                                Text("Utforska kategorier")
-                                    .font(PoddyTheme.sectionFont()).foregroundStyle(PoddyTheme.ink)
-                                Spacer()
-                            }
-                            LazyVGrid(
-                                columns: Array(
-                                    repeating: GridItem(.flexible(), spacing: 10),
-                                    count: horizontalSizeClass == .regular ? 3 : 2
-                                ),
-                                spacing: 10
-                            ) {
-                                categoryTile("True Crime", searchTerm: "true crime", symbol: "eye.fill", color: Color(red: 0.62, green: 0.25, blue: 0.22))
-                                categoryTile("Historia", searchTerm: "historia", symbol: "hourglass", color: Color(red: 0.48, green: 0.34, blue: 0.24))
-                                categoryTile("Samhälle", searchTerm: "samhälle", symbol: "building.2.fill", color: Color(red: 0.45, green: 0.38, blue: 0.59))
-                                categoryTile("Vetenskap", searchTerm: "vetenskap", symbol: "atom", color: Color(red: 0.22, green: 0.43, blue: 0.62))
-                                categoryTile("Teknik", searchTerm: "teknik", symbol: "cpu.fill", color: Color(red: 0.20, green: 0.48, blue: 0.52))
-                                categoryTile("Hälsa", searchTerm: "hälsa", symbol: "heart.fill", color: Color(red: 0.30, green: 0.47, blue: 0.28))
-                                categoryTile("Sport", searchTerm: "sport", symbol: "figure.run", color: Color(red: 0.62, green: 0.40, blue: 0.18))
-                                categoryTile("Humor", searchTerm: "humor", symbol: "face.smiling.fill", color: Color(red: 0.58, green: 0.38, blue: 0.58))
-                            }
-                        }
-                    } else {
-                        VStack(alignment: .leading, spacing: 14) {
-                            HStack(alignment: .center) {
-                                if let selectedCategory {
-                                    Button {
-                                        self.selectedCategory = nil
-                                        query = ""
-                                        results = []
-                                        message = nil
-                                    } label: {
-                                        Label("Upptäck", systemImage: "chevron.left")
-                                            .font(.system(size: 11, weight: .semibold))
-                                            .foregroundStyle(PoddyTheme.accent)
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(selectedCategory?.uppercased() ?? "SÖKRESULTAT")
-                                        .font(.system(size: 10, weight: .bold)).tracking(1.25)
-                                        .foregroundStyle(PoddyTheme.secondaryInk)
-                                    if let selectedCategory {
-                                        Text("Poddar inom \(selectedCategory.lowercased())")
-                                            .font(.system(size: 11, weight: .medium))
-                                            .foregroundStyle(PoddyTheme.secondaryInk)
-                                    }
-                                }
-                                Spacer()
-                                Text("\(visibleResults.count) träffar").font(.system(size: 11)).foregroundStyle(PoddyTheme.secondaryInk)
-                            }
-                            LazyVStack(spacing: 10) {
-                                ForEach(visibleResults) { result in
-                                    Button {
-                                        selectedResult = result
-                                    } label: {
-                                        HStack(spacing: 13) {
-                                            AsyncImage(url: result.artworkURL) { phase in
-                                                if let image = phase.image { image.resizable().scaledToFill() }
-                                                else { artworkFallback }
-                                            }
-                                            .frame(width: 70, height: 70)
-                                            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-                                            .overlay {
-                                                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                                    .stroke(PoddyTheme.separator, lineWidth: 0.8)
-                                            }
-                                            VStack(alignment: .leading, spacing: 4) {
-                                                Text(result.title).font(.system(size: 14, weight: .semibold))
-                                                    .foregroundStyle(PoddyTheme.ink).lineLimit(2).multilineTextAlignment(.leading)
-                                                Text(result.artist).font(.system(size: 11)).foregroundStyle(PoddyTheme.secondaryInk)
-                                                    .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                                                if let genre = result.genre {
-                                                    Text(genre.uppercased()).font(.system(size: 9, weight: .bold)).tracking(0.7)
-                                                        .foregroundStyle(PoddyTheme.accent).lineLimit(1)
-                                                }
-                                                if isSubscribed(result) {
-                                                    Label("I ditt bibliotek", systemImage: "checkmark.circle.fill")
-                                                        .font(.system(size: 10, weight: .semibold))
-                                                        .foregroundStyle(PoddyTheme.turquoise)
-                                                }
-                                                HStack(spacing: 5) {
-                                                    Text("Visa podd och avsnitt")
-                                                    Image(systemName: "arrow.up.right")
-                                                }
-                                                .font(.system(size: 10, weight: .semibold)).foregroundStyle(PoddyTheme.accent)
-                                            }
-                                            Spacer(minLength: 0)
-                                            if result.usableFeedURL == nil {
-                                                Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
-                                                    .foregroundStyle(PoddyTheme.secondaryInk)
-                                            } else {
-                                                Color.clear.frame(width: 32, height: 32)
-                                            }
-                                        }
-                                        .padding(11)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-                                        .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous)
-                                            .stroke(PoddyTheme.separator, lineWidth: 0.8))
-                                        .contentShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
-                                    }
-                                    .buttonStyle(.plain)
-                                    .overlay(alignment: .trailing) {
-                                        if result.usableFeedURL != nil && !isSubscribed(result) {
-                                            Button {
-                                                Task { await quickSubscribe(result) }
-                                            } label: {
-                                                Image(systemName: addingID == result.id ? "hourglass" : "plus")
-                                                    .font(.system(size: 13, weight: .bold))
-                                                    .foregroundStyle(.white)
-                                                    .frame(width: 32, height: 32)
-                                                    .background(PoddyTheme.accent, in: Circle())
-                                            }
-                                            .buttonStyle(.plain)
-                                            .disabled(addingID != nil)
-                                            .padding(.trailing, 16)
-                                            .accessibilityLabel("Prenumerera på \(result.title)")
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                VStack(alignment: .leading, spacing: 24) {
+                    discoverHeader
+                    discoverSearchBar
+                    discoverMessage
+                    discoverMainContent
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
+                .padding(.top, 18)
                 .padding(.bottom, 34)
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $selectedResult) { result in
-                PodcastDirectoryDetailView(result: result, isAlreadySubscribed: isSubscribed(result), onAddPodcast: onAddPodcast, onPlay: onPlay)
+                PodcastDirectoryDetailView(
+                    result: result,
+                    isAlreadySubscribed: isSubscribed(result),
+                    onAddPodcast: onAddPodcast,
+                    onPlay: onPlay
+                )
             }
             .task {
-                // Show the last successful charts immediately; refresh them in parallel.
                 restoreCachedDiscoverCharts()
                 async let charts: Void = loadDiscoverCharts()
                 let requestID = UUID()
@@ -1468,9 +1168,7 @@ private struct DiscoverView: View {
             }
             .onChange(of: resetToken) { _, _ in
                 resetToDiscoverHome()
-                if shouldRefreshCharts {
-                    Task { await loadDiscoverCharts() }
-                }
+                if shouldRefreshCharts { Task { await loadDiscoverCharts() } }
             }
             .onChange(of: listeningHistorySignature) { _, _ in
                 refreshPersonalizedPodcastRecommendations()
@@ -1492,6 +1190,327 @@ private struct DiscoverView: View {
                           query.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed else { return }
                     await search()
                 }
+            }
+        }
+    }
+
+    private var discoverHeader: some View {
+        HStack(spacing: 12) {
+            PoddyMascotView(pose: .discover, size: 82)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Upptäck")
+                    .font(.system(size: 36, weight: .bold, design: .rounded))
+                    .tracking(-1.2)
+                    .foregroundStyle(PoddyTheme.ink)
+                Text("Hitta nästa favorit att lyssna på")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(PoddyTheme.secondaryInk)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var discoverSearchBar: some View {
+        HStack(spacing: 11) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 17))
+                .foregroundStyle(PoddyTheme.secondaryInk)
+            TextField("Sök poddar och avsnitt", text: $query)
+                .font(.system(size: 14))
+                .foregroundStyle(PoddyTheme.ink)
+                .tint(PoddyTheme.accent)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .onSubmit { Task { await search() } }
+            if !query.isEmpty {
+                Button {
+                    activeSearchID = UUID()
+                    isSearching = false
+                    query = ""
+                    results = []
+                    message = nil
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                }
+                .accessibilityLabel("Rensa sökning")
+            }
+            Button { Task { await search() } } label: {
+                if isSearching {
+                    ProgressView().tint(PoddyTheme.accent)
+                } else {
+                    Text("Sök")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(PoddyTheme.accent)
+                }
+            }
+            .disabled(isSearching || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+        .padding(.horizontal, 15)
+        .padding(.vertical, 15)
+        .background(PoddyTheme.surface, in: Capsule())
+        .overlay(Capsule().stroke(PoddyTheme.separator, lineWidth: 1))
+    }
+
+    @ViewBuilder
+    private var discoverMessage: some View {
+        if let message {
+            HStack(spacing: 10) {
+                Image(systemName: message.hasPrefix("Sökningen kunde inte") ? "wifi.exclamationmark" : "info.circle")
+                    .foregroundStyle(PoddyTheme.accent)
+                Text(message)
+                    .font(.system(size: 12))
+                    .foregroundStyle(PoddyTheme.secondaryInk)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if message.hasPrefix("Sökningen kunde inte") {
+                    Button("Försök igen") { Task { await search() } }
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(PoddyTheme.accent)
+                        .buttonStyle(.plain)
+                }
+            }
+            .padding(13)
+            .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(PoddyTheme.separator, lineWidth: 0.8))
+        }
+    }
+
+    @ViewBuilder
+    private var discoverMainContent: some View {
+        if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && results.isEmpty && !isSearching {
+            ContentUnavailableView.search(text: query)
+                .frame(maxWidth: .infinity, minHeight: 180)
+        } else if results.isEmpty {
+            discoverHomeContent
+        } else {
+            discoverResults
+        }
+    }
+
+    private var discoverHomeContent: some View {
+        VStack(alignment: .leading, spacing: 25) {
+            if personalizedSuggestions.isEmpty {
+                emptyPersonalizedHint
+            }
+            chartSection("Populära poddar", subtitle: "Sveriges topplista just nu", podcasts: popularPodcasts, style: .ranked)
+            chartSection("Nya poddar", subtitle: "Poddar med färska avsnitt att upptäcka", podcasts: newPodcasts, style: .new)
+            personalizedRecommendationSection
+            discoverCategories
+        }
+    }
+
+    private var emptyPersonalizedHint: some View {
+        HStack(spacing: 13) {
+            Image(systemName: "waveform.path")
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(PoddyTheme.accent)
+                .frame(width: 44, height: 44)
+                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 13))
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Dina personliga poddtips växer fram här")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(PoddyTheme.ink)
+                Text("Fortsätt lyssna som vanligt. När Poddy hittar återkommande ämnen i din lyssningshistorik visas rekommendationer här.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(PoddyTheme.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(PoddyTheme.separator, lineWidth: 0.8))
+    }
+
+    @ViewBuilder
+    private var personalizedRecommendationSection: some View {
+        if !personalizedSuggestions.isEmpty {
+            VStack(alignment: .leading, spacing: 11) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Rekommenderat för dig")
+                            .font(PoddyTheme.sectionFont())
+                            .foregroundStyle(PoddyTheme.ink)
+                        Text("Utifrån din lyssningshistorik")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                    }
+                    Spacer()
+                    Image(systemName: "sparkles").foregroundStyle(PoddyTheme.accent)
+                }
+                if !visiblePersonalizedRecommendations.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(alignment: .top, spacing: 12) {
+                            ForEach(visiblePersonalizedRecommendations.prefix(8)) { recommendation in
+                                Button { selectedResult = recommendation } label: {
+                                    VStack(alignment: .leading, spacing: 7) {
+                                        AsyncImage(url: recommendation.artworkURL) { phase in
+                                            if let image = phase.image { image.resizable().scaledToFill() }
+                                            else { artworkFallback }
+                                        }
+                                        .frame(width: 132, height: 132)
+                                        .clipShape(RoundedRectangle(cornerRadius: 15))
+                                        Text(recommendation.title)
+                                            .font(.system(size: 12, weight: .semibold))
+                                            .foregroundStyle(PoddyTheme.ink)
+                                            .lineLimit(2)
+                                        Text(recommendation.artist)
+                                            .font(.system(size: 10, weight: .medium))
+                                            .foregroundStyle(PoddyTheme.secondaryInk)
+                                            .lineLimit(1)
+                                    }
+                                    .frame(width: 132, alignment: .leading)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                } else if isLoadingPersonalizedPodcasts {
+                    HStack {
+                        ProgressView().tint(PoddyTheme.accent)
+                        Text("Hämtar poddtips utifrån din lyssning…")
+                            .font(.system(size: 11))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                    }
+                } else if personalizedRecommendationsFailed {
+                    HStack {
+                        Text("Kunde inte hämta personliga poddtips just nu.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                        Button("Försök igen") { refreshPersonalizedPodcastRecommendations() }
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(PoddyTheme.accent)
+                    }
+                }
+            }
+        }
+    }
+
+    private var discoverCategories: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            Text("Utforska kategorier")
+                .font(PoddyTheme.sectionFont())
+                .foregroundStyle(PoddyTheme.ink)
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: horizontalSizeClass == .regular ? 3 : 2),
+                spacing: 10
+            ) {
+                categoryTile("True Crime", searchTerm: "true crime", symbol: "eye.fill", color: Color(red: 0.62, green: 0.25, blue: 0.22))
+                categoryTile("Historia", searchTerm: "historia", symbol: "hourglass", color: Color(red: 0.48, green: 0.34, blue: 0.24))
+                categoryTile("Samhälle", searchTerm: "samhälle", symbol: "building.2.fill", color: Color(red: 0.45, green: 0.38, blue: 0.59))
+                categoryTile("Vetenskap", searchTerm: "vetenskap", symbol: "atom", color: Color(red: 0.22, green: 0.43, blue: 0.62))
+                categoryTile("Teknik", searchTerm: "teknik", symbol: "cpu.fill", color: Color(red: 0.20, green: 0.48, blue: 0.52))
+                categoryTile("Hälsa", searchTerm: "hälsa", symbol: "heart.fill", color: Color(red: 0.30, green: 0.47, blue: 0.28))
+                categoryTile("Sport", searchTerm: "sport", symbol: "figure.run", color: Color(red: 0.62, green: 0.40, blue: 0.18))
+                categoryTile("Humor", searchTerm: "humor", symbol: "face.smiling.fill", color: Color(red: 0.58, green: 0.38, blue: 0.58))
+            }
+        }
+    }
+
+    private var discoverResults: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                if selectedCategory != nil {
+                    Button {
+                        selectedCategory = nil
+                        query = ""
+                        results = []
+                        message = nil
+                    } label: {
+                        Label("Upptäck", systemImage: "chevron.left")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(PoddyTheme.accent)
+                    }
+                    .buttonStyle(.plain)
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(selectedCategory?.uppercased() ?? "SÖKRESULTAT")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.25)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                    if let selectedCategory {
+                        Text("Poddar inom \(selectedCategory.lowercased())")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                    }
+                }
+                Spacer()
+                Text("\(visibleResults.count) träffar")
+                    .font(.system(size: 11))
+                    .foregroundStyle(PoddyTheme.secondaryInk)
+            }
+            LazyVStack(spacing: 10) {
+                ForEach(visibleResults) { result in
+                    discoverResultRow(result)
+                }
+            }
+        }
+    }
+
+    private func discoverResultRow(_ result: PodcastDirectoryResult) -> some View {
+        Button { selectedResult = result } label: {
+            HStack(spacing: 13) {
+                AsyncImage(url: result.artworkURL) { phase in
+                    if let image = phase.image { image.resizable().scaledToFill() }
+                    else { artworkFallback }
+                }
+                .frame(width: 70, height: 70)
+                .clipShape(RoundedRectangle(cornerRadius: 13))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(result.title)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(PoddyTheme.ink)
+                        .lineLimit(2)
+                    Text(result.artist)
+                        .font(.system(size: 11))
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                        .lineLimit(1)
+                    if let genre = result.genre {
+                        Text(genre.uppercased())
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(PoddyTheme.accent)
+                    }
+                    if isSubscribed(result) {
+                        Label("I ditt bibliotek", systemImage: "checkmark.circle.fill")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(PoddyTheme.turquoise)
+                    }
+                    Text("Visa podd och avsnitt  ↗")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(PoddyTheme.accent)
+                }
+                Spacer(minLength: 0)
+                if result.usableFeedURL == nil {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                } else {
+                    Color.clear.frame(width: 32, height: 32)
+                }
+            }
+            .padding(11)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 17))
+            .overlay(RoundedRectangle(cornerRadius: 17).stroke(PoddyTheme.separator, lineWidth: 0.8))
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .trailing) {
+            if result.usableFeedURL != nil && !isSubscribed(result) {
+                Button {
+                    Task { await quickSubscribe(result) }
+                } label: {
+                    Image(systemName: addingID == result.id ? "hourglass" : "plus")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 32, height: 32)
+                        .background(PoddyTheme.accent, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .disabled(addingID != nil)
+                .padding(.trailing, 16)
+                .accessibilityLabel("Prenumerera på \(result.title)")
             }
         }
     }
