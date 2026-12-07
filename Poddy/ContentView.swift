@@ -911,7 +911,7 @@ private struct HomeView: View {
 }
 private struct DiscoverView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    let onAddPodcast: (ParsedPodcastFeed) async throws -> Void
+    let onAddPodcast: (String) async throws -> Void
     let onPlay: (Episode) -> Void
     let resetToken: Int
     @State private var query = ""
@@ -2047,7 +2047,7 @@ private struct DiscoverView: View {
 private struct PodcastDirectoryDetailView: View {
     let result: PodcastDirectoryResult
     let isAlreadySubscribed: Bool
-    let onAddPodcast: (String) async throws -> Void
+    let onAddPodcast: (ParsedPodcastFeed) async throws -> Void
     let onPlay: (Episode) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var isAdding = false
