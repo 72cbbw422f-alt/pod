@@ -154,7 +154,7 @@ struct ContentView: View {
         // wait for every preceding podcast. SwiftData writes remain serialized
         // by PodcastLibraryService's MainActor isolation.
         let feedURLs = feedsToRefresh.map(\.feedURL)
-        let maximumConcurrentRefreshes = 4
+        let maximumConcurrentRefreshes = 6
         await withTaskGroup(of: Void.self) { group in
             var nextIndex = 0
             for _ in 0..<min(maximumConcurrentRefreshes, feedURLs.count) {
