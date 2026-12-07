@@ -5,6 +5,8 @@ struct EpisodeNotificationsView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var allEpisodes: [StoredEpisode]
     let onPlay: (Episode) -> Void
+    let isPlayingEpisode: (Episode) -> Bool
+    let onTogglePlayback: (Episode) -> Void
     @AppStorage("poddy.notifications.lastViewedAt") private var lastViewedAt = 0.0
 
     private var notifications: [StoredEpisode] {
@@ -72,20 +74,22 @@ struct EpisodeNotificationsView: View {
 
                     LazyVStack(spacing: 0) {
                         ForEach(notifications, id: \.stableID) { stored in
-                            Button {
-                                stored.isNotificationRead = true
-                                try? modelContext.save()
-                                onPlay(makeEpisode(stored))
-                            } label: {
-                                HStack(spacing: 12) {
-                                    PodcastArtwork(
-                                        symbol: "waveform",
-                                        tint: "orange",
-                                        artworkURL: stored.artworkURL,
-                                        size: 58
-                                    )
-                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            let episode = makeEpisode(stored)
+                            let currentlyPlaying = isPlayingEpisode(episode)
+                            HStack(spacing: 12) {
+                                PodcastArtwork(
+                                    symbol: "waveform",
+                                    tint: "orange",
+                                    artworkURL: stored.artworkURL,
+                                    size: 58
+                                )
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
 
+                                Button {
+                                    stored.isNotificationRead = true
+                                    try? modelContext.save()
+                                    onPlay(episode)
+                                } label: {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(stored.podcastTitle.uppercased())
                                             .font(.system(size: 9, weight: .bold))
@@ -101,18 +105,27 @@ struct EpisodeNotificationsView: View {
                                             .font(.caption)
                                             .foregroundStyle(PoddyTheme.secondaryInk)
                                     }
-                                    Spacer(minLength: 4)
-                                    if !stored.isNotificationRead { Circle().fill(PoddyTheme.accent).frame(width: 8, height: 8) }
-                                    Image(systemName: "play.circle.fill")
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                if !stored.isNotificationRead { Circle().fill(PoddyTheme.accent).frame(width: 8, height: 8) }
+                                Button {
+                                    stored.isNotificationRead = true
+                                    try? modelContext.save()
+                                    onTogglePlayback(episode)
+                                } label: {
+                                    Image(systemName: currentlyPlaying ? "pause.circle.fill" : "play.circle.fill")
                                         .font(.system(size: 27))
                                         .foregroundStyle(PoddyTheme.accent)
+                                        .frame(width: 36, height: 42)
                                 }
-                                .padding(.vertical, 13)
-                                .padding(.horizontal, 8)
-                                .background(stored.isNotificationRead ? Color.clear : PoddyTheme.accent.opacity(0.055), in: RoundedRectangle(cornerRadius: 14))
-                                .contentShape(Rectangle())
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(currentlyPlaying ? "Pausa \(stored.title)" : "Spela \(stored.title)")
                             }
-                            .buttonStyle(.plain)
+                            .padding(.vertical, 13)
+                            .padding(.horizontal, 8)
+                            .background(stored.isNotificationRead ? Color.clear : PoddyTheme.accent.opacity(0.055), in: RoundedRectangle(cornerRadius: 14))
                             Divider().overlay(PoddyTheme.separator)
                         }
                     }
