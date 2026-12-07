@@ -84,7 +84,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
     private var seenEpisodeIDs: Set<String> = []
     private var exceededEpisodeLimit = false
     private var currentEpisode: DraftEpisode?
-    private var textBuffer = ""
+    private var textBuffer: [String] = []
 
     init(feedURL: URL) {
         self.feedURL = feedURL
@@ -98,7 +98,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         seenEpisodeIDs = []
         exceededEpisodeLimit = false
         currentEpisode = nil
-        textBuffer = ""
+        textBuffer = []
         let parser = XMLParser(data: data)
         parser.delegate = self
         parser.shouldResolveExternalEntities = false
@@ -120,7 +120,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes: [String: String]) {
         let name = localName(elementName)
-        textBuffer = ""
+        textBuffer = []
 
         if name == "item" || name == "entry" {
             currentEpisode = DraftEpisode()
@@ -155,18 +155,18 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
     }
 
     func parser(_ parser: XMLParser, foundCharacters string: String) {
-        textBuffer += string
+        textBuffer.append(string)
     }
 
     func parser(_ parser: XMLParser, foundCDATA CDATABlock: Data) {
         if let value = String(data: CDATABlock, encoding: .utf8) {
-            textBuffer += value
+            textBuffer.append(value)
         }
     }
 
     func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
         let name = localName(elementName)
-        let value = textBuffer.trimmingCharacters(in: .whitespacesAndNewlines)
+        let value = textBuffer.joined().trimmingCharacters(in: .whitespacesAndNewlines)
 
         if currentEpisode != nil {
             switch name {
@@ -210,7 +210,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
             }
         }
 
-        textBuffer = ""
+        textBuffer = []
     }
 
     private func appendEpisode(_ draft: DraftEpisode) {
