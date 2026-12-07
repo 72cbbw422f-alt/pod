@@ -57,6 +57,27 @@ struct LibraryView: View {
                         .disabled(isRefreshing || subscriptions.isEmpty)
                         .accessibilityLabel(isRefreshing ? "Uppdaterar biblioteket" : "Uppdatera alla poddar")
                     }
+                    if isRefreshing {
+                        VStack(alignment: .leading, spacing: 7) {
+                            HStack {
+                                Text("Uppdaterar poddar")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Spacer()
+                                Text("\(refreshProgress) av \(refreshTotal)")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                            }
+                            ProgressView(value: Double(refreshProgress), total: Double(max(refreshTotal, 1)))
+                                .tint(PoddyTheme.accent)
+                        }
+                        .padding(.top, -12)
+                        .accessibilityElement(children: .combine)
+                    } else if let refreshMessage {
+                        Text(refreshMessage)
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                    }
                     libraryShortcuts
 
                     Text("PODDAR I DITT BIBLIOTEK")
@@ -184,25 +205,6 @@ struct LibraryView: View {
                         }
                         }
                     }
-                    if isRefreshing {
-                        VStack(alignment: .leading, spacing: 7) {
-                            HStack {
-                                Text("Uppdaterar poddar")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(PoddyTheme.ink)
-                                Spacer()
-                                Text("\(refreshProgress) av \(refreshTotal)")
-                                    .font(.caption.monospacedDigit())
-                                    .foregroundStyle(PoddyTheme.secondaryInk)
-                            }
-                            ProgressView(value: Double(refreshProgress), total: Double(max(refreshTotal, 1)))
-                                .tint(PoddyTheme.accent)
-                        }
-                        .padding(.top, 4)
-                        .accessibilityElement(children: .combine)
-                    } else if let refreshMessage {
-                        Text(refreshMessage).font(.footnote.weight(.medium)).foregroundStyle(PoddyTheme.secondaryInk)
-                    }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 32)
             }
@@ -223,7 +225,11 @@ struct LibraryView: View {
             .sheet(item: $destination) { route in
                 switch route {
                 case .inbox:
-                    InboxView(onPlay: onPlay)
+                    InboxView(
+                        onPlay: onPlay,
+                        isPlayingEpisode: isPlayingEpisode,
+                        onTogglePlayback: onTogglePlayback
+                    )
                 case .inProgress:
                     StartedEpisodesView(onPlay: onPlay, isPlayingEpisode: isPlayingEpisode, onTogglePlayback: onTogglePlayback)
                 case .saved:
@@ -394,7 +400,7 @@ struct LibraryView: View {
         )
         var updated = 0
         var failedFeedTitles: [String] = []
-        let maximumConcurrentRefreshes = 4
+        let maximumConcurrentRefreshes = 6
 
         // Keep a small number of RSS requests in flight. Network waits overlap,
         // while PodcastLibraryService remains MainActor-isolated for SwiftData writes.
