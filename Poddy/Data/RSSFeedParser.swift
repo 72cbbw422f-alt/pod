@@ -44,6 +44,13 @@ struct ParsedPodcastFeed: Identifiable, Hashable, Sendable {
 enum RSSFeedError: LocalizedError, Equatable {
     case invalidURL
     case invalidResponse
+    case missingHTTPResponse
+    case unsafeRedirect
+    case httpStatus(Int)
+    case feedTooLarge(limitMB: Int)
+    case invalidContentType(String)
+    case incompletePayload(expected: Int64, actual: Int)
+    case emptyPayload
     case emptyFeed
     case tooManyEpisodes
     case parsingFailed
@@ -51,12 +58,32 @@ enum RSSFeedError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .invalidURL: return "Ange en giltig webbadress till ett podcastflöde."
-        case .invalidResponse: return "Podcastflödet kunde inte hämtas."
-        case .emptyFeed: return "Flödet verkar sakna podcastinformation."
-        case .tooManyEpisodes: return "Podcastflödet innehåller fler än 10 000 avsnitt och kan inte importeras säkert."
-        case .parsingFailed: return "Podcastflödet kunde inte läsas."
-        case .notModified: return "Podcastflödet har inte ändrats."
+        case .invalidURL:
+            return "Ange en giltig webbadress till ett podcastflöde."
+        case .invalidResponse:
+            return "Podcastservern skickade ett svar som Poddy inte kunde använda."
+        case .missingHTTPResponse:
+            return "Podcastservern svarade inte med ett giltigt HTTP-svar."
+        case .unsafeRedirect:
+            return "Podcastflödet skickade vidare till en osäker webbadress."
+        case .httpStatus(let code):
+            return "Podcastservern svarade med HTTP-fel \(code)."
+        case .feedTooLarge(let limitMB):
+            return "Podcastflödet är större än Poddy tillåter (max \(limitMB) MB)."
+        case .invalidContentType(let type):
+            return "Podcastservern skickade ett oväntat innehåll (\(type))."
+        case .incompletePayload(let expected, let actual):
+            return "Podcastflödet laddades inte ned helt (\(actual) av \(expected) byte)."
+        case .emptyPayload:
+            return "Podcastservern skickade ett tomt flöde."
+        case .emptyFeed:
+            return "Flödet verkar sakna podcastinformation."
+        case .tooManyEpisodes:
+            return "Podcastflödet innehåller fler än 10 000 avsnitt och kan inte importeras säkert."
+        case .parsingFailed:
+            return "Podcastflödet kunde inte läsas. XML-innehållet verkar vara felaktigt."
+        case .notModified:
+            return "Podcastflödet har inte ändrats."
         }
     }
 }
