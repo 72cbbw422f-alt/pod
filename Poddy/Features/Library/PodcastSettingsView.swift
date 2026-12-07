@@ -129,7 +129,25 @@ struct PodcastSettingsView: View {
                             .disabled(subscription.usesGlobalAutomaticDownloads)
                             .opacity(subscription.usesGlobalAutomaticDownloads ? 0.55 : 1)
                             Divider().overlay(PoddyTheme.separator)
-                            preferenceToggle($subscription.deleteAfterListening, symbol: "trash", title: "Radera efter lyssning", subtitle: "Ta bort automatisk nedladdning när avsnittet är klart")
+                            Toggle(isOn: $subscription.usesGlobalDeleteAfterListening) {
+                                settingsLabel(
+                                    symbol: "slider.horizontal.3",
+                                    title: "Följ global standard",
+                                    subtitle: subscription.usesGlobalDeleteAfterListening ? "Ändras från huvudinställningarna" : "Eget undantag för den här podden"
+                                )
+                            }
+                            .tint(PoddyTheme.accent)
+                            .padding(.horizontal, 15)
+                            .padding(.vertical, 14)
+                            Divider().overlay(PoddyTheme.separator)
+                            preferenceToggle(
+                                $subscription.deleteAfterListening,
+                                symbol: "trash",
+                                title: "Radera efter lyssning",
+                                subtitle: subscription.usesGlobalDeleteAfterListening ? "Ärvd från global standard" : "Ta bort automatisk nedladdning när avsnittet är klart"
+                            )
+                            .disabled(subscription.usesGlobalDeleteAfterListening)
+                            .opacity(subscription.usesGlobalDeleteAfterListening ? 0.55 : 1)
                             Divider().overlay(PoddyTheme.separator)
                             Toggle(isOn: $subscription.usesGlobalEpisodeLimit) {
                                 settingsLabel(
