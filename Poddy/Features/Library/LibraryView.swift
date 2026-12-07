@@ -398,17 +398,14 @@ struct LibraryView: View {
             subscriptions.map { ($0.feedURL, $0.title) },
             uniquingKeysWith: { first, _ in first }
         )
-        var updated = 0
-        var failedFeedTitles: [String] = []
         let maximumConcurrentRefreshes = 6
 
-        // Keep a small number of RSS requests in flight. Network waits overlap,
-        // while PodcastLibraryService remains MainActor-isolated for SwiftData writes.
+        // First pass: overlap network waits while keeping SwiftData mutations
+        // serialized by PodcastLibraryService's MainActor isolation.
+        var failedFeedURLs: [String] = []
         await withTaskGroup(of: (String, Bool).self) { group in
             var nextIndex = 0
-            let initialCount = min(maximumConcurrentRefreshes, feedURLs.count)
-
-            for _ in 0..<initialCount {
+            for _ in 0..<min(maximumConcurrentRefreshes, feedURLs.count) {
                 let feedURL = feedURLs[nextIndex]
                 nextIndex += 1
                 group.addTask {
@@ -422,13 +419,8 @@ struct LibraryView: View {
             }
 
             for await (feedURL, succeeded) in group {
-                if succeeded {
-                    updated += 1
-                } else {
-                    failedFeedTitles.append(titlesByFeedURL[feedURL] ?? "Okänd podd")
-                }
+                if !succeeded { failedFeedURLs.append(feedURL) }
                 refreshProgress += 1
-
                 if nextIndex < feedURLs.count {
                     let nextFeedURL = feedURLs[nextIndex]
                     nextIndex += 1
@@ -443,11 +435,55 @@ struct LibraryView: View {
                 }
             }
         }
-        if failedFeedTitles.isEmpty {
+
+        // Retry transient network/server failures once. A failed feed keeps its
+        // previous lastRefreshedAt because the service only advances it on save.
+        if !failedFeedURLs.isEmpty {
+            refreshMessage = "Försöker igen med \(failedFeedURLs.count) poddar…"
+            try? await Task.sleep(for: .seconds(1))
+            let retryURLs = failedFeedURLs
+            failedFeedURLs = []
+            await withTaskGroup(of: (String, Bool).self) { group in
+                var nextIndex = 0
+                let retryConcurrency = 3
+                for _ in 0..<min(retryConcurrency, retryURLs.count) {
+                    let feedURL = retryURLs[nextIndex]
+                    nextIndex += 1
+                    group.addTask {
+                        do {
+                            try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
+                            return (feedURL, true)
+                        } catch {
+                            return (feedURL, false)
+                        }
+                    }
+                }
+
+                for await (feedURL, succeeded) in group {
+                    if !succeeded { failedFeedURLs.append(feedURL) }
+                    if nextIndex < retryURLs.count {
+                        let nextFeedURL = retryURLs[nextIndex]
+                        nextIndex += 1
+                        group.addTask {
+                            do {
+                                try await PodcastLibraryService.addOrRefresh(from: nextFeedURL, in: modelContext)
+                                return (nextFeedURL, true)
+                            } catch {
+                                return (nextFeedURL, false)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        let updated = feedURLs.count - failedFeedURLs.count
+        if failedFeedURLs.isEmpty {
             refreshMessage = "\(updated) poddar uppdaterade"
         } else {
-            let visibleFailures = failedFeedTitles.prefix(3).joined(separator: ", ")
-            let remainingCount = failedFeedTitles.count - min(failedFeedTitles.count, 3)
+            let failedTitles = failedFeedURLs.compactMap { titlesByFeedURL[$0] }
+            let visibleFailures = failedTitles.prefix(3).joined(separator: ", ")
+            let remainingCount = failedFeedURLs.count - min(failedFeedURLs.count, 3)
             let suffix = remainingCount > 0 ? " och \(remainingCount) till" : ""
             refreshMessage = "\(updated) uppdaterade · Misslyckades: \(visibleFailures)\(suffix)"
         }
