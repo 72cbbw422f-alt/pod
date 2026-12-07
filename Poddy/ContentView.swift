@@ -22,54 +22,7 @@ struct ContentView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Group {
-                switch selectedTab {
-                case 0: HomeView(
-                    onPlay: play,
-                    resetToken: homeResetToken,
-                    onOpenInbox: { selectedTab = 1 },
-                    onOpenLibrary: { selectedTab = 3 },
-                    isPlayingEpisode: { episode in
-                        selectedEpisode?.persistentID == episode.persistentID && playback.isPlaying
-                    },
-                    onTogglePlayback: { episode in
-                        if selectedEpisode?.persistentID == episode.persistentID {
-                            playback.togglePlayback()
-                        } else {
-                            play(episode)
-                        }
-                    }
-                )
-                case 1: InboxView(
-                    onPlay: play,
-                    isPlayingEpisode: { episode in
-                        selectedEpisode?.persistentID == episode.persistentID && playback.isPlaying
-                    },
-                    onTogglePlayback: { episode in
-                        if selectedEpisode?.persistentID == episode.persistentID {
-                            playback.togglePlayback()
-                        } else {
-                            play(episode)
-                        }
-                    }
-                )
-                case 2: DiscoverView(onAddPodcast: addPodcastFromDirectory, onPlay: play, resetToken: discoverResetToken)
-                case 3: LibraryView(
-                    onPlay: play,
-                    isPlayingEpisode: { episode in
-                        selectedEpisode?.persistentID == episode.persistentID && playback.isPlaying
-                    },
-                    onTogglePlayback: { episode in
-                        if selectedEpisode?.persistentID == episode.persistentID {
-                            playback.togglePlayback()
-                        } else {
-                            play(episode)
-                        }
-                    }
-                )
-                default: QueueView(onPlay: play)
-                }
-            }
+            selectedTabContent
             customTabBar
         }
         .tint(PoddyTheme.accent)
@@ -113,6 +66,50 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             Task { await refreshSubscribedFeedsIfNeeded() }
+        }
+    }
+
+
+    @ViewBuilder
+    private var selectedTabContent: some View {
+        switch selectedTab {
+        case 0:
+            HomeView(
+                onPlay: play,
+                resetToken: homeResetToken,
+                onOpenInbox: { selectedTab = 1 },
+                onOpenLibrary: { selectedTab = 3 },
+                isPlayingEpisode: isEpisodePlaying,
+                onTogglePlayback: toggleEpisodePlayback
+            )
+        case 1:
+            InboxView(
+                onPlay: play,
+                isPlayingEpisode: isEpisodePlaying,
+                onTogglePlayback: toggleEpisodePlayback
+            )
+        case 2:
+            DiscoverView(onAddPodcast: addPodcastFromDirectory, onPlay: play, resetToken: discoverResetToken)
+        case 3:
+            LibraryView(
+                onPlay: play,
+                isPlayingEpisode: isEpisodePlaying,
+                onTogglePlayback: toggleEpisodePlayback
+            )
+        default:
+            QueueView(onPlay: play)
+        }
+    }
+
+    private func isEpisodePlaying(_ episode: Episode) -> Bool {
+        selectedEpisode?.persistentID == episode.persistentID && playback.isPlaying
+    }
+
+    private func toggleEpisodePlayback(_ episode: Episode) {
+        if selectedEpisode?.persistentID == episode.persistentID {
+            playback.togglePlayback()
+        } else {
+            play(episode)
         }
     }
 
