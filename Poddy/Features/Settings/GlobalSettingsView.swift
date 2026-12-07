@@ -33,6 +33,7 @@ struct GlobalSettingsView: View {
     @AppStorage("poddy.defaultIntroSkipSeconds") private var defaultIntroSkipSeconds = 0.0
     @AppStorage("poddy.defaultOutroSkipSeconds") private var defaultOutroSkipSeconds = 0.0
     @AppStorage("poddy.downloadsOverCellular") private var downloadsOverCellular = false
+    @AppStorage("poddy.defaultAutomaticDownloadsEnabled") private var defaultAutomaticDownloadsEnabled = true
 
     @State private var showingImporter = false
     @State private var showingExporter = false
@@ -174,6 +175,30 @@ struct GlobalSettingsView: View {
                                         .font(.system(size: 14, weight: .semibold))
                                         .foregroundStyle(PoddyTheme.ink)
                                     Text(downloadsOverCellular ? "Nedladdningar får använda mobildata" : "Nedladdningar sker endast via Wi-Fi")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                }
+                            }
+                        }
+                        .tint(PoddyTheme.accent)
+                        .padding(.horizontal, 15)
+                        .padding(.vertical, 16)
+
+                        Rectangle().fill(PoddyTheme.separator).frame(height: 1)
+                            .padding(.leading, 70)
+
+                        Toggle(isOn: $defaultAutomaticDownloadsEnabled) {
+                            HStack(spacing: 13) {
+                                Image(systemName: "arrow.down.circle.fill")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.accent)
+                                    .frame(width: 42, height: 42)
+                                    .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Automatisk nedladdning som standard")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(PoddyTheme.ink)
+                                    Text(defaultAutomaticDownloadsEnabled ? "På för poddar som följer standarden" : "Av för poddar som följer standarden")
                                         .font(.system(size: 11))
                                         .foregroundStyle(PoddyTheme.secondaryInk)
                                 }
