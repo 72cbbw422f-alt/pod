@@ -114,10 +114,27 @@ enum BackgroundFeedRefresh {
         scheduleNextRefresh()
         let refreshOperation = Task { @MainActor in
             let context = ModelContext(modelContainer)
-            let subscriptions = (try? context.fetch(FetchDescriptor<PodcastSubscription>())) ?? []
+            let subscriptions = ((try? context.fetch(FetchDescriptor<PodcastSubscription>())) ?? [])
+                .sorted { $0.addedAt < $1.addedAt }
             guard !subscriptions.isEmpty else { return false }
+
+            // A background refresh has a limited execution window. Trying to
+            // refresh every subscription in one wake can run until iOS expires
+            // the task, especially when one RSS host is slow. Process a bounded
+            // rotating batch so every subscription gets a turn across launches.
+            let batchSize = min(8, subscriptions.count)
+            let cursorKey = "poddy.backgroundRefresh.nextSubscriptionIndex"
+            let savedCursor = UserDefaults.standard.integer(forKey: cursorKey)
+            let startIndex = ((savedCursor % subscriptions.count) + subscriptions.count) % subscriptions.count
+            let feedURLs = (0..<batchSize).map { offset in
+                subscriptions[(startIndex + offset) % subscriptions.count].feedURL
+            }
+            UserDefaults.standard.set(
+                (startIndex + batchSize) % subscriptions.count,
+                forKey: cursorKey
+            )
+
             var hadSuccessfulRefresh = false
-            let feedURLs = subscriptions.map(\.feedURL)
             let maximumConcurrentRefreshes = 3
 
             await withTaskGroup(of: Bool.self) { group in
