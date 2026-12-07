@@ -34,6 +34,7 @@ struct GlobalSettingsView: View {
     @AppStorage("poddy.defaultOutroSkipSeconds") private var defaultOutroSkipSeconds = 0.0
     @AppStorage("poddy.downloadsOverCellular") private var downloadsOverCellular = false
     @AppStorage("poddy.defaultAutomaticDownloadsEnabled") private var defaultAutomaticDownloadsEnabled = true
+    @AppStorage("poddy.defaultNotificationsEnabled") private var defaultNotificationsEnabled = false
 
     @State private var showingImporter = false
     @State private var showingExporter = false
@@ -175,6 +176,27 @@ struct GlobalSettingsView: View {
                                         .font(.system(size: 14, weight: .semibold))
                                         .foregroundStyle(PoddyTheme.ink)
                                     Text(downloadsOverCellular ? "Nedladdningar får använda mobildata" : "Nedladdningar sker endast via Wi-Fi")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                }
+                            }
+                        }
+                        .tint(PoddyTheme.accent)
+                        .padding(.horizontal, 15)
+                        .padding(.vertical, 16)
+
+                        Toggle(isOn: $defaultNotificationsEnabled) {
+                            HStack(spacing: 13) {
+                                Image(systemName: "bell.badge")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.accent)
+                                    .frame(width: 42, height: 42)
+                                    .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Avsnittsnotiser som standard")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(PoddyTheme.ink)
+                                    Text(defaultNotificationsEnabled ? "På för poddar som följer standarden" : "Av för poddar som följer standarden")
                                         .font(.system(size: 11))
                                         .foregroundStyle(PoddyTheme.secondaryInk)
                                 }
