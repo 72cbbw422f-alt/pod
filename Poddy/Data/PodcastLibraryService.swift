@@ -129,12 +129,9 @@ enum PodcastLibraryService {
         // the known-episode boundary. Unknown archive entries never flood the inbox.
         var newReleaseIDs: [String] = []
         for (index, episode) in feed.episodes.enumerated() {
-            // Large podcast archives can contain hundreds or thousands of episodes.
-            // Yield periodically so SwiftUI can process input and render while the
-            // main-actor ModelContext remains safely isolated.
-            if index > 0 && index.isMultiple(of: 32) {
-                await Task.yield()
-            }
+            // Keep each feed's ModelContext mutation atomic on the MainActor.
+            // Yielding here lets another concurrent refresh mutate the same context
+            // halfway through this feed's archive save.
             let stableID = "\(feed.id)#\(episode.id)"
             let existingEpisode = episodesByStableID[stableID]
             // Do not use a fixed look-back window: listeners may go offline for
