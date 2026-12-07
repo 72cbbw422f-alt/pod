@@ -8,6 +8,29 @@ struct ParsedPodcastEpisode: Identifiable, Hashable, Sendable {
     let chapterURL: URL?
     let publishedAt: Date?
     let duration: TimeInterval?
+    /// False when the timestamp came only from Atom <updated> or could not be
+    /// confirmed as an actual publication date.
+    let hasExplicitPublicationDate: Bool
+
+    init(
+        id: String,
+        title: String,
+        summary: String,
+        audioURL: URL?,
+        chapterURL: URL?,
+        publishedAt: Date?,
+        duration: TimeInterval?,
+        hasExplicitPublicationDate: Bool = true
+    ) {
+        self.id = id
+        self.title = title
+        self.summary = summary
+        self.audioURL = audioURL
+        self.chapterURL = chapterURL
+        self.publishedAt = publishedAt
+        self.duration = duration
+        self.hasExplicitPublicationDate = hasExplicitPublicationDate
+    }
 }
 
 struct ParsedPodcastFeed: Identifiable, Hashable, Sendable {
@@ -207,7 +230,8 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
                 audioURL: draft.audioURL,
                 chapterURL: draft.chapterURL,
                 publishedAt: draft.publishedAt ?? draft.updatedAt,
-                duration: draft.duration
+                duration: draft.duration,
+                hasExplicitPublicationDate: draft.publishedAt != nil
             )
         )
     }
