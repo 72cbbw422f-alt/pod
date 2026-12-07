@@ -18,6 +18,7 @@ struct PersistenceDiagnosticsView: View {
     @State private var readErrors: [String] = []
     @State private var lastChecked: Date?
     @State private var backupStatus = "Kontrolleras…"
+    @State private var refreshFailures: [PodcastFeedRefreshFailure] = []
 
     private var configurations: [ModelConfiguration] {
         Array(modelContext.container.configurations)
@@ -50,6 +51,9 @@ struct PersistenceDiagnosticsView: View {
 
         Säkerhetskopiering:
         \(backupLine)
+
+        Senaste RSS-uppdateringsfel:
+        \(refreshFailures.isEmpty ? "inga registrerade fel" : refreshFailures.map { "\($0.podcastTitle) — \($0.message) — \($0.occurredAt.formatted(date: .abbreviated, time: .shortened))" }.joined(separator: "\\n"))
 
         Läsfel:
         \(readErrors.isEmpty ? "inga" : readErrors.joined(separator: "\n"))
@@ -94,6 +98,49 @@ struct PersistenceDiagnosticsView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12)
                         .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 12))
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("SENASTE RSS-FEL")
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(1.1)
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                        Spacer()
+                        Text("\(refreshFailures.count)")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                    }
+                    if refreshFailures.isEmpty {
+                        Text("Inga registrerade fel. Ett flöde tas bort från listan när en senare uppdatering lyckas.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 12))
+                    } else {
+                        ForEach(refreshFailures) { failure in
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(failure.podcastTitle)
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Text(failure.message)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(.red)
+                                    .textSelection(.enabled)
+                                Text(failure.occurredAt.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                Text(failure.feedURL)
+                                    .font(.system(size: 10, design: .monospaced))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                    .textSelection(.enabled)
+                            }
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 12))
+                        }
+                    }
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -242,6 +289,7 @@ struct PersistenceDiagnosticsView: View {
     }
 
     private func checkStore() {
+        refreshFailures = PodcastLibraryService.refreshFailures()
         backupStatus = configurations.first.map { PodcastStoreBackup.statusDescription(storeURL: $0.url) } ?? "Ingen aktiv databas hittades."
         readErrors = []
         counts = [:]
