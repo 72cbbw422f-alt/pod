@@ -62,7 +62,7 @@ enum PodcastLibraryService {
                 let titles = newReleaseIDs.compactMap { newEpisodesByID[$0]?.title }
                 await notifyNewEpisodes(for: subscription, episodeTitles: titles)
             }
-            scheduleAutomaticDownloads(for: subscription, in: context)
+            schedulePendingAutomaticDownloads(for: subscription, in: context)
         }
         return feed.id
     }
@@ -198,10 +198,11 @@ enum PodcastLibraryService {
 
     /// Starts automatic audio downloads independently of the feed refresh.
     /// The caller can finish updating the RSS archive immediately.
-    private static func scheduleAutomaticDownloads(
+    static func schedulePendingAutomaticDownloads(
         for subscription: PodcastSubscription,
         in context: ModelContext
     ) {
+        guard subscription.effectiveAutomaticDownloadsEnabled else { return }
         let feedURL = subscription.feedURL
         if automaticDownloadTasks[feedURL] != nil {
             pendingAutomaticDownloadRefreshes.insert(feedURL)
