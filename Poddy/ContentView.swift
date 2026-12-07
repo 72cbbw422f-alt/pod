@@ -9,6 +9,7 @@ struct ContentView: View {
     @State private var selectedEpisode: Episode?
     @State private var selectedTab = 0
     @State private var discoverResetToken = 0
+    @State private var homeResetToken = 0
     @State private var showingPlayer = false
     @State private var isMiniPlayerHidden = false
     @State private var lastSavedPosition: TimeInterval = 0
@@ -25,6 +26,7 @@ struct ContentView: View {
                 switch selectedTab {
                 case 0: HomeView(
                     onPlay: play,
+                    resetToken: homeResetToken,
                     onOpenInbox: { selectedTab = 1 },
                     onOpenLibrary: { selectedTab = 3 },
                     isPlayingEpisode: { episode in
@@ -199,7 +201,12 @@ struct ContentView: View {
 
     private func tabButton(_ title: String, symbol: String, index: Int) -> some View {
         Button {
-            if selectedTab == index {
+            if index == 0 {
+                // The home tab can contain pushed screens (for example the
+                // notification inbox). Tapping Home must always return to root.
+                homeResetToken += 1
+                selectedTab = 0
+            } else if selectedTab == index {
                 if index == 2 { discoverResetToken += 1 }
             } else {
                 selectedTab = index
@@ -411,6 +418,7 @@ struct ContentView: View {
 private struct HomeView: View {
     @Environment(\.modelContext) private var modelContext
     let onPlay: (Episode) -> Void
+    let resetToken: Int
     let onOpenInbox: () -> Void
     let onOpenLibrary: () -> Void
     let isPlayingEpisode: (Episode) -> Bool
@@ -746,6 +754,7 @@ private struct HomeView: View {
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .id(resetToken)
             // Keep startup interaction responsive. Feed refresh remains available
             // from the library; importing large archives here can block SwiftData
             // work on the main actor while the home screen is opening.
