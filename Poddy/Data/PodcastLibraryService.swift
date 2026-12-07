@@ -75,8 +75,8 @@ enum PodcastLibraryService {
                     .sorted {
                         ($0.publishedAt ?? .distantPast) > ($1.publishedAt ?? .distantPast)
                     }
-                let limit = subscription.episodeLimit > 0
-                    ? subscription.episodeLimit
+                let limit = subscription.effectiveEpisodeLimit > 0
+                    ? subscription.effectiveEpisodeLimit
                     : eligibleEpisodes.count
                 for episode in eligibleEpisodes.prefix(limit) {
                     guard let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
@@ -218,8 +218,8 @@ enum PodcastLibraryService {
             .sorted {
                 ($0.publishedAt ?? .distantPast) > ($1.publishedAt ?? .distantPast)
             }
-        let limit = subscription.episodeLimit > 0
-            ? subscription.episodeLimit
+        let limit = subscription.effectiveEpisodeLimit > 0
+            ? subscription.effectiveEpisodeLimit
             : eligibleEpisodes.count
         for episode in eligibleEpisodes.prefix(limit) {
             guard let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
