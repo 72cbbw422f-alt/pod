@@ -306,11 +306,14 @@ enum PodcastLibraryService {
               updatedSettings.authorizationStatus == .provisional else { return }
         let content = UNMutableNotificationContent()
         content.title = subscription.title
-        let titles = episodeTitles.prefix(3)
+
+        // Keep lock-screen alerts concise. Long RSS episode titles often
+        // contain publisher labels and episode numbers already; listing
+        // several full titles in one alert makes the notification unreadable.
         if episodeTitles.count == 1, let title = episodeTitles.first {
-            content.body = "Nytt avsnitt: \(title)"
-        } else if !titles.isEmpty {
-            content.body = "Nya avsnitt: " + titles.joined(separator: " • ") + (episodeTitles.count > 3 ? " med flera" : "")
+            content.body = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        } else if episodeTitles.count > 1 {
+            content.body = "\(episodeTitles.count) nya avsnitt finns i inkorgen."
         } else {
             content.body = "Nya avsnitt finns i din inkorg."
         }
