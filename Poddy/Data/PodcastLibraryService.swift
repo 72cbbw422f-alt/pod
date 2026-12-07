@@ -210,7 +210,9 @@ enum PodcastLibraryService {
             stored.summary = episode.summary
             stored.audioURL = episode.audioURL?.absoluteString
             stored.chapterURL = episode.chapterURL?.absoluteString
-            stored.publishedAt = episode.publishedAt
+            // Some feeds omit dates intermittently; keep the last known timestamp
+            // so later refreshes can still infer the feed's chronological ordering.
+            stored.publishedAt = episode.publishedAt ?? stored.publishedAt
             stored.duration = episode.duration
 
             if existingEpisode == nil {
