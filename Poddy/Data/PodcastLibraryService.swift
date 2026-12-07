@@ -2,8 +2,52 @@ import Foundation
 import SwiftData
 import UserNotifications
 
+struct PodcastFeedRefreshFailure: Codable, Identifiable {
+    var feedURL: String
+    var podcastTitle: String
+    var message: String
+    var occurredAt: Date
+    var id: String { feedURL }
+}
+
 @MainActor
 enum PodcastLibraryService {
+    private static let refreshFailuresKey = "poddy.feed.refresh.failures.v1"
+
+    /// Persist only diagnostic metadata; this never touches the SwiftData library.
+    static func recordRefreshFailure(_ error: Error, feedURL: String, podcastTitle: String) {
+        var failures = refreshFailures()
+        failures.removeAll { $0.feedURL == feedURL }
+        failures.insert(
+            PodcastFeedRefreshFailure(
+                feedURL: feedURL,
+                podcastTitle: podcastTitle,
+                message: error.localizedDescription,
+                occurredAt: .now
+            ),
+            at: 0
+        )
+        let encoder = JSONEncoder()
+        if let data = try? encoder.encode(Array(failures.prefix(30))) {
+            UserDefaults.standard.set(data, forKey: refreshFailuresKey)
+        }
+    }
+
+    static func clearRefreshFailure(feedURL: String) {
+        let failures = refreshFailures().filter { $0.feedURL != feedURL }
+        let encoder = JSONEncoder()
+        if let data = try? encoder.encode(failures) {
+            UserDefaults.standard.set(data, forKey: refreshFailuresKey)
+        }
+    }
+
+    static func refreshFailures() -> [PodcastFeedRefreshFailure] {
+        guard let data = UserDefaults.standard.data(forKey: refreshFailuresKey),
+              let failures = try? JSONDecoder().decode([PodcastFeedRefreshFailure].self, from: data) else {
+            return []
+        }
+        return failures.sorted { $0.occurredAt > $1.occurredAt }
+    }
     // Shared ephemeral session: no feed response is persisted in URLCache, and
     // resource timeout bounds the total lifetime of slow or stalled responses.
     private static let feedSession: URLSession = {
