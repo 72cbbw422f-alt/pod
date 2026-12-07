@@ -376,7 +376,9 @@ struct LibraryView: View {
         do {
             try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
             refreshMessage = "Podcasten är uppdaterad"
-        } catch { refreshMessage = "Kunde inte uppdatera podcasten" }
+        } catch {
+            refreshMessage = "Kunde inte uppdatera podcasten: \\(error.localizedDescription)"
+        }
     }
 
     @MainActor private func refreshAllFeeds() async {
