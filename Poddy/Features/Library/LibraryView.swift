@@ -400,7 +400,7 @@ struct LibraryView: View {
             subscriptions.map { ($0.feedURL, $0.title) },
             uniquingKeysWith: { first, _ in first }
         )
-        let maximumConcurrentRefreshes = 6
+        let maximumConcurrentRefreshes = 4
         var failedFeedErrors: [String: String] = [:]
 
         // Run several network requests concurrently. Each failure retains its
@@ -446,7 +446,7 @@ struct LibraryView: View {
             failedFeedErrors = [:]
             await withTaskGroup(of: (String, String?).self) { group in
                 var nextIndex = 0
-                let retryConcurrency = 3
+                let retryConcurrency = 2
                 for _ in 0..<min(retryConcurrency, retryURLs.count) {
                     let feedURL = retryURLs[nextIndex]
                     nextIndex += 1
