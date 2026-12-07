@@ -166,17 +166,26 @@ enum PodcastLibraryService {
                 isAutomaticInboxEpisode: isNewRelease
             )
 
-            stored.podcastFeedURL = feed.id
-            stored.podcastTitle = feed.title
-            stored.artworkURL = feed.artworkURL?.absoluteString
-            stored.title = episode.title
-            stored.summary = episode.summary
-            stored.audioURL = episode.audioURL?.absoluteString
-            stored.chapterURL = episode.chapterURL?.absoluteString
+            // Avoid writing unchanged values back into SwiftData. Large feeds
+            // commonly return hundreds of already-known episodes; assigning every
+            // property on every refresh creates needless observation and persistence
+            // work even when the publisher has not changed the archive.
+            if stored.podcastFeedURL != feed.id { stored.podcastFeedURL = feed.id }
+            if stored.podcastTitle != feed.title { stored.podcastTitle = feed.title }
+            let artwork = feed.artworkURL?.absoluteString
+            if stored.artworkURL != artwork { stored.artworkURL = artwork }
+            if stored.title != episode.title { stored.title = episode.title }
+            if stored.summary != episode.summary { stored.summary = episode.summary }
+            let audioURL = episode.audioURL?.absoluteString
+            if stored.audioURL != audioURL { stored.audioURL = audioURL }
+            let chapterURL = episode.chapterURL?.absoluteString
+            if stored.chapterURL != chapterURL { stored.chapterURL = chapterURL }
             // Some feeds omit dates intermittently; keep the last known timestamp
             // so later refreshes can still infer the feed's chronological ordering.
-            stored.publishedAt = episode.publishedAt ?? stored.publishedAt
-            stored.duration = episode.duration
+            if let publishedAt = episode.publishedAt, stored.publishedAt != publishedAt {
+                stored.publishedAt = publishedAt
+            }
+            if stored.duration != episode.duration { stored.duration = episode.duration }
 
             if existingEpisode == nil {
                 context.insert(stored)
