@@ -20,7 +20,7 @@ struct ParsedPodcastEpisode: Identifiable, Hashable, Sendable {
         chapterURL: URL?,
         publishedAt: Date?,
         duration: TimeInterval?,
-        hasExplicitPublicationDate: Bool = true
+        hasExplicitPublicationDate: Bool? = nil
     ) {
         self.id = id
         self.title = title
@@ -29,7 +29,7 @@ struct ParsedPodcastEpisode: Identifiable, Hashable, Sendable {
         self.chapterURL = chapterURL
         self.publishedAt = publishedAt
         self.duration = duration
-        self.hasExplicitPublicationDate = hasExplicitPublicationDate
+        self.hasExplicitPublicationDate = hasExplicitPublicationDate ?? (publishedAt != nil)
     }
 }
 
