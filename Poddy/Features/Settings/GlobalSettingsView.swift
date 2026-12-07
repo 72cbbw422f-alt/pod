@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
 import UIKit
+import UserNotifications
 
 struct OPMLDocument: FileDocument {
     static var readableContentTypes: [UTType] { [.xml, UTType(filenameExtension: "opml") ?? .xml] }
@@ -37,6 +38,7 @@ struct GlobalSettingsView: View {
     @AppStorage("poddy.defaultNotificationsEnabled") private var defaultNotificationsEnabled = false
 
     @State private var showingImporter = false
+    @State private var showingNotificationPermissionAlert = false
     @State private var showingExporter = false
     @State private var exportDocument = OPMLDocument(data: Data())
     @State private var isImporting = false
@@ -185,7 +187,16 @@ struct GlobalSettingsView: View {
                         .padding(.horizontal, 15)
                         .padding(.vertical, 16)
 
-                        Toggle(isOn: $defaultNotificationsEnabled) {
+                        Toggle(isOn: Binding(
+                            get: { defaultNotificationsEnabled },
+                            set: { enabled in
+                                guard enabled else {
+                                    defaultNotificationsEnabled = false
+                                    return
+                                }
+                                Task { await enableDefaultNotifications() }
+                            }
+                        )) {
                             HStack(spacing: 13) {
                                 Image(systemName: "bell.badge")
                                     .font(.system(size: 17, weight: .semibold))
@@ -378,6 +389,16 @@ struct GlobalSettingsView: View {
         .tint(PoddyTheme.accent)
         .navigationTitle("Inställningar")
         .navigationBarTitleDisplayMode(.inline)
+        .alert("Notiser är inte tillåtna", isPresented: $showingNotificationPermissionAlert) {
+            Button("Öppna Inställningar") {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            }
+            Button("Avbryt", role: .cancel) {}
+        } message: {
+            Text("Poddy behöver tillstånd från iOS för att visa notiser om nya avsnitt. Aktivera notiser under Inställningar för Poddy.")
+        }
         .sheet(isPresented: $showingImporter) {
             OPMLDocumentPicker { result in
                 showingImporter = false
@@ -392,6 +413,29 @@ struct GlobalSettingsView: View {
             defaultFilename: "Poddy-prenumerationer",
             onCompletion: handleExport
         )
+    }
+
+    @MainActor
+    private func enableDefaultNotifications() async {
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        let granted: Bool
+
+        switch settings.authorizationStatus {
+        case .authorized, .provisional, .ephemeral:
+            granted = true
+        case .notDetermined:
+            granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+        case .denied:
+            granted = false
+        @unknown default:
+            granted = false
+        }
+
+        defaultNotificationsEnabled = granted
+        if !granted {
+            showingNotificationPermissionAlert = true
+        }
     }
 
     private func defaultSkipPicker(title: String, subtitle: String, value: Binding<Double>) -> some View {
