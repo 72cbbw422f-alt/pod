@@ -315,6 +315,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
             "EEE, dd MMM yyyy HH:mm zzz",
             "EEE, d MMM yyyy HH:mm:ss zzz",
             "dd MMM yyyy HH:mm:ss zzz",
+            "d MMM yyyy HH:mm:ss zzz",
             "dd MMM yyyy HH:mm zzz",
             "EEE, dd MMM yy HH:mm:ss zzz",
             "yyyy-MM-dd'T'HH:mm:ssZ",
