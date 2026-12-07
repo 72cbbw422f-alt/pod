@@ -249,10 +249,10 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
     // Compile the expensive patterns once. A large podcast archive can call
     // cleanHTML thousands of times during a single refresh.
     private static let scriptStyleRegex = try! NSRegularExpression(
-        pattern: "(?is)<(script|style)[^>]*>.*?</\\\\1>"
+        pattern: "(?is)<(script|style)[^>]*>.*?</\\1>"
     )
     private static let markupRegex = try! NSRegularExpression(pattern: "(?s)<[^>]+>")
-    private static let whitespaceRegex = try! NSRegularExpression(pattern: "\\\\s+")
+    private static let whitespaceRegex = try! NSRegularExpression(pattern: "\\s+")
     private static let numericEntityRegex = try! NSRegularExpression(
         pattern: "&#(?:([0-9]+)|[xX]([0-9a-fA-F]+));"
     )
