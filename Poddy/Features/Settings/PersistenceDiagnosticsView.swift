@@ -53,7 +53,7 @@ struct PersistenceDiagnosticsView: View {
         \(backupLine)
 
         Senaste RSS-uppdateringsfel:
-        \(refreshFailures.isEmpty ? "inga registrerade fel" : refreshFailures.map { "\($0.podcastTitle) — \($0.message) — \($0.occurredAt.formatted(date: .abbreviated, time: .shortened))" }.joined(separator: "\\n"))
+        \(refreshFailures.isEmpty ? "inga registrerade fel" : refreshFailures.map { "\($0.podcastTitle) — \($0.message) — \($0.occurredAt.formatted(date: .abbreviated, time: .shortened))" }.joined(separator: "\n"))
 
         Läsfel:
         \(readErrors.isEmpty ? "inga" : readErrors.joined(separator: "\n"))
