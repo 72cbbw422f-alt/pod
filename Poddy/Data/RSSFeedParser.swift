@@ -89,6 +89,11 @@ enum RSSFeedError: LocalizedError, Equatable {
 }
 
 final class RSSFeedParser: NSObject, XMLParserDelegate {
+    private struct TextFrame {
+        let elementName: String
+        var chunks: [String] = []
+    }
+
     private struct DraftEpisode {
         var title = ""
         var summary = ""
@@ -111,7 +116,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
     private var seenEpisodeIDs: Set<String> = []
     private var exceededEpisodeLimit = false
     private var currentEpisode: DraftEpisode?
-    private var textBuffer: [String] = []
+    private var textFrames: [TextFrame] = []
 
     init(feedURL: URL) {
         self.feedURL = feedURL
@@ -125,7 +130,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         seenEpisodeIDs = []
         exceededEpisodeLimit = false
         currentEpisode = nil
-        textBuffer = []
+        textFrames = []
         let parser = XMLParser(data: data)
         parser.delegate = self
         parser.shouldResolveExternalEntities = false
@@ -147,7 +152,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes: [String: String]) {
         let name = localName(elementName)
-        textBuffer = []
+        textFrames.append(TextFrame(elementName: name))
 
         if name == "item" || name == "entry" {
             currentEpisode = DraftEpisode()
@@ -182,18 +187,19 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
     }
 
     func parser(_ parser: XMLParser, foundCharacters string: String) {
-        textBuffer.append(string)
+        textFrames[textFrames.count - 1].chunks.append(string)
     }
 
     func parser(_ parser: XMLParser, foundCDATA CDATABlock: Data) {
         if let value = String(data: CDATABlock, encoding: .utf8) {
-            textBuffer.append(value)
+            textFrames[textFrames.count - 1].chunks.append(value)
         }
     }
 
     func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
         let name = localName(elementName)
-        let value = textBuffer.joined().trimmingCharacters(in: .whitespacesAndNewlines)
+        let frame = textFrames.popLast()
+        let value = (frame?.chunks.joined() ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
 
         if currentEpisode != nil {
             switch name {
@@ -237,7 +243,11 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
             }
         }
 
-        textBuffer = []
+        // Preserve descendant text for enclosing elements such as Acast's
+        // content:encoded/description fields, which often contain nested HTML.
+        if !textFrames.isEmpty, let frame {
+            textFrames[textFrames.count - 1].chunks.append(contentsOf: frame.chunks)
+        }
     }
 
     private func appendEpisode(_ draft: DraftEpisode) {
