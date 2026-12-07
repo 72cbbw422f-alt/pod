@@ -34,7 +34,18 @@ enum PodcastLibraryService {
     }
 
     static func addOrRefresh(from rawValue: String, in context: ModelContext) async throws -> String {
-        let feed = try await loadFeed(from: rawValue)
+        let feed: ParsedPodcastFeed
+        do {
+            feed = try await loadFeed(from: rawValue, useConditionalRequest: true)
+        } catch RSSFeedError.notModified {
+            let canonicalURL = validatedFeedURL(from: rawValue)?.absoluteString ?? rawValue
+            let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == canonicalURL })
+            if let subscription = try context.fetch(descriptor).first {
+                subscription.lastRefreshedAt = .now
+                try context.save()
+            }
+            return canonicalURL
+        }
         let newReleaseIDs = try await save(feed, in: context)
         let feedURL = feed.id
         let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
@@ -348,7 +359,7 @@ enum PodcastLibraryService {
         return expected < 0 || expected == Int64(actual)
     }
 
-    private static func loadFeed(from rawValue: String) async throws -> ParsedPodcastFeed {
+    private static func loadFeed(from rawValue: String, useConditionalRequest: Bool = false) async throws -> ParsedPodcastFeed {
         guard let url = validatedFeedURL(from: rawValue) else {
             throw RSSFeedError.invalidURL
         }
@@ -358,15 +369,39 @@ enum PodcastLibraryService {
             "application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.8",
             forHTTPHeaderField: "Accept"
         )
+        let validatorKey = "poddy.feed.validators.\\(url.absoluteString)"
+        if useConditionalRequest {
+            let defaults = UserDefaults.standard
+            if let etag = defaults.string(forKey: validatorKey + ".etag") {
+                request.setValue(etag, forHTTPHeaderField: "If-None-Match")
+            }
+            if let lastModified = defaults.string(forKey: validatorKey + ".lastModified") {
+                request.setValue(lastModified, forHTTPHeaderField: "If-Modified-Since")
+            }
+        }
         // Stream the feed with a hard byte limit. data(for:) buffers the entire
         // response before returning, so checking data.count afterwards does not
         // protect memory when a server sends a huge or unbounded response.
         let (bytes, response) = try await feedSession.bytes(for: request)
         guard let httpResponse = response as? HTTPURLResponse,
-              (200..<300).contains(httpResponse.statusCode),
               let finalURL = httpResponse.url,
               isSafeFeedRedirect(from: url, to: finalURL) else {
             throw RSSFeedError.invalidResponse
+        }
+        if httpResponse.statusCode == 304 && useConditionalRequest {
+            throw RSSFeedError.notModified
+        }
+        guard (200..<300).contains(httpResponse.statusCode) else {
+            throw RSSFeedError.invalidResponse
+        }
+        if useConditionalRequest {
+            let defaults = UserDefaults.standard
+            if let etag = httpResponse.value(forHTTPHeaderField: "ETag") {
+                defaults.set(etag, forKey: validatorKey + ".etag")
+            }
+            if let lastModified = httpResponse.value(forHTTPHeaderField: "Last-Modified") {
+                defaults.set(lastModified, forKey: validatorKey + ".lastModified")
+            }
         }
 
         let maximumFeedBytes = 20 * 1_024 * 1_024
