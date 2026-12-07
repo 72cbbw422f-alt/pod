@@ -394,15 +394,48 @@ struct LibraryView: View {
         )
         var updated = 0
         var failedFeedTitles: [String] = []
-        for feedURL in feedURLs {
-            do {
-                try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
-                updated += 1
-            } catch {
-                // Keep processing the remaining subscriptions if one feed is unavailable.
-                failedFeedTitles.append(titlesByFeedURL[feedURL] ?? "Okänd podd")
+        let maximumConcurrentRefreshes = 4
+
+        // Keep a small number of RSS requests in flight. Network waits overlap,
+        // while PodcastLibraryService remains MainActor-isolated for SwiftData writes.
+        await withTaskGroup(of: (String, Bool).self) { group in
+            var nextIndex = 0
+            let initialCount = min(maximumConcurrentRefreshes, feedURLs.count)
+
+            for _ in 0..<initialCount {
+                let feedURL = feedURLs[nextIndex]
+                nextIndex += 1
+                group.addTask {
+                    do {
+                        try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
+                        return (feedURL, true)
+                    } catch {
+                        return (feedURL, false)
+                    }
+                }
             }
-            refreshProgress += 1
+
+            for await (feedURL, succeeded) in group {
+                if succeeded {
+                    updated += 1
+                } else {
+                    failedFeedTitles.append(titlesByFeedURL[feedURL] ?? "Okänd podd")
+                }
+                refreshProgress += 1
+
+                if nextIndex < feedURLs.count {
+                    let nextFeedURL = feedURLs[nextIndex]
+                    nextIndex += 1
+                    group.addTask {
+                        do {
+                            try await PodcastLibraryService.addOrRefresh(from: nextFeedURL, in: modelContext)
+                            return (nextFeedURL, true)
+                        } catch {
+                            return (nextFeedURL, false)
+                        }
+                    }
+                }
+            }
         }
         if failedFeedTitles.isEmpty {
             refreshMessage = "\(updated) poddar uppdaterade"

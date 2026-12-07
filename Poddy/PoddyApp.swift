@@ -115,19 +115,42 @@ enum BackgroundFeedRefresh {
         let refreshOperation = Task { @MainActor in
             let context = ModelContext(modelContainer)
             let subscriptions = (try? context.fetch(FetchDescriptor<PodcastSubscription>())) ?? []
+            guard !subscriptions.isEmpty else { return false }
             var hadSuccessfulRefresh = false
+            let feedURLs = subscriptions.map(\.feedURL)
+            let maximumConcurrentRefreshes = 3
 
-            for subscription in subscriptions {
-                if Task.isCancelled { break }
-                do {
-                    try await PodcastLibraryService.addOrRefresh(
-                        from: subscription.feedURL,
-                        in: context
-                    )
-                    hadSuccessfulRefresh = true
-                } catch {
-                    // A broken or offline feed must not block other subscriptions.
-                    continue
+            await withTaskGroup(of: Bool.self) { group in
+                var nextIndex = 0
+                for _ in 0..<min(maximumConcurrentRefreshes, feedURLs.count) {
+                    let feedURL = feedURLs[nextIndex]
+                    nextIndex += 1
+                    group.addTask {
+                        guard !Task.isCancelled else { return false }
+                        do {
+                            try await PodcastLibraryService.addOrRefresh(from: feedURL, in: context)
+                            return true
+                        } catch {
+                            // One unavailable feed must not block the rest.
+                            return false
+                        }
+                    }
+                }
+
+                for await succeeded in group {
+                    hadSuccessfulRefresh = hadSuccessfulRefresh || succeeded
+                    guard !Task.isCancelled, nextIndex < feedURLs.count else { continue }
+                    let feedURL = feedURLs[nextIndex]
+                    nextIndex += 1
+                    group.addTask {
+                        guard !Task.isCancelled else { return false }
+                        do {
+                            try await PodcastLibraryService.addOrRefresh(from: feedURL, in: context)
+                            return true
+                        } catch {
+                            return false
+                        }
+                    }
                 }
             }
             return hadSuccessfulRefresh
