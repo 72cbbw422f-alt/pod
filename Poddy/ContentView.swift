@@ -440,8 +440,16 @@ private struct HomeView: View {
         allEpisodes.filter { $0.isInCurrent && !$0.isPlayed && $0.playbackPosition > 5 }
             .sorted { $0.firstSeenAt > $1.firstSeenAt }
     }
+    // The featured card is reserved for a fresh, not-yet-started episode.
+    // Once listening has begun, the Continue Listening section owns that episode.
     private var featured: StoredEpisode? {
-        inbox.first ?? inProgress.first ?? allEpisodes.first(where: { $0.isInCurrent && !$0.isPlayed })
+        inProgress.isEmpty ? inbox.first : nil
+    }
+    private var homeInbox: [StoredEpisode] {
+        inbox.filter { episode in
+            episode.stableID != featured?.stableID &&
+            !inProgress.contains(where: { $0.stableID == episode.stableID })
+        }
     }
     private var upcomingQueue: [StoredEpisode] {
         queue.compactMap { queued in
@@ -687,7 +695,7 @@ private struct HomeView: View {
                                 }
                                 .buttonStyle(.plain)
                             }
-                            ForEach(inbox.prefix(3)) { stored in
+                            ForEach(homeInbox.prefix(3)) { stored in
                                 Button { onPlay(makeEpisode(stored)) } label: {
                                     HStack(spacing: 11) {
                                         PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: stored.artworkURL, size: 48)
@@ -801,7 +809,13 @@ private struct HomeView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Inställningar och mer")
 
-                NavigationLink { EpisodeNotificationsView(onPlay: onPlay) } label: {
+                NavigationLink {
+                    EpisodeNotificationsView(
+                        onPlay: onPlay,
+                        isPlayingEpisode: isPlayingEpisode,
+                        onTogglePlayback: onTogglePlayback
+                    )
+                } label: {
                     ZStack(alignment: .topTrailing) {
                         Circle()
                             .fill(PoddyTheme.surface)
