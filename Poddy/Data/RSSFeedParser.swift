@@ -44,6 +44,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         var audioURL: URL?
         var chapterURL: URL?
         var publishedAt: Date?
+        var updatedAt: Date?
         var duration: TimeInterval?
     }
 
@@ -150,8 +151,16 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
                 if !value.isEmpty { currentEpisode?.summary = value }
             case "guid", "id":
                 currentEpisode?.identifier = value
-            case "pubdate", "published", "updated", "date":
-                currentEpisode?.publishedAt = Self.parseDate(value)
+            case "pubdate", "published", "issued", "date":
+                // Publication timestamps are authoritative. Do not let a later
+                // Atom <updated> timestamp make an old episode look newly released.
+                if currentEpisode?.publishedAt == nil {
+                    currentEpisode?.publishedAt = Self.parseDate(value)
+                }
+            case "updated":
+                if currentEpisode?.updatedAt == nil {
+                    currentEpisode?.updatedAt = Self.parseDate(value)
+                }
             case "duration":
                 currentEpisode?.duration = Self.parseDuration(value)
             case "item", "entry":
@@ -197,7 +206,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
                 summary: Self.cleanHTML(draft.summary),
                 audioURL: draft.audioURL,
                 chapterURL: draft.chapterURL,
-                publishedAt: draft.publishedAt,
+                publishedAt: draft.publishedAt ?? draft.updatedAt,
                 duration: draft.duration
             )
         )
@@ -277,21 +286,44 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         return seconds.isFinite ? seconds : nil
     }
 
-    private static func parseDate(_ value: String) -> Date? {
+    static func parseDate(_ value: String) -> Date? {
+        let cleaned = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return nil }
+
+        // ISO 8601 is common in Atom feeds. Try fractional seconds first because
+        // the default formatter does not accept them on every OS release.
+        let isoFormatter = ISO8601DateFormatter()
+        isoFormatter.timeZone = TimeZone(secondsFromGMT: 0)
+        for options: ISO8601DateFormatter.Options in [
+            [.withInternetDateTime, .withFractionalSeconds],
+            [.withInternetDateTime],
+            [.withFullDate]
+        ] {
+            isoFormatter.formatOptions = options
+            if let date = isoFormatter.date(from: cleaned) { return date }
+        }
+
+        // RSS 2.0 uses RFC 822/1123 dates, but real feeds vary in weekday,
+        // zero-padding, seconds, and timezone spelling.
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.isLenient = false
         for format in [
             "EEE, dd MMM yyyy HH:mm:ss zzz",
             "EEE, dd MMM yyyy HH:mm zzz",
-            "yyyy-MM-dd'T'HH:mm:ssZ"
+            "EEE, d MMM yyyy HH:mm:ss zzz",
+            "dd MMM yyyy HH:mm:ss zzz",
+            "dd MMM yyyy HH:mm zzz",
+            "EEE, dd MMM yy HH:mm:ss zzz",
+            "yyyy-MM-dd'T'HH:mm:ssZ",
+            "yyyy-MM-dd'T'HH:mm:ss.SSSZ",
+            "yyyy-MM-dd"
         ] {
             formatter.dateFormat = format
-            if let date = formatter.date(from: value) { return date }
+            if let date = formatter.date(from: cleaned) { return date }
         }
-        let isoFormatter = ISO8601DateFormatter()
-        if let date = isoFormatter.date(from: value) { return date }
-        isoFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return isoFormatter.date(from: value)
+        return nil
     }
 }
