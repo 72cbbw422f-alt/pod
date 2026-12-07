@@ -14,6 +14,12 @@ enum PodcastLibraryService {
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         return URLSession(configuration: configuration)
     }()
+
+    // Automatic audio transfers must never hold the RSS refresh UI open.
+    // Keep one downloader per feed and request one follow-up pass if another
+    // refresh discovers episodes while that downloader is already running.
+    private static var automaticDownloadTasks: [String: Task<Void, Never>] = [:]
+    private static var pendingAutomaticDownloadRefreshes: Set<String> = []
     static func preview(from rawValue: String) async throws -> ParsedPodcastFeed {
         try await loadFeed(from: rawValue)
     }
@@ -56,55 +62,7 @@ enum PodcastLibraryService {
                 let titles = newReleaseIDs.compactMap { newEpisodesByID[$0]?.title }
                 await notifyNewEpisodes(for: subscription, episodeTitles: titles)
             }
-            if subscription.effectiveAutomaticDownloadsEnabled {
-                // Retry every pending automatic inbox download, not only IDs first
-                // discovered in this refresh. This recovers from Wi-Fi loss, host
-                // errors, and a previous failed transfer without requiring a new RSS release.
-                let pendingDescriptor = FetchDescriptor<StoredEpisode>(
-                    predicate: #Predicate {
-                        $0.podcastFeedURL == feedURL && $0.isAutomaticInboxEpisode
-                    }
-                )
-                let pendingEpisodes = (try? context.fetch(pendingDescriptor)) ?? []
-                let eligibleEpisodes = pendingEpisodes
-                    .filter {
-                        !$0.isSaved &&
-                        $0.downloadedAudioPath == nil &&
-                        $0.audioURL != nil
-                    }
-                    .sorted {
-                        ($0.publishedAt ?? .distantPast) > ($1.publishedAt ?? .distantPast)
-                    }
-                let limit = subscription.effectiveEpisodeLimit > 0
-                    ? subscription.effectiveEpisodeLimit
-                    : eligibleEpisodes.count
-                for episode in eligibleEpisodes.prefix(limit) {
-                    guard let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
-                    var completedDownloadURL: URL?
-                    do {
-                        let localURL = try await EpisodeDownloadService.download(from: audioURL)
-                        completedDownloadURL = localURL
-                        episode.downloadedAudioPath = localURL.path
-                        episode.downloadedAt = .now
-                        // Save after each completed download so a later failure cannot
-                        // discard earlier successful download metadata.
-                        try context.save()
-                        completedDownloadURL = nil
-                    } catch {
-                        // If persistence fails after the file was moved, remove the
-                        // orphaned audio file and restore the model's prior metadata.
-                        if let completedDownloadURL {
-                            try? FileManager.default.removeItem(at: completedDownloadURL)
-                            episode.downloadedAudioPath = nil
-                            episode.downloadedAt = nil
-                            // Do not roll back the entire ModelContext here: it may
-                            // contain unrelated library changes from the same refresh.
-                        }
-                        // A single unavailable enclosure must not abort the remaining feed refresh.
-                        continue
-                    }
-                }
-            }
+            scheduleAutomaticDownloads(for: subscription, in: context)
         }
         return feed.id
     }
@@ -236,6 +194,28 @@ enum PodcastLibraryService {
         subscription.lastRefreshedAt = .now
         if saveChanges { try context.save() }
         return newReleaseIDs
+    }
+
+    /// Starts automatic audio downloads independently of the feed refresh.
+    /// The caller can finish updating the RSS archive immediately.
+    private static func scheduleAutomaticDownloads(
+        for subscription: PodcastSubscription,
+        in context: ModelContext
+    ) {
+        let feedURL = subscription.feedURL
+        if automaticDownloadTasks[feedURL] != nil {
+            pendingAutomaticDownloadRefreshes.insert(feedURL)
+            return
+        }
+
+        let task = Task { @MainActor in
+            repeat {
+                pendingAutomaticDownloadRefreshes.remove(feedURL)
+                await downloadPendingAutomaticEpisodes(for: subscription, in: context)
+            } while pendingAutomaticDownloadRefreshes.remove(feedURL) != nil
+            automaticDownloadTasks[feedURL] = nil
+        }
+        automaticDownloadTasks[feedURL] = task
     }
 
     /// Downloads already-discovered automatic inbox episodes as soon as the
