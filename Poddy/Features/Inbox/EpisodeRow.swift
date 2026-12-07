@@ -5,6 +5,7 @@ import ImageIO
 
 struct EpisodeRow: View {
     let episode: Episode
+    var isPlaying: Bool = false
     let isExpanded: Bool
     let isSaved: Bool
     let isDownloaded: Bool
@@ -62,7 +63,7 @@ struct EpisodeRow: View {
                 .buttonStyle(.plain)
 
                 Button(action: onPlay) {
-                    Image(systemName: "play.fill")
+                    Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(width: 40, height: 40)
@@ -86,7 +87,7 @@ struct EpisodeRow: View {
 
             if isExpanded {
                 HStack(spacing: 0) {
-                    actionButton("play.fill", title: "Spela", action: onPlay)
+                    actionButton(isPlaying ? "pause.fill" : "play.fill", title: isPlaying ? "Paus" : "Spela", action: onPlay)
                     if canQueue {
                         actionButton("text.line.first.and.arrowtriangle.forward", title: "Kö", action: onQueue)
                     }
