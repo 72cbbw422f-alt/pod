@@ -754,12 +754,13 @@ private struct HomeView: View {
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
-            .id(resetToken)
             // Keep startup interaction responsive. Feed refresh remains available
             // from the library; importing large archives here can block SwiftData
             // work on the main actor while the home screen is opening.
-
         }
+        // Reset the NavigationStack itself, not just its root ScrollView, so
+        // selecting Home also clears any pushed notification/detail destination.
+        .id(resetToken)
     }
 
     private var header: some View {
