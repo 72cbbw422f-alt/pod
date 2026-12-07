@@ -386,22 +386,26 @@ enum PodcastLibraryService {
         // response before returning, so checking data.count afterwards does not
         // protect memory when a server sends a huge or unbounded response.
         let (bytes, response) = try await feedSession.bytes(for: request)
-        guard let httpResponse = response as? HTTPURLResponse,
-              let finalURL = httpResponse.url,
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw RSSFeedError.missingHTTPResponse
+        }
+        guard let finalURL = httpResponse.url,
               isSafeFeedRedirect(from: url, to: finalURL) else {
-            throw RSSFeedError.invalidResponse
+            throw RSSFeedError.unsafeRedirect
         }
         if httpResponse.statusCode == 304 && useConditionalRequest {
             throw RSSFeedError.notModified
         }
         guard (200..<300).contains(httpResponse.statusCode) else {
-            throw RSSFeedError.invalidResponse
+            throw RSSFeedError.httpStatus(httpResponse.statusCode)
         }
+
         let maximumFeedBytes = 20 * 1_024 * 1_024
-        guard httpResponse.expectedContentLength < 0
-                || httpResponse.expectedContentLength <= Int64(maximumFeedBytes),
-              response.mimeType?.lowercased() != "text/html" else {
-            throw RSSFeedError.invalidResponse
+        if httpResponse.expectedContentLength > Int64(maximumFeedBytes) {
+            throw RSSFeedError.feedTooLarge(limitMB: maximumFeedBytes / (1_024 * 1_024))
+        }
+        if let mimeType = response.mimeType?.lowercased(), mimeType == "text/html" {
+            throw RSSFeedError.invalidContentType(mimeType)
         }
 
         var data = Data()
@@ -412,15 +416,24 @@ enum PodcastLibraryService {
         for try await byte in bytes {
             try Task.checkCancellation()
             guard data.count < maximumFeedBytes else {
-                throw RSSFeedError.invalidResponse
+                throw RSSFeedError.feedTooLarge(limitMB: maximumFeedBytes / (1_024 * 1_024))
             }
             data.append(byte)
+        }
+        guard !data.isEmpty else {
+            throw RSSFeedError.emptyPayload
         }
         guard isValidFeedPayloadSize(
             actual: data.count,
             expected: httpResponse.expectedContentLength,
             maximum: maximumFeedBytes
         ) else {
+            if httpResponse.expectedContentLength > 0 {
+                throw RSSFeedError.incompletePayload(
+                    expected: httpResponse.expectedContentLength,
+                    actual: data.count
+                )
+            }
             throw RSSFeedError.invalidResponse
         }
 
