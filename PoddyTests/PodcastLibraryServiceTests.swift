@@ -515,6 +515,41 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertEqual(olderKnown.publishedAt, olderKnownDate)
     }
 
+    func testAtomUpdatedTimestampAloneDoesNotCreateNewRelease() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/atom-updated-only.xml"
+        let lastRefresh = Date(timeIntervalSince1970: 10_000)
+        context.insert(PodcastSubscription(
+            feedURL: feedURL,
+            title: "Atom med uppdateringar",
+            lastRefreshedAt: lastRefresh
+        ))
+        let feed = ParsedPodcastFeed(
+            id: feedURL,
+            title: "Atom med uppdateringar",
+            summary: "",
+            artworkURL: nil,
+            episodes: [
+                ParsedPodcastEpisode(
+                    id: "old-updated",
+                    title: "Äldre avsnitt som uppdaterats",
+                    summary: "",
+                    audioURL: URL(string: "https://example.com/old.mp3"),
+                    chapterURL: nil,
+                    publishedAt: Date(timeIntervalSince1970: 20_000),
+                    duration: nil,
+                    hasExplicitPublicationDate: false
+                )
+            ]
+        )
+
+        try await PodcastLibraryService.save(feed, in: context)
+
+        let stored = try XCTUnwrap(context.fetch(FetchDescriptor<StoredEpisode>()).first)
+        XCTAssertFalse(stored.isInInbox)
+        XCTAssertFalse(stored.isAutomaticInboxEpisode)
+    }
+
     func testUndatedUnknownEpisodeWithoutReliableFeedOrderStaysOutOfInbox() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/no-order.xml"
