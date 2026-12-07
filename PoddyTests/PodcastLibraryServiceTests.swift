@@ -429,17 +429,103 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertFalse(manual.isAutomaticInboxEpisode)
     }
 
-    func testUndatedEpisodeDiscoveredAfterSubscriptionDoesNotAutoEnterInbox() async throws {
+    func testUndatedEpisodeAtNewestEdgeOfOrderedFeedEntersInboxWithoutBacklog() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/undated.xml"
+        let newestKnownDate = Date(timeIntervalSince1970: 20_000)
+        let olderKnownDate = Date(timeIntervalSince1970: 10_000)
         context.insert(PodcastSubscription(
             feedURL: feedURL,
             title: "Utan datum",
+            lastRefreshedAt: Date(timeIntervalSince1970: 15_000)
+        ))
+        let newestKnown = StoredEpisode(
+            stableID: "\(feedURL)#known-newest",
+            podcastFeedURL: feedURL,
+            podcastTitle: "Utan datum",
+            title: "Känt nyare avsnitt",
+            publishedAt: newestKnownDate
+        )
+        let olderKnown = StoredEpisode(
+            stableID: "\(feedURL)#known-older",
+            podcastFeedURL: feedURL,
+            podcastTitle: "Utan datum",
+            title: "Känt äldre avsnitt",
+            publishedAt: olderKnownDate
+        )
+        context.insert(newestKnown)
+        context.insert(olderKnown)
+
+        let lateArchiveDate = Date(timeIntervalSince1970: 1_000)
+        let feed = ParsedPodcastFeed(
+            id: feedURL,
+            title: "Utan datum",
+            summary: "",
+            artworkURL: nil,
+            episodes: [
+                ParsedPodcastEpisode(
+                    id: "unknown-new",
+                    title: "Nytt avsnitt utan datum",
+                    summary: "",
+                    audioURL: URL(string: "https://example.com/new-unknown.mp3"),
+                    chapterURL: nil,
+                    publishedAt: nil,
+                    duration: nil
+                ),
+                ParsedPodcastEpisode(
+                    id: "known-newest",
+                    title: "Känt nyare avsnitt",
+                    summary: "",
+                    audioURL: nil,
+                    chapterURL: nil,
+                    publishedAt: nil,
+                    duration: nil
+                ),
+                ParsedPodcastEpisode(
+                    id: "known-older",
+                    title: "Känt äldre avsnitt",
+                    summary: "",
+                    audioURL: nil,
+                    chapterURL: nil,
+                    publishedAt: nil,
+                    duration: nil
+                ),
+                ParsedPodcastEpisode(
+                    id: "late-archive",
+                    title: "Gammalt arkivavsnitt",
+                    summary: "",
+                    audioURL: URL(string: "https://example.com/archive.mp3"),
+                    chapterURL: nil,
+                    publishedAt: lateArchiveDate,
+                    duration: nil
+                )
+            ]
+        )
+
+        try await PodcastLibraryService.save(feed, in: context)
+
+        let episodes = try context.fetch(FetchDescriptor<StoredEpisode>())
+        let newEpisode = try XCTUnwrap(episodes.first { $0.stableID == "\(feedURL)#unknown-new" })
+        let lateArchive = try XCTUnwrap(episodes.first { $0.stableID == "\(feedURL)#late-archive" })
+        XCTAssertTrue(newEpisode.isInInbox)
+        XCTAssertTrue(newEpisode.isAutomaticInboxEpisode)
+        XCTAssertFalse(lateArchive.isInInbox)
+        XCTAssertFalse(lateArchive.isAutomaticInboxEpisode)
+        XCTAssertEqual(newestKnown.publishedAt, newestKnownDate)
+        XCTAssertEqual(olderKnown.publishedAt, olderKnownDate)
+    }
+
+    func testUndatedUnknownEpisodeWithoutReliableFeedOrderStaysOutOfInbox() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/no-order.xml"
+        context.insert(PodcastSubscription(
+            feedURL: feedURL,
+            title: "Saknar ordningsstöd",
             lastRefreshedAt: Date(timeIntervalSince1970: 10_000)
         ))
         let feed = ParsedPodcastFeed(
             id: feedURL,
-            title: "Utan datum",
+            title: "Saknar ordningsstöd",
             summary: "",
             artworkURL: nil,
             episodes: [
