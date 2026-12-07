@@ -15,6 +15,14 @@ final class PodcastSubscription {
     var followsNewEpisodes: Bool = true
     var notificationsEnabled: Bool = false
     var automaticDownloadsEnabled: Bool = true
+    /// When true, automatic downloads follow the library-wide default.
+    var usesGlobalAutomaticDownloads: Bool = true
+
+    var effectiveAutomaticDownloadsEnabled: Bool {
+        usesGlobalAutomaticDownloads
+            ? UserDefaults.standard.object(forKey: "poddy.defaultAutomaticDownloadsEnabled") as? Bool ?? true
+            : automaticDownloadsEnabled
+    }
     var deleteAfterListening: Bool = false
     var episodeLimit: Int = 0
     var introSkipSeconds: Double = 0
