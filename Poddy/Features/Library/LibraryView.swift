@@ -399,11 +399,11 @@ struct LibraryView: View {
             uniquingKeysWith: { first, _ in first }
         )
         let maximumConcurrentRefreshes = 6
+        var failedFeedErrors: [String: String] = [:]
 
-        // First pass: overlap network waits while keeping SwiftData mutations
-        // serialized by PodcastLibraryService's MainActor isolation.
-        var failedFeedURLs: [String] = []
-        await withTaskGroup(of: (String, Bool).self) { group in
+        // Run several network requests concurrently. Each failure retains its
+        // actual localized error so the final report identifies why a feed failed.
+        await withTaskGroup(of: (String, String?).self) { group in
             var nextIndex = 0
             for _ in 0..<min(maximumConcurrentRefreshes, feedURLs.count) {
                 let feedURL = feedURLs[nextIndex]
@@ -411,15 +411,15 @@ struct LibraryView: View {
                 group.addTask {
                     do {
                         try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
-                        return (feedURL, true)
+                        return (feedURL, nil)
                     } catch {
-                        return (feedURL, false)
+                        return (feedURL, error.localizedDescription)
                     }
                 }
             }
 
-            for await (feedURL, succeeded) in group {
-                if !succeeded { failedFeedURLs.append(feedURL) }
+            for await (feedURL, errorMessage) in group {
+                if let errorMessage { failedFeedErrors[feedURL] = errorMessage }
                 refreshProgress += 1
                 if nextIndex < feedURLs.count {
                     let nextFeedURL = feedURLs[nextIndex]
@@ -427,23 +427,22 @@ struct LibraryView: View {
                     group.addTask {
                         do {
                             try await PodcastLibraryService.addOrRefresh(from: nextFeedURL, in: modelContext)
-                            return (nextFeedURL, true)
+                            return (nextFeedURL, nil)
                         } catch {
-                            return (nextFeedURL, false)
+                            return (nextFeedURL, error.localizedDescription)
                         }
                     }
                 }
             }
         }
 
-        // Retry transient network/server failures once. A failed feed keeps its
-        // previous lastRefreshedAt because the service only advances it on save.
-        if !failedFeedURLs.isEmpty {
-            refreshMessage = "Försöker igen med \(failedFeedURLs.count) poddar…"
+        // Retry transient failures once, with fewer simultaneous requests.
+        if !failedFeedErrors.isEmpty {
+            refreshMessage = "Försöker igen med \(failedFeedErrors.count) poddar…"
             try? await Task.sleep(for: .seconds(1))
-            let retryURLs = failedFeedURLs
-            failedFeedURLs = []
-            await withTaskGroup(of: (String, Bool).self) { group in
+            let retryURLs = Array(failedFeedErrors.keys)
+            failedFeedErrors = [:]
+            await withTaskGroup(of: (String, String?).self) { group in
                 var nextIndex = 0
                 let retryConcurrency = 3
                 for _ in 0..<min(retryConcurrency, retryURLs.count) {
@@ -452,24 +451,24 @@ struct LibraryView: View {
                     group.addTask {
                         do {
                             try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
-                            return (feedURL, true)
+                            return (feedURL, nil)
                         } catch {
-                            return (feedURL, false)
+                            return (feedURL, error.localizedDescription)
                         }
                     }
                 }
 
-                for await (feedURL, succeeded) in group {
-                    if !succeeded { failedFeedURLs.append(feedURL) }
+                for await (feedURL, errorMessage) in group {
+                    if let errorMessage { failedFeedErrors[feedURL] = errorMessage }
                     if nextIndex < retryURLs.count {
                         let nextFeedURL = retryURLs[nextIndex]
                         nextIndex += 1
                         group.addTask {
                             do {
                                 try await PodcastLibraryService.addOrRefresh(from: nextFeedURL, in: modelContext)
-                                return (nextFeedURL, true)
+                                return (nextFeedURL, nil)
                             } catch {
-                                return (nextFeedURL, false)
+                                return (nextFeedURL, error.localizedDescription)
                             }
                         }
                     }
@@ -477,15 +476,17 @@ struct LibraryView: View {
             }
         }
 
-        let updated = feedURLs.count - failedFeedURLs.count
-        if failedFeedURLs.isEmpty {
+        let updated = feedURLs.count - failedFeedErrors.count
+        if failedFeedErrors.isEmpty {
             refreshMessage = "\(updated) poddar uppdaterade"
         } else {
-            let failedTitles = failedFeedURLs.compactMap { titlesByFeedURL[$0] }
-            let visibleFailures = failedTitles.prefix(3).joined(separator: ", ")
-            let remainingCount = failedFeedURLs.count - min(failedFeedURLs.count, 3)
-            let suffix = remainingCount > 0 ? " och \(remainingCount) till" : ""
-            refreshMessage = "\(updated) uppdaterade · Misslyckades: \(visibleFailures)\(suffix)"
+            let failures = failedFeedErrors.prefix(3).map { feedURL, error in
+                let title = titlesByFeedURL[feedURL] ?? "Okänd podd"
+                return "\(title): \(error)"
+            }
+            let remainingCount = failedFeedErrors.count - failures.count
+            let suffix = remainingCount > 0 ? " · +\(remainingCount) till" : ""
+            refreshMessage = "\(updated)/\(feedURLs.count) uppdaterade · \(failures.joined(separator: " · "))\(suffix)"
         }
     }
 
