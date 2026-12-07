@@ -54,6 +54,11 @@ struct StartedEpisodesView: View {
                             .buttonStyle(.plain)
                             .accessibilityLabel(isPlaying ? "Pausa avsnittet" : "Spela avsnittet")
                             Menu {
+                                Button {
+                                    markPlayed(stored)
+                                } label: {
+                                    Label("Markera som lyssnat", systemImage: "checkmark.circle")
+                                }
                                 Button(role: .destructive) {
                                     episodeToRemove = stored
                                     showingRemoveConfirmation = true
@@ -108,6 +113,15 @@ struct StartedEpisodesView: View {
         } message: {
             Text("Avsnittet finns kvar i biblioteket. Lyssningspositionen nollställs så att det försvinner från Påbörjade.")
         }
+    }
+
+    private func markPlayed(_ stored: StoredEpisode) {
+        stored.isPlayed = true
+        stored.isInInbox = false
+        stored.isInCurrent = false
+        stored.lastListenedAt = .now
+        stored.playbackPosition = 0
+        try? modelContext.save()
     }
 
     private func makeEpisode(_ stored: StoredEpisode) -> Episode {
