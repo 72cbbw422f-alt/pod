@@ -2163,6 +2163,16 @@ private struct PodcastDirectoryDetailView: View {
                     if let errorMessage {
                         Text(errorMessage).font(.footnote).foregroundStyle(.red)
                     }
+                    if previewFeed == nil && !isLoadingPreview && result.usableFeedURL != nil && !isAlreadySubscribed {
+                        Button {
+                            Task { await loadPreview() }
+                        } label: {
+                            Label("Försök hämta avsnitt igen", systemImage: "arrow.clockwise")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(PoddyTheme.accent)
+                        }
+                        .buttonStyle(.plain)
+                    }
                     if result.usableFeedURL == nil {
                         Text("Den här podden har ingen tillgänglig RSS-adress.")
                             .font(.footnote).foregroundStyle(PoddyTheme.secondaryInk)
