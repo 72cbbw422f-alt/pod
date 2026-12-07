@@ -226,10 +226,10 @@ final class RSSFeedParserTests: XCTestCase {
             <item>
               <title>Avsnitt med formaterad beskrivning</title>
               <guid>nested-description</guid>
-              <description><![CDATA[
+              <description>
                 <p>Första stycket med <strong>viktig text</strong>.</p>
                 <p>Andra stycket med <a href="https://example.com">en länk</a>.</p>
-              ]]></description>
+              </description>
             </item>
           </channel>
         </rss>
