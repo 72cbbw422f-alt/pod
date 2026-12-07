@@ -36,17 +36,38 @@ struct PodcastSettingsView: View {
                         VStack(spacing: 0) {
                             preferenceToggle($subscription.followsNewEpisodes, symbol: "tray.and.arrow.down", title: "Följ nya avsnitt", subtitle: "Lägg nya publiceringar i inkorgen")
                             Divider().overlay(PoddyTheme.separator)
+                            Toggle(isOn: Binding(
+                                get: { subscription.usesGlobalNotifications },
+                                set: { followsGlobal in
+                                    subscription.usesGlobalNotifications = followsGlobal
+                                    try? modelContext.save()
+                                }
+                            )) {
+                                settingsLabel(
+                                    symbol: "slider.horizontal.3",
+                                    title: "Följ global standard",
+                                    subtitle: subscription.usesGlobalNotifications ? "Ändras från huvudinställningarna" : "Eget undantag för den här podden"
+                                )
+                            }
+                            .tint(PoddyTheme.accent)
+                            .padding(.horizontal, 15)
+                            .padding(.vertical, 14)
+
+                            Divider().overlay(PoddyTheme.separator)
                             preferenceToggle(
                                 Binding(
                                     get: { subscription.notificationsEnabled },
                                     set: { enabled in
+                                        subscription.usesGlobalNotifications = false
                                         Task { await setNotificationsEnabled(enabled) }
                                     }
                                 ),
                                 symbol: "bell",
                                 title: "Avsnittsnotiser",
-                                subtitle: "Tillåt notiser när nya avsnitt kommer"
+                                subtitle: subscription.usesGlobalNotifications ? "Ärvd från global standard" : "Egen inställning för den här podden"
                             )
+                            .disabled(subscription.usesGlobalNotifications)
+                            .opacity(subscription.usesGlobalNotifications ? 0.55 : 1)
                             Divider().overlay(PoddyTheme.separator)
                             preferenceToggle($subscription.isPinned, symbol: "pin", title: "Fäst överst", subtitle: "Prioritera podden i biblioteket")
                         }
