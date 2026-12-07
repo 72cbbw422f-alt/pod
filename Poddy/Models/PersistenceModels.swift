@@ -33,6 +33,13 @@ final class PodcastSubscription {
     }
     var deleteAfterListening: Bool = false
     var episodeLimit: Int = 0
+    var usesGlobalEpisodeLimit: Bool = true
+
+    var effectiveEpisodeLimit: Int {
+        usesGlobalEpisodeLimit
+            ? UserDefaults.standard.integer(forKey: "poddy.defaultEpisodeLimit")
+            : episodeLimit
+    }
     var introSkipSeconds: Double = 0
     var outroSkipSeconds: Double = 0
 
