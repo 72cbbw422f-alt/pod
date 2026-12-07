@@ -246,11 +246,26 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         URL(string: value.trimmingCharacters(in: .whitespacesAndNewlines), relativeTo: feedURL)?.absoluteURL
     }
 
+    // Compile the expensive patterns once. A large podcast archive can call
+    // cleanHTML thousands of times during a single refresh.
+    private static let scriptStyleRegex = try! NSRegularExpression(
+        pattern: "(?is)<(script|style)[^>]*>.*?</\\\\1>"
+    )
+    private static let markupRegex = try! NSRegularExpression(pattern: "(?s)<[^>]+>")
+    private static let whitespaceRegex = try! NSRegularExpression(pattern: "\\\\s+")
+    private static let numericEntityRegex = try! NSRegularExpression(
+        pattern: "&#(?:([0-9]+)|[xX]([0-9a-fA-F]+));"
+    )
+
     static func cleanHTML(_ raw: String) -> String {
         var value = raw
         // Preserve readable text while removing markup from RSS descriptions/show notes.
-        value = value.replacingOccurrences(of: "(?is)<(script|style)[^>]*>.*?</\\1>", with: " ", options: .regularExpression)
-        value = value.replacingOccurrences(of: "(?s)<[^>]+>", with: " ", options: .regularExpression)
+        value = scriptStyleRegex.stringByReplacingMatches(
+            in: value, range: NSRange(value.startIndex..<value.endIndex, in: value), withTemplate: " "
+        )
+        value = markupRegex.stringByReplacingMatches(
+            in: value, range: NSRange(value.startIndex..<value.endIndex, in: value), withTemplate: " "
+        )
         let entities = [
             "&nbsp;": " ", "&amp;": "&", "&quot;": "\"", "&apos;": "'",
             "&#39;": "'", "&lt;": "<", "&gt;": ">", "&ndash;": "–",
@@ -260,18 +275,16 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
             value = value.replacingOccurrences(of: entity, with: replacement, options: .caseInsensitive)
         }
         value = decodeNumericHTMLEntities(in: value)
-        value = value.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+        value = whitespaceRegex.stringByReplacingMatches(
+            in: value, range: NSRange(value.startIndex..<value.endIndex, in: value), withTemplate: " "
+        )
         return value.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private static func decodeNumericHTMLEntities(in input: String) -> String {
-        guard let regex = try? NSRegularExpression(
-            pattern: "&#(?:([0-9]+)|[xX]([0-9a-fA-F]+));"
-        ) else { return input }
-
         var output = input
         let fullRange = NSRange(input.startIndex..<input.endIndex, in: input)
-        let matches = regex.matches(in: input, range: fullRange)
+        let matches = numericEntityRegex.matches(in: input, range: fullRange)
 
         // Replace from the end so earlier UTF-16 ranges remain valid.
         for match in matches.reversed() {
@@ -279,11 +292,12 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
             let hexRange = match.range(at: 2)
             let radix = numberRange.location != NSNotFound ? 10 : 16
             let range = radix == 10 ? numberRange : hexRange
-            guard let swiftRange = Range(range, in: output) else { continue }
+            guard let swiftRange = Range(range, in: output),
+                  let replacementRange = Range(match.range, in: output) else { continue }
             let digits = String(output[swiftRange])
-            guard let value = UInt32(digits, radix: radix),
-                  let scalar = UnicodeScalar(value) else { continue }
-            output.replaceSubrange(Range(match.range, in: output)!, with: String(scalar))
+            guard let scalarValue = UInt32(digits, radix: radix),
+                  let scalar = UnicodeScalar(scalarValue) else { continue }
+            output.replaceSubrange(replacementRange, with: String(scalar))
         }
         return output
     }
