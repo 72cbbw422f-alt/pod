@@ -217,4 +217,30 @@ final class RSSFeedParserTests: XCTestCase {
             XCTAssertEqual(error as? RSSFeedError, .tooManyEpisodes)
         }
     }
+    func testPreservesNestedMarkupTextInRSSDescription() throws {
+        let feedURL = URL(string: "https://example.com/acast-style.xml")!
+        let xml = """
+        <rss version="2.0">
+          <channel>
+            <title>Testpodden</title>
+            <item>
+              <title>Avsnitt med formaterad beskrivning</title>
+              <guid>nested-description</guid>
+              <description><![CDATA[
+                <p>Första stycket med <strong>viktig text</strong>.</p>
+                <p>Andra stycket med <a href="https://example.com">en länk</a>.</p>
+              ]]></description>
+            </item>
+          </channel>
+        </rss>
+        """
+        let feed = try RSSFeedParser(feedURL: feedURL).parse(data: Data(xml.utf8))
+
+        XCTAssertEqual(feed.episodes.count, 1)
+        XCTAssertEqual(
+            feed.episodes[0].summary,
+            "Första stycket med viktig text . Andra stycket med en länk ."
+        )
+    }
+
 }
