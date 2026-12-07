@@ -141,8 +141,11 @@ enum PodcastLibraryService {
                     episode.publishedAt.map { $0 > lastRefresh } == true
                 } ?? false)
             let isNewByFeedOrder: Bool = {
-                guard !episode.hasExplicitPublicationDate,
-                      let newestFirst,
+                // Feed position is an independent signal, including for episodes
+                // with publication dates older than lastRefreshedAt. Some publishers
+                // backdate releases or publish them late; unseen items at the newest
+                // edge must still enter the inbox.
+                guard let newestFirst,
                       let firstKnownEpisodeIndex,
                       let lastKnownEpisodeIndex else { return false }
                 return newestFirst
