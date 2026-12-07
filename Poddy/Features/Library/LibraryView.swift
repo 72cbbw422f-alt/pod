@@ -1046,7 +1046,9 @@ private struct PodcastDetailView: View {
             try await PodcastLibraryService.addOrRefresh(from: subscription.feedURL, in: modelContext)
             refreshMessage = "Podcasten är uppdaterad"
         } catch {
-            refreshMessage = "Kunde inte uppdatera podcasten"
+            // Keep the underlying network/parser error visible. A generic message
+            // made feed-specific failures impossible to diagnose.
+            refreshMessage = "Kunde inte uppdatera podcasten: \(error.localizedDescription)"
         }
     }
 }
