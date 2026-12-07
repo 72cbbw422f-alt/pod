@@ -115,4 +115,41 @@ final class PodcastDirectoryTests: XCTestCase {
         let response = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: Data(json.utf8))
         XCTAssertTrue(response.results.isEmpty)
     }
+
+
+    func testSubscriptionMatcherRecognizesSameFeedWithDifferentHostCasing() {
+        let result = PodcastDirectoryResult(
+            id: 1, title: "P3 Krim", artist: "Sveriges Radio",
+            feedURL: "https://EXAMPLE.com/p3krim.xml", artworkURL: nil,
+            genre: nil, releaseDate: nil
+        )
+        let subscriptions = [
+            PodcastSubscriptionIdentity(feedURL: "https://example.com/p3krim.xml", title: "P3 Krim")
+        ]
+        XCTAssertTrue(PodcastSubscriptionMatcher.isSubscribed(result, subscriptions: subscriptions))
+    }
+
+    func testSubscriptionMatcherUsesExactNormalizedTitleWhenFeedURLDiffers() {
+        let result = PodcastDirectoryResult(
+            id: 2, title: "P3 Krim", artist: "Sveriges Radio",
+            feedURL: "https://catalogue.example.com/alternate.xml", artworkURL: nil,
+            genre: nil, releaseDate: nil
+        )
+        let subscriptions = [
+            PodcastSubscriptionIdentity(feedURL: "https://sverigesradio.se/podcasts/p3krim", title: "P3 Krim")
+        ]
+        XCTAssertTrue(PodcastSubscriptionMatcher.isSubscribed(result, subscriptions: subscriptions))
+    }
+
+    func testSubscriptionMatcherDoesNotHideDifferentPodcastWithSimilarTitle() {
+        let result = PodcastDirectoryResult(
+            id: 3, title: "P3 Krim Extra", artist: "Sveriges Radio",
+            feedURL: "https://example.com/extra.xml", artworkURL: nil,
+            genre: nil, releaseDate: nil
+        )
+        let subscriptions = [
+            PodcastSubscriptionIdentity(feedURL: "https://example.com/p3krim.xml", title: "P3 Krim")
+        ]
+        XCTAssertFalse(PodcastSubscriptionMatcher.isSubscribed(result, subscriptions: subscriptions))
+    }
 }
