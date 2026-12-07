@@ -129,10 +129,6 @@ enum BackgroundFeedRefresh {
             let feedURLs = (0..<batchSize).map { offset in
                 subscriptions[(startIndex + offset) % subscriptions.count].feedURL
             }
-            UserDefaults.standard.set(
-                (startIndex + batchSize) % subscriptions.count,
-                forKey: cursorKey
-            )
 
             var hadSuccessfulRefresh = false
             let maximumConcurrentRefreshes = 3
@@ -169,6 +165,16 @@ enum BackgroundFeedRefresh {
                         }
                     }
                 }
+            }
+
+            // Advance only after the entire batch has had a chance to finish.
+            // If iOS expires the task mid-batch, keep the old cursor so the
+            // unfinished feeds are retried on the next background execution.
+            if !Task.isCancelled {
+                UserDefaults.standard.set(
+                    (startIndex + batchSize) % subscriptions.count,
+                    forKey: cursorKey
+                )
             }
             return hadSuccessfulRefresh
         }
