@@ -52,7 +52,7 @@ struct ApplePodcastChartFeed: Decodable {
     let results: [ApplePodcastChartItem]
 }
 
-struct ApplePodcastChartItem: Decodable, Identifiable {
+struct ApplePodcastChartItem: Codable, Identifiable {
     let id: String
     let name: String
     let artistName: String
