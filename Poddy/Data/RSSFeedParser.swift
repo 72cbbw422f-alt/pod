@@ -47,6 +47,7 @@ enum RSSFeedError: LocalizedError, Equatable {
     case emptyFeed
     case tooManyEpisodes
     case parsingFailed
+    case notModified
 
     var errorDescription: String? {
         switch self {
@@ -55,6 +56,7 @@ enum RSSFeedError: LocalizedError, Equatable {
         case .emptyFeed: return "Flödet verkar sakna podcastinformation."
         case .tooManyEpisodes: return "Podcastflödet innehåller fler än 10 000 avsnitt och kan inte importeras säkert."
         case .parsingFailed: return "Podcastflödet kunde inte läsas."
+        case .notModified: return "Podcastflödet har inte ändrats."
         }
     }
 }
