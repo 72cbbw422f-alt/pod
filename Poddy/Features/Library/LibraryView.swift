@@ -60,7 +60,7 @@ struct LibraryView: View {
                     if isRefreshing {
                         VStack(alignment: .leading, spacing: 7) {
                             HStack {
-                                Text("Uppdaterar poddar")
+                                Text(refreshMessage ?? "Uppdaterar poddar")
                                     .font(.footnote.weight(.semibold))
                                     .foregroundStyle(PoddyTheme.ink)
                                 Spacer()
