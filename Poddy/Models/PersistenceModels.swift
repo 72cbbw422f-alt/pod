@@ -32,6 +32,13 @@ final class PodcastSubscription {
             : automaticDownloadsEnabled
     }
     var deleteAfterListening: Bool = false
+    var usesGlobalDeleteAfterListening: Bool = true
+
+    var effectiveDeleteAfterListening: Bool {
+        usesGlobalDeleteAfterListening
+            ? UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
+            : deleteAfterListening
+    }
     var episodeLimit: Int = 0
     var usesGlobalEpisodeLimit: Bool = true
 
