@@ -130,9 +130,25 @@ struct PodcastSettingsView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         settingsHeading("UPPSPELNING")
                         VStack(spacing: 0) {
+                            Toggle(isOn: $subscription.usesGlobalPlaybackSkips) {
+                                settingsLabel(
+                                    symbol: "slider.horizontal.3",
+                                    title: "Följ global standard",
+                                    subtitle: subscription.usesGlobalPlaybackSkips ? "Ändras från huvudinställningarna" : "Egna intro- och outrovärden"
+                                )
+                            }
+                            .tint(PoddyTheme.accent)
+                            .padding(.horizontal, 15)
+                            .padding(.vertical, 14)
+
+                            Divider().overlay(PoddyTheme.separator)
                             secondsPicker(title: "Hoppa över intro", value: $subscription.introSkipSeconds)
+                                .disabled(subscription.usesGlobalPlaybackSkips)
+                                .opacity(subscription.usesGlobalPlaybackSkips ? 0.55 : 1)
                             Divider().overlay(PoddyTheme.separator)
                             secondsPicker(title: "Hoppa över outro", value: $subscription.outroSkipSeconds)
+                                .disabled(subscription.usesGlobalPlaybackSkips)
+                                .opacity(subscription.usesGlobalPlaybackSkips ? 0.55 : 1)
                         }
                         .padding(.horizontal, 15)
                         .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
