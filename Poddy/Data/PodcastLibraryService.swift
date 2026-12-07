@@ -90,12 +90,17 @@ enum PodcastLibraryService {
             }
             return canonicalURL
         }
+        return try await addOrRefresh(feed, in: context)
+    }
+
+    /// Saves an already downloaded preview feed without making a second RSS request.
+    /// Used by the directory detail sheet so preview and subscription share one payload.
+    @discardableResult
+    static func addOrRefresh(_ feed: ParsedPodcastFeed, in context: ModelContext) async throws -> String {
         let newReleaseIDs = try await save(feed, in: context)
         let feedURL = feed.id
         let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
         if let subscription = try context.fetch(descriptor).first {
-            // Resolve every newly discovered episode with one feed-scoped fetch.
-            // Fetching once per ID caused an N+1 SwiftData query pattern on busy feeds.
             let newEpisodesByID: [String: StoredEpisode]
             if newReleaseIDs.isEmpty {
                 newEpisodesByID = [:]
