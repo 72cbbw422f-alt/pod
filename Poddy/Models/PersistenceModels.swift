@@ -14,10 +14,17 @@ final class PodcastSubscription {
     var allSortOrder: String = "newest"
     var followsNewEpisodes: Bool = true
     var notificationsEnabled: Bool = false
+    var usesGlobalNotifications: Bool = true
     var automaticDownloadsEnabled: Bool = true
     /// When true, automatic downloads follow the library-wide default.
     var usesGlobalAutomaticDownloads: Bool = true
     var usesGlobalPlaybackSkips: Bool = true
+
+    var effectiveNotificationsEnabled: Bool {
+        usesGlobalNotifications
+            ? UserDefaults.standard.bool(forKey: "poddy.defaultNotificationsEnabled")
+            : notificationsEnabled
+    }
 
     var effectiveAutomaticDownloadsEnabled: Bool {
         usesGlobalAutomaticDownloads
