@@ -17,6 +17,8 @@ private enum InboxFilter: String, CaseIterable {
 
 struct InboxView: View {
     let onPlay: (Episode) -> Void
+    let isPlayingEpisode: (Episode) -> Bool
+    let onTogglePlayback: (Episode) -> Void
     @Environment(\.modelContext) private var modelContext
     @State private var downloadingEpisodeIDs: Set<String> = []
     @State private var downloadError: String?
@@ -118,6 +120,7 @@ struct InboxView: View {
     private func inboxRow(for stored: StoredEpisode) -> some View {
         EpisodeRow(
             episode: makeEpisode(stored),
+            isPlaying: isPlayingEpisode(makeEpisode(stored)),
             isExpanded: expandedEpisodeID == stored.stableID,
             isSaved: stored.isSaved,
             isDownloaded: hasDownload(stored),
@@ -127,7 +130,7 @@ struct InboxView: View {
                     expandedEpisodeID = expandedEpisodeID == stored.stableID ? nil : stored.stableID
                 }
             },
-            onPlay: { onPlay(makeEpisode(stored)) },
+            onPlay: { onTogglePlayback(makeEpisode(stored)) },
             onQueue: { addToQueue(stored) },
             onDownload: { download(stored) },
             onMarkPlayed: { markPlayed(stored) },
