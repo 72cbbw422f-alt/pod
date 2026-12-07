@@ -17,6 +17,7 @@ final class PodcastSubscription {
     var automaticDownloadsEnabled: Bool = true
     /// When true, automatic downloads follow the library-wide default.
     var usesGlobalAutomaticDownloads: Bool = true
+    var usesGlobalPlaybackSkips: Bool = true
 
     var effectiveAutomaticDownloadsEnabled: Bool {
         usesGlobalAutomaticDownloads
