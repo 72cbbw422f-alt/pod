@@ -52,7 +52,7 @@ enum PodcastLibraryService {
                 )
             }
 
-            if subscription.notificationsEnabled && !newReleaseIDs.isEmpty {
+            if subscription.effectiveNotificationsEnabled && !newReleaseIDs.isEmpty {
                 let titles = newReleaseIDs.compactMap { newEpisodesByID[$0]?.title }
                 await notifyNewEpisodes(for: subscription, episodeTitles: titles)
             }
