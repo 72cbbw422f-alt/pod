@@ -36,6 +36,7 @@ struct GlobalSettingsView: View {
     @AppStorage("poddy.downloadsOverCellular") private var downloadsOverCellular = false
     @AppStorage("poddy.defaultAutomaticDownloadsEnabled") private var defaultAutomaticDownloadsEnabled = true
     @AppStorage("poddy.defaultNotificationsEnabled") private var defaultNotificationsEnabled = false
+    @AppStorage("poddy.defaultEpisodeLimit") private var defaultEpisodeLimit = 0
 
     @State private var showingImporter = false
     @State private var showingNotificationPermissionAlert = false
@@ -243,6 +244,32 @@ struct GlobalSettingsView: View {
 
                         Rectangle().fill(PoddyTheme.separator).frame(height: 1)
                             .padding(.leading, 70)
+
+                        HStack(spacing: 13) {
+                            Image(systemName: "number")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(PoddyTheme.accent)
+                                .frame(width: 42, height: 42)
+                                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Avsnittsgräns som standard")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Text(defaultEpisodeLimit == 0 ? "Obegränsat för poddar som följer standarden" : "Max \(defaultEpisodeLimit) avsnitt för poddar som följer standarden")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                            }
+                            Spacer(minLength: 4)
+                            Picker("Avsnittsgräns", selection: $defaultEpisodeLimit) {
+                                Text("Obegränsat").tag(0)
+                                ForEach([5, 10, 20, 50], id: \.self) { count in Text("\(count)").tag(count) }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .tint(PoddyTheme.accent)
+                        }
+                        .padding(.horizontal, 15)
+                        .padding(.vertical, 14)
 
                         NavigationLink {
                             SubscriptionPreferencesView()
