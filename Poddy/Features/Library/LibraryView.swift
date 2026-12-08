@@ -813,9 +813,7 @@ private struct PodcastDetailView: View {
         })
         if (try? modelContext.fetch(descriptor).isEmpty) == true {
             modelContext.insert(PlaylistEpisode(playlistID: playlistID, episodeID: episodeID))
-            if let stored = allEpisodes.first(where: { $0.stableID == episodeID }) {
-                stored.isInInbox = false
-            }
+            // Adding an episode to a playlist is not an inbox dismissal.
             try? modelContext.save()
         }
         playlistEpisodeID = nil
