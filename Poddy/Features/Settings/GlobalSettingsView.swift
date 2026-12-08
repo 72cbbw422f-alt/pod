@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
 import UIKit
+import UserNotifications
 
 struct OPMLDocument: FileDocument {
     static var readableContentTypes: [UTType] { [.xml, UTType(filenameExtension: "opml") ?? .xml] }
@@ -42,6 +43,14 @@ struct GlobalSettingsView: View {
     @State private var statusMessage: String?
     @State private var statusIsError = false
     @State private var importProgress = ""
+    @State private var showingNotificationSettingsAlert = false
+
+    private var defaultNotificationsBinding: Binding<Bool> {
+        Binding(
+            get: { defaultNotificationsEnabled },
+            set: { enabled in Task { await setDefaultNotificationsEnabled(enabled) } }
+        )
+    }
 
     private var opmlType: UTType { UTType(filenameExtension: "opml") ?? .xml }
 
@@ -208,7 +217,7 @@ struct GlobalSettingsView: View {
 
                         Rectangle().fill(PoddyTheme.separator).frame(height: 1).padding(.leading, 70)
 
-                        Toggle(isOn: $defaultNotificationsEnabled) {
+                        Toggle(isOn: defaultNotificationsBinding) {
                             HStack(spacing: 13) {
                                 Image(systemName: "bell")
                                     .font(.system(size: 17, weight: .semibold))
@@ -331,6 +340,14 @@ struct GlobalSettingsView: View {
                 if let result { handleImport(result) }
             }
             .ignoresSafeArea()
+        }
+        .alert("Notiser är avstängda", isPresented: $showingNotificationSettingsAlert) {
+            Button("Öppna Inställningar") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            }
+            Button("Avbryt", role: .cancel) {}
+        } message: {
+            Text("Poddy behöver tillstånd från iOS för att visa notiser om nya avsnitt. Aktivera notiser under Inställningar för Poddy.")
         }
         .fileExporter(
             isPresented: $showingExporter,
@@ -485,6 +502,30 @@ struct GlobalSettingsView: View {
         case .failure(let error):
             showStatus(error.localizedDescription, isError: true)
         }
+    }
+
+    private func setDefaultNotificationsEnabled(_ enabled: Bool) async {
+        guard enabled else {
+            defaultNotificationsEnabled = false
+            return
+        }
+
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        let granted: Bool
+        switch settings.authorizationStatus {
+        case .authorized, .provisional, .ephemeral:
+            granted = true
+        case .notDetermined:
+            granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+        case .denied:
+            granted = false
+        @unknown default:
+            granted = false
+        }
+
+        defaultNotificationsEnabled = granted
+        if !granted { showingNotificationSettingsAlert = true }
     }
 
     private func showStatus(_ message: String, isError: Bool) {
