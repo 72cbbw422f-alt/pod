@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, design/poddy-home-refresh, diagnostics/persistence-readonly]
+    branches: [main, design/poddy-home-refresh, diagnostics/persistence-readonly, fix/new-releases-visible-in-active]
   pull_request:
     branches: [main]
   workflow_dispatch:
