@@ -4,6 +4,49 @@ import SwiftData
 
 @MainActor
 final class PodcastLibraryServiceTests: XCTestCase {
+    func testFeedOperationGateSerializesWorkAndReleasesAfterFailure() async throws {
+        enum ExpectedFailure: Error { case deliberate }
+
+        let gate = PodcastFeedOperationGate()
+        var firstOperationStarted = false
+        var activeOperations = 0
+        var maximumConcurrentOperations = 0
+
+        let first = Task { @MainActor in
+            try await gate.withLock {
+                firstOperationStarted = true
+                activeOperations += 1
+                maximumConcurrentOperations = max(maximumConcurrentOperations, activeOperations)
+                defer { activeOperations -= 1 }
+                try await Task.sleep(for: .milliseconds(40))
+                throw ExpectedFailure.deliberate
+            }
+        }
+
+        while !firstOperationStarted {
+            await Task.yield()
+        }
+
+        let second = Task { @MainActor in
+            try await gate.withLock {
+                activeOperations += 1
+                maximumConcurrentOperations = max(maximumConcurrentOperations, activeOperations)
+                defer { activeOperations -= 1 }
+            }
+        }
+
+        do {
+            try await first.value
+            XCTFail("The first operation should fail")
+        } catch is ExpectedFailure {
+            // Expected: the gate must still release its next waiter.
+        }
+
+        try await second.value
+        XCTAssertEqual(maximumConcurrentOperations, 1)
+        XCTAssertEqual(activeOperations, 0)
+    }
+
     private func makeContext() throws -> ModelContext {
         let schema = Schema([PodcastSubscription.self, StoredEpisode.self, QueuedEpisode.self])
         let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
