@@ -204,8 +204,12 @@ enum PodcastLibraryService {
         try Task.checkCancellation()
         let subscription = existingSubscription ?? PodcastSubscription(feedURL: feedURL, title: feed.title)
         subscription.title = feed.title
-        subscription.summary = feed.summary
-        subscription.artworkURL = feed.artworkURL?.absoluteString
+        // Incomplete publisher responses are common during feed migrations.
+        // Missing optional metadata must not erase richer data already stored.
+        if !feed.summary.isEmpty { subscription.summary = feed.summary }
+        if let artworkURL = feed.artworkURL?.absoluteString {
+            subscription.artworkURL = artworkURL
+        }
         if existingSubscription == nil { context.insert(subscription) }
 
         for item in episodePlan {
@@ -222,13 +226,15 @@ enum PodcastLibraryService {
             )
             stored.podcastFeedURL = feed.id
             stored.podcastTitle = feed.title
-            stored.artworkURL = feed.artworkURL?.absoluteString
-            stored.title = episode.title
-            stored.summary = episode.summary
-            stored.audioURL = episode.audioURL?.absoluteString
-            stored.chapterURL = episode.chapterURL?.absoluteString
-            stored.publishedAt = episode.publishedAt
-            stored.duration = episode.duration
+            if let artworkURL = feed.artworkURL?.absoluteString {
+                stored.artworkURL = artworkURL
+            }
+            if !episode.title.isEmpty { stored.title = episode.title }
+            if !episode.summary.isEmpty { stored.summary = episode.summary }
+            if let audioURL = episode.audioURL?.absoluteString { stored.audioURL = audioURL }
+            if let chapterURL = episode.chapterURL?.absoluteString { stored.chapterURL = chapterURL }
+            if let publishedAt = episode.publishedAt { stored.publishedAt = publishedAt }
+            if let duration = episode.duration, duration > 0 { stored.duration = duration }
             if item.existing == nil { context.insert(stored) }
         }
 
