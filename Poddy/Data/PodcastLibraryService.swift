@@ -97,23 +97,31 @@ enum PodcastLibraryService {
         // Most RSS feeds publish newest-first. Locate the first item already
         // present in our archive so undated or stale-dated releases inserted at
         // the head can still be distinguished from older archive additions.
-        let knownFeedItems = feed.episodes.enumerated().compactMap { index, episode -> (index: Int, date: Date)? in
-            guard episodesByStableID["\(feed.id)#\(episode.id)"] != nil,
-                  let date = episode.publishedAt else { return nil }
-            return (index, date)
+        // Scan the incoming feed once to find its known boundaries and the
+        // dated boundary items used to infer publication order. Avoid three
+        // separate traversals of potentially very large RSS archives.
+        var firstKnownFeedIndex: Int?
+        var lastKnownFeedIndex: Int?
+        var firstKnownDatedItem: (index: Int, date: Date)?
+        var lastKnownDatedItem: (index: Int, date: Date)?
+        for (index, episode) in feed.episodes.enumerated() {
+            guard episodesByStableID["\(feed.id)#\(episode.id)"] != nil else { continue }
+            if firstKnownFeedIndex == nil { firstKnownFeedIndex = index }
+            lastKnownFeedIndex = index
+            if let date = episode.publishedAt {
+                if firstKnownDatedItem == nil {
+                    firstKnownDatedItem = (index, date)
+                }
+                lastKnownDatedItem = (index, date)
+            }
         }
-        let firstKnownFeedIndex = feed.episodes.firstIndex { episode in
-            episodesByStableID["\(feed.id)#\(episode.id)"] != nil
-        }
-        let lastKnownFeedIndex = feed.episodes.lastIndex { episode in
-            episodesByStableID["\(feed.id)#\(episode.id)"] != nil
-        }
+
         // Feeds are not universally newest-first. Infer their direction from
         // dated items already in our archive so undated/stale-dated additions at
         // either edge can be recognized without treating appended back-catalogue
         // episodes as new releases.
         let isNewestFirst: Bool? = {
-            guard let first = knownFeedItems.first, let last = knownFeedItems.last,
+            guard let first = firstKnownDatedItem, let last = lastKnownDatedItem,
                   first.index != last.index else { return nil }
             return first.date >= last.date
         }()
@@ -125,7 +133,9 @@ enum PodcastLibraryService {
         var episodePlan: [(episode: ParsedPodcastEpisode, stableID: String, isNewRelease: Bool, existing: StoredEpisode?)] = []
         episodePlan.reserveCapacity(feed.episodes.count)
         var newReleaseIDs: [String] = []
+        newReleaseIDs.reserveCapacity(min(feed.episodes.count, 16))
         var plannedStableIDs = Set<String>()
+        plannedStableIDs.reserveCapacity(feed.episodes.count)
         for (index, episode) in feed.episodes.enumerated() {
             try Task.checkCancellation()
             if index > 0 && index.isMultiple(of: 32) {
