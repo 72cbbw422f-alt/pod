@@ -91,13 +91,30 @@ enum PodcastLibraryService {
         // Most RSS feeds publish newest-first. Locate the first item already
         // present in our archive so undated or stale-dated releases inserted at
         // the head can still be distinguished from older archive additions.
+        let knownFeedItems = feed.episodes.enumerated().compactMap { index, episode -> (index: Int, date: Date)? in
+            guard episodesByStableID["\(feed.id)#\(episode.id)"] != nil,
+                  let date = episode.publishedAt else { return nil }
+            return (index, date)
+        }
         let firstKnownFeedIndex = feed.episodes.firstIndex { episode in
             episodesByStableID["\(feed.id)#\(episode.id)"] != nil
         }
+        let lastKnownFeedIndex = feed.episodes.lastIndex { episode in
+            episodesByStableID["\(feed.id)#\(episode.id)"] != nil
+        }
+        // Feeds are not universally newest-first. Infer their direction from
+        // dated items already in our archive so undated/stale-dated additions at
+        // either edge can be recognized without treating appended back-catalogue
+        // episodes as new releases.
+        let isNewestFirst: Bool? = {
+            guard let first = knownFeedItems.first, let last = knownFeedItems.last,
+                  first.index != last.index else { return nil }
+            return first.date >= last.date
+        }()
 
         // The first import remains a quiet back-catalogue import. Later refreshes
         // prefer a trustworthy newer pubDate; when dates are absent or stale,
-        // feed order is used only for items inserted before the first known item.
+        // feed order is used only beyond the known boundary in the inferred direction.
         var newReleaseIDs: [String] = []
         for (index, episode) in feed.episodes.enumerated() {
             // Large podcast archives can contain hundreds or thousands of episodes.
@@ -108,14 +125,26 @@ enum PodcastLibraryService {
             }
             let stableID = "\(feed.id)#\(episode.id)"
             let existingEpisode = episodesByStableID[stableID]
-            let appearsBeforeKnownEpisode = firstKnownFeedIndex.map { index < $0 } ?? false
+            let isBeyondKnownBoundary: Bool = {
+                guard existingEpisode == nil else { return false }
+                switch isNewestFirst {
+                case true:
+                    return firstKnownFeedIndex.map { index < $0 } ?? false
+                case false:
+                    return lastKnownFeedIndex.map { index > $0 } ?? false
+                case nil:
+                    // With no usable date ordering, retain the conservative
+                    // newest-first fallback used by most RSS publishers.
+                    return firstKnownFeedIndex.map { index < $0 } ?? false
+                }
+            }()
             let hasNewPublicationDate = previousRefreshAt.map { lastRefresh in
                 episode.publishedAt.map { $0 > lastRefresh } == true
             } ?? false
             let isNewRelease = subscription.followsNewEpisodes
                 && existingEpisode == nil
                 && previousRefreshAt != nil
-                && (hasNewPublicationDate || appearsBeforeKnownEpisode
+                && (hasNewPublicationDate || isBeyondKnownBoundary
                     || (episode.publishedAt == nil && existingFeedEpisodes.isEmpty))
             if isNewRelease { newReleaseIDs.append(stableID) }
             let stored = existingEpisode ?? StoredEpisode(
