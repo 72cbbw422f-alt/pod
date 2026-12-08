@@ -57,6 +57,13 @@ struct InboxView: View {
         allEpisodes.filter { !$0.isPlayed && $0.playbackPosition > 5 }.count
     }
 
+    private var subscriptionsByFeedURL: [String: PodcastSubscription] {
+        Dictionary(
+            subscriptions.map { ($0.feedURL, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+    }
+
     let onPlay: (Episode) -> Void
 
     var body: some View {
@@ -260,8 +267,7 @@ struct InboxView: View {
 
     private func removeDownloadIfConfigured(for stored: StoredEpisode) {
         guard !stored.isSaved,
-              let subscription = subscriptions.first(where: { $0.feedURL == stored.podcastFeedURL }),
-              subscription.deleteAfterListening else { return }
+              subscriptionsByFeedURL[stored.podcastFeedURL]?.deleteAfterListening == true else { return }
         EpisodeDownloadService.removeDownload(for: stored)
     }
 
