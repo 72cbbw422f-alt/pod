@@ -148,7 +148,15 @@ final class AudioPlaybackController: ObservableObject {
         do {
             try AVAudioSession.sharedInstance().setActive(true)
         } catch {
+            // Do not retain a pending play request when iOS refuses to activate
+            // the audio session. A later interruption/route event must not turn
+            // this failed user action into an unexpected automatic restart.
+            wantsPlayback = false
+            shouldAutoplayWhenReady = false
+            shouldResumeAfterInterruption = false
+            isPlaying = false
             errorMessage = error.localizedDescription
+            updatePlaybackState()
             return
         }
         player.playImmediately(atRate: playbackRate)
