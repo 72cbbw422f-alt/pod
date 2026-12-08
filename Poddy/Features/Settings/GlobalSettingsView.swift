@@ -31,6 +31,7 @@ struct GlobalSettingsView: View {
     @AppStorage("poddy.voiceBoostEnabled") private var voiceBoostEnabled = false
     @AppStorage("poddy.defaultIntroSkipSeconds") private var defaultIntroSkipSeconds = 0.0
     @AppStorage("poddy.defaultOutroSkipSeconds") private var defaultOutroSkipSeconds = 0.0
+    @AppStorage("poddy.downloadsOverCellular") private var downloadsOverCellular = false
 
     @State private var showingImporter = false
     @State private var showingExporter = false
@@ -146,6 +147,38 @@ struct GlobalSettingsView: View {
                     }
                     .buttonStyle(.plain)
                     .padding(.horizontal, 15)
+                    .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous)
+                        .stroke(PoddyTheme.separator, lineWidth: 0.8))
+                }
+
+                VStack(alignment: .leading, spacing: 13) {
+                    Text("NEDLADDNINGAR")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.2)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+
+                    VStack(spacing: 0) {
+                        Toggle(isOn: $downloadsOverCellular) {
+                            HStack(spacing: 13) {
+                                Image(systemName: "antenna.radiowaves.left.and.right")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.accent)
+                                    .frame(width: 42, height: 42)
+                                    .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Tillåt mobildata")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(PoddyTheme.ink)
+                                    Text("Annars hämtas avsnitt endast via Wi-Fi")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                }
+                            }
+                        }
+                        .tint(PoddyTheme.accent)
+                        .padding(15)
+                    }
                     .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous)
                         .stroke(PoddyTheme.separator, lineWidth: 0.8))
