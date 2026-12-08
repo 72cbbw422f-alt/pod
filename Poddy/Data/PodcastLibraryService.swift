@@ -300,6 +300,9 @@ enum PodcastLibraryService {
             "application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.8",
             forHTTPHeaderField: "Accept"
         )
+        // Identify the client consistently; some podcast hosts throttle or
+        // reject requests that arrive with a generic/empty user agent.
+        request.setValue("Poddy/1.2 (iOS; podcast app)", forHTTPHeaderField: "User-Agent")
         // Stream the response instead of using data(for:), which buffers an
         // entire publisher response before we can enforce the feed-size limit.
         // Some directory and tracking URLs accidentally return very large pages.
