@@ -402,7 +402,7 @@ struct LibraryView: View {
             refreshProgress = (completed: index + 1, total: feedURLs.count)
         }
         if Task.isCancelled {
-            refreshMessage = "Uppdateringen avbröts · \\(updated) poddar uppdaterade"
+            refreshMessage = "Uppdateringen avbröts · \(updated) poddar uppdaterade"
         } else {
             refreshMessage = failed == 0 ? "\(updated) poddar uppdaterade" : "\(updated) uppdaterade · \(failed) misslyckades"
         }
