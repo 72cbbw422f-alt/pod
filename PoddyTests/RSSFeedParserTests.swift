@@ -34,6 +34,36 @@ final class RSSFeedParserTests: XCTestCase {
         XCTAssertEqual(feed.episodes[0].duration, 3_723)
     }
 
+    func testParsesRSSITunesChannelArtworkURL() throws {
+        let feedURL = URL(string: "https://example.com/podcast/feed.xml")!
+        let xml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+          <channel>
+            <title>Omslagspodden</title>
+            <itunes:image href="../images/show-cover.jpg" />
+            <item><title>Avsnitt 1</title><guid>cover-test-1</guid></item>
+          </channel>
+        </rss>
+        """
+        let feed = try RSSFeedParser(feedURL: feedURL).parse(data: Data(xml.utf8))
+        XCTAssertEqual(feed.artworkURL?.absoluteString, "https://example.com/images/show-cover.jpg")
+    }
+
+    func testParsesAtomLogoAsPodcastArtworkURL() throws {
+        let feedURL = URL(string: "https://example.com/atom/feed.xml")!
+        let xml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <feed xmlns="http://www.w3.org/2005/Atom">
+          <title>Atomomslag</title>
+          <logo>../images/atom-cover.png</logo>
+          <entry><title>Avsnitt 1</title><id>atom-cover-1</id></entry>
+        </feed>
+        """
+        let feed = try RSSFeedParser(feedURL: feedURL).parse(data: Data(xml.utf8))
+        XCTAssertEqual(feed.artworkURL?.absoluteString, "https://example.com/images/atom-cover.png")
+    }
+
     func testParsesAtomAudioEnclosureAndUpdatedDate() throws {
         let feedURL = URL(string: "https://example.com/atom.xml")!
         let xml = """
