@@ -44,3 +44,25 @@ struct ApplePodcastChartItem: Decodable, Identifiable {
     let url: URL?
     var artworkURL: URL? { artworkUrl100 }
 }
+
+
+/// Small local cache so Discover can render the last successful charts immediately
+/// while a fresh response is fetched in the background.
+enum ApplePodcastChartCache {
+    static func load(_ chart: String, from defaults: UserDefaults = .standard) -> [ApplePodcastChartItem] {
+        guard let data = defaults.data(forKey: cacheKey(for: chart)),
+              let items = try? JSONDecoder().decode([ApplePodcastChartItem].self, from: data) else {
+            return []
+        }
+        return items
+    }
+
+    static func save(_ items: [ApplePodcastChartItem], for chart: String, to defaults: UserDefaults = .standard) {
+        guard !items.isEmpty, let data = try? JSONEncoder().encode(items) else { return }
+        defaults.set(data, forKey: cacheKey(for: chart))
+    }
+
+    private static func cacheKey(for chart: String) -> String {
+        "poddy.discover.apple-chart.se.\(chart)"
+    }
+}
