@@ -582,4 +582,57 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertEqual(newReleaseIDs, ["\(feedURL)#same-id"])
     }
 
+    func testRefreshPreservesExistingOptionalMetadataWhenPublisherOmitsIt() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/partial-metadata.xml"
+        let subscription = PodcastSubscription(feedURL: feedURL, title: "Testpodden")
+        subscription.summary = "Tidigare poddbeskrivning"
+        subscription.artworkURL = "https://example.com/cover.jpg"
+        context.insert(subscription)
+
+        let stored = StoredEpisode(
+            stableID: "\(feedURL)#episode-1",
+            podcastFeedURL: feedURL,
+            podcastTitle: "Testpodden",
+            artworkURL: "https://example.com/cover.jpg",
+            title: "Avsnittet",
+            summary: "Tidigare avsnittsbeskrivning"
+        )
+        stored.audioURL = "https://example.com/audio.mp3"
+        stored.chapterURL = "https://example.com/chapters.json"
+        stored.publishedAt = Date(timeIntervalSince1970: 1_700_000_000)
+        stored.duration = 1_200
+        context.insert(stored)
+
+        let incompleteFeed = ParsedPodcastFeed(
+            id: feedURL,
+            title: "Testpodden",
+            summary: "",
+            artworkURL: nil,
+            episodes: [
+                ParsedPodcastEpisode(
+                    id: "episode-1",
+                    title: "Avsnittet uppdaterat",
+                    summary: "",
+                    audioURL: nil,
+                    chapterURL: nil,
+                    publishedAt: nil,
+                    duration: nil
+                )
+            ]
+        )
+
+        try await PodcastLibraryService.save(incompleteFeed, in: context)
+
+        XCTAssertEqual(subscription.summary, "Tidigare poddbeskrivning")
+        XCTAssertEqual(subscription.artworkURL, "https://example.com/cover.jpg")
+        XCTAssertEqual(stored.title, "Avsnittet uppdaterat")
+        XCTAssertEqual(stored.summary, "Tidigare avsnittsbeskrivning")
+        XCTAssertEqual(stored.artworkURL, "https://example.com/cover.jpg")
+        XCTAssertEqual(stored.audioURL, "https://example.com/audio.mp3")
+        XCTAssertEqual(stored.chapterURL, "https://example.com/chapters.json")
+        XCTAssertEqual(stored.publishedAt, Date(timeIntervalSince1970: 1_700_000_000))
+        XCTAssertEqual(stored.duration, 1_200)
+    }
+
 }
