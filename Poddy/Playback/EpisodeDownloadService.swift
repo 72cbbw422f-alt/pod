@@ -35,7 +35,11 @@ enum EpisodeDownloadService {
         let session = URLSession(configuration: configuration)
         defer { session.finishTasksAndInvalidate() }
 
-        let (temporaryURL, response) = try await session.download(from: remoteURL)
+        var request = URLRequest(url: remoteURL)
+        request.timeoutInterval = 60
+        request.setValue("Poddy/1.2 (iOS; podcast app)", forHTTPHeaderField: "User-Agent")
+        request.setValue("audio/*, application/octet-stream;q=0.9, */*;q=0.8", forHTTPHeaderField: "Accept")
+        let (temporaryURL, response) = try await session.download(for: request)
         defer {
             // URLSession's temporary download is only valid for a short time.
             // Remove it on every exit path unless it has already been moved.
@@ -80,6 +84,13 @@ enum EpisodeDownloadService {
             .appendingPathExtension(fileExtension)
 
         try fileManager.moveItem(at: temporaryURL, to: destination)
+        // Mark each audio file as excluded as well as its parent directory.
+        // This keeps offline media out of backups even if a file is later moved
+        // or the directory's resource flag is not inherited by the filesystem.
+        var fileValues = URLResourceValues()
+        fileValues.isExcludedFromBackup = true
+        var mutableDestination = destination
+        try? mutableDestination.setResourceValues(fileValues)
         return destination
     }
 
