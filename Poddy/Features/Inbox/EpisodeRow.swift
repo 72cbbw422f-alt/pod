@@ -202,6 +202,9 @@ struct PodcastArtwork: View {
         }
         .accessibilityHidden(true)
         .task(id: artworkURL) {
+            // Clear the previous podcast's cover immediately; otherwise a failed
+            // request can leave stale artwork visible beside the new episode.
+            cachedImage = nil
             guard let artworkURL, let url = URL(string: artworkURL),
                   let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
                 cachedImage = nil
