@@ -112,74 +112,82 @@ enum BackgroundFeedRefresh {
 
     private static func handle(_ task: BGAppRefreshTask, modelContainer: ModelContainer) {
         scheduleNextRefresh()
+
+        let defaults = UserDefaults.standard
+        let startedAtKey = "poddy.backgroundRefresh.lastStartedAt"
+        let finishedAtKey = "poddy.backgroundRefresh.lastFinishedAt"
+        let attemptedKey = "poddy.backgroundRefresh.lastAttemptedCount"
+        let succeededKey = "poddy.backgroundRefresh.lastSucceededCount"
+        let failedFeedsKey = "poddy.backgroundRefresh.lastFailedFeeds"
+        let expiredKey = "poddy.backgroundRefresh.lastExpired"
+
+        defaults.set(Date(), forKey: startedAtKey)
+        defaults.set(false, forKey: expiredKey)
+
         let refreshOperation = Task { @MainActor in
             let context = ModelContext(modelContainer)
-            let subscriptions = ((try? context.fetch(FetchDescriptor<PodcastSubscription>())) ?? [])
-                .sorted { $0.addedAt < $1.addedAt }
-            guard !subscriptions.isEmpty else { return false }
+            let subscriptions: [PodcastSubscription]
+            do {
+                subscriptions = try context.fetch(FetchDescriptor<PodcastSubscription>())
+                    .sorted { $0.addedAt < $1.addedAt }
+            } catch {
+                defaults.set(["Kunde inte läsa biblioteket: \(error.localizedDescription)"], forKey: failedFeedsKey)
+                defaults.set(Date(), forKey: finishedAtKey)
+                return false
+            }
 
-            // A background refresh has a limited execution window. Trying to
-            // refresh every subscription in one wake can run until iOS expires
-            // the task, especially when one RSS host is slow. Process a bounded
-            // rotating batch so every subscription gets a turn across launches.
+            guard !subscriptions.isEmpty else {
+                defaults.set(0, forKey: attemptedKey)
+                defaults.set(0, forKey: succeededKey)
+                defaults.set([String](), forKey: failedFeedsKey)
+                defaults.set(Date(), forKey: finishedAtKey)
+                return true
+            }
+
+            // ModelContext must not be shared by concurrent task-group children.
+            // Refresh sequentially to prevent SwiftData reads, mutations and saves
+            // from racing each other while iOS grants a limited background window.
             let batchSize = min(8, subscriptions.count)
             let cursorKey = "poddy.backgroundRefresh.nextSubscriptionIndex"
-            let savedCursor = UserDefaults.standard.integer(forKey: cursorKey)
+            let savedCursor = defaults.integer(forKey: cursorKey)
             let startIndex = ((savedCursor % subscriptions.count) + subscriptions.count) % subscriptions.count
-            let feedURLs = (0..<batchSize).map { offset in
-                subscriptions[(startIndex + offset) % subscriptions.count].feedURL
+            let selected = (0..<batchSize).map { offset in
+                subscriptions[(startIndex + offset) % subscriptions.count]
             }
 
-            var hadSuccessfulRefresh = false
-            let maximumConcurrentRefreshes = 3
+            var succeededCount = 0
+            var failedFeeds: [String] = []
+            var attemptedCount = 0
 
-            await withTaskGroup(of: Bool.self) { group in
-                var nextIndex = 0
-                for _ in 0..<min(maximumConcurrentRefreshes, feedURLs.count) {
-                    let feedURL = feedURLs[nextIndex]
-                    nextIndex += 1
-                    group.addTask {
-                        guard !Task.isCancelled else { return false }
-                        do {
-                            try await PodcastLibraryService.addOrRefresh(from: feedURL, in: context)
-                            return true
-                        } catch {
-                            // One unavailable feed must not block the rest.
-                            return false
-                        }
-                    }
-                }
-
-                for await succeeded in group {
-                    hadSuccessfulRefresh = hadSuccessfulRefresh || succeeded
-                    guard !Task.isCancelled, nextIndex < feedURLs.count else { continue }
-                    let feedURL = feedURLs[nextIndex]
-                    nextIndex += 1
-                    group.addTask {
-                        guard !Task.isCancelled else { return false }
-                        do {
-                            try await PodcastLibraryService.addOrRefresh(from: feedURL, in: context)
-                            return true
-                        } catch {
-                            return false
-                        }
-                    }
+            for subscription in selected {
+                guard !Task.isCancelled else { break }
+                attemptedCount += 1
+                do {
+                    try await PodcastLibraryService.addOrRefresh(from: subscription.feedURL, in: context)
+                    succeededCount += 1
+                } catch {
+                    failedFeeds.append("\(subscription.title): \(error.localizedDescription)")
                 }
             }
 
-            // Advance only after the entire batch has had a chance to finish.
-            // If iOS expires the task mid-batch, keep the old cursor so the
-            // unfinished feeds are retried on the next background execution.
-            if !Task.isCancelled {
-                UserDefaults.standard.set(
-                    (startIndex + batchSize) % subscriptions.count,
+            defaults.set(attemptedCount, forKey: attemptedKey)
+            defaults.set(succeededCount, forKey: succeededKey)
+            defaults.set(failedFeeds, forKey: failedFeedsKey)
+
+            // Advance only past feeds that were actually attempted. If iOS
+            // expires the task, the next run resumes at the first unattempted feed.
+            if !Task.isCancelled, attemptedCount > 0 {
+                defaults.set(
+                    (startIndex + attemptedCount) % subscriptions.count,
                     forKey: cursorKey
                 )
             }
-            return hadSuccessfulRefresh
+            defaults.set(Date(), forKey: finishedAtKey)
+            return succeededCount > 0
         }
 
         task.expirationHandler = {
+            defaults.set(true, forKey: expiredKey)
             refreshOperation.cancel()
         }
 
