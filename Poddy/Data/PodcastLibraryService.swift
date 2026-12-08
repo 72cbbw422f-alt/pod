@@ -4,6 +4,18 @@ import UserNotifications
 
 @MainActor
 enum PodcastLibraryService {
+    // Reuse one lightweight session across feed requests so connections can be
+    // pooled, while bounding how long a stalled publisher can occupy a refresh.
+    private static let feedSession: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.timeoutIntervalForRequest = 20
+        configuration.timeoutIntervalForResource = 45
+        configuration.httpMaximumConnectionsPerHost = 4
+        configuration.waitsForConnectivity = false
+        return URLSession(configuration: configuration)
+    }()
     static func preview(from rawValue: String) async throws -> ParsedPodcastFeed {
         try await loadFeed(from: rawValue)
     }
@@ -291,7 +303,7 @@ enum PodcastLibraryService {
         // Stream the response instead of using data(for:), which buffers an
         // entire publisher response before we can enforce the feed-size limit.
         // Some directory and tracking URLs accidentally return very large pages.
-        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        let (bytes, response) = try await feedSession.bytes(for: request)
         guard let httpResponse = response as? HTTPURLResponse,
               (200..<300).contains(httpResponse.statusCode) else {
             throw RSSFeedError.invalidResponse
