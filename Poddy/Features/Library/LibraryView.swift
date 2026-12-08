@@ -359,23 +359,14 @@ struct LibraryView: View {
 
     private func unsubscribe(_ subscription: PodcastSubscription) {
         let feedURL = subscription.feedURL
-        let descriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.podcastFeedURL == feedURL })
-        if let episodes = try? modelContext.fetch(descriptor) {
-            let episodeIDs = Set(episodes.map(\.stableID))
-            episodes.forEach { stored in
-                stored.isInInbox = false
-                stored.isInCurrent = false
-                stored.isAutomaticInboxEpisode = false
-                // Unsubscribing removes offline audio for this feed as well.
-                EpisodeDownloadService.removeDownload(for: stored)
-            }
-            if let queued = try? modelContext.fetch(FetchDescriptor<QueuedEpisode>()) {
-                queued.filter { episodeIDs.contains($0.episodeID) }.forEach { modelContext.delete($0) }
-                normalizeQueuePositions()
+        Task { @MainActor in
+            do {
+                try await PodcastLibraryService.unsubscribe(feedURL: feedURL, in: modelContext)
+                refreshMessage = "Podcasten har tagits bort"
+            } catch {
+                refreshMessage = "Kunde inte ta bort podcasten"
             }
         }
-        modelContext.delete(subscription)
-        try? modelContext.save()
     }
 
     @MainActor private func refresh(feedURL: String) async {
