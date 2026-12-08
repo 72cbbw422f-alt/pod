@@ -138,6 +138,7 @@ struct ContentView: View {
     /// downloading the same feeds during frequent app switches.
     @MainActor private func refreshSubscribedFeedsIfNeeded() async {
         guard !isRefreshingFeeds else { return }
+        await PodcastLibraryService.drainPendingNotifications(in: modelContext)
         let now = Date()
         let minimumInterval: TimeInterval = 30 * 60
         let feedsToRefresh = subscriptions.filter { subscription in
