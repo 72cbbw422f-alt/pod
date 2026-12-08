@@ -19,6 +19,8 @@ final class PodcastSubscription {
     // explicitly chooses the shared defaults. New subscriptions opt in.
     var usesGlobalNotifications: Bool = false
     var usesGlobalAutomaticDownloads: Bool = false
+    var usesGlobalIntroSkip: Bool = false
+    var usesGlobalOutroSkip: Bool = false
     var deleteAfterListening: Bool = false
     var episodeLimit: Int = 0
     var introSkipSeconds: Double = 0
