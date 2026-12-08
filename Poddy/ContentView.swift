@@ -1293,12 +1293,13 @@ private struct DiscoverView: View {
                             } label: {
                                 VStack(alignment: .leading, spacing: 8) {
                                     ZStack(alignment: .topLeading) {
-                                        AsyncImage(url: podcast.artworkURL) { phase in
-                                            if let image = phase.image { image.resizable().scaledToFill() }
-                                            else { artworkFallback }
-                                        }
-                                        .frame(width: 132, height: 132)
-                                        .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+                                        PodcastArtwork(
+                                            symbol: "waveform",
+                                            tint: "orange",
+                                            artworkURL: podcast.artworkURL?.absoluteString,
+                                            size: 132,
+                                            cornerRadius: 19
+                                        )
                                         if style == .ranked {
                                             Text("#\(index + 1)")
                                                 .font(.system(size: 11, weight: .heavy, design: .rounded)).monospacedDigit()
