@@ -38,6 +38,7 @@ final class AudioPlaybackController: ObservableObject {
     private var wantsPlayback = false
     private var shouldAutoplayWhenReady = false
     private var voiceBoostTap: VoiceBoostAudioTap?
+    private var voiceBoostFormatSupported: Bool?
     private var voiceBoostInstallGeneration = 0
     private var introSkipSeconds: TimeInterval = 0
     private var outroSkipSeconds: TimeInterval = 0
@@ -199,6 +200,9 @@ final class AudioPlaybackController: ObservableObject {
         UserDefaults.standard.set(enabled, forKey: "poddy.voiceBoostEnabled")
         if let voiceBoostTap {
             voiceBoostTap.setEnabled(enabled)
+            if enabled {
+                voiceBoostStatus = voiceBoostFormatSupported.map { $0 ? "Aktiv" : "Ej tillgänglig" } ?? "Kontrollerar…"
+            }
         } else if let item = player.currentItem {
             installVoiceBoost(on: item)
         }
@@ -209,6 +213,7 @@ final class AudioPlaybackController: ObservableObject {
         let generation = voiceBoostInstallGeneration
         item.audioMix = nil
         voiceBoostTap = nil
+        voiceBoostFormatSupported = nil
 
         // Voice Boost is opt-in. Do not load audio tracks or create an
         // MTAudioProcessingTap during normal playback when the feature is off.
@@ -229,6 +234,7 @@ final class AudioPlaybackController: ObservableObject {
                               self.voiceBoostInstallGeneration == generation,
                               self.player.currentItem === item,
                               self.voiceBoostEnabled else { return }
+                        self.voiceBoostFormatSupported = isSupported
                         self.voiceBoostStatus = isSupported ? "Aktiv" : "Ej tillgänglig"
                     }
                 }
