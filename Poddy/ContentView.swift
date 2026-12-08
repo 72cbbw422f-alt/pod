@@ -105,19 +105,28 @@ struct ContentView: View {
         guard !isRefreshingFeeds else { return }
         let now = Date()
         let minimumInterval: TimeInterval = 30 * 60
-        let feedsToRefresh = subscriptions.filter { subscription in
-            guard let lastRefresh = subscription.lastRefreshedAt else { return true }
-            return now.timeIntervalSince(lastRefresh) >= minimumInterval
-        }
-        guard !feedsToRefresh.isEmpty else { return }
+        // Snapshot only feed URLs before suspending. Sorting by oldest refresh
+        // time prevents recently added feeds from monopolizing foreground refreshes.
+        let feedURLs = subscriptions
+            .filter { subscription in
+                guard let lastRefresh = subscription.lastRefreshedAt else { return true }
+                return now.timeIntervalSince(lastRefresh) >= minimumInterval
+            }
+            .sorted {
+                ($0.lastRefreshedAt ?? .distantPast) < ($1.lastRefreshedAt ?? .distantPast)
+            }
+            .map(\.feedURL)
+        guard !feedURLs.isEmpty else { return }
 
         isRefreshingFeeds = true
         defer { isRefreshingFeeds = false }
-        for subscription in feedsToRefresh {
+        for feedURL in feedURLs {
+            guard !Task.isCancelled else { break }
             do {
-                try await PodcastLibraryService.addOrRefresh(from: subscription.feedURL, in: modelContext)
+                try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
             } catch {
                 // Keep going: one unavailable podcast must not block other feeds.
+                if Task.isCancelled { break }
                 continue
             }
         }
