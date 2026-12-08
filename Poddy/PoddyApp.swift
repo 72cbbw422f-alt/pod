@@ -84,7 +84,7 @@ struct PoddyApp: App {
 /// iOS decides the actual execution time; this is not a guaranteed timer.
 enum BackgroundFeedRefresh {
     static let taskIdentifier = "se.poddy.app.refresh"
-    private static let minimumNextRefresh: TimeInterval = 60 * 60
+    private static let minimumNextRefresh: TimeInterval = 15 * 60
 
     static func register(modelContainer: ModelContainer) {
         BGTaskScheduler.shared.register(
@@ -129,7 +129,12 @@ enum BackgroundFeedRefresh {
             let subscriptions: [PodcastSubscription]
             do {
                 subscriptions = try context.fetch(FetchDescriptor<PodcastSubscription>())
-                    .sorted { $0.addedAt < $1.addedAt }
+                    .sorted {
+                        let lhsRefresh = $0.lastRefreshedAt ?? .distantPast
+                        let rhsRefresh = $1.lastRefreshedAt ?? .distantPast
+                        if lhsRefresh != rhsRefresh { return lhsRefresh < rhsRefresh }
+                        return $0.addedAt < $1.addedAt
+                    }
             } catch {
                 defaults.set(["Kunde inte läsa biblioteket: \(error.localizedDescription)"], forKey: failedFeedsKey)
                 defaults.set(Date(), forKey: finishedAtKey)
@@ -147,13 +152,10 @@ enum BackgroundFeedRefresh {
             // ModelContext must not be shared by concurrent task-group children.
             // Refresh sequentially to prevent SwiftData reads, mutations and saves
             // from racing each other while iOS grants a limited background window.
-            let batchSize = min(8, subscriptions.count)
-            let cursorKey = "poddy.backgroundRefresh.nextSubscriptionIndex"
-            let savedCursor = defaults.integer(forKey: cursorKey)
-            let startIndex = ((savedCursor % subscriptions.count) + subscriptions.count) % subscriptions.count
-            let selected = (0..<batchSize).map { offset in
-                subscriptions[(startIndex + offset) % subscriptions.count]
-            }
+            // Refresh the least recently checked feeds first. Successful and
+            // HTTP 304 responses both update lastRefreshedAt, so each run naturally
+            // works through the stalest subscriptions before revisiting recent ones.
+            let selected = Array(subscriptions.prefix(min(8, subscriptions.count)))
 
             var succeededCount = 0
             var failedFeeds: [String] = []
@@ -174,14 +176,8 @@ enum BackgroundFeedRefresh {
             defaults.set(succeededCount, forKey: succeededKey)
             defaults.set(failedFeeds, forKey: failedFeedsKey)
 
-            // Advance only past feeds that were actually attempted. If iOS
-            // expires the task, the next run resumes at the first unattempted feed.
-            if !Task.isCancelled, attemptedCount > 0 {
-                defaults.set(
-                    (startIndex + attemptedCount) % subscriptions.count,
-                    forKey: cursorKey
-                )
-            }
+            // The next run re-sorts by lastRefreshedAt, so feeds not reached
+            // before expiration remain the oldest and are retried first.
             defaults.set(Date(), forKey: finishedAtKey)
             return succeededCount > 0
         }
