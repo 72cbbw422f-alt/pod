@@ -172,11 +172,11 @@ enum PodcastLibraryService {
             let isBeyondKnownBoundary: Bool = {
                 guard existingEpisode == nil else { return false }
                 switch isNewestFirst {
-                case true:
+                case .some(true):
                     return firstKnownFeedIndex.map { index < $0 } ?? false
-                case false:
+                case .some(false):
                     return lastKnownFeedIndex.map { index > $0 } ?? false
-                case nil:
+                case .none:
                     // With no usable date ordering, retain the conservative
                     // newest-first fallback used by most RSS publishers.
                     return firstKnownFeedIndex.map { index < $0 } ?? false
