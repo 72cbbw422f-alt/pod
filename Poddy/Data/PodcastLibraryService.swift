@@ -80,7 +80,8 @@ enum PodcastLibraryService {
         )
 
         // First subscription imports the full back catalogue without inbox noise.
-        // Later, only unseen releases newer than the last successful refresh enter the inbox.
+        // Later, unseen releases newer than the last successful refresh enter both
+        // the inbox and Active so they are visible immediately when the podcast opens.
         var newReleaseIDs: [String] = []
         for (index, episode) in feed.episodes.enumerated() {
             // Large podcast archives can contain hundreds or thousands of episodes.
@@ -108,6 +109,7 @@ enum PodcastLibraryService {
                 artworkURL: feed.artworkURL?.absoluteString,
                 title: episode.title,
                 isInInbox: isNewRelease,
+                isInCurrent: isNewRelease,
                 isAutomaticInboxEpisode: isNewRelease
             )
 
@@ -127,10 +129,10 @@ enum PodcastLibraryService {
             }
         }
 
-        // Preserve existing inbox and Current choices across refreshes.
-        // Manual inbox selections are also active; automatic discoveries remain
-        // inbox-only until the listener explicitly adds them to Current.
-        for stored in existingFeedEpisodes where stored.isInInbox && !stored.isAutomaticInboxEpisode {
+        // Keep unread inbox items visible under Active as well. This also
+        // promotes automatic releases already discovered by an earlier app version,
+        // so the fix applies to existing libraries after their next refresh.
+        for stored in existingFeedEpisodes where stored.isInInbox && !stored.isPlayed {
             stored.isInCurrent = true
         }
 
