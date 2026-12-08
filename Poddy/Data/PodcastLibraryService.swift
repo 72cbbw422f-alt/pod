@@ -199,8 +199,13 @@ enum PodcastLibraryService {
               let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
             throw RSSFeedError.invalidURL
         }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 20
+        // Podcast feeds change frequently; bypass stale local HTTP cache entries
+        // so a manual refresh actually asks the publisher for the latest XML.
+        var request = URLRequest(
+            url: url,
+            cachePolicy: .reloadIgnoringLocalCacheData,
+            timeoutInterval: 20
+        )
         request.setValue(
             "application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.8",
             forHTTPHeaderField: "Accept"
