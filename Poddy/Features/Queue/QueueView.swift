@@ -24,7 +24,7 @@ struct QueueView: View {
             uniquingKeysWith: { first, _ in first }
         )
 
-        return NavigationStack {
+        NavigationStack {
             Group {
                 if queuedItems.isEmpty {
                     PoddyEmptyState(
@@ -137,6 +137,10 @@ struct QueueView: View {
     }
 
     private var queueDurationLabel: String {
+        let episodesByID = Dictionary(
+            storedEpisodes.map { ($0.stableID, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
         let seconds = queuedItems.reduce(0.0) { total, item in
             total + (episodesByID[item.episodeID]?.duration ?? 0)
         }
