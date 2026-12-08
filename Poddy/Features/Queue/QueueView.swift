@@ -15,14 +15,8 @@ struct QueueView: View {
     let onPlay: (Episode) -> Void
 
     var body: some View {
-        let episodesByID = Dictionary(
-            storedEpisodes.map { ($0.stableID, $0) },
-            uniquingKeysWith: { first, _ in first }
-        )
-        let queuePositionByEpisodeID = Dictionary(
-            queuedItems.enumerated().map { ($0.element.episodeID, $0.offset) },
-            uniquingKeysWith: { first, _ in first }
-        )
+        let episodesByID = makeEpisodesByID()
+        let queuePositionByEpisodeID = makeQueuePositionByEpisodeID()
         let queueDuration = queueDurationLabel(episodesByID: episodesByID)
 
         NavigationStack {
@@ -137,6 +131,24 @@ struct QueueView: View {
         }
     }
 
+    private func makeEpisodesByID() -> [String: StoredEpisode] {
+        var result: [String: StoredEpisode] = [:]
+        result.reserveCapacity(storedEpisodes.count)
+        for episode in storedEpisodes where result[episode.stableID] == nil {
+            result[episode.stableID] = episode
+        }
+        return result
+    }
+
+    private func makeQueuePositionByEpisodeID() -> [String: Int] {
+        var result: [String: Int] = [:]
+        result.reserveCapacity(queuedItems.count)
+        for (index, item) in queuedItems.enumerated() where result[item.episodeID] == nil {
+            result[item.episodeID] = index
+        }
+        return result
+    }
+
     private func queueDurationLabel(episodesByID: [String: StoredEpisode]) -> String {
         let seconds = queuedItems.reduce(0.0) { total, item in
             total + (episodesByID[item.episodeID]?.duration ?? 0)
@@ -144,7 +156,7 @@ struct QueueView: View {
         let minutes = Int(seconds / 60)
         let hours = minutes / 60
         let remainingMinutes = minutes % 60
-        return hours > 0 ? "(hours) t (remainingMinutes) min" : "(remainingMinutes) min"
+        return hours > 0 ? "\(hours) tim \(remainingMinutes) min" : "\(remainingMinutes) min"
     }
 
     private func removeOrphanedQueueItems() {
