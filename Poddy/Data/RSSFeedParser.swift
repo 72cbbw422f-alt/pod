@@ -46,6 +46,16 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
     }
 
     private let feedURL: URL
+    // Compile text-cleanup expressions once instead of once per description.
+    private static let scriptStyleRegex = try? NSRegularExpression(
+        pattern: "(?is)<(script|style)[^>]*>.*?</\\\\1>"
+    )
+    private static let htmlTagRegex = try? NSRegularExpression(pattern: "(?s)<[^>]+>")
+    private static let whitespaceRegex = try? NSRegularExpression(pattern: "\\\\s+")
+    private static let numericEntityRegex = try? NSRegularExpression(
+        pattern: "&#(?:([0-9]+)|[xX]([0-9a-fA-F]+));"
+    )
+
     // Reuse date parsers for every item in this feed. Creating DateFormatter
     // instances for each of thousands of episodes is needlessly expensive.
     private let dateFormatter: DateFormatter = {
@@ -210,8 +220,8 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
     static func cleanHTML(_ raw: String) -> String {
         var value = raw
         // Preserve readable text while removing markup from RSS descriptions/show notes.
-        value = value.replacingOccurrences(of: "(?is)<(script|style)[^>]*>.*?</\\1>", with: " ", options: .regularExpression)
-        value = value.replacingOccurrences(of: "(?s)<[^>]+>", with: " ", options: .regularExpression)
+        value = replacingMatches(using: scriptStyleRegex, in: value, with: " ")
+        value = replacingMatches(using: htmlTagRegex, in: value, with: " ")
         let entities = [
             "&nbsp;": " ", "&amp;": "&", "&quot;": "\"", "&apos;": "'",
             "&#39;": "'", "&lt;": "<", "&gt;": ">", "&ndash;": "–",
@@ -225,11 +235,22 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         return value.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private static func decodeNumericHTMLEntities(in input: String) -> String {
-        guard let regex = try? NSRegularExpression(
-            pattern: "&#(?:([0-9]+)|[xX]([0-9a-fA-F]+));"
-        ) else { return input }
+    private static func replacingMatches(
+        using regex: NSRegularExpression?,
+        in input: String,
+        with replacement: String
+    ) -> String {
+        guard let regex else { return input }
+        let range = NSRange(input.startIndex..<input.endIndex, in: input)
+        return regex.stringByReplacingMatches(
+            in: input,
+            range: range,
+            withTemplate: replacement
+        )
+    }
 
+    private static func decodeNumericHTMLEntities(in input: String) -> String {
+        guard let regex = numericEntityRegex else { return input }
         var output = input
         let fullRange = NSRange(input.startIndex..<input.endIndex, in: input)
         let matches = regex.matches(in: input, range: fullRange)
