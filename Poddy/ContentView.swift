@@ -982,7 +982,7 @@ private struct DiscoverView: View {
                         if isSearching {
                             HStack(spacing: 10) {
                                 ProgressView().tint(PoddyTheme.accent)
-                                Text(activeCategoryTitle.map { "Hämtar poddar inom ($0)..." } ?? "Söker poddar...")
+                                Text(activeCategoryTitle.map { "Hämtar poddar inom (\($0))..." } ?? "Söker poddar...")
                                     .font(.system(size: 12, weight: .medium))
                                     .foregroundStyle(PoddyTheme.secondaryInk)
                             }
