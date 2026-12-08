@@ -8,7 +8,30 @@ struct PodcastSettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.openURL) private var openURL
     @State private var showingNotificationSettingsAlert = false
+    @AppStorage("poddy.defaultNotificationsEnabled") private var defaultNotificationsEnabled = false
+    @AppStorage("poddy.defaultAutomaticDownloadsEnabled") private var defaultAutomaticDownloadsEnabled = false
     @Bindable var subscription: PodcastSubscription
+
+    private var notificationsBinding: Binding<Bool> {
+        Binding(
+            get: { subscription.usesGlobalNotifications ? defaultNotificationsEnabled : subscription.notificationsEnabled },
+            set: { enabled in
+                subscription.usesGlobalNotifications = false
+                Task { await setNotificationsEnabled(enabled) }
+            }
+        )
+    }
+
+    private var automaticDownloadsBinding: Binding<Bool> {
+        Binding(
+            get: { subscription.usesGlobalAutomaticDownloads ? defaultAutomaticDownloadsEnabled : subscription.automaticDownloadsEnabled },
+            set: { enabled in
+                subscription.usesGlobalAutomaticDownloads = false
+                subscription.automaticDownloadsEnabled = enabled
+                try? modelContext.save()
+            }
+        )
+    }
 
     var body: some View {
         NavigationStack {
@@ -36,17 +59,24 @@ struct PodcastSettingsView: View {
                         VStack(spacing: 0) {
                             preferenceToggle($subscription.followsNewEpisodes, symbol: "tray.and.arrow.down", title: "Följ nya avsnitt", subtitle: "Lägg nya publiceringar i inkorgen")
                             Divider().overlay(PoddyTheme.separator)
-                            preferenceToggle(
-                                Binding(
-                                    get: { subscription.notificationsEnabled },
-                                    set: { enabled in
-                                        Task { await setNotificationsEnabled(enabled) }
+                            VStack(alignment: .leading, spacing: 2) {
+                                preferenceToggle(
+                                    notificationsBinding,
+                                    symbol: "bell",
+                                    title: "Avsnittsnotiser",
+                                    subtitle: subscription.usesGlobalNotifications ? "Följer gemensam standard" : "Egen inställning för denna podd"
+                                )
+                                if !subscription.usesGlobalNotifications {
+                                    Button("Återställ till gemensam standard") {
+                                        subscription.usesGlobalNotifications = true
+                                        try? modelContext.save()
                                     }
-                                ),
-                                symbol: "bell",
-                                title: "Avsnittsnotiser",
-                                subtitle: "Tillåt notiser när nya avsnitt kommer"
-                            )
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.accent)
+                                    .padding(.leading, 52)
+                                    .padding(.bottom, 10)
+                                }
+                            }
                             Divider().overlay(PoddyTheme.separator)
                             preferenceToggle($subscription.isPinned, symbol: "pin", title: "Fäst överst", subtitle: "Prioritera podden i biblioteket")
                         }
@@ -58,7 +88,19 @@ struct PodcastSettingsView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         settingsHeading("NEDLADDNING OCH LAGRING")
                         VStack(spacing: 0) {
-                            preferenceToggle($subscription.automaticDownloadsEnabled, symbol: "arrow.down.circle", title: "Automatisk nedladdning", subtitle: "Hämta nya avsnitt automatiskt")
+                            VStack(alignment: .leading, spacing: 2) {
+                                preferenceToggle(automaticDownloadsBinding, symbol: "arrow.down.circle", title: "Automatisk nedladdning", subtitle: subscription.usesGlobalAutomaticDownloads ? "Följer gemensam standard" : "Egen inställning för denna podd")
+                                if !subscription.usesGlobalAutomaticDownloads {
+                                    Button("Återställ till gemensam standard") {
+                                        subscription.usesGlobalAutomaticDownloads = true
+                                        try? modelContext.save()
+                                    }
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.accent)
+                                    .padding(.leading, 52)
+                                    .padding(.bottom, 10)
+                                }
+                            }
                             Divider().overlay(PoddyTheme.separator)
                             preferenceToggle($subscription.deleteAfterListening, symbol: "trash", title: "Radera efter lyssning", subtitle: "Ta bort automatisk nedladdning när avsnittet är klart")
                             Divider().overlay(PoddyTheme.separator)
@@ -158,6 +200,7 @@ struct PodcastSettingsView: View {
         }
 
         subscription.notificationsEnabled = granted
+        subscription.usesGlobalNotifications = false
         try? modelContext.save()
         if !granted {
             showingNotificationSettingsAlert = true
