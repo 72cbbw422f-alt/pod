@@ -98,9 +98,22 @@ enum BackgroundFeedRefresh {
         let refreshOperation = Task { @MainActor in
             let context = ModelContext(modelContainer)
             let subscriptions = (try? context.fetch(FetchDescriptor<PodcastSubscription>())) ?? []
-            var hadSuccessfulRefresh = false
+            let now = Date()
+            let refreshInterval: TimeInterval = 30 * 60
+            // Foreground refresh already runs when the app opens. Avoid fetching
+            // the same feeds again immediately in the background, and process the
+            // stalest subscriptions first so a short iOS execution window is fair.
+            let subscriptionsToRefresh = subscriptions
+                .filter { subscription in
+                    guard let lastRefresh = subscription.lastRefreshedAt else { return true }
+                    return now.timeIntervalSince(lastRefresh) >= refreshInterval
+                }
+                .sorted {
+                    ($0.lastRefreshedAt ?? .distantPast) < ($1.lastRefreshedAt ?? .distantPast)
+                }
+            var hadSuccessfulRefresh = subscriptionsToRefresh.isEmpty
 
-            for subscription in subscriptions {
+            for subscription in subscriptionsToRefresh {
                 if Task.isCancelled { break }
                 do {
                     try await PodcastLibraryService.addOrRefresh(
