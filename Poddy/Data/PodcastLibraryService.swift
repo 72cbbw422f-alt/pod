@@ -125,6 +125,7 @@ enum PodcastLibraryService {
         var episodePlan: [(episode: ParsedPodcastEpisode, stableID: String, isNewRelease: Bool, existing: StoredEpisode?)] = []
         episodePlan.reserveCapacity(feed.episodes.count)
         var newReleaseIDs: [String] = []
+        var plannedStableIDs = Set<String>()
         for (index, episode) in feed.episodes.enumerated() {
             try Task.checkCancellation()
             if index > 0 && index.isMultiple(of: 32) {
@@ -132,6 +133,10 @@ enum PodcastLibraryService {
                 try Task.checkCancellation()
             }
             let stableID = "\(feed.id)#\(episode.id)"
+            // Some publishers accidentally repeat an item in the same RSS
+            // document. Keep the first occurrence and never create duplicate
+            // SwiftData rows or duplicate inbox notifications for that ID.
+            guard plannedStableIDs.insert(stableID).inserted else { continue }
             let existingEpisode = episodesByStableID[stableID]
             let isBeyondKnownBoundary: Bool = {
                 guard existingEpisode == nil else { return false }
