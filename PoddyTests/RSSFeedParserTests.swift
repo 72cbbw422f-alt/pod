@@ -143,6 +143,20 @@ final class RSSFeedParserTests: XCTestCase {
         XCTAssertEqual(cleaned, "Copyright © 🎧 & – —")
     }
 
+    func testCleansMarkupAndNormalizesWhitespaceInDescriptions() {
+        let cleaned = RSSFeedParser.cleanHTML(
+            "<p>  Ett <strong>nytt</strong> avsnitt </p><script>alert('x')</script><style>.x{}</style> med   extra\\n radbrytningar."
+        )
+
+        XCTAssertEqual(cleaned, "Ett nytt avsnitt med extra radbrytningar.")
+    }
+
+    func testNamedEntityDecodingIsSinglePassAndCaseInsensitive() {
+        let cleaned = RSSFeedParser.cleanHTML("&AMP; &Lt; &amp;lt; &hellip;")
+
+        XCTAssertEqual(cleaned, "& < &lt; …")
+    }
+
     func testLeavesInvalidNumericHTMLEntitiesReadable() {
         let cleaned = RSSFeedParser.cleanHTML("Invalid &#xZZZZ; and &#99999999;")
         XCTAssertEqual(cleaned, "Invalid &#xZZZZ; and &#99999999;")
