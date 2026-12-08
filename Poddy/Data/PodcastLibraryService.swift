@@ -109,6 +109,13 @@ enum PodcastLibraryService {
         // Recover notifications left behind by an interrupted earlier refresh first.
         await drainPendingNotifications(in: context)
 
+        // Check authorization before mutating the shared ModelContext. This await
+        // must not suspend a feed refresh halfway through its SwiftData transaction.
+        let notificationSettings = await UNUserNotificationCenter.current().notificationSettings()
+        let canNotify = notificationSettings.authorizationStatus == .authorized ||
+            notificationSettings.authorizationStatus == .provisional ||
+            notificationSettings.authorizationStatus == .ephemeral
+
         // Stage SwiftData changes without committing. The outbox is written before
         // the database commit, so a process kill cannot permanently lose a release alert.
         let newReleaseIDs = try await save(feed, in: context, saveChanges: false)
@@ -132,13 +139,7 @@ enum PodcastLibraryService {
                 )
             }
 
-            if subscription.effectiveNotificationsEnabled && !newReleaseIDs.isEmpty {
-                let center = UNUserNotificationCenter.current()
-                let settings = await center.notificationSettings()
-                let canNotify = settings.authorizationStatus == .authorized ||
-                    settings.authorizationStatus == .provisional ||
-                    settings.authorizationStatus == .ephemeral
-                if canNotify {
+            if subscription.effectiveNotificationsEnabled && !newReleaseIDs.isEmpty && canNotify {
                     var queue = pendingEpisodeNotifications()
                     let queuedIDs = Set(queue.map(\.stableID))
                     for stableID in newReleaseIDs where !queuedIDs.contains(stableID) {
@@ -152,7 +153,6 @@ enum PodcastLibraryService {
                         ))
                     }
                     persistPendingEpisodeNotifications(queue)
-                }
             }
 
             // Commit the feed and its new releases only after the outbox is durable.
