@@ -413,8 +413,14 @@ final class AudioPlaybackController: ObservableObject {
 
     private func configureAudioSession() {
         do {
-            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.allowAirPlay, .allowBluetoothA2DP])
-            try AVAudioSession.sharedInstance().setActive(true)
+            // Configure playback capability at launch, but do not activate the
+            // audio session until the user actually starts an episode. Activating
+            // here can interrupt music or other audio merely by opening Poddy.
+            try AVAudioSession.sharedInstance().setCategory(
+                .playback,
+                mode: .spokenAudio,
+                options: [.allowAirPlay, .allowBluetoothA2DP]
+            )
         } catch {
             errorMessage = error.localizedDescription
         }
