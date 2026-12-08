@@ -804,6 +804,7 @@ private struct DiscoverView: View {
     let onPlay: (Episode) -> Void
     let resetToken: Int
     @State private var query = ""
+    @State private var shouldSearchImmediately = false
     @State private var results: [PodcastDirectoryResult] = []
     @State private var isSearching = false
     @State private var addingID: Int?
@@ -947,8 +948,7 @@ private struct DiscoverView: View {
                             }
                             ForEach(personalizedSuggestions, id: \.query) { suggestion in
                                 Button {
-                                    query = suggestion.query
-                                    Task { await search() }
+                                    searchImmediately(for: suggestion.query)
                                 } label: {
                                     HStack(spacing: 12) {
                                         Image(systemName: "waveform.path")
@@ -997,8 +997,7 @@ private struct DiscoverView: View {
                                 HStack(spacing: 9) {
                                     ForEach(topics, id: \.self) { topic in
                                         Button {
-                                            query = topic
-                                            Task { await search() }
+                                            searchImmediately(for: topic)
                                         } label: {
                                             Text(topic)
                                                 .font(.system(size: 12, weight: .semibold))
@@ -1117,7 +1116,15 @@ private struct DiscoverView: View {
                 results = []
                 message = nil
                 let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !trimmed.isEmpty else { return }
+                guard !trimmed.isEmpty else {
+                    shouldSearchImmediately = false
+                    return
+                }
+                if shouldSearchImmediately {
+                    shouldSearchImmediately = false
+                    Task { await search() }
+                    return
+                }
                 Task {
                     try? await Task.sleep(for: .milliseconds(450))
                     guard query.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed else { return }
@@ -1127,7 +1134,19 @@ private struct DiscoverView: View {
         }
     }
 
+    private func searchImmediately(for term: String) {
+        let trimmed = term.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        guard query != trimmed else {
+            Task { await search() }
+            return
+        }
+        shouldSearchImmediately = true
+        query = trimmed
+    }
+
     private func resetToDiscoverHome() {
+        shouldSearchImmediately = false
         activeSearchID = UUID()
         isSearching = false
         query = ""
@@ -1183,8 +1202,7 @@ private struct DiscoverView: View {
                     HStack(alignment: .top, spacing: 14) {
                         ForEach(Array(podcasts.prefix(15).enumerated()), id: \.element.id) { index, podcast in
                             Button {
-                                query = podcast.name
-                                Task { await search() }
+                                searchImmediately(for: podcast.name)
                             } label: {
                                 VStack(alignment: .leading, spacing: 8) {
                                     ZStack(alignment: .topLeading) {
@@ -1247,8 +1265,7 @@ private struct DiscoverView: View {
 
     private func categoryTile(_ title: String, searchTerm: String, symbol: String, color: Color) -> some View {
         Button {
-            query = searchTerm
-            Task { await search() }
+            searchImmediately(for: searchTerm)
         } label: {
             HStack(spacing: 11) {
                 Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
