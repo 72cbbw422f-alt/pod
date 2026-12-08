@@ -526,9 +526,22 @@ final class AudioPlaybackController: ObservableObject {
                 var request = URLRequest(url: url)
                 request.cachePolicy = .returnCacheDataElseLoad
                 request.timeoutInterval = 12
-                let (data, response) = try await URLSession.shared.data(for: request)
+                request.setValue("image/avif,image/webp,image/apng,image/*,*/*;q=0.8", forHTTPHeaderField: "Accept")
+                let (bytes, response) = try await URLSession.shared.bytes(for: request)
+                let maximumArtworkSize = 8 * 1_024 * 1_024
+                let expectedSize = response.expectedContentLength
                 guard !Task.isCancelled,
                       (response as? HTTPURLResponse).map({ (200...299).contains($0.statusCode) }) == true,
+                      response.mimeType?.lowercased().hasPrefix("image/") == true,
+                      expectedSize <= 0 || expectedSize <= Int64(maximumArtworkSize) else { return }
+                var data = Data()
+                data.reserveCapacity(expectedSize > 0 ? Int(expectedSize) : 128 * 1_024)
+                for try await byte in bytes {
+                    try Task.checkCancellation()
+                    guard data.count < maximumArtworkSize else { return }
+                    data.append(byte)
+                }
+                guard !data.isEmpty,
                       let image = UIImage(data: data),
                       let self,
                       self.artworkRequestID == requestID else { return }
