@@ -38,7 +38,7 @@ enum PodcastLibraryService {
             if subscription.notificationsEnabled {
                 await notifyNewEpisodes(
                     for: subscription,
-                    episodeTitles: newEpisodes.map(\\.title)
+                    episodeTitles: newEpisodes.map(\.title)
                 )
             }
             if subscription.automaticDownloadsEnabled {
