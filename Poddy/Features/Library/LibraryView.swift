@@ -458,12 +458,14 @@ private struct PodcastDetailView: View {
     @State private var infoEpisode: StoredEpisode?
     @State private var showingUnsubscribeConfirmation = false
 
-    private var episodes: [StoredEpisode] {
-        return allEpisodes.sorted { left, right in
-            let leftDate: Date = left.publishedAt ?? left.firstSeenAt
-            let rightDate: Date = right.publishedAt ?? right.firstSeenAt
-            return leftDate > rightDate
+    private var activeEpisodeCount: Int {
+        allEpisodes.reduce(into: 0) { count, episode in
+            if episode.isInCurrent { count += 1 }
         }
+    }
+
+    private var hasActiveEpisodes: Bool {
+        allEpisodes.contains(where: \.isInCurrent)
     }
 
     var body: some View {
@@ -523,7 +525,7 @@ private struct PodcastDetailView: View {
                                     .font(PoddyTheme.titleFont(26))
                                     .tracking(-0.65)
                                     .foregroundStyle(PoddyTheme.ink)
-                                Text("\(episodes.count) AVSNITT")
+                                Text("\(allEpisodes.count) AVSNITT")
                                     .font(.system(size: 10, weight: .bold))
                                     .tracking(1.1)
                                     .foregroundStyle(PoddyTheme.accent)
@@ -592,8 +594,8 @@ private struct PodcastDetailView: View {
                             .foregroundStyle(PoddyTheme.secondaryInk)
                             .padding(.top, 2)
                         Picker("Avsnitt", selection: $selectedSection) {
-                            Text("Aktiva (\(episodes.filter { $0.isInCurrent }.count))").tag("current")
-                            Text("Alla (\(episodes.count))").tag("all")
+                            Text("Aktiva (\(activeEpisodeCount))").tag("current")
+                            Text("Alla (\(allEpisodes.count))").tag("all")
                         }
                         .pickerStyle(.segmented)
     }
@@ -602,10 +604,10 @@ private struct PodcastDetailView: View {
         let source: [StoredEpisode]
         let sortOrder: String
         if selectedSection == "current" {
-            source = episodes.filter { $0.isInCurrent }
+            source = allEpisodes.filter { $0.isInCurrent }
             sortOrder = subscription.currentSortOrder
         } else {
-            source = episodes
+            source = allEpisodes
             sortOrder = subscription.allSortOrder
         }
         return source.sorted { leftEpisode, rightEpisode in
@@ -620,10 +622,10 @@ private struct PodcastDetailView: View {
 
     @ViewBuilder
     private var episodeContent: some View {
-                        if episodes.isEmpty {
+                        if allEpisodes.isEmpty {
                             PoddyEmptyState(symbol: "waveform", title: "Inga avsnitt ännu",
                                             message: "Uppdatera podcasten för att hämta de senaste avsnitten.")
-                        } else if selectedSection == "current" && !episodes.contains(where: { $0.isInCurrent }) {
+                        } else if selectedSection == "current" && !hasActiveEpisodes {
                             PoddyEmptyState(symbol: "tray", title: "Inga aktiva avsnitt",
                                             message: "Välj ett avsnitt under Alla med plusknappen för att lägga det bland dina aktiva avsnitt och i inkorgen.")
                         } else {
@@ -809,7 +811,7 @@ private struct PodcastDetailView: View {
         })
         if (try? modelContext.fetch(descriptor).isEmpty) == true {
             modelContext.insert(PlaylistEpisode(playlistID: playlistID, episodeID: episodeID))
-            if let stored = episodes.first(where: { $0.stableID == episodeID }) {
+            if let stored = allEpisodes.first(where: { $0.stableID == episodeID }) {
                 stored.isInInbox = false
             }
             try? modelContext.save()
