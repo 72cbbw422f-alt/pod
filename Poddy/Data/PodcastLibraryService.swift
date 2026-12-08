@@ -346,13 +346,13 @@ enum PodcastLibraryService {
 
     private static func notifyNewEpisodes(for subscription: PodcastSubscription, episodeTitles: [String]) async {
         let center = UNUserNotificationCenter.current()
+        // Permission must be requested from a foreground settings flow.
+        // A background refresh must never try to present the system permission
+        // prompt; it can only deliver when the listener has already granted access.
         let settings = await center.notificationSettings()
-        if settings.authorizationStatus == .notDetermined {
-            _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
-        }
-        let updatedSettings = await center.notificationSettings()
-        guard updatedSettings.authorizationStatus == .authorized ||
-              updatedSettings.authorizationStatus == .provisional else { return }
+        guard settings.authorizationStatus == .authorized ||
+              settings.authorizationStatus == .provisional ||
+              settings.authorizationStatus == .ephemeral else { return }
         // Deliver one notification per newly discovered episode, like
         // dedicated podcast clients. A shared thread groups alerts by show
         // in Notification Center without merging their individual messages.
