@@ -117,11 +117,14 @@ enum PodcastLibraryService {
         // feed order is used only beyond the known boundary in the inferred direction.
         var newReleaseIDs: [String] = []
         for (index, episode) in feed.episodes.enumerated() {
-            // Large podcast archives can contain hundreds or thousands of episodes.
-            // Yield periodically so SwiftUI can process input and render while the
-            // main-actor ModelContext remains safely isolated.
+            // Respect background-task expiration and user cancellation while
+            // processing very large feeds. The context is saved only after the
+            // full feed has been processed, so cancellation cannot commit a
+            // partially refreshed archive.
+            try Task.checkCancellation()
             if index > 0 && index.isMultiple(of: 32) {
                 await Task.yield()
+                try Task.checkCancellation()
             }
             let stableID = "\(feed.id)#\(episode.id)"
             let existingEpisode = episodesByStableID[stableID]
