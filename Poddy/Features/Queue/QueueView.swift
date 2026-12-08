@@ -15,7 +15,16 @@ struct QueueView: View {
     let onPlay: (Episode) -> Void
 
     var body: some View {
-        NavigationStack {
+        let episodesByID = Dictionary(
+            storedEpisodes.map { ($0.stableID, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let queuePositionByEpisodeID = Dictionary(
+            queuedItems.enumerated().map { ($0.element.episodeID, $0.offset) },
+            uniquingKeysWith: { first, _ in first }
+        )
+
+        return NavigationStack {
             Group {
                 if queuedItems.isEmpty {
                     PoddyEmptyState(
@@ -27,8 +36,8 @@ struct QueueView: View {
                     List {
                         Section {
                             ForEach(queuedItems) { item in
-                                let index = queuedItems.firstIndex(where: { $0.episodeID == item.episodeID }) ?? 0
-                                if let stored = storedEpisodes.first(where: { $0.stableID == item.episodeID }) {
+                                let index = queuePositionByEpisodeID[item.episodeID] ?? 0
+                                if let stored = episodesByID[item.episodeID] {
                                     Button { onPlay(makeEpisode(stored)) } label: {
                                         HStack(spacing: 12) {
                                             Text("\(index + 1)")
@@ -129,7 +138,7 @@ struct QueueView: View {
 
     private var queueDurationLabel: String {
         let seconds = queuedItems.reduce(0.0) { total, item in
-            total + (storedEpisodes.first(where: { $0.stableID == item.episodeID })?.duration ?? 0)
+            total + (episodesByID[item.episodeID]?.duration ?? 0)
         }
         let minutes = Int(seconds / 60)
         let hours = minutes / 60
@@ -141,11 +150,15 @@ struct QueueView: View {
         let sortedItems = (try? modelContext.fetch(
             FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
         )) ?? queuedItems
+        let episodesByID = Dictionary(
+            storedEpisodes.map { ($0.stableID, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
         var seenEpisodeIDs = Set<String>()
         var itemsToDelete: [QueuedEpisode] = []
 
         for item in sortedItems {
-            guard let stored = storedEpisodes.first(where: { $0.stableID == item.episodeID }),
+            guard let stored = episodesByID[item.episodeID],
                   stored.isInCurrent, !stored.isPlayed,
                   seenEpisodeIDs.insert(item.episodeID).inserted else {
                 // Also collapse legacy duplicate queue entries, keeping the earliest one.
