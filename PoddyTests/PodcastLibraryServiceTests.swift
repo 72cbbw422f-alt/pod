@@ -579,7 +579,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         let stored = try context.fetch(FetchDescriptor<StoredEpisode>())
         XCTAssertEqual(stored.count, 1)
         XCTAssertEqual(stored.first?.title, "Första förekomsten")
-        XCTAssertEqual(newReleaseIDs, ["\\(feedURL)#same-id"])
+        XCTAssertEqual(newReleaseIDs, ["\(feedURL)#same-id"])
     }
 
 }
