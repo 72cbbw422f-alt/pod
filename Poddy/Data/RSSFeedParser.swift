@@ -231,11 +231,12 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
             let hexRange = match.range(at: 2)
             let radix = numberRange.location != NSNotFound ? 10 : 16
             let range = radix == 10 ? numberRange : hexRange
-            guard let swiftRange = Range(range, in: output) else { continue }
+            guard let swiftRange = Range(range, in: output),
+                  let fullSwiftRange = Range(match.range, in: output) else { continue }
             let digits = String(output[swiftRange])
             guard let value = UInt32(digits, radix: radix),
                   let scalar = UnicodeScalar(value) else { continue }
-            output.replaceSubrange(Range(match.range, in: output)!, with: String(scalar))
+            output.replaceSubrange(fullSwiftRange, with: String(scalar))
         }
         return output
     }
