@@ -19,6 +19,7 @@ struct PersistenceDiagnosticsView: View {
     @State private var lastChecked: Date?
     @State private var backupStatus = "Kontrolleras…"
     @State private var refreshFailures: [PodcastFeedRefreshFailure] = []
+    @State private var backgroundRefreshReport = "Ingen bakgrundskörning har registrerats på den här installationen."
 
     private var configurations: [ModelConfiguration] {
         Array(modelContext.container.configurations)
@@ -51,6 +52,9 @@ struct PersistenceDiagnosticsView: View {
 
         Säkerhetskopiering:
         \(backupLine)
+
+        Bakgrundsuppdatering:
+        \(backgroundRefreshReport)
 
         Senaste RSS-uppdateringsfel:
         \(refreshFailures.isEmpty ? "inga registrerade fel" : refreshFailures.map { "\($0.podcastTitle) — \($0.message) — \($0.occurredAt.formatted(date: .abbreviated, time: .shortened))" }.joined(separator: "\n"))
@@ -98,6 +102,23 @@ struct PersistenceDiagnosticsView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12)
                         .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 12))
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("BAKGRUNDSUPPDATERING")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.1)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                    Text(backgroundRefreshReport)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(PoddyTheme.ink)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 12))
+                    Text("iOS bestämmer när bakgrundsjobbet körs. Här ser du om det faktiskt startat, hur många flöden som hann behandlas och om jobbet avbröts.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(PoddyTheme.secondaryInk)
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -290,6 +311,26 @@ struct PersistenceDiagnosticsView: View {
 
     private func checkStore() {
         refreshFailures = PodcastLibraryService.refreshFailures()
+        let defaults = UserDefaults.standard
+        let started = defaults.object(forKey: "poddy.backgroundRefresh.lastStartedAt") as? Date
+        let finished = defaults.object(forKey: "poddy.backgroundRefresh.lastFinishedAt") as? Date
+        let attempted = defaults.object(forKey: "poddy.backgroundRefresh.lastAttemptedCount") as? Int
+        let succeeded = defaults.object(forKey: "poddy.backgroundRefresh.lastSucceededCount") as? Int
+        let failed = defaults.stringArray(forKey: "poddy.backgroundRefresh.lastFailedFeeds") ?? []
+        let expired = defaults.bool(forKey: "poddy.backgroundRefresh.lastExpired")
+        if let started {
+            backgroundRefreshReport = [
+                "Start: \(started.formatted(date: .abbreviated, time: .shortened))",
+                "Slut: \(finished?.formatted(date: .abbreviated, time: .shortened) ?? "saknas")",
+                "Behandlade flöden: \(attempted ?? 0)",
+                "Lyckade: \(succeeded ?? 0)",
+                "Misslyckade: \(failed.count)",
+                "Avbrutet av iOS: \(expired ? "ja" : "nej")",
+                failed.isEmpty ? nil : "Fel: " + failed.joined(separator: " | ")
+            ].compactMap { $0 }.joined(separator: "\n")
+        } else {
+            backgroundRefreshReport = "Ingen bakgrundskörning har registrerats på den här installationen."
+        }
         backupStatus = configurations.first.map { PodcastStoreBackup.statusDescription(storeURL: $0.url) } ?? "Ingen aktiv databas hittades."
         readErrors = []
         counts = [:]
