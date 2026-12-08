@@ -113,7 +113,7 @@ struct LibraryView: View {
                             }
                         LazyVStack(spacing: 0) {
                             ForEach(filteredSubscriptions) { subscription in
-                                let newCount = newEpisodeCount(for: subscription)
+                                let newCount = newEpisodeCounts[subscription.feedURL, default: 0]
                                 NavigationLink {
                                     PodcastDetailView(subscription: subscription, onPlay: onPlay, isPlayingEpisode: isPlayingEpisode, onTogglePlayback: onTogglePlayback, onUnsubscribe: { unsubscribe(subscription) })
                                 } label: {
@@ -275,8 +275,15 @@ struct LibraryView: View {
         }
     }
 
-    private func newEpisodeCount(for subscription: PodcastSubscription) -> Int {
-        allEpisodes.filter { $0.podcastFeedURL == subscription.feedURL && $0.isInInbox && !$0.isPlayed }.count
+    /// Build the per-podcast unread count in one pass. Filtering the entire
+    /// episode collection once for every visible subscription made library
+    /// rendering scale as podcasts × episodes for large imported OPML libraries.
+    private var newEpisodeCounts: [String: Int] {
+        var counts: [String: Int] = [:]
+        for episode in allEpisodes where episode.isInInbox && !episode.isPlayed {
+            counts[episode.podcastFeedURL, default: 0] += 1
+        }
+        return counts
     }
 
     private func episodeCount(for subscription: PodcastSubscription) -> Int {
