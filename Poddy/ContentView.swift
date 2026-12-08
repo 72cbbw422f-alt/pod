@@ -5,6 +5,7 @@ struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
+    @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var storedEpisodes: [StoredEpisode]
     @State private var isRefreshingFeeds = false
     @State private var selectedEpisode: Episode?
     @State private var selectedTab = 0
@@ -132,6 +133,12 @@ struct ContentView: View {
         }
     }
 
+    private var inboxBadgeCount: Int {
+        storedEpisodes.reduce(into: 0) { count, episode in
+            if episode.isInInbox && !episode.isPlayed { count += 1 }
+        }
+    }
+
     private var customTabBar: some View {
         HStack(spacing: 0) {
             tabButton("Hem", symbol: "house.fill", index: 0)
@@ -156,9 +163,22 @@ struct ContentView: View {
             }
         } label: {
             VStack(spacing: 4) {
-                Image(systemName: symbol)
-                    .font(.system(size: 21, weight: selectedTab == index ? .semibold : .regular))
-                    .frame(height: 25)
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: symbol)
+                        .font(.system(size: 21, weight: selectedTab == index ? .semibold : .regular))
+                        .frame(height: 25)
+                    if index == 1 && inboxBadgeCount > 0 {
+                        Text(inboxBadgeCount > 99 ? "99+" : "\(inboxBadgeCount)")
+                            .font(.system(size: 9, weight: .bold).monospacedDigit())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(PoddyTheme.accent, in: Capsule())
+                            .offset(x: 10, y: -7)
+                            .accessibilityLabel("\(inboxBadgeCount) nya avsnitt")
+                    }
+                }
+                .frame(height: 25)
                 Text(title)
                     .font(.system(size: 10, weight: selectedTab == index ? .semibold : .medium))
             }
@@ -755,8 +775,7 @@ private struct HomeView: View {
                 }
             }
             Spacer(minLength: 4)
-            HStack(spacing: 8) {
-                NavigationLink { MoreView(onPlay: onPlay) } label: {
+            NavigationLink { MoreView(onPlay: onPlay) } label: {
                     Circle()
                         .fill(PoddyTheme.surface)
                         .overlay(Circle().strokeBorder(PoddyTheme.separator, lineWidth: 1))
@@ -767,34 +786,8 @@ private struct HomeView: View {
                                 .foregroundStyle(PoddyTheme.ink)
                         }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Inställningar och mer")
-
-                NavigationLink { EpisodeNotificationsView(onPlay: onPlay) } label: {
-                    ZStack(alignment: .topTrailing) {
-                        Circle()
-                            .fill(PoddyTheme.surface)
-                            .overlay(Circle().strokeBorder(PoddyTheme.separator, lineWidth: 1))
-                            .frame(width: 46, height: 46)
-                            .overlay {
-                                Image(systemName: "bell")
-                                    .font(.system(size: 17, weight: .semibold))
-                                    .foregroundStyle(PoddyTheme.ink)
-                            }
-                        if !inbox.isEmpty {
-                            Text(inbox.count > 99 ? "99+" : "\(inbox.count)")
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 3)
-                                .background(PoddyTheme.accent, in: Capsule())
-                                .offset(x: 8, y: -5)
-                        }
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Öppna notiser för nya avsnitt")
-            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Inställningar och mer")
         }
         .padding(.top, 2)
     }
