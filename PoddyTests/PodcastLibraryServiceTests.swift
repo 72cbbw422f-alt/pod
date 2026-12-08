@@ -98,6 +98,44 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertEqual(try context.fetch(FetchDescriptor<StoredEpisode>()).count, 1)
     }
 
+    func testDisabledNewEpisodeFollowingKeepsDiscoveredReleaseOutOfInbox() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/not-following.xml"
+        let subscription = PodcastSubscription(
+            feedURL: feedURL,
+            title: "Pausad bevakning",
+            lastRefreshedAt: Date(timeIntervalSince1970: 1_700_000_000)
+        )
+        subscription.followsNewEpisodes = false
+        context.insert(subscription)
+
+        let feed = ParsedPodcastFeed(
+            id: feedURL,
+            title: "Pausad bevakning",
+            summary: "",
+            artworkURL: nil,
+            episodes: [
+                ParsedPodcastEpisode(
+                    id: "new-release",
+                    title: "Nytt men inte bevakat",
+                    summary: "",
+                    audioURL: nil,
+                    chapterURL: nil,
+                    publishedAt: Date(),
+                    duration: nil
+                )
+            ]
+        )
+
+        let newReleaseIDs = try await PodcastLibraryService.save(feed, in: context)
+        let stored = try XCTUnwrap(context.fetch(FetchDescriptor<StoredEpisode>()).first)
+
+        XCTAssertTrue(newReleaseIDs.isEmpty)
+        XCTAssertFalse(stored.isInInbox)
+        XCTAssertFalse(stored.isInCurrent)
+        XCTAssertFalse(stored.isAutomaticInboxEpisode)
+    }
+
     func testNewReleaseAutomaticallyEntersInboxAndCurrent() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/feed.xml"
