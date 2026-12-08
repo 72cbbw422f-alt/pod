@@ -97,7 +97,14 @@ enum BackgroundFeedRefresh {
         scheduleNextRefresh()
         let refreshOperation = Task { @MainActor in
             let context = ModelContext(modelContainer)
-            let subscriptions = (try? context.fetch(FetchDescriptor<PodcastSubscription>())) ?? []
+            let subscriptions: [PodcastSubscription]
+            do {
+                subscriptions = try context.fetch(FetchDescriptor<PodcastSubscription>())
+            } catch {
+                // A failed library read is not an empty library. Report failure
+                // so iOS can retry the background refresh on a later opportunity.
+                return false
+            }
             let now = Date()
             let refreshInterval: TimeInterval = 30 * 60
             // Foreground refresh already runs when the app opens. Avoid fetching
@@ -122,11 +129,13 @@ enum BackgroundFeedRefresh {
                     )
                     hadSuccessfulRefresh = true
                 } catch {
-                    // A broken or offline feed must not block other subscriptions.
+                    // Expiration/cancellation should stop the batch immediately;
+                    // ordinary feed failures must not block other subscriptions.
+                    if Task.isCancelled { break }
                     continue
                 }
             }
-            return hadSuccessfulRefresh
+            return !Task.isCancelled && hadSuccessfulRefresh
         }
 
         task.expirationHandler = {
