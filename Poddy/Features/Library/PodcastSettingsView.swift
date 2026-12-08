@@ -10,6 +10,8 @@ struct PodcastSettingsView: View {
     @State private var showingNotificationSettingsAlert = false
     @AppStorage("poddy.defaultNotificationsEnabled") private var defaultNotificationsEnabled = false
     @AppStorage("poddy.defaultAutomaticDownloadsEnabled") private var defaultAutomaticDownloadsEnabled = false
+    @AppStorage("poddy.defaultIntroSkipSeconds") private var defaultIntroSkipSeconds = 0.0
+    @AppStorage("poddy.defaultOutroSkipSeconds") private var defaultOutroSkipSeconds = 0.0
     @Bindable var subscription: PodcastSubscription
 
     private var notificationsBinding: Binding<Bool> {
@@ -18,6 +20,28 @@ struct PodcastSettingsView: View {
             set: { enabled in
                 subscription.usesGlobalNotifications = false
                 Task { await setNotificationsEnabled(enabled) }
+            }
+        )
+    }
+
+    private var introSkipBinding: Binding<Double> {
+        Binding(
+            get: { subscription.usesGlobalIntroSkip ? defaultIntroSkipSeconds : subscription.introSkipSeconds },
+            set: { value in
+                subscription.usesGlobalIntroSkip = false
+                subscription.introSkipSeconds = value
+                try? modelContext.save()
+            }
+        )
+    }
+
+    private var outroSkipBinding: Binding<Double> {
+        Binding(
+            get: { subscription.usesGlobalOutroSkip ? defaultOutroSkipSeconds : subscription.outroSkipSeconds },
+            set: { value in
+                subscription.usesGlobalOutroSkip = false
+                subscription.outroSkipSeconds = value
+                try? modelContext.save()
             }
         )
     }
@@ -124,9 +148,33 @@ struct PodcastSettingsView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         settingsHeading("UPPSPELNING")
                         VStack(spacing: 0) {
-                            secondsPicker(title: "Hoppa över intro", value: $subscription.introSkipSeconds)
+                            VStack(alignment: .leading, spacing: 2) {
+                                secondsPicker(title: "Hoppa över intro", value: introSkipBinding)
+                                if !subscription.usesGlobalIntroSkip {
+                                    Button("Återställ till gemensam standard") {
+                                        subscription.usesGlobalIntroSkip = true
+                                        try? modelContext.save()
+                                    }
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.accent)
+                                    .padding(.leading, 52)
+                                    .padding(.bottom, 10)
+                                }
+                            }
                             Divider().overlay(PoddyTheme.separator)
-                            secondsPicker(title: "Hoppa över outro", value: $subscription.outroSkipSeconds)
+                            VStack(alignment: .leading, spacing: 2) {
+                                secondsPicker(title: "Hoppa över outro", value: outroSkipBinding)
+                                if !subscription.usesGlobalOutroSkip {
+                                    Button("Återställ till gemensam standard") {
+                                        subscription.usesGlobalOutroSkip = true
+                                        try? modelContext.save()
+                                    }
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.accent)
+                                    .padding(.leading, 52)
+                                    .padding(.bottom, 10)
+                                }
+                            }
                         }
                         .padding(.horizontal, 15)
                         .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
