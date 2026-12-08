@@ -15,6 +15,28 @@ private enum InboxFilter: String, CaseIterable {
     }
 }
 
+private struct InboxCounts {
+    var new = 0
+    var saved = 0
+    var inProgress = 0
+
+    init(episodes: [StoredEpisode]) {
+        for episode in episodes {
+            if episode.isInInbox && !episode.isPlayed { new += 1 }
+            if episode.isSaved { saved += 1 }
+            if !episode.isPlayed && episode.playbackPosition > 5 { inProgress += 1 }
+        }
+    }
+
+    subscript(filter: InboxFilter) -> Int {
+        switch filter {
+        case .new: return new
+        case .saved: return saved
+        case .inProgress: return inProgress
+        }
+    }
+}
+
 struct InboxView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var downloadingEpisodeIDs: Set<String> = []
@@ -45,17 +67,8 @@ struct InboxView: View {
         }
     }
 
-    private var newCount: Int {
-        allEpisodes.filter { $0.isInInbox && !$0.isPlayed }.count
-    }
-
-    private var savedCount: Int {
-        allEpisodes.filter { $0.isSaved }.count
-    }
-
-    private var inProgressCount: Int {
-        allEpisodes.filter { !$0.isPlayed && $0.playbackPosition > 5 }.count
-    }
+    /// The three filter badges share one pass over the inbox's bounded query.
+    private var counts: InboxCounts { InboxCounts(episodes: allEpisodes) }
 
     let onPlay: (Episode) -> Void
 
@@ -206,8 +219,7 @@ struct InboxView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Text(filter.title)
-                        let count = filter == .new ? newCount : filter == .saved ? savedCount : inProgressCount
-                        Text("\(count)")
+                        Text("\(counts[filter])")
                             .font(.system(size: 10, weight: .bold, design: .rounded))
                     }
                     .font(.system(size: 13, weight: .semibold))
