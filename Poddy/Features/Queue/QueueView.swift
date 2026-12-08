@@ -14,11 +14,19 @@ struct QueueView: View {
 
     let onPlay: (Episode) -> Void
 
-    var body: some View {
-        let episodesByID = makeEpisodesByID()
-        let queuePositionByEpisodeID = makeQueuePositionByEpisodeID()
-        let queueDuration = queueDurationLabel(episodesByID: episodesByID)
+    private var episodesByID: [String: StoredEpisode] {
+        makeEpisodesByID()
+    }
 
+    private var queuePositionByEpisodeID: [String: Int] {
+        makeQueuePositionByEpisodeID()
+    }
+
+    private var queueDuration: String {
+        queueDurationLabel(episodesByID: episodesByID)
+    }
+
+    var body: some View {
         NavigationStack {
             Group {
                 if queuedItems.isEmpty {
