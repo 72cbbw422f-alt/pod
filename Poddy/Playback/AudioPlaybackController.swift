@@ -16,6 +16,7 @@ final class AudioPlaybackController: ObservableObject {
     @Published private(set) var errorMessage: String?
     @Published private(set) var playbackFinishedCount = 0
     @Published private(set) var voiceBoostEnabled = UserDefaults.standard.bool(forKey: "poddy.voiceBoostEnabled")
+    @Published private(set) var voiceBoostStatus = UserDefaults.standard.bool(forKey: "poddy.voiceBoostEnabled") ? "Kontrollerar…" : "Av"
     @Published private(set) var sleepTimerRemaining: TimeInterval?
     @Published private(set) var sleepTimerEndsWithEpisode = false
     @Published private(set) var shouldStopQueueAfterCurrentEpisode = false
@@ -194,6 +195,7 @@ final class AudioPlaybackController: ObservableObject {
 
     func setVoiceBoostEnabled(_ enabled: Bool) {
         voiceBoostEnabled = enabled
+        voiceBoostStatus = enabled ? "Kontrollerar…" : "Av"
         UserDefaults.standard.set(enabled, forKey: "poddy.voiceBoostEnabled")
         if let voiceBoostTap {
             voiceBoostTap.setEnabled(enabled)
@@ -210,11 +212,27 @@ final class AudioPlaybackController: ObservableObject {
 
         // Voice Boost is opt-in. Do not load audio tracks or create an
         // MTAudioProcessingTap during normal playback when the feature is off.
-        guard voiceBoostEnabled else { return }
+        guard voiceBoostEnabled else {
+            voiceBoostStatus = "Av"
+            return
+        }
 
+        voiceBoostStatus = "Kontrollerar…"
         Task { [weak self, weak item] in
             guard let self, let item else { return }
-            let tap = await VoiceBoostAudioTap.install(on: item, enabled: self.voiceBoostEnabled)
+            let tap = await VoiceBoostAudioTap.install(
+                on: item,
+                enabled: self.voiceBoostEnabled,
+                onFormatPrepared: { [weak self, weak item] isSupported in
+                    Task { @MainActor [weak self, weak item] in
+                        guard let self, let item,
+                              self.voiceBoostInstallGeneration == generation,
+                              self.player.currentItem === item,
+                              self.voiceBoostEnabled else { return }
+                        self.voiceBoostStatus = isSupported ? "Aktiv" : "Ej tillgänglig"
+                    }
+                }
+            )
 
             // A newer item or toggle may have started another installation while
             // the asset tracks were loading. Only the newest request may attach.
@@ -223,7 +241,7 @@ final class AudioPlaybackController: ObservableObject {
 
             guard let tap else {
                 if self.voiceBoostEnabled {
-                    self.errorMessage = "Voice Boost kunde inte aktiveras för det här avsnittet."
+                    self.voiceBoostStatus = "Ej tillgänglig"
                 }
                 return
             }
