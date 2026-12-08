@@ -513,7 +513,11 @@ final class AudioPlaybackController: ObservableObject {
     }
 
     private func updateNowPlaying(title: String, artist: String, artworkURL: String?, requestID: UUID) {
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = [
+        let nowPlayingCenter = MPNowPlayingInfoCenter.default()
+        let existingArtwork = artworkTaskRequestID == requestID
+            ? nowPlayingCenter.nowPlayingInfo?[MPMediaItemPropertyArtwork]
+            : nil
+        var info: [String: Any] = [
             MPMediaItemPropertyTitle: title,
             MPMediaItemPropertyArtist: artist,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: currentTime,
@@ -521,6 +525,12 @@ final class AudioPlaybackController: ObservableObject {
             MPNowPlayingInfoPropertyDefaultPlaybackRate: playbackRate,
             MPMediaItemPropertyPlaybackDuration: duration
         ]
+        // The ready-to-play callback updates duration after the initial load.
+        // Preserve artwork already loaded for this same item when rebuilding metadata.
+        if let existingArtwork {
+            info[MPMediaItemPropertyArtwork] = existingArtwork
+        }
+        nowPlayingCenter.nowPlayingInfo = info
 
         guard let artworkURL, let url = URL(string: artworkURL),
               let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
