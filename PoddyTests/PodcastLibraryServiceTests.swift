@@ -350,6 +350,48 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertTrue(stored.isAutomaticInboxEpisode)
     }
 
+    func testUndatedReleaseAtEndOfOldestFirstFeedEntersInbox() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/oldest-first.xml"
+        let lastRefresh = Date(timeIntervalSince1970: 1_800_000_000)
+        context.insert(PodcastSubscription(feedURL: feedURL, title: "Äldst först", lastRefreshedAt: lastRefresh))
+        let oldDate = lastRefresh.addingTimeInterval(-90 * 86_400)
+        let newerDate = lastRefresh.addingTimeInterval(-30 * 86_400)
+        for (id, title, date) in [
+            ("known-old", "Äldsta kända", oldDate),
+            ("known-new", "Nyare kända", newerDate)
+        ] {
+            context.insert(StoredEpisode(
+                stableID: "\(feedURL)#\(id)",
+                podcastFeedURL: feedURL,
+                podcastTitle: "Äldst först",
+                title: title,
+                publishedAt: date
+            ))
+        }
+
+        let feed = ParsedPodcastFeed(
+            id: feedURL, title: "Äldst först", summary: "", artworkURL: nil,
+            episodes: [
+                ParsedPodcastEpisode(id: "known-old", title: "Äldsta kända", summary: "",
+                                     audioURL: nil, chapterURL: nil, publishedAt: oldDate, duration: nil),
+                ParsedPodcastEpisode(id: "known-new", title: "Nyare kända", summary: "",
+                                     audioURL: nil, chapterURL: nil, publishedAt: newerDate, duration: nil),
+                ParsedPodcastEpisode(id: "new-undated", title: "Nytt utan datum", summary: "",
+                                     audioURL: nil, chapterURL: nil, publishedAt: nil, duration: nil)
+            ]
+        )
+
+        try await PodcastLibraryService.save(feed, in: context)
+
+        let stableID = "\(feedURL)#new-undated"
+        let descriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == stableID })
+        let stored = try XCTUnwrap(context.fetch(descriptor).first)
+        XCTAssertTrue(stored.isInInbox)
+        XCTAssertTrue(stored.isInCurrent)
+        XCTAssertTrue(stored.isAutomaticInboxEpisode)
+    }
+
     func testOlderArchiveItemsAppendedAfterKnownEpisodesDoNotBecomeNewReleases() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/expanded-archive.xml"
