@@ -145,7 +145,7 @@ final class RSSFeedParserTests: XCTestCase {
 
     func testCleansMarkupAndNormalizesWhitespaceInDescriptions() {
         let cleaned = RSSFeedParser.cleanHTML(
-            "<p>  Ett <strong>nytt</strong> avsnitt </p><script>alert('x')</script><style>.x{}</style> med   extra\\n radbrytningar."
+            "<p>  Ett <strong>nytt</strong> avsnitt </p><script>alert('x')</script><style>.x{}</style> med   extra\n radbrytningar."
         )
 
         XCTAssertEqual(cleaned, "Ett nytt avsnitt med extra radbrytningar.")
