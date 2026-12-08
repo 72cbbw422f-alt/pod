@@ -47,6 +47,43 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertEqual(activeOperations, 0)
     }
 
+    func testFeedOperationGateCancelsWaiterWithoutWaitingForCurrentOperation() async throws {
+        let gate = PodcastFeedOperationGate()
+        var firstOperationStarted = false
+
+        let first = Task { @MainActor in
+            try await gate.withLock {
+                firstOperationStarted = true
+                try await Task.sleep(for: .milliseconds(250))
+            }
+        }
+
+        while !firstOperationStarted {
+            await Task.yield()
+        }
+
+        let waiting = Task { @MainActor in
+            try await gate.withLock {
+                XCTFail("A cancelled waiter must not enter the protected operation")
+            }
+        }
+
+        while gate.pendingWaiterCount == 0 {
+            await Task.yield()
+        }
+
+        waiting.cancel()
+        do {
+            try await waiting.value
+            XCTFail("The waiting operation should throw CancellationError")
+        } catch is CancellationError {
+            // Expected: cancellation removes the waiter immediately.
+        }
+
+        XCTAssertTrue(firstOperationStarted)
+        try await first.value
+    }
+
     private func makeContext() throws -> ModelContext {
         let schema = Schema([PodcastSubscription.self, StoredEpisode.self, QueuedEpisode.self])
         let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
