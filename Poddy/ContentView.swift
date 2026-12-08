@@ -805,6 +805,7 @@ private struct DiscoverView: View {
     let resetToken: Int
     @State private var query = ""
     @State private var shouldSearchImmediately = false
+    @State private var activeCategoryTitle: String?
     @State private var results: [PodcastDirectoryResult] = []
     @State private var isSearching = false
     @State private var addingID: Int?
@@ -977,9 +978,19 @@ private struct DiscoverView: View {
                         }
                     }
 
-                    if results.isEmpty && !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isSearching {
-                        ContentUnavailableView.search(text: query)
-                            .frame(maxWidth: .infinity, minHeight: 180)
+                    if results.isEmpty && !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        if isSearching {
+                            HStack(spacing: 10) {
+                                ProgressView().tint(PoddyTheme.accent)
+                                Text(activeCategoryTitle.map { "Hämtar poddar inom ($0)..." } ?? "Söker poddar...")
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 150)
+                        } else {
+                            ContentUnavailableView.search(text: query)
+                                .frame(maxWidth: .infinity, minHeight: 180)
+                        }
                     } else if results.isEmpty {
                         chartSection("Populära poddar", subtitle: "Sveriges topplista just nu", podcasts: popularPodcasts, style: .ranked)
                         chartSection("Nya poddar", subtitle: "Nya röster att upptäcka", podcasts: newPodcasts, style: .new)
@@ -997,7 +1008,7 @@ private struct DiscoverView: View {
                                 HStack(spacing: 9) {
                                     ForEach(topics, id: \.self) { topic in
                                         Button {
-                                            searchImmediately(for: topic)
+                                            openCategory(title: topic, searchTerm: topic)
                                         } label: {
                                             Text(topic)
                                                 .font(.system(size: 12, weight: .semibold))
@@ -1015,10 +1026,30 @@ private struct DiscoverView: View {
 
                     } else {
                         VStack(alignment: .leading, spacing: 14) {
-                            HStack {
-                                Text("SÖKRESULTAT").font(.system(size: 10, weight: .bold)).tracking(1.25).foregroundStyle(PoddyTheme.secondaryInk)
+                            HStack(alignment: .center) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(activeCategoryTitle.map { "PODDAR INOM \($0.uppercased())" } ?? "SÖKRESULTAT")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .tracking(1.25)
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                    Text(activeCategoryTitle == nil ? "Hitta och utforska poddar" : "Utvalda poddar från katalogen")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                }
                                 Spacer()
-                                Text("\(visibleResults.count) träffar").font(.system(size: 11)).foregroundStyle(PoddyTheme.secondaryInk)
+                                Text("\(visibleResults.count) träffar")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                            }
+                            if activeCategoryTitle != nil {
+                                Button {
+                                    resetToDiscoverHome()
+                                } label: {
+                                    Label("Tillbaka till Upptäck", systemImage: "chevron.left")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(PoddyTheme.accent)
+                                }
+                                .buttonStyle(.plain)
                             }
                             LazyVStack(spacing: 10) {
                                 ForEach(visibleResults) { result in
@@ -1116,6 +1147,7 @@ private struct DiscoverView: View {
                 results = []
                 message = nil
                 let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !shouldSearchImmediately { activeCategoryTitle = nil }
                 guard !trimmed.isEmpty else {
                     shouldSearchImmediately = false
                     return
@@ -1134,6 +1166,11 @@ private struct DiscoverView: View {
         }
     }
 
+    private func openCategory(title: String, searchTerm: String) {
+        activeCategoryTitle = title
+        searchImmediately(for: searchTerm)
+    }
+
     private func searchImmediately(for term: String) {
         let trimmed = term.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
@@ -1146,6 +1183,7 @@ private struct DiscoverView: View {
     }
 
     private func resetToDiscoverHome() {
+        activeCategoryTitle = nil
         shouldSearchImmediately = false
         activeSearchID = UUID()
         isSearching = false
@@ -1265,7 +1303,7 @@ private struct DiscoverView: View {
 
     private func categoryTile(_ title: String, searchTerm: String, symbol: String, color: Color) -> some View {
         Button {
-            searchImmediately(for: searchTerm)
+            openCategory(title: title, searchTerm: searchTerm)
         } label: {
             HStack(spacing: 11) {
                 Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
