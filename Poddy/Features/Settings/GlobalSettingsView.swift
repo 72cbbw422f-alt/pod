@@ -26,6 +26,7 @@ struct OPMLDocument: FileDocument {
 struct GlobalSettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.openURL) private var openURL
+    @Environment(\.openURL) private var openURL
     @Query(sort: \PodcastSubscription.addedAt, order: .forward)
     private var subscriptions: [PodcastSubscription]
 
