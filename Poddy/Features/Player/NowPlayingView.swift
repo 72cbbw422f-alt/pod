@@ -176,11 +176,11 @@ struct NowPlayingView: View {
             Button {
                 playback.setVoiceBoostEnabled(!playback.voiceBoostEnabled)
             } label: {
-                controlTile(title: "Voice Boost", value: playback.voiceBoostEnabled ? "På" : "Av", symbol: "waveform")
+                controlTile(title: "Voice Boost", value: playback.voiceBoostStatus, symbol: "waveform")
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Voice Boost")
-            .accessibilityValue(playback.voiceBoostEnabled ? "På" : "Av")
+            .accessibilityValue(playback.voiceBoostStatus)
 
             controlTile(title: "Smart Speed", value: "Kommer", symbol: "forward.end")
                 .opacity(0.55)
