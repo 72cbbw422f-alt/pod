@@ -110,7 +110,11 @@ enum BackgroundFeedRefresh {
             // Foreground refresh already runs when the app opens. Avoid fetching
             // the same feeds again immediately in the background, and process the
             // stalest subscriptions first so a short iOS execution window is fair.
-            let subscriptionsToRefresh = subscriptions
+            // Snapshot scalar feed URLs before the first suspension point.
+            // SwiftData model instances should not be carried through the
+            // asynchronous network loop; each refresh re-fetches its own model
+            // state from the context using the stable feed URL.
+            let feedURLsToRefresh = subscriptions
                 .filter { subscription in
                     guard let lastRefresh = subscription.lastRefreshedAt else { return true }
                     return now.timeIntervalSince(lastRefresh) >= refreshInterval
@@ -118,13 +122,14 @@ enum BackgroundFeedRefresh {
                 .sorted {
                     ($0.lastRefreshedAt ?? .distantPast) < ($1.lastRefreshedAt ?? .distantPast)
                 }
-            var hadSuccessfulRefresh = subscriptionsToRefresh.isEmpty
+                .map(\.feedURL)
+            var hadSuccessfulRefresh = feedURLsToRefresh.isEmpty
 
-            for subscription in subscriptionsToRefresh {
+            for feedURL in feedURLsToRefresh {
                 if Task.isCancelled { break }
                 do {
                     try await PodcastLibraryService.addOrRefresh(
-                        from: subscription.feedURL,
+                        from: feedURL,
                         in: context
                     )
                     hadSuccessfulRefresh = true
