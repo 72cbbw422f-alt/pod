@@ -1143,6 +1143,7 @@ private struct DiscoverView: View {
             }
             .onChange(of: query) { _, value in
                 activeSearchID = UUID()
+                let debounceID = activeSearchID
                 isSearching = false
                 results = []
                 message = nil
@@ -1159,7 +1160,8 @@ private struct DiscoverView: View {
                 }
                 Task {
                     try? await Task.sleep(for: .milliseconds(450))
-                    guard query.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed else { return }
+                    guard activeSearchID == debounceID,
+                          query.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed else { return }
                     await search()
                 }
             }
