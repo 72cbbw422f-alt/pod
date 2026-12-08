@@ -385,7 +385,7 @@ private struct PodcastDetailView: View {
     @State private var refreshMessage: String?
     @State private var downloadingIDs: Set<String> = []
     @State private var showingPodcastSettings = false
-    @State private var selectedSection = "all"
+    @State private var selectedSection = "current"
     @State private var expandedEpisodeID: String?
     @State private var playlistEpisodeID: String?
     @State private var isDescriptionExpanded = false
