@@ -20,6 +20,7 @@ struct PersistenceDiagnosticsView: View {
     @State private var backupStatus = "Kontrolleras…"
     @State private var refreshFailures: [PodcastFeedRefreshFailure] = []
     @State private var backgroundRefreshReport = "Ingen bakgrundskörning har registrerats på den här installationen."
+    @State private var notificationReport = "Kontrolleras…"
 
     private var configurations: [ModelConfiguration] {
         Array(modelContext.container.configurations)
@@ -311,6 +312,7 @@ struct PersistenceDiagnosticsView: View {
 
     private func checkStore() {
         refreshFailures = PodcastLibraryService.refreshFailures()
+        notificationReport = PodcastLibraryService.notificationDiagnostics()
         let defaults = UserDefaults.standard
         let started = defaults.object(forKey: "poddy.backgroundRefresh.lastStartedAt") as? Date
         let finished = defaults.object(forKey: "poddy.backgroundRefresh.lastFinishedAt") as? Date
