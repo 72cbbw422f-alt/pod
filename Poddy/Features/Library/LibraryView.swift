@@ -622,6 +622,8 @@ private struct PodcastDetailView: View {
 
     @ViewBuilder
     private var episodeContent: some View {
+                        // Index queue membership once instead of scanning the queue per row.
+                        let queuedEpisodeIDs = Set(queuedItems.map(\.episodeID))
                         if allEpisodes.isEmpty {
                             PoddyEmptyState(symbol: "waveform", title: "Inga avsnitt ännu",
                                             message: "Uppdatera podcasten för att hämta de senaste avsnitten.")
@@ -631,6 +633,7 @@ private struct PodcastDetailView: View {
                         } else {
                             LazyVStack(spacing: 0) {
                                 ForEach(orderedEpisodes, id: \.stableID) { stored in
+                                    let isEpisodeQueued = queuedEpisodeIDs.contains(stored.stableID)
                                     HStack(spacing: 13) {
                                         episodeArtwork(stored.artworkURL)
                                             .opacity(stored.isInCurrent ? 1 : 0.58)
@@ -725,13 +728,13 @@ private struct PodcastDetailView: View {
                                                 .accessibilityLabel("Försök ladda ner igen")
                                             }
                                             Button { addToQueue(stored) } label: {
-                                                Image(systemName: isQueued(stored) ? "checkmark.circle.fill" : "text.line.first.and.arrowtriangle.forward")
+                                                Image(systemName: isEpisodeQueued ? "checkmark.circle.fill" : "text.line.first.and.arrowtriangle.forward")
                                                     .font(.system(size: 17, weight: .semibold))
-                                                    .foregroundStyle(isQueued(stored) ? PoddyTheme.turquoise : PoddyTheme.secondaryInk)
+                                                    .foregroundStyle(isEpisodeQueued ? PoddyTheme.turquoise : PoddyTheme.secondaryInk)
                                             }
                                             .buttonStyle(.plain)
-                                            .disabled(isQueued(stored))
-                                            .accessibilityLabel(isQueued(stored) ? "Finns redan i spelkön" : "Lägg i spelkön")
+                                            .disabled(isEpisodeQueued)
+                                            .accessibilityLabel(isEpisodeQueued ? "Finns redan i spelkön" : "Lägg i spelkön")
                                         }
                                     }
                                     .padding(.vertical, 12)
