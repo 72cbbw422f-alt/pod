@@ -47,7 +47,10 @@ enum PodcastLibraryService {
             )
             let newEpisodes = newReleaseIDs.compactMap { episodesByID[$0] }
 
-            if subscription.notificationsEnabled {
+            let notificationsEnabled = subscription.usesGlobalNotifications
+                ? UserDefaults.standard.bool(forKey: "poddy.defaultNotificationsEnabled")
+                : subscription.notificationsEnabled
+            if notificationsEnabled {
                 // Notification authorization is handled when the listener enables
                 // the setting. Scheduling must never prompt for permission mid-refresh
                 // or hold up the serial feed-update queue.
@@ -62,7 +65,10 @@ enum PodcastLibraryService {
                     )
                 }
             }
-            if subscription.automaticDownloadsEnabled {
+            let automaticDownloadsEnabled = subscription.usesGlobalAutomaticDownloads
+                ? UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")
+                : subscription.automaticDownloadsEnabled
+            if automaticDownloadsEnabled {
                 let limit = subscription.episodeLimit > 0 ? subscription.episodeLimit : newEpisodes.count
                 for episode in newEpisodes.prefix(limit) {
                     guard !episode.isSaved,
@@ -203,6 +209,10 @@ enum PodcastLibraryService {
         // mutated only after cancellation-sensitive planning has succeeded.
         try Task.checkCancellation()
         let subscription = existingSubscription ?? PodcastSubscription(feedURL: feedURL, title: feed.title)
+        if existingSubscription == nil {
+            subscription.usesGlobalNotifications = true
+            subscription.usesGlobalAutomaticDownloads = true
+        }
         subscription.title = feed.title
         // Incomplete publisher responses are common during feed migrations.
         // Missing optional metadata must not erase richer data already stored.
