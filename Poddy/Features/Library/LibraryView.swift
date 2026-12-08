@@ -56,6 +56,28 @@ struct LibraryView: View {
                                 .foregroundStyle(PoddyTheme.ink).frame(width: 42, height: 42).background(PoddyTheme.surface, in: Circle())
                         }.disabled(isRefreshing || subscriptions.isEmpty)
                     }
+                    if isRefreshing, let refreshProgress {
+                        VStack(alignment: .leading, spacing: 7) {
+                            HStack {
+                                ProgressView()
+                                    .tint(PoddyTheme.accent)
+                                Text("Uppdaterar poddar")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Spacer()
+                                Text("\(refreshProgress.completed)/\(refreshProgress.total)")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                            }
+                            ProgressView(value: Double(refreshProgress.completed), total: Double(max(refreshProgress.total, 1)))
+                                .tint(PoddyTheme.accent)
+                        }
+                        .padding(13)
+                        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    if let refreshMessage {
+                        Text(refreshMessage).font(.footnote.weight(.medium)).foregroundStyle(PoddyTheme.secondaryInk)
+                    }
                     libraryShortcuts(counts: counts)
 
                     Text("PODDAR I DITT BIBLIOTEK")
@@ -178,28 +200,6 @@ struct LibraryView: View {
                             }
                         }
                         }
-                    }
-                    if isRefreshing, let refreshProgress {
-                        VStack(alignment: .leading, spacing: 7) {
-                            HStack {
-                                ProgressView()
-                                    .tint(PoddyTheme.accent)
-                                Text("Uppdaterar poddar")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(PoddyTheme.ink)
-                                Spacer()
-                                Text("\(refreshProgress.completed)/\(refreshProgress.total)")
-                                    .font(.caption.monospacedDigit())
-                                    .foregroundStyle(PoddyTheme.secondaryInk)
-                            }
-                            ProgressView(value: Double(refreshProgress.completed), total: Double(max(refreshProgress.total, 1)))
-                                .tint(PoddyTheme.accent)
-                        }
-                        .padding(13)
-                        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 14))
-                    }
-                    if let refreshMessage {
-                        Text(refreshMessage).font(.footnote.weight(.medium)).foregroundStyle(PoddyTheme.secondaryInk)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 32)
