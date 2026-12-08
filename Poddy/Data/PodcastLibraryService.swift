@@ -288,19 +288,37 @@ enum PodcastLibraryService {
             "application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.8",
             forHTTPHeaderField: "Accept"
         )
-        let (data, response) = try await URLSession.shared.data(for: request)
+        // Stream the response instead of using data(for:), which buffers an
+        // entire publisher response before we can enforce the feed-size limit.
+        // Some directory and tracking URLs accidentally return very large pages.
+        let (bytes, response) = try await URLSession.shared.bytes(for: request)
         guard let httpResponse = response as? HTTPURLResponse,
               (200..<300).contains(httpResponse.statusCode) else {
             throw RSSFeedError.invalidResponse
         }
 
-        // A number of hosts return a successful HTML login/error page instead of
-        // the requested feed. Surface that as a fetch error rather than a vague
-        // XML parsing failure. Keep XML and RSS-specific MIME types fully supported.
+        let maximumFeedSize = 20 * 1_024 * 1_024
         let mimeType = response.mimeType?.lowercased()
+        let expectedSize = response.expectedContentLength
         guard mimeType != "text/html",
-              !data.isEmpty,
-              data.count <= 20 * 1_024 * 1_024 else {
+              expectedSize <= 0 || expectedSize <= Int64(maximumFeedSize) else {
+            throw RSSFeedError.invalidResponse
+        }
+
+        var data = Data()
+        if expectedSize > 0 {
+            data.reserveCapacity(Int(expectedSize))
+        } else {
+            data.reserveCapacity(256 * 1_024)
+        }
+        for try await byte in bytes {
+            try Task.checkCancellation()
+            guard data.count < maximumFeedSize else {
+                throw RSSFeedError.invalidResponse
+            }
+            data.append(byte)
+        }
+        guard !data.isEmpty else {
             throw RSSFeedError.invalidResponse
         }
 
