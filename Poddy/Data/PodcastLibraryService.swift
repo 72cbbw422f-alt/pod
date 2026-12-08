@@ -22,20 +22,29 @@ enum PodcastLibraryService {
         let newReleaseIDs = try await save(feed, in: context)
         let feedURL = feed.id
         let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
-        if let subscription = try context.fetch(descriptor).first {
-            if subscription.notificationsEnabled && !newReleaseIDs.isEmpty {
-                let titles = newReleaseIDs.compactMap { episodeID -> String? in
-                    let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == episodeID })
-                    return try? context.fetch(episodeDescriptor).first?.title
-                }
-                await notifyNewEpisodes(for: subscription, episodeTitles: titles)
+        if let subscription = try context.fetch(descriptor).first, !newReleaseIDs.isEmpty {
+            // Resolve all newly discovered episodes with one feed-scoped fetch.
+            // Per-ID SwiftData fetches multiplied database work for feeds that
+            // publish several episodes at once and slowed manual/background refresh.
+            let archiveDescriptor = FetchDescriptor<StoredEpisode>(
+                predicate: #Predicate { $0.podcastFeedURL == feedURL }
+            )
+            let episodesByID = Dictionary(
+                try context.fetch(archiveDescriptor).map { ($0.stableID, $0) },
+                uniquingKeysWith: { first, _ in first }
+            )
+            let newEpisodes = newReleaseIDs.compactMap { episodesByID[$0] }
+
+            if subscription.notificationsEnabled {
+                await notifyNewEpisodes(
+                    for: subscription,
+                    episodeTitles: newEpisodes.map(\\.title)
+                )
             }
             if subscription.automaticDownloadsEnabled {
-                let limit = subscription.episodeLimit > 0 ? subscription.episodeLimit : newReleaseIDs.count
-                for episodeID in newReleaseIDs.prefix(limit) {
-                    let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == episodeID })
-                    guard let episode = try context.fetch(episodeDescriptor).first,
-                          !episode.isSaved,
+                let limit = subscription.episodeLimit > 0 ? subscription.episodeLimit : newEpisodes.count
+                for episode in newEpisodes.prefix(limit) {
+                    guard !episode.isSaved,
                           episode.downloadedAudioPath == nil,
                           let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
                     do {
