@@ -149,8 +149,9 @@ struct DownloadsView: View {
             // as playable offline episodes when their local file is gone.
             removeMissingFiles()
         }
-         .navigationTitle("Nedladdningar")
-            .toolbar {
+        .navigationTitle("Nedladdningar")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
                 ToolbarItem(placement: .principal) {
                     HStack(spacing: 8) {
                         PoddyMascotView(pose: .downloads, size: 58)
