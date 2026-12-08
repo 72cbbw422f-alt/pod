@@ -98,15 +98,15 @@ enum PodcastLibraryService {
         // present in our archive so undated or stale-dated releases inserted at
         // the head can still be distinguished from older archive additions.
         let knownFeedItems = feed.episodes.enumerated().compactMap { index, episode -> (index: Int, date: Date)? in
-            guard episodesByStableID["\\(feed.id)#\\(episode.id)"] != nil,
+            guard episodesByStableID["\(feed.id)#\(episode.id)"] != nil,
                   let date = episode.publishedAt else { return nil }
             return (index, date)
         }
         let firstKnownFeedIndex = feed.episodes.firstIndex { episode in
-            episodesByStableID["\\(feed.id)#\\(episode.id)"] != nil
+            episodesByStableID["\(feed.id)#\(episode.id)"] != nil
         }
         let lastKnownFeedIndex = feed.episodes.lastIndex { episode in
-            episodesByStableID["\\(feed.id)#\\(episode.id)"] != nil
+            episodesByStableID["\(feed.id)#\(episode.id)"] != nil
         }
         // Feeds are not universally newest-first. Infer their direction from
         // dated items already in our archive so undated/stale-dated additions at
@@ -131,7 +131,7 @@ enum PodcastLibraryService {
                 await Task.yield()
                 try Task.checkCancellation()
             }
-            let stableID = "\\(feed.id)#\\(episode.id)"
+            let stableID = "\(feed.id)#\(episode.id)"
             let existingEpisode = episodesByStableID[stableID]
             let isBeyondKnownBoundary: Bool = {
                 guard existingEpisode == nil else { return false }
