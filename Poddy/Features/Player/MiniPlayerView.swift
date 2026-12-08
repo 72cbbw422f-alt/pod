@@ -60,17 +60,15 @@ struct MiniPlayerView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(playback.isPlaying ? "Pausa" : "Spela")
 
-            if !playback.isPlaying {
-                Button(action: onDismiss) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(PoddyTheme.secondaryInk)
-                        .frame(width: 30, height: 40)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Stäng minispelaren")
+            Button(action: onDismiss) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(PoddyTheme.secondaryInk)
+                    .frame(width: 30, height: 40)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Stäng minispelaren")
 
             Button { playback.skip(by: 30) } label: {
                 Image(systemName: "goforward.30")
