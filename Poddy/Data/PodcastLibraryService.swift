@@ -22,6 +22,28 @@ struct PodcastFeedRefreshFailure: Codable, Identifiable {
 enum PodcastLibraryService {
     private static let refreshFailuresKey = "poddy.feed.refresh.failures.v1"
     private static let pendingNotificationsKey = "poddy.notifications.outbox.v1"
+    private static let notificationLastQueuedKey = "poddy.notifications.lastQueuedAt"
+    private static let notificationLastDeliveredKey = "poddy.notifications.lastDeliveredAt"
+    private static let notificationLastFailureKey = "poddy.notifications.lastFailure"
+    private static let notificationFailureCountKey = "poddy.notifications.failureCount"
+
+    static func notificationDiagnostics() -> String {
+        let defaults = UserDefaults.standard
+        let pendingCount = pendingEpisodeNotifications().count
+        let queuedAt = (defaults.object(forKey: notificationLastQueuedKey) as? Date)?
+            .formatted(date: .abbreviated, time: .shortened) ?? "aldrig"
+        let deliveredAt = (defaults.object(forKey: notificationLastDeliveredKey) as? Date)?
+            .formatted(date: .abbreviated, time: .shortened) ?? "aldrig"
+        let failureCount = defaults.integer(forKey: notificationFailureCountKey)
+        let lastFailure = defaults.string(forKey: notificationLastFailureKey) ?? "inga"
+        return [
+            "Väntande notiser: \\(pendingCount)",
+            "Senast köad: \\(queuedAt)",
+            "Senast skickad: \\(deliveredAt)",
+            "Leveransfel totalt: \\(failureCount)",
+            "Senaste leveransfel: \\(lastFailure)"
+        ].joined(separator: "\\n")
+    }
 
     /// Persist only diagnostic metadata; this never touches the SwiftData library.
     static func recordRefreshFailure(_ error: Error, feedURL: String, podcastTitle: String) {
@@ -176,6 +198,9 @@ enum PodcastLibraryService {
     private static func persistPendingEpisodeNotifications(_ entries: [PendingEpisodeNotification]) {
         guard let data = try? JSONEncoder().encode(entries) else { return }
         UserDefaults.standard.set(data, forKey: pendingNotificationsKey)
+        if !entries.isEmpty {
+            UserDefaults.standard.set(Date.now, forKey: notificationLastQueuedKey)
+        }
     }
 
     /// Replays durable notification work after a terminated or expired refresh.
@@ -224,13 +249,19 @@ enum PodcastLibraryService {
                     try await center.add(request)
                     existingIdentifiers.insert(identifier)
                 } catch {
-                    // Keep the entry for the next launch/background refresh.
+                    // Keep the entry for the next launch/background refresh and expose
+                    // the failure in diagnostics instead of silently losing visibility.
+                    let defaults = UserDefaults.standard
+                    defaults.set(defaults.integer(forKey: notificationFailureCountKey) + 1,
+                                 forKey: notificationFailureCountKey)
+                    defaults.set(error.localizedDescription, forKey: notificationLastFailureKey)
                     continue
                 }
             }
 
             queue.removeAll { $0.stableID == entry.stableID }
             persistPendingEpisodeNotifications(queue)
+            UserDefaults.standard.set(Date.now, forKey: notificationLastDeliveredKey)
         }
     }
 
