@@ -32,6 +32,9 @@ final class AudioPlaybackController: ObservableObject {
     private var interruptionObserver: NSObjectProtocol?
     private var routeChangeObserver: NSObjectProtocol?
     private var shouldResumeAfterInterruption = false
+    // Tracks listener intent separately from AVPlayer transport state. iOS may
+    // pause AVPlayer before delivering the interruption notification.
+    private var wantsPlayback = false
     private var shouldAutoplayWhenReady = false
     private var voiceBoostTap: VoiceBoostAudioTap?
     private var voiceBoostInstallGeneration = 0
@@ -74,6 +77,7 @@ final class AudioPlaybackController: ObservableObject {
         isRecoveringFromStall = false
         statusObservation = nil
         shouldAutoplayWhenReady = autoplay
+        wantsPlayback = autoplay
         player.pause()
         isPlaying = false
         let requestedStart = startAt.isFinite ? max(0, startAt) : 0
@@ -89,6 +93,7 @@ final class AudioPlaybackController: ObservableObject {
                 guard let self, self.player.currentItem === item else { return }
                 if item.status == .failed {
                     self.shouldAutoplayWhenReady = false
+                    self.wantsPlayback = false
                     self.isPlaying = false
                     self.deactivateAudioSession()
                     self.errorMessage = item.error?.localizedDescription ?? "Avsnittet kunde inte spelas."
@@ -130,9 +135,12 @@ final class AudioPlaybackController: ObservableObject {
 
     func play() {
         guard let item = player.currentItem, item.status != .failed else {
+            wantsPlayback = false
+            shouldAutoplayWhenReady = false
             isPlaying = false
             return
         }
+        wantsPlayback = true
         if item.status == .unknown {
             shouldAutoplayWhenReady = true
             return
@@ -149,6 +157,7 @@ final class AudioPlaybackController: ObservableObject {
     }
 
     func pause() {
+        wantsPlayback = false
         shouldAutoplayWhenReady = false
         player.pause()
         isPlaying = false
@@ -367,6 +376,8 @@ final class AudioPlaybackController: ObservableObject {
                       let finishedItem = notification.object as? AVPlayerItem,
                       finishedItem === self.player.currentItem else { return }
                 self.isPlaying = false
+                self.wantsPlayback = false
+                self.shouldAutoplayWhenReady = false
                 self.currentTime = self.duration
                 self.deactivateAudioSession()
                 self.updatePlaybackState()
@@ -392,7 +403,7 @@ final class AudioPlaybackController: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 if type == .began {
-                    self.shouldResumeAfterInterruption = self.isPlaying
+                    self.shouldResumeAfterInterruption = self.wantsPlayback
                     self.errorMessage = "iOS avbröt ljudsessionen. Poddy inväntar besked om automatisk återstart."
                     // AVPlayer/iOS handles the interruption pause. Do not call
                     // pause() here: doing so can turn a system interruption into
