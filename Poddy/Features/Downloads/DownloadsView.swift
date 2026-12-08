@@ -149,7 +149,6 @@ struct DownloadsView: View {
             // as playable offline episodes when their local file is gone.
             removeMissingFiles()
         }
-        .navigationTitle("Nedladdningar")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
                 ToolbarItem(placement: .principal) {
