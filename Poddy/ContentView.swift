@@ -632,39 +632,6 @@ private struct HomeView: View {
                         }
                     }
 
-                    NavigationLink { InboxView(onPlay: onPlay) } label: {
-                        HStack(spacing: 13) {
-                            Image(systemName: "tray.fill")
-                                .font(.system(size: 21, weight: .semibold))
-                                .foregroundStyle(PoddyTheme.accent)
-                                .frame(width: 48, height: 48)
-                                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 15))
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Inkorg")
-                                    .font(.system(size: 16, weight: .bold))
-                                    .foregroundStyle(PoddyTheme.ink)
-                                Text(inbox.isEmpty ? "Du är ikapp – inga nya avsnitt" : "\(inbox.count) nya avsnitt väntar på dig")
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(PoddyTheme.secondaryInk)
-                            }
-                            Spacer()
-                            if !inbox.isEmpty {
-                                Text("\(inbox.count)")
-                                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                                    .foregroundStyle(.white)
-                                    .frame(minWidth: 28, minHeight: 28)
-                                    .background(PoddyTheme.accent, in: Circle())
-                            }
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundStyle(PoddyTheme.secondaryInk)
-                        }
-                        .padding(13)
-                        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 19).stroke(PoddyTheme.separator, lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-
                     if !inbox.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack {
