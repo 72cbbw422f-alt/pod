@@ -5,7 +5,6 @@ struct EpisodeNotificationsView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var allEpisodes: [StoredEpisode]
     let onPlay: (Episode) -> Void
-    @AppStorage("poddy.notifications.lastViewedAt") private var lastViewedAt = 0.0
 
     private var notifications: [StoredEpisode] {
         let unreadInboxEpisodes = allEpisodes.filter { episode in
@@ -133,7 +132,6 @@ struct EpisodeNotificationsView: View {
         for episode in notifications where !episode.isNotificationRead {
             episode.isNotificationRead = true
         }
-        lastViewedAt = Date().timeIntervalSince1970
         try? modelContext.save()
     }
 
