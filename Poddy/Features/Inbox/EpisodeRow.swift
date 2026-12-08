@@ -226,7 +226,7 @@ struct PodcastArtwork: View {
                 let expectedSize = response.expectedContentLength
                 guard !Task.isCancelled,
                       (response as? HTTPURLResponse).map({ (200...299).contains($0.statusCode) }) == true,
-                      response.mimeType?.lowercased().hasPrefix("image/") == true,
+                      response.mimeType?.lowercased() != "text/html",
                       expectedSize <= 0 || expectedSize <= Int64(maximumArtworkSize) else { return }
                 var data = Data()
                 data.reserveCapacity(expectedSize > 0 ? Int(expectedSize) : 128 * 1_024)
