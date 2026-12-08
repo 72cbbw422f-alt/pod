@@ -49,11 +49,14 @@ enum PodcastLibraryService {
                           let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
                     do {
                         let localURL = try await EpisodeDownloadService.download(from: audioURL)
+                        try Task.checkCancellation()
                         episode.downloadedAudioPath = localURL.path
                         episode.downloadedAt = .now
                         try context.save()
                     } catch {
-                        // A single unavailable enclosure must not abort the remaining feed refresh.
+                        // Cancellation should stop this queue; an ordinary enclosure
+                        // failure must not abort the remaining feed refresh.
+                        if Task.isCancelled { break }
                         continue
                     }
                 }
@@ -154,6 +157,7 @@ enum PodcastLibraryService {
 
         // Apply the complete plan without suspension points. The context is
         // mutated only after cancellation-sensitive planning has succeeded.
+        try Task.checkCancellation()
         let subscription = existingSubscription ?? PodcastSubscription(feedURL: feedURL, title: feed.title)
         subscription.title = feed.title
         subscription.summary = feed.summary
