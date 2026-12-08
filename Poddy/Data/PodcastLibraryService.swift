@@ -10,8 +10,8 @@ enum PodcastLibraryService {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        configuration.timeoutIntervalForRequest = 10
-        configuration.timeoutIntervalForResource = 18
+        configuration.timeoutIntervalForRequest = 20
+        configuration.timeoutIntervalForResource = 45
         configuration.httpMaximumConnectionsPerHost = 4
         configuration.waitsForConnectivity = false
         return URLSession(configuration: configuration)
