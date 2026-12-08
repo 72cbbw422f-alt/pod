@@ -90,6 +90,7 @@ final class AudioPlaybackController: ObservableObject {
                 if item.status == .failed {
                     self.shouldAutoplayWhenReady = false
                     self.isPlaying = false
+                    self.deactivateAudioSession()
                     self.errorMessage = item.error?.localizedDescription ?? "Avsnittet kunde inte spelas."
                     self.updatePlaybackState()
                 } else if item.status == .readyToPlay {
@@ -151,7 +152,22 @@ final class AudioPlaybackController: ObservableObject {
         shouldAutoplayWhenReady = false
         player.pause()
         isPlaying = false
+        deactivateAudioSession()
         updatePlaybackState()
+    }
+
+    /// Release the playback audio session after an explicit pause or completion
+    /// so other audio apps can resume promptly. play() reactivates it on demand.
+    private func deactivateAudioSession() {
+        do {
+            try AVAudioSession.sharedInstance().setActive(
+                false,
+                options: [.notifyOthersOnDeactivation]
+            )
+        } catch {
+            // Deactivation is best-effort; it must not replace the playback state
+            // or hide the original error from the listener.
+        }
     }
 
     func setVoiceBoostEnabled(_ enabled: Bool) {
@@ -352,6 +368,7 @@ final class AudioPlaybackController: ObservableObject {
                       finishedItem === self.player.currentItem else { return }
                 self.isPlaying = false
                 self.currentTime = self.duration
+                self.deactivateAudioSession()
                 self.updatePlaybackState()
                 self.playbackFinishedCount += 1
                 if self.sleepTimerEndsWithEpisode {
