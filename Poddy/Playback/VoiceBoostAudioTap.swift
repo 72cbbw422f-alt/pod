@@ -11,9 +11,11 @@ final class VoiceBoostAudioTap {
         var dsp: VoiceBoostDSP?
         private var enabled: Int32
         var channelCount = 0
+        let onFormatPrepared: ((Bool) -> Void)?
 
-        init(enabled: Bool) {
+        init(enabled: Bool, onFormatPrepared: ((Bool) -> Void)?) {
             self.enabled = enabled ? 1 : 0
+            self.onFormatPrepared = onFormatPrepared
         }
 
         func setEnabled(_ enabled: Bool) {
@@ -41,13 +43,17 @@ final class VoiceBoostAudioTap {
         item.audioMix = audioMix
     }
 
-    static func install(on item: AVPlayerItem, enabled: Bool) async -> VoiceBoostAudioTap? {
+    static func install(
+        on item: AVPlayerItem,
+        enabled: Bool,
+        onFormatPrepared: ((Bool) -> Void)? = nil
+    ) async -> VoiceBoostAudioTap? {
         guard let tracks = try? await item.asset.loadTracks(withMediaType: .audio),
               let track = tracks.first else {
             return nil
         }
 
-        let state = State(enabled: enabled)
+        let state = State(enabled: enabled, onFormatPrepared: onFormatPrepared)
         let retainedState = Unmanaged.passRetained(state)
 
         var callbacks = MTAudioProcessingTapCallbacks(
@@ -71,11 +77,13 @@ final class VoiceBoostAudioTap {
                 let isFloat32 = (format.mFormatFlags & kAudioFormatFlagIsFloat) != 0
                     && format.mBitsPerChannel == 32
                     && (format.mFormatFlags & kAudioFormatFlagIsNonInterleaved) != 0
-                if isFloat32 && channels > 0 {
+                let isSupported = isFloat32 && channels > 0 && format.mSampleRate.isFinite && format.mSampleRate > 0
+                if isSupported {
                     state.dsp = VoiceBoostDSP(sampleRate: format.mSampleRate, channelCount: channels)
                 } else {
                     state.dsp = nil
                 }
+                state.onFormatPrepared?(isSupported)
             },
             unprepare: { tap in
                 let storage = MTAudioProcessingTapGetStorage(tap)
