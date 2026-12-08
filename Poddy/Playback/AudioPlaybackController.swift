@@ -40,6 +40,7 @@ final class AudioPlaybackController: ObservableObject {
     private var didApplyIntroSkip = false
     private var didApplyOutroSkip = false
     private var artworkTask: Task<Void, Never>?
+    private var artworkTaskRequestID: UUID?
     private var artworkRequestID = UUID()
 
     init() {
@@ -59,6 +60,8 @@ final class AudioPlaybackController: ObservableObject {
     func load(url: URL, title: String, artist: String, artworkURL: String? = nil, startAt: TimeInterval = 0, introSkipSeconds: TimeInterval = 0, outroSkipSeconds: TimeInterval = 0, autoplay: Bool = true) {
         errorMessage = nil
         artworkTask?.cancel()
+        artworkTask = nil
+        artworkTaskRequestID = nil
         artworkRequestID = UUID()
         let artworkID = artworkRequestID
         self.introSkipSeconds = introSkipSeconds.isFinite ? min(max(0, introSkipSeconds), 120) : 0
@@ -520,7 +523,11 @@ final class AudioPlaybackController: ObservableObject {
         ]
 
         guard let artworkURL, let url = URL(string: artworkURL),
-              url.scheme == "https" || url.scheme == "http" else { return }
+              let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
+              artworkTaskRequestID != requestID else { return }
+        // load() and AVPlayer's ready-to-play callback both refresh Now Playing.
+        // Reuse the in-flight artwork request instead of downloading it twice.
+        artworkTaskRequestID = requestID
         artworkTask = Task { [weak self] in
             do {
                 var request = URLRequest(url: url)
