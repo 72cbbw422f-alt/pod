@@ -3,7 +3,49 @@ import SwiftData
 import UserNotifications
 
 @MainActor
+final class PodcastFeedOperationGate {
+    private var isOccupied = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func withLock<T>(_ operation: () async throws -> T) async throws -> T {
+        await acquire()
+        defer { release() }
+        try Task.checkCancellation()
+        return try await operation()
+    }
+
+    private func acquire() async {
+        if !isOccupied {
+            isOccupied = true
+            return
+        }
+        await withCheckedContinuation { continuation in
+            waiters.append(continuation)
+        }
+    }
+
+    private func release() {
+        if waiters.isEmpty {
+            isOccupied = false
+        } else {
+            waiters.removeFirst().resume()
+        }
+    }
+}
+
+@MainActor
 enum PodcastLibraryService {
+    private static var operationGates: [String: PodcastFeedOperationGate] = [:]
+
+    private static func withFeedGate<T>(
+        for feedURL: String,
+        operation: () async throws -> T
+    ) async throws -> T {
+        let gate = operationGates[feedURL] ?? PodcastFeedOperationGate()
+        operationGates[feedURL] = gate
+        return try await gate.withLock(operation)
+    }
+
     // Reuse one lightweight session across feed requests so connections can be
     // pooled, while bounding how long a stalled publisher can occupy a refresh.
     private static let feedSession: URLSession = {
@@ -25,13 +67,16 @@ enum PodcastLibraryService {
     /// populate the library; downloads remain an explicit listener action.
     static func importArchive(from rawValue: String, in context: ModelContext) async throws -> String {
         let feed = try await loadFeed(from: rawValue)
-        try await save(feed, in: context)
-        return feed.id
+        return try await withFeedGate(for: feed.id) {
+            try await saveUnlocked(feed, in: context)
+            return feed.id
+        }
     }
 
     static func addOrRefresh(from rawValue: String, in context: ModelContext) async throws -> String {
         let feed = try await loadFeed(from: rawValue)
-        let newReleaseIDs = try await save(feed, in: context)
+        return try await withFeedGate(for: feed.id) {
+        let newReleaseIDs = try await saveUnlocked(feed, in: context)
         let feedURL = feed.id
         let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
         if let subscription = try context.fetch(descriptor).first, !newReleaseIDs.isEmpty {
@@ -98,12 +143,20 @@ enum PodcastLibraryService {
             }
         }
         return feed.id
+        }
     }
 
     /// Imports the complete feed archive. The first import establishes a quiet
     /// back-catalogue baseline; subsequent unseen items enter Inbox and Active.
     @discardableResult
     static func save(_ feed: ParsedPodcastFeed, in context: ModelContext) async throws -> [String] {
+        try await withFeedGate(for: feed.id) {
+            try await saveUnlocked(feed, in: context)
+        }
+    }
+
+    @discardableResult
+    private static func saveUnlocked(_ feed: ParsedPodcastFeed, in context: ModelContext) async throws -> [String] {
         let feedURL = feed.id
         let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
         let existingSubscription = try context.fetch(descriptor).first
