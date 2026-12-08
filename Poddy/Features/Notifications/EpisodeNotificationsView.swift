@@ -123,7 +123,6 @@ struct EpisodeNotificationsView: View {
             .padding(.bottom, 32)
         }
         .background(PoddyTheme.canvas.ignoresSafeArea())
-        .onAppear { markAllAsRead() }
     }
 
     private var unreadCount: Int {
