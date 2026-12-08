@@ -1154,7 +1154,9 @@ private struct DiscoverView: View {
                 PodcastDirectoryDetailView(
                     result: result,
                     isAlreadySubscribed: isSubscribed(result),
-                    onAddPodcast: onAddPodcast,
+                    onAddPodcast: { feed in
+                        try await onAddPodcast(feed.id)
+                    },
                     onPlay: onPlay
                 )
             }
