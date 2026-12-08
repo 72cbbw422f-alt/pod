@@ -162,16 +162,6 @@ struct EpisodeRow: View {
 }
 
 struct PodcastArtwork: View {
-    private static let artworkSession: URLSession = {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.urlCache = URLCache(memoryCapacity: 24 * 1_024 * 1_024, diskCapacity: 64 * 1_024 * 1_024)
-        configuration.requestCachePolicy = .returnCacheDataElseLoad
-        configuration.timeoutIntervalForRequest = 8
-        configuration.timeoutIntervalForResource = 15
-        configuration.httpMaximumConnectionsPerHost = 6
-        configuration.waitsForConnectivity = false
-        return URLSession(configuration: configuration)
-    }()
     private static let imageCache: NSCache<NSURL, UIImage> = {
         let cache = NSCache<NSURL, UIImage>()
         cache.countLimit = 300
@@ -228,10 +218,10 @@ struct PodcastArtwork: View {
             do {
                 var request = URLRequest(url: url)
                 request.cachePolicy = .returnCacheDataElseLoad
-                request.timeoutInterval = 8
+                request.timeoutInterval = 15
                 request.networkServiceType = .responsiveData
                 request.setValue("image/avif,image/webp,image/apng,image/*,*/*;q=0.8", forHTTPHeaderField: "Accept")
-                let (bytes, response) = try await Self.artworkSession.bytes(for: request)
+                let (bytes, response) = try await URLSession.shared.bytes(for: request)
                 let maximumArtworkSize = 8 * 1_024 * 1_024
                 let expectedSize = response.expectedContentLength
                 guard !Task.isCancelled,
