@@ -57,13 +57,6 @@ struct InboxView: View {
         allEpisodes.filter { !$0.isPlayed && $0.playbackPosition > 5 }.count
     }
 
-    private var subscriptionsByFeedURL: [String: PodcastSubscription] {
-        Dictionary(
-            subscriptions.map { ($0.feedURL, $0) },
-            uniquingKeysWith: { first, _ in first }
-        )
-    }
-
     let onPlay: (Episode) -> Void
 
     var body: some View {
@@ -248,11 +241,15 @@ struct InboxView: View {
         // SwiftData save per row while the query-backed list is changing.
         let batch = episodes
         let episodeIDs = Set(batch.map(\.stableID))
+        let subscriptionsByFeedURL = Dictionary(
+            subscriptions.map { ($0.feedURL, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
         batch.forEach { stored in
             stored.isPlayed = true
             stored.isInInbox = false
             stored.playbackPosition = 0
-            removeDownloadIfConfigured(for: stored)
+            removeDownloadIfConfigured(for: stored, subscriptionsByFeedURL: subscriptionsByFeedURL)
         }
         removeQueuedEpisodes(withIDs: episodeIDs)
         expandedEpisodeID = nil
@@ -265,9 +262,15 @@ struct InboxView: View {
         try? modelContext.save()
     }
 
-    private func removeDownloadIfConfigured(for stored: StoredEpisode) {
-        guard !stored.isSaved,
-              subscriptionsByFeedURL[stored.podcastFeedURL]?.deleteAfterListening == true else { return }
+    private func removeDownloadIfConfigured(
+        for stored: StoredEpisode,
+        subscriptionsByFeedURL: [String: PodcastSubscription]? = nil
+    ) {
+        guard !stored.isSaved else { return }
+        let shouldDelete = subscriptionsByFeedURL?[stored.podcastFeedURL]?.deleteAfterListening
+            ?? subscriptions.first(where: { $0.feedURL == stored.podcastFeedURL })?.deleteAfterListening
+            ?? false
+        guard shouldDelete else { return }
         EpisodeDownloadService.removeDownload(for: stored)
     }
 
