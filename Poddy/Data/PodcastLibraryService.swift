@@ -49,7 +49,15 @@ enum PodcastLibraryService {
                           let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
                     do {
                         let localURL = try await EpisodeDownloadService.download(from: audioURL)
-                        try Task.checkCancellation()
+                        do {
+                            try Task.checkCancellation()
+                        } catch {
+                            // The transfer may have completed just as iOS
+                            // expired the background task. Remove the file
+                            // rather than leave an untracked audio orphan.
+                            try? FileManager.default.removeItem(at: localURL)
+                            throw error
+                        }
                         episode.downloadedAudioPath = localURL.path
                         episode.downloadedAt = .now
                         try context.save()
