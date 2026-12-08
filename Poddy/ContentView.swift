@@ -965,6 +965,74 @@ private struct DiscoverView: View {
                         Text(message).font(.system(size: 12)).foregroundStyle(PoddyTheme.secondaryInk)
                     }
 
+                        VStack(alignment: .leading, spacing: 0) {
+                            ZStack(alignment: .bottomLeading) {
+                                Image("DiscoverHeroLandscape")
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 218)
+                                    .clipped()
+                                LinearGradient(
+                                    colors: [.black.opacity(0.66), .black.opacity(0.24), .clear],
+                                    startPoint: .leading, endPoint: .trailing
+                                )
+                                LinearGradient(
+                                    colors: [.clear, .black.opacity(0.25)],
+                                    startPoint: .center, endPoint: .bottom
+                                )
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text("UTVALD BERÄTTELSE")
+                                        .font(.system(size: 9, weight: .heavy))
+                                        .tracking(1.15)
+                                        .foregroundStyle(.white.opacity(0.92))
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 6)
+                                        .background(.white.opacity(0.16), in: Capsule())
+                                    Text("Där ingen\nannan går")
+                                        .font(.system(size: 30, weight: .bold, design: .rounded))
+                                        .foregroundStyle(.white)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    Text("En berättelse om mod, natur och överlevnad")
+                                        .font(.system(size: 13, weight: .medium))
+                                        .foregroundStyle(.white.opacity(0.88))
+                                        .lineLimit(2)
+                                }
+.padding(21)
+                            }
+                            .frame(height: 218)
+                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        }
+
+                        VStack(alignment: .leading, spacing: 13) {
+                            HStack {
+                                Text("Redaktionens tips")
+                                    .font(PoddyTheme.sectionFont()).foregroundStyle(PoddyTheme.ink)
+                                Spacer()
+                            }
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 11) {
+                                    editorialCard("Rättegångs\npodden", artwork: "EditorialCourt")
+                                    editorialCard("P3\nDOKUMENTÄR", artwork: "EditorialDocumentary")
+                                    editorialCard("SPÅR", artwork: "EditorialTracks")
+                                }
+                            }
+                        }
+
+                        VStack(alignment: .leading, spacing: 13) {
+                            HStack {
+                                Text("Utforska kategorier")
+                                    .font(PoddyTheme.sectionFont()).foregroundStyle(PoddyTheme.ink)
+                                Spacer()
+                            }
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                                categoryTile("Samhälle", searchTerm: "Samhälle", symbol: "building.2.fill", color: Color(red: 0.45, green: 0.38, blue: 0.59))
+                                categoryTile("Historia", searchTerm: "Historia", symbol: "hourglass", color: Color(red: 0.48, green: 0.34, blue: 0.24))
+                                categoryTile("Krim", searchTerm: "true crime", symbol: "scope", color: Color(red: 0.77, green: 0.25, blue: 0.12))
+                                categoryTile("Hälsa", searchTerm: "Hälsa", symbol: "leaf.fill", color: Color(red: 0.30, green: 0.47, blue: 0.28))
+                            }
+                        }
+
                     if results.isEmpty && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !personalizedSuggestions.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
                             HStack(alignment: .firstTextBaseline) {
@@ -1050,73 +1118,6 @@ private struct DiscoverView: View {
                             }
                         }
 
-                        VStack(alignment: .leading, spacing: 0) {
-                            ZStack(alignment: .bottomLeading) {
-                                Image("DiscoverHeroLandscape")
-                                    .resizable()
-                                    .scaledToFill()
-                                    .frame(maxWidth: .infinity)
-                                    .frame(height: 218)
-                                    .clipped()
-                                LinearGradient(
-                                    colors: [.black.opacity(0.66), .black.opacity(0.24), .clear],
-                                    startPoint: .leading, endPoint: .trailing
-                                )
-                                LinearGradient(
-                                    colors: [.clear, .black.opacity(0.25)],
-                                    startPoint: .center, endPoint: .bottom
-                                )
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Text("UTVALD BERÄTTELSE")
-                                        .font(.system(size: 9, weight: .heavy))
-                                        .tracking(1.15)
-                                        .foregroundStyle(.white.opacity(0.92))
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 6)
-                                        .background(.white.opacity(0.16), in: Capsule())
-                                    Text("Där ingen\nannan går")
-                                        .font(.system(size: 30, weight: .bold, design: .rounded))
-                                        .foregroundStyle(.white)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                    Text("En berättelse om mod, natur och överlevnad")
-                                        .font(.system(size: 13, weight: .medium))
-                                        .foregroundStyle(.white.opacity(0.88))
-                                        .lineLimit(2)
-                                }
-.padding(21)
-                            }
-                            .frame(height: 218)
-                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                        }
-
-                        VStack(alignment: .leading, spacing: 13) {
-                            HStack {
-                                Text("Redaktionens tips")
-                                    .font(PoddyTheme.sectionFont()).foregroundStyle(PoddyTheme.ink)
-                                Spacer()
-                            }
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 11) {
-                                    editorialCard("Rättegångs\npodden", artwork: "EditorialCourt")
-                                    editorialCard("P3\nDOKUMENTÄR", artwork: "EditorialDocumentary")
-                                    editorialCard("SPÅR", artwork: "EditorialTracks")
-                                }
-                            }
-                        }
-
-                        VStack(alignment: .leading, spacing: 13) {
-                            HStack {
-                                Text("Utforska kategorier")
-                                    .font(PoddyTheme.sectionFont()).foregroundStyle(PoddyTheme.ink)
-                                Spacer()
-                            }
-                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                                categoryTile("Samhälle", searchTerm: "Samhälle", symbol: "building.2.fill", color: Color(red: 0.45, green: 0.38, blue: 0.59))
-                                categoryTile("Historia", searchTerm: "Historia", symbol: "hourglass", color: Color(red: 0.48, green: 0.34, blue: 0.24))
-                                categoryTile("Krim", searchTerm: "true crime", symbol: "scope", color: Color(red: 0.77, green: 0.25, blue: 0.12))
-                                categoryTile("Hälsa", searchTerm: "Hälsa", symbol: "leaf.fill", color: Color(red: 0.30, green: 0.47, blue: 0.28))
-                            }
-                        }
                     } else {
                         VStack(alignment: .leading, spacing: 14) {
                             HStack {
