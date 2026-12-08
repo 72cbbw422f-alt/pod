@@ -68,6 +68,10 @@ final class AudioPlaybackController: ObservableObject {
         self.outroSkipSeconds = outroSkipSeconds.isFinite ? min(max(0, outroSkipSeconds), 120) : 0
         didApplyIntroSkip = false
         didApplyOutroSkip = false
+        // Interruption and stall state belongs to the previous AVPlayerItem.
+        // Do not let a new selection inherit an old route/interruption decision.
+        shouldResumeAfterInterruption = false
+        isRecoveringFromStall = false
         statusObservation = nil
         shouldAutoplayWhenReady = autoplay
         player.pause()
