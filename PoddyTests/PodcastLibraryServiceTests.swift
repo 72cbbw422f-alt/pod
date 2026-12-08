@@ -304,6 +304,15 @@ final class PodcastLibraryServiceTests: XCTestCase {
             title: "Utan datum",
             lastRefreshedAt: Date(timeIntervalSince1970: 10_000)
         ))
+        context.insert(StoredEpisode(
+            stableID: "\(feedURL)#known-old",
+            podcastFeedURL: feedURL,
+            podcastTitle: "Utan datum",
+            title: "Tidigare känt avsnitt",
+            publishedAt: Date(timeIntervalSince1970: 9_000),
+            isInInbox: false,
+            isInCurrent: false
+        ))
         let feed = ParsedPodcastFeed(
             id: feedURL,
             title: "Utan datum",
@@ -318,6 +327,15 @@ final class PodcastLibraryServiceTests: XCTestCase {
                     chapterURL: nil,
                     publishedAt: nil,
                     duration: nil
+                ),
+                ParsedPodcastEpisode(
+                    id: "known-old",
+                    title: "Tidigare känt avsnitt",
+                    summary: "",
+                    audioURL: URL(string: "https://example.com/old.mp3"),
+                    chapterURL: nil,
+                    publishedAt: Date(timeIntervalSince1970: 9_000),
+                    duration: nil
                 )
             ]
         )
@@ -328,6 +346,40 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertTrue(stored.isInInbox)
         XCTAssertTrue(stored.isInCurrent)
         XCTAssertTrue(stored.isAutomaticInboxEpisode)
+    }
+
+    func testOlderArchiveItemsAppendedAfterKnownEpisodesDoNotBecomeNewReleases() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/expanded-archive.xml"
+        let lastRefresh = Date(timeIntervalSince1970: 1_800_000_000)
+        context.insert(PodcastSubscription(feedURL: feedURL, title: "Arkiv", lastRefreshedAt: lastRefresh))
+        context.insert(StoredEpisode(
+            stableID: "\(feedURL)#known-newest",
+            podcastFeedURL: feedURL,
+            podcastTitle: "Arkiv",
+            title: "Känt avsnitt",
+            publishedAt: lastRefresh.addingTimeInterval(-60),
+            isInInbox: false,
+            isInCurrent: false
+        ))
+        let feed = ParsedPodcastFeed(
+            id: feedURL, title: "Arkiv", summary: "", artworkURL: nil,
+            episodes: [
+                ParsedPodcastEpisode(id: "known-newest", title: "Känt avsnitt", summary: "",
+                                     audioURL: URL(string: "https://example.com/known.mp3"),
+                                     chapterURL: nil, publishedAt: lastRefresh.addingTimeInterval(-60), duration: nil),
+                ParsedPodcastEpisode(id: "old-appended", title: "Äldre arkivavsnitt", summary: "",
+                                     audioURL: URL(string: "https://example.com/old.mp3"),
+                                     chapterURL: nil, publishedAt: lastRefresh.addingTimeInterval(-90 * 86_400), duration: nil)
+            ]
+        )
+
+        try await PodcastLibraryService.save(feed, in: context)
+
+        let old = try XCTUnwrap(context.fetch(FetchDescriptor<StoredEpisode>()).first { $0.stableID == "\(feedURL)#old-appended" })
+        XCTAssertFalse(old.isInInbox)
+        XCTAssertFalse(old.isInCurrent)
+        XCTAssertFalse(old.isAutomaticInboxEpisode)
     }
 
     func testRemovingDownloadDeletesLocalFileAndClearsMetadata() async throws {
