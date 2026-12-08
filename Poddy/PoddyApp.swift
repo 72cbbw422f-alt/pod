@@ -5,6 +5,7 @@ import BackgroundTasks
 @main
 struct PoddyApp: App {
     private let modelContainer: ModelContainer
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         let schema = Schema([
@@ -59,6 +60,13 @@ struct PoddyApp: App {
                 .preferredColorScheme(.light)
         }
         .modelContainer(modelContainer)
+        .onChange(of: scenePhase) { _, phase in
+            // Refresh scheduling is opportunistic; submit again when the
+            // app actually enters the background to give iOS a fresh request.
+            if phase == .background {
+                BackgroundFeedRefresh.scheduleNextRefresh()
+            }
+        }
     }
 }
 
