@@ -635,4 +635,64 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertEqual(stored.duration, 1_200)
     }
 
+
+    func testNewSubscriptionUsesSharedDefaultsWithoutForcingLegacyOverrides() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/shared-defaults.xml"
+        let feed = ParsedPodcastFeed(
+            id: feedURL,
+            title: "Standardpodden",
+            summary: "",
+            artworkURL: nil,
+            episodes: []
+        )
+
+        try await PodcastLibraryService.save(feed, in: context)
+
+        let subscription = try XCTUnwrap(
+            context.fetch(FetchDescriptor<PodcastSubscription>()).first
+        )
+        XCTAssertTrue(subscription.usesGlobalNotifications)
+        XCTAssertTrue(subscription.usesGlobalAutomaticDownloads)
+        XCTAssertTrue(subscription.usesGlobalIntroSkip)
+        XCTAssertTrue(subscription.usesGlobalOutroSkip)
+    }
+
+    func testExistingPodcastOverridesSurviveFeedRefresh() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/keep-overrides.xml"
+        let subscription = PodcastSubscription(
+            feedURL: feedURL,
+            title: "Egna val",
+            lastRefreshedAt: Date(timeIntervalSince1970: 1_700_000_000)
+        )
+        subscription.notificationsEnabled = true
+        subscription.automaticDownloadsEnabled = true
+        subscription.introSkipSeconds = 12
+        subscription.outroSkipSeconds = 18
+        subscription.usesGlobalNotifications = false
+        subscription.usesGlobalAutomaticDownloads = false
+        subscription.usesGlobalIntroSkip = false
+        subscription.usesGlobalOutroSkip = false
+        context.insert(subscription)
+
+        let feed = ParsedPodcastFeed(
+            id: feedURL,
+            title: "Egna val",
+            summary: "",
+            artworkURL: nil,
+            episodes: []
+        )
+        try await PodcastLibraryService.save(feed, in: context)
+
+        XCTAssertTrue(subscription.notificationsEnabled)
+        XCTAssertTrue(subscription.automaticDownloadsEnabled)
+        XCTAssertEqual(subscription.introSkipSeconds, 12)
+        XCTAssertEqual(subscription.outroSkipSeconds, 18)
+        XCTAssertFalse(subscription.usesGlobalNotifications)
+        XCTAssertFalse(subscription.usesGlobalAutomaticDownloads)
+        XCTAssertFalse(subscription.usesGlobalIntroSkip)
+        XCTAssertFalse(subscription.usesGlobalOutroSkip)
+    }
+
 }
