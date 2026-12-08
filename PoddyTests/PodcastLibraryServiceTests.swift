@@ -546,4 +546,40 @@ final class PodcastLibraryServiceTests: XCTestCase {
     }
 
 
+
+    func testDuplicateEpisodeIDsInFeedCreateOnlyOneStoredEpisodeAndRelease() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/duplicate-items.xml"
+        context.insert(PodcastSubscription(
+            feedURL: feedURL,
+            title: "Dubblettpodden",
+            lastRefreshedAt: Date(timeIntervalSince1970: 1_700_000_000)
+        ))
+        let publishedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let duplicateItems = [
+            ParsedPodcastEpisode(
+                id: "same-id", title: "Första förekomsten", summary: "",
+                audioURL: URL(string: "https://example.com/first.mp3"),
+                chapterURL: nil, publishedAt: publishedAt, duration: nil
+            ),
+            ParsedPodcastEpisode(
+                id: "same-id", title: "Dubblett från utgivaren", summary: "",
+                audioURL: URL(string: "https://example.com/duplicate.mp3"),
+                chapterURL: nil, publishedAt: publishedAt, duration: nil
+            )
+        ]
+        let newReleaseIDs = try await PodcastLibraryService.save(
+            ParsedPodcastFeed(
+                id: feedURL, title: "Dubblettpodden", summary: "",
+                artworkURL: nil, episodes: duplicateItems
+            ),
+            in: context
+        )
+
+        let stored = try context.fetch(FetchDescriptor<StoredEpisode>())
+        XCTAssertEqual(stored.count, 1)
+        XCTAssertEqual(stored.first?.title, "Första förekomsten")
+        XCTAssertEqual(newReleaseIDs, ["\\(feedURL)#same-id"])
+    }
+
 }
