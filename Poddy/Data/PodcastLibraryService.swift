@@ -69,12 +69,7 @@ enum PodcastLibraryService {
         let feedURL = feed.id
         let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
         let existingSubscription = try context.fetch(descriptor).first
-        let subscription = existingSubscription ?? PodcastSubscription(feedURL: feedURL, title: feed.title)
         let previousRefreshAt = existingSubscription?.lastRefreshedAt
-        subscription.title = feed.title
-        subscription.summary = feed.summary
-        subscription.artworkURL = feed.artworkURL?.absoluteString
-        if subscription.modelContext == nil { context.insert(subscription) }
 
         // Fetch this feed's archive once. Fetching one SwiftData record per
         // episode makes large OPML imports increasingly expensive (N database
@@ -83,7 +78,7 @@ enum PodcastLibraryService {
             predicate: #Predicate { $0.podcastFeedURL == feedURL }
         )
         let existingFeedEpisodes = try context.fetch(archiveDescriptor)
-        var episodesByStableID = Dictionary(
+        let episodesByStableID = Dictionary(
             existingFeedEpisodes.map { ($0.stableID, $0) },
             uniquingKeysWith: { first, _ in first }
         )
@@ -92,15 +87,15 @@ enum PodcastLibraryService {
         // present in our archive so undated or stale-dated releases inserted at
         // the head can still be distinguished from older archive additions.
         let knownFeedItems = feed.episodes.enumerated().compactMap { index, episode -> (index: Int, date: Date)? in
-            guard episodesByStableID["\(feed.id)#\(episode.id)"] != nil,
+            guard episodesByStableID["\\(feed.id)#\\(episode.id)"] != nil,
                   let date = episode.publishedAt else { return nil }
             return (index, date)
         }
         let firstKnownFeedIndex = feed.episodes.firstIndex { episode in
-            episodesByStableID["\(feed.id)#\(episode.id)"] != nil
+            episodesByStableID["\\(feed.id)#\\(episode.id)"] != nil
         }
         let lastKnownFeedIndex = feed.episodes.lastIndex { episode in
-            episodesByStableID["\(feed.id)#\(episode.id)"] != nil
+            episodesByStableID["\\(feed.id)#\\(episode.id)"] != nil
         }
         // Feeds are not universally newest-first. Infer their direction from
         // dated items already in our archive so undated/stale-dated additions at
@@ -112,21 +107,20 @@ enum PodcastLibraryService {
             return first.date >= last.date
         }()
 
-        // The first import remains a quiet back-catalogue import. Later refreshes
-        // prefer a trustworthy newer pubDate; when dates are absent or stale,
-        // feed order is used only beyond the known boundary in the inferred direction.
+        // Build an immutable update plan before touching SwiftData models.
+        // Cancellation can happen while a large feed is being examined; keeping
+        // this phase read-only prevents half-applied model changes from leaking
+        // into the shared view context and being saved by an unrelated action.
+        var episodePlan: [(episode: ParsedPodcastEpisode, stableID: String, isNewRelease: Bool, existing: StoredEpisode?)] = []
+        episodePlan.reserveCapacity(feed.episodes.count)
         var newReleaseIDs: [String] = []
         for (index, episode) in feed.episodes.enumerated() {
-            // Respect background-task expiration and user cancellation while
-            // processing very large feeds. The context is saved only after the
-            // full feed has been processed, so cancellation cannot commit a
-            // partially refreshed archive.
             try Task.checkCancellation()
             if index > 0 && index.isMultiple(of: 32) {
                 await Task.yield()
                 try Task.checkCancellation()
             }
-            let stableID = "\(feed.id)#\(episode.id)"
+            let stableID = "\\(feed.id)#\\(episode.id)"
             let existingEpisode = episodesByStableID[stableID]
             let isBeyondKnownBoundary: Bool = {
                 guard existingEpisode == nil else { return false }
@@ -144,23 +138,40 @@ enum PodcastLibraryService {
             let hasNewPublicationDate = previousRefreshAt.map { lastRefresh in
                 episode.publishedAt.map { $0 > lastRefresh } == true
             } ?? false
-            let isNewRelease = subscription.followsNewEpisodes
+            let isNewRelease = (existingSubscription?.followsNewEpisodes ?? true)
                 && existingEpisode == nil
                 && previousRefreshAt != nil
                 && (hasNewPublicationDate || isBeyondKnownBoundary
                     || (episode.publishedAt == nil && existingFeedEpisodes.isEmpty))
             if isNewRelease { newReleaseIDs.append(stableID) }
-            let stored = existingEpisode ?? StoredEpisode(
+            episodePlan.append((
+                episode: episode,
                 stableID: stableID,
+                isNewRelease: isNewRelease,
+                existing: existingEpisode
+            ))
+        }
+
+        // Apply the complete plan without suspension points. The context is
+        // mutated only after cancellation-sensitive planning has succeeded.
+        let subscription = existingSubscription ?? PodcastSubscription(feedURL: feedURL, title: feed.title)
+        subscription.title = feed.title
+        subscription.summary = feed.summary
+        subscription.artworkURL = feed.artworkURL?.absoluteString
+        if existingSubscription == nil { context.insert(subscription) }
+
+        for item in episodePlan {
+            let episode = item.episode
+            let stored = item.existing ?? StoredEpisode(
+                stableID: item.stableID,
                 podcastFeedURL: feed.id,
                 podcastTitle: feed.title,
                 artworkURL: feed.artworkURL?.absoluteString,
                 title: episode.title,
-                isInInbox: isNewRelease,
-                isInCurrent: isNewRelease,
-                isAutomaticInboxEpisode: isNewRelease
+                isInInbox: item.isNewRelease,
+                isInCurrent: item.isNewRelease,
+                isAutomaticInboxEpisode: item.isNewRelease
             )
-
             stored.podcastFeedURL = feed.id
             stored.podcastTitle = feed.title
             stored.artworkURL = feed.artworkURL?.absoluteString
@@ -170,11 +181,7 @@ enum PodcastLibraryService {
             stored.chapterURL = episode.chapterURL?.absoluteString
             stored.publishedAt = episode.publishedAt
             stored.duration = episode.duration
-
-            if existingEpisode == nil {
-                context.insert(stored)
-                episodesByStableID[stableID] = stored
-            }
+            if item.existing == nil { context.insert(stored) }
         }
 
         // Keep unread inbox items visible under Active as well. This also
