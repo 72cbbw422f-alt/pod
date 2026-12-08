@@ -159,9 +159,10 @@ enum PodcastLibraryService {
                         episode.downloadedAt = .now
                         try context.save()
                     } catch {
-                        // Cancellation should stop this queue; an ordinary enclosure
-                        // failure must not abort the remaining feed refresh.
-                        if Task.isCancelled { break }
+                        // Propagate cancellation to the caller so the background
+                        // refresh reports expiration instead of a false success.
+                        // Ordinary enclosure failures must not abort later downloads.
+                        if Task.isCancelled { throw CancellationError() }
                         continue
                     }
                 }
