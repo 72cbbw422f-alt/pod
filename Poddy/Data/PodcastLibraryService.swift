@@ -212,6 +212,8 @@ enum PodcastLibraryService {
         if existingSubscription == nil {
             subscription.usesGlobalNotifications = true
             subscription.usesGlobalAutomaticDownloads = true
+            subscription.usesGlobalIntroSkip = true
+            subscription.usesGlobalOutroSkip = true
         }
         subscription.title = feed.title
         // Incomplete publisher responses are common during feed migrations.
