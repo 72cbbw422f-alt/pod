@@ -32,6 +32,8 @@ struct GlobalSettingsView: View {
     @AppStorage("poddy.defaultIntroSkipSeconds") private var defaultIntroSkipSeconds = 0.0
     @AppStorage("poddy.defaultOutroSkipSeconds") private var defaultOutroSkipSeconds = 0.0
     @AppStorage("poddy.downloadsOverCellular") private var downloadsOverCellular = false
+    @AppStorage("poddy.defaultAutomaticDownloadsEnabled") private var defaultAutomaticDownloadsEnabled = false
+    @AppStorage("poddy.defaultNotificationsEnabled") private var defaultNotificationsEnabled = false
 
     @State private var showingImporter = false
     @State private var showingExporter = false
@@ -171,6 +173,53 @@ struct GlobalSettingsView: View {
                                         .font(.system(size: 14, weight: .semibold))
                                         .foregroundStyle(PoddyTheme.ink)
                                     Text("Annars hämtas avsnitt endast via Wi-Fi")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                }
+                            }
+                        }
+                        .tint(PoddyTheme.accent)
+                        .padding(15)
+                    }
+                    .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous)
+                        .stroke(PoddyTheme.separator, lineWidth: 0.8))
+
+                    VStack(spacing: 0) {
+                        Toggle(isOn: $defaultAutomaticDownloadsEnabled) {
+                            HStack(spacing: 13) {
+                                Image(systemName: "arrow.down.circle")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.accent)
+                                    .frame(width: 42, height: 42)
+                                    .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Automatisk nedladdning")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(PoddyTheme.ink)
+                                    Text("Standard för nya prenumerationer och poddar som följer gemensamma val")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                }
+                            }
+                        }
+                        .tint(PoddyTheme.accent)
+                        .padding(15)
+
+                        Rectangle().fill(PoddyTheme.separator).frame(height: 1).padding(.leading, 70)
+
+                        Toggle(isOn: $defaultNotificationsEnabled) {
+                            HStack(spacing: 13) {
+                                Image(systemName: "bell")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.accent)
+                                    .frame(width: 42, height: 42)
+                                    .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Avsnittsnotiser")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(PoddyTheme.ink)
+                                    Text("Standard för nya prenumerationer och poddar som följer gemensamma val")
                                         .font(.system(size: 11))
                                         .foregroundStyle(PoddyTheme.secondaryInk)
                                 }
