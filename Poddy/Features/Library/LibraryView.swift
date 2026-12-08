@@ -111,9 +111,10 @@ struct LibraryView: View {
                                 }
                                 .padding(.bottom, 4)
                             }
+                        let unreadCounts = newEpisodeCounts
                         LazyVStack(spacing: 0) {
                             ForEach(filteredSubscriptions) { subscription in
-                                let newCount = newEpisodeCounts[subscription.feedURL, default: 0]
+                                let newCount = unreadCounts[subscription.feedURL, default: 0]
                                 NavigationLink {
                                     PodcastDetailView(subscription: subscription, onPlay: onPlay, isPlayingEpisode: isPlayingEpisode, onTogglePlayback: onTogglePlayback, onUnsubscribe: { unsubscribe(subscription) })
                                 } label: {
