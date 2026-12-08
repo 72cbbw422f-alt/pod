@@ -1,6 +1,14 @@
 import Foundation
 import SwiftData
 import UserNotifications
+import CryptoKit
+
+private struct PendingEpisodeNotification: Codable, Equatable {
+    var stableID: String
+    var feedURL: String
+    var podcastTitle: String
+    var episodeTitle: String
+}
 
 struct PodcastFeedRefreshFailure: Codable, Identifiable {
     var feedURL: String
@@ -13,6 +21,7 @@ struct PodcastFeedRefreshFailure: Codable, Identifiable {
 @MainActor
 enum PodcastLibraryService {
     private static let refreshFailuresKey = "poddy.feed.refresh.failures.v1"
+    private static let pendingNotificationsKey = "poddy.notifications.outbox.v1"
 
     /// Persist only diagnostic metadata; this never touches the SwiftData library.
     static func recordRefreshFailure(_ error: Error, feedURL: String, podcastTitle: String) {
@@ -97,7 +106,12 @@ enum PodcastLibraryService {
     /// Used by the directory detail sheet so preview and subscription share one payload.
     @discardableResult
     static func addOrRefresh(_ feed: ParsedPodcastFeed, in context: ModelContext) async throws -> String {
-        let newReleaseIDs = try await save(feed, in: context)
+        // Recover notifications left behind by an interrupted earlier refresh first.
+        await drainPendingNotifications(in: context)
+
+        // Stage SwiftData changes without committing. The outbox is written before
+        // the database commit, so a process kill cannot permanently lose a release alert.
+        let newReleaseIDs = try await save(feed, in: context, saveChanges: false)
         let feedURL = feed.id
         let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
         if let subscription = try context.fetch(descriptor).first {
@@ -119,12 +133,111 @@ enum PodcastLibraryService {
             }
 
             if subscription.effectiveNotificationsEnabled && !newReleaseIDs.isEmpty {
-                let titles = newReleaseIDs.compactMap { newEpisodesByID[$0]?.title }
-                await notifyNewEpisodes(for: subscription, episodeTitles: titles)
+                let center = UNUserNotificationCenter.current()
+                let settings = await center.notificationSettings()
+                let canNotify = settings.authorizationStatus == .authorized ||
+                    settings.authorizationStatus == .provisional ||
+                    settings.authorizationStatus == .ephemeral
+                if canNotify {
+                    var queue = pendingEpisodeNotifications()
+                    let queuedIDs = Set(queue.map(\\.stableID))
+                    for stableID in newReleaseIDs where !queuedIDs.contains(stableID) {
+                        guard let episode = newEpisodesByID[stableID],
+                              !episode.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+                        queue.append(PendingEpisodeNotification(
+                            stableID: stableID,
+                            feedURL: feedURL,
+                            podcastTitle: subscription.title,
+                            episodeTitle: episode.title
+                        ))
+                    }
+                    persistPendingEpisodeNotifications(queue)
+                }
             }
+
+            // Commit the feed and its new releases only after the outbox is durable.
+            try context.save()
+            await drainPendingNotifications(in: context)
             schedulePendingAutomaticDownloads(for: subscription, in: context)
+        } else {
+            try context.save()
         }
         return feed.id
+    }
+
+    private static func pendingEpisodeNotifications() -> [PendingEpisodeNotification] {
+        guard let data = UserDefaults.standard.data(forKey: pendingNotificationsKey),
+              let entries = try? JSONDecoder().decode([PendingEpisodeNotification].self, from: data) else {
+            return []
+        }
+        return entries
+    }
+
+    private static func persistPendingEpisodeNotifications(_ entries: [PendingEpisodeNotification]) {
+        guard let data = try? JSONEncoder().encode(entries) else { return }
+        UserDefaults.standard.set(data, forKey: pendingNotificationsKey)
+    }
+
+    /// Replays durable notification work after a terminated or expired refresh.
+    /// Entries are checked against the committed library before they are delivered.
+    static func drainPendingNotifications(in context: ModelContext) async {
+        var queue = pendingEpisodeNotifications()
+        guard !queue.isEmpty else { return }
+
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        guard settings.authorizationStatus == .authorized ||
+              settings.authorizationStatus == .provisional ||
+              settings.authorizationStatus == .ephemeral else { return }
+
+        let pendingRequests = await center.pendingNotificationRequests()
+        let deliveredNotifications = await center.deliveredNotifications()
+        var existingIdentifiers = Set(pendingRequests.map(\\.identifier))
+        existingIdentifiers.formUnion(deliveredNotifications.map { $0.request.identifier })
+
+        for entry in queue {
+            let feedURL = entry.feedURL
+            let stableID = entry.stableID
+            let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(
+                predicate: #Predicate { $0.feedURL == feedURL }
+            )
+            let episodeDescriptor = FetchDescriptor<StoredEpisode>(
+                predicate: #Predicate { $0.stableID == stableID && $0.podcastFeedURL == feedURL }
+            )
+            guard let subscription = try? context.fetch(subscriptionDescriptor).first,
+                  subscription.effectiveNotificationsEnabled,
+                  let episode = try? context.fetch(episodeDescriptor).first else {
+                queue.removeAll { $0.stableID == entry.stableID }
+                persistPendingEpisodeNotifications(queue)
+                continue
+            }
+
+            let identifier = notificationIdentifier(for: entry.stableID)
+            if !existingIdentifiers.contains(identifier) {
+                let content = UNMutableNotificationContent()
+                content.title = subscription.title
+                content.body = episode.title
+                content.sound = .default
+                content.threadIdentifier = "poddy.new.\\(subscription.feedURL)"
+                let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
+                do {
+                    try await center.add(request)
+                    existingIdentifiers.insert(identifier)
+                } catch {
+                    // Keep the entry for the next launch/background refresh.
+                    continue
+                }
+            }
+
+            queue.removeAll { $0.stableID == entry.stableID }
+            persistPendingEpisodeNotifications(queue)
+        }
+    }
+
+    private static func notificationIdentifier(for stableID: String) -> String {
+        let digest = SHA256.hash(data: Data(stableID.utf8))
+        let hex = digest.map { String(format: "%02x", $0) }.joined()
+        return "poddy.new.\\(hex)"
     }
 
     /// Imports the complete feed archive. Feed discovery never activates or downloads
