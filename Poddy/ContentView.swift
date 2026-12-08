@@ -218,9 +218,9 @@ struct ContentView: View {
                 stored.isPlayed = false
                 stored.playbackPosition = 0
             }
-            // Explicit playback from a playlist or archive activates the episode.
+            // Starting playback does not dismiss an inbox item. It remains
+            // there until the listener explicitly archives it or marks it played.
             stored.isInCurrent = true
-            stored.isInInbox = false
             try? modelContext.save()
         }
         let stored = storedEpisode(for: episode)
@@ -782,13 +782,11 @@ private struct HomeView: View {
         let queued = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
         let nextPosition = (queued.map(\.position).max() ?? -1) + 1
         modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
-        stored.isInInbox = false
         try? modelContext.save()
     }
 
     private func toggleSaved(_ stored: StoredEpisode) {
         stored.isSaved.toggle()
-        if stored.isSaved { stored.isInInbox = false }
         try? modelContext.save()
     }
 
