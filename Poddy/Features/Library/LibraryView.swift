@@ -372,7 +372,15 @@ struct LibraryView: View {
 
     @MainActor private func refreshAllFeeds() async {
         guard !isRefreshing else { return }
-        let feedURLs = subscriptions.map(\.feedURL)
+        // Refresh the stalest feeds first. The library's display order is
+        // optimized for browsing (pinned/recently added), not refresh fairness.
+        // Missing timestamps go first so newly imported subscriptions are not
+        // perpetually left behind older, frequently refreshed feeds.
+        let feedURLs = subscriptions
+            .sorted {
+                ($0.lastRefreshedAt ?? .distantPast) < ($1.lastRefreshedAt ?? .distantPast)
+            }
+            .map(\.feedURL)
         isRefreshing = true
         refreshMessage = nil
         refreshProgress = (completed: 0, total: feedURLs.count)
@@ -383,13 +391,21 @@ struct LibraryView: View {
         var updated = 0
         var failed = 0
         for (index, feedURL) in feedURLs.enumerated() {
+            if Task.isCancelled { break }
             do {
                 try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
                 updated += 1
-            } catch { failed += 1 }
+            } catch {
+                if Task.isCancelled { break }
+                failed += 1
+            }
             refreshProgress = (completed: index + 1, total: feedURLs.count)
         }
-        refreshMessage = failed == 0 ? "\(updated) poddar uppdaterade" : "\(updated) uppdaterade · \(failed) misslyckades"
+        if Task.isCancelled {
+            refreshMessage = "Uppdateringen avbröts · \\(updated) poddar uppdaterade"
+        } else {
+            refreshMessage = failed == 0 ? "\(updated) poddar uppdaterade" : "\(updated) uppdaterade · \(failed) misslyckades"
+        }
     }
 
 }
