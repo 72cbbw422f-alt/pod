@@ -11,6 +11,7 @@ final class PodcastFeedOperationGate {
 
     private var isOccupied = false
     private var waiters: [Waiter] = []
+    var pendingWaiterCount: Int { waiters.count }
 
     func withLock<T>(_ operation: () async throws -> T) async throws -> T {
         try await acquire()
