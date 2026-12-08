@@ -231,7 +231,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
             value = value.replacingOccurrences(of: entity, with: replacement, options: .caseInsensitive)
         }
         value = decodeNumericHTMLEntities(in: value)
-        value = value.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+        value = replacingMatches(using: whitespaceRegex, in: value, with: " ")
         return value.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
