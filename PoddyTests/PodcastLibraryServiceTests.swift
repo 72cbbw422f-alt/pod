@@ -296,7 +296,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertFalse(manual.isAutomaticInboxEpisode)
     }
 
-    func testUndatedEpisodeDiscoveredAfterSubscriptionDoesNotAutoEnterInbox() async throws {
+    func testUndatedEpisodeDiscoveredAfterSubscriptionEntersInboxAndCurrent() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/undated.xml"
         context.insert(PodcastSubscription(
@@ -325,8 +325,9 @@ final class PodcastLibraryServiceTests: XCTestCase {
         try await PodcastLibraryService.save(feed, in: context)
 
         let stored = try XCTUnwrap(context.fetch(FetchDescriptor<StoredEpisode>()).first)
-        XCTAssertFalse(stored.isInInbox)
-        XCTAssertFalse(stored.isAutomaticInboxEpisode)
+        XCTAssertTrue(stored.isInInbox)
+        XCTAssertTrue(stored.isInCurrent)
+        XCTAssertTrue(stored.isAutomaticInboxEpisode)
     }
 
     func testRemovingDownloadDeletesLocalFileAndClearsMetadata() async throws {
