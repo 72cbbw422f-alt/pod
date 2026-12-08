@@ -136,7 +136,7 @@ enum BackgroundFeedRefresh {
             for feedURL in feedURLsToRefresh {
                 if Task.isCancelled { break }
                 do {
-                    try await PodcastLibraryService.addOrRefresh(
+                    _ = try await PodcastLibraryService.addOrRefresh(
                         from: feedURL,
                         in: context
                     )
