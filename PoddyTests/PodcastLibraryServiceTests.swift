@@ -84,6 +84,42 @@ final class PodcastLibraryServiceTests: XCTestCase {
         try await first.value
     }
 
+    func testUnsubscribeRemovesFeedStateAndNormalizesRemainingQueue() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/unsubscribe.xml"
+        let otherFeedURL = "https://example.com/other.xml"
+        let episodeID = "\\(feedURL)#episode-1"
+
+        context.insert(PodcastSubscription(feedURL: feedURL, title: "Ta bort"))
+        let episode = StoredEpisode(
+            stableID: episodeID,
+            podcastFeedURL: feedURL,
+            podcastTitle: "Ta bort",
+            title: "Avsnitt",
+            isInInbox: true,
+            isInCurrent: true,
+            isAutomaticInboxEpisode: true
+        )
+        context.insert(episode)
+        context.insert(QueuedEpisode(episodeID: episodeID, position: 0))
+        context.insert(QueuedEpisode(episodeID: "\\(otherFeedURL)#episode-2", position: 1))
+        try context.save()
+
+        try await PodcastLibraryService.unsubscribe(feedURL: feedURL, in: context)
+
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<PodcastSubscription>()), 0)
+        XCTAssertFalse(episode.isInInbox)
+        XCTAssertFalse(episode.isInCurrent)
+        XCTAssertFalse(episode.isAutomaticInboxEpisode)
+
+        let remainingQueue = try context.fetch(
+            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
+        )
+        XCTAssertEqual(remainingQueue.count, 1)
+        XCTAssertEqual(remainingQueue.first?.episodeID, "\\(otherFeedURL)#episode-2")
+        XCTAssertEqual(remainingQueue.first?.position, 0)
+    }
+
     private func makeContext() throws -> ModelContext {
         let schema = Schema([PodcastSubscription.self, StoredEpisode.self, QueuedEpisode.self])
         let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
