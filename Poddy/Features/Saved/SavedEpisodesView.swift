@@ -143,7 +143,8 @@ struct SavedEpisodesView: View {
         stored.isPlayed = true
         stored.isInInbox = false
         stored.playbackPosition = 0
-        EpisodeDownloadService.removeDownload(for: stored)
+        // Saved episodes are protected from automatic download removal.
+        // Marking one as played must not delete its offline copy.
 
         let episodeID = stored.stableID
         let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == episodeID })
