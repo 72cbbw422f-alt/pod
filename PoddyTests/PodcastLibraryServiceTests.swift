@@ -342,7 +342,9 @@ final class PodcastLibraryServiceTests: XCTestCase {
 
         try await PodcastLibraryService.save(feed, in: context)
 
-        let stored = try XCTUnwrap(context.fetch(FetchDescriptor<StoredEpisode>()).first)
+        let stableID = "\(feedURL)#unknown-date"
+        let descriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == stableID })
+        let stored = try XCTUnwrap(context.fetch(descriptor).first)
         XCTAssertTrue(stored.isInInbox)
         XCTAssertTrue(stored.isInCurrent)
         XCTAssertTrue(stored.isAutomaticInboxEpisode)
