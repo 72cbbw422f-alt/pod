@@ -1210,13 +1210,31 @@ private struct DiscoverView: View {
 
     @MainActor private func loadDiscoverCharts() async {
         guard !isLoadingCharts else { return }
+
+        // Paint cached content before waiting on the network. A refresh still runs
+        // every time the Discover screen is opened so the charts remain current.
+        if popularPodcasts.isEmpty {
+            popularPodcasts = ApplePodcastChartCache.load("top")
+        }
+        if newPodcasts.isEmpty {
+            newPodcasts = ApplePodcastChartCache.load("new-releases")
+        }
+
         isLoadingCharts = true
         defer { isLoadingCharts = false }
         async let popular = fetchAppleChart("top")
         async let fresh = fetchAppleChart("new-releases")
         let values = await (popular, fresh)
-        popularPodcasts = values.0
-        newPodcasts = values.1
+
+        // Keep the last known-good chart if Apple is temporarily unavailable.
+        if !values.0.isEmpty {
+            popularPodcasts = values.0
+            ApplePodcastChartCache.save(values.0, for: "top")
+        }
+        if !values.1.isEmpty {
+            newPodcasts = values.1
+            ApplePodcastChartCache.save(values.1, for: "new-releases")
+        }
     }
 
     private func fetchAppleChart(_ chart: String) async -> [ApplePodcastChartItem] {
