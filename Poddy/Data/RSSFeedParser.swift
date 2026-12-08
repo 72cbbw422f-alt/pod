@@ -48,10 +48,10 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
     private let feedURL: URL
     // Compile text-cleanup expressions once instead of once per description.
     private static let scriptStyleRegex = try? NSRegularExpression(
-        pattern: "(?is)<(script|style)[^>]*>.*?</\\\\1>"
+        pattern: "(?is)<(script|style)[^>]*>.*?</\\1>"
     )
     private static let htmlTagRegex = try? NSRegularExpression(pattern: "(?s)<[^>]+>")
-    private static let whitespaceRegex = try? NSRegularExpression(pattern: "\\\\s+")
+    private static let whitespaceRegex = try? NSRegularExpression(pattern: "\\s+")
     private static let numericEntityRegex = try? NSRegularExpression(
         pattern: "&#(?:([0-9]+)|[xX]([0-9a-fA-F]+));"
     )
