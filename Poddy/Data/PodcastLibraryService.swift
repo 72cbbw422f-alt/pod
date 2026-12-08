@@ -36,10 +36,19 @@ enum PodcastLibraryService {
             let newEpisodes = newReleaseIDs.compactMap { episodesByID[$0] }
 
             if subscription.notificationsEnabled {
-                await notifyNewEpisodes(
-                    for: subscription,
-                    episodeTitles: newEpisodes.map(\.title)
-                )
+                // Notification authorization is handled when the listener enables
+                // the setting. Scheduling must never prompt for permission mid-refresh
+                // or hold up the serial feed-update queue.
+                let podcastTitle = subscription.title
+                let notificationFeedURL = subscription.feedURL
+                let episodeTitles = newEpisodes.map(\.title)
+                Task {
+                    await notifyNewEpisodes(
+                        podcastTitle: podcastTitle,
+                        feedURL: notificationFeedURL,
+                        episodeTitles: episodeTitles
+                    )
+                }
             }
             if subscription.automaticDownloadsEnabled {
                 let limit = subscription.episodeLimit > 0 ? subscription.episodeLimit : newEpisodes.count
@@ -232,17 +241,20 @@ enum PodcastLibraryService {
     }
 
 
-    private static func notifyNewEpisodes(for subscription: PodcastSubscription, episodeTitles: [String]) async {
+    private static func notifyNewEpisodes(
+        podcastTitle: String,
+        feedURL: String,
+        episodeTitles: [String]
+    ) async {
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
-        if settings.authorizationStatus == .notDetermined {
-            _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
-        }
-        let updatedSettings = await center.notificationSettings()
-        guard updatedSettings.authorizationStatus == .authorized ||
-              updatedSettings.authorizationStatus == .provisional else { return }
+        // Permission is requested only from the explicit podcast-settings toggle.
+        // Background and manual refreshes must remain silent and non-interactive.
+        guard settings.authorizationStatus == .authorized ||
+              settings.authorizationStatus == .provisional ||
+              settings.authorizationStatus == .ephemeral else { return }
         let content = UNMutableNotificationContent()
-        content.title = subscription.title
+        content.title = podcastTitle
         let titles = episodeTitles.prefix(3)
         if episodeTitles.count == 1, let title = episodeTitles.first {
             content.body = "Nytt avsnitt: \(title)"
@@ -253,7 +265,7 @@ enum PodcastLibraryService {
         }
         content.sound = .default
         let request = UNNotificationRequest(
-            identifier: "poddy.new.\(subscription.feedURL.hashValue).\(UUID().uuidString)",
+            identifier: "poddy.new.\(feedURL.hashValue).\(UUID().uuidString)",
             content: content,
             trigger: nil
         )
