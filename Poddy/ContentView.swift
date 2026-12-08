@@ -965,6 +965,7 @@ private struct DiscoverView: View {
                         Text(message).font(.system(size: 12)).foregroundStyle(PoddyTheme.secondaryInk)
                     }
 
+                    if results.isEmpty && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         VStack(alignment: .leading, spacing: 0) {
                             ZStack(alignment: .bottomLeading) {
                                 Image("DiscoverHeroLandscape")
@@ -1033,6 +1034,7 @@ private struct DiscoverView: View {
                             }
                         }
 
+                    }
                     if results.isEmpty && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !personalizedSuggestions.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
                             HStack(alignment: .firstTextBaseline) {
