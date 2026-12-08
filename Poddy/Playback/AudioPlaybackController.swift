@@ -331,7 +331,15 @@ final class AudioPlaybackController: ObservableObject {
             let underlying = notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
             Task { @MainActor in
                 guard let self, let item, self.player.currentItem === item else { return }
+                // A terminal item failure is not a temporary stall. Clear the
+                // listener's autoplay intent as well as the visible transport state,
+                // otherwise a later interruption callback could unexpectedly restart
+                // an item that has already failed.
+                self.wantsPlayback = false
+                self.shouldAutoplayWhenReady = false
                 self.isPlaying = false
+                self.player.pause()
+                self.deactivateAudioSession()
                 self.errorMessage = underlying?.localizedDescription
                     ?? item.error?.localizedDescription
                     ?? "Uppspelningen avbröts innan avsnittet var färdigt."
@@ -350,9 +358,11 @@ final class AudioPlaybackController: ObservableObject {
                 // Keep diagnostics concise; the full server URL can contain tokens.
                 let code = event.errorStatusCode
                 let comment = event.errorComment?.trimmingCharacters(in: .whitespacesAndNewlines)
-                self.errorMessage = comment?.isEmpty == false
-                    ? "Ljudfel (\(code)): \(comment!)"
-                    : "Ljudfel från uppspelningskällan (\(code))."
+                if let comment, !comment.isEmpty {
+                    self.errorMessage = "Ljudfel (\(code)): \(comment)"
+                } else {
+                    self.errorMessage = "Ljudfel från uppspelningskällan (\(code))."
+                }
             }
         }
         itemNotificationObservers = [stalled, failed, errorLog]
