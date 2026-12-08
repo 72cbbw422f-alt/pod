@@ -52,6 +52,10 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
     )
     private static let htmlTagRegex = try? NSRegularExpression(pattern: "(?s)<[^>]+>")
     private static let whitespaceRegex = try? NSRegularExpression(pattern: "\\s+")
+    private static let namedEntityRegex = try? NSRegularExpression(
+        pattern: "&(?:nbsp|amp|quot|apos|#39|lt|gt|ndash|mdash|hellip);",
+        options: [.caseInsensitive]
+    )
     private static let numericEntityRegex = try? NSRegularExpression(
         pattern: "&#(?:([0-9]+)|[xX]([0-9a-fA-F]+));"
     )
@@ -222,14 +226,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         // Preserve readable text while removing markup from RSS descriptions/show notes.
         value = replacingMatches(using: scriptStyleRegex, in: value, with: " ")
         value = replacingMatches(using: htmlTagRegex, in: value, with: " ")
-        let entities = [
-            "&nbsp;": " ", "&amp;": "&", "&quot;": "\"", "&apos;": "'",
-            "&#39;": "'", "&lt;": "<", "&gt;": ">", "&ndash;": "–",
-            "&mdash;": "—", "&hellip;": "…"
-        ]
-        for (entity, replacement) in entities {
-            value = value.replacingOccurrences(of: entity, with: replacement, options: .caseInsensitive)
-        }
+        value = decodeNamedHTMLEntities(in: value)
         value = decodeNumericHTMLEntities(in: value)
         value = replacingMatches(using: whitespaceRegex, in: value, with: " ")
         return value.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -247,6 +244,35 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
             range: range,
             withTemplate: replacement
         )
+    }
+
+    private static func decodeNamedHTMLEntities(in input: String) -> String {
+        guard let regex = namedEntityRegex else { return input }
+        var output = input
+        let fullRange = NSRange(input.startIndex..<input.endIndex, in: input)
+        let matches = regex.matches(in: input, range: fullRange)
+
+        // Replace from the end and decode each original token only once. This
+        // avoids order-dependent results such as "&amp;lt;" becoming "<".
+        for match in matches.reversed() {
+            guard let range = Range(match.range, in: output) else { continue }
+            let entity = output[range].lowercased()
+            let decoded: String
+            switch entity {
+            case "&nbsp;": decoded = " "
+            case "&amp;": decoded = "&"
+            case "&quot;": decoded = "\""
+            case "&apos;", "&#39;": decoded = "'"
+            case "&lt;": decoded = "<"
+            case "&gt;": decoded = ">"
+            case "&ndash;": decoded = "–"
+            case "&mdash;": decoded = "—"
+            case "&hellip;": decoded = "…"
+            default: continue
+            }
+            output.replaceSubrange(range, with: decoded)
+        }
+        return output
     }
 
     private static func decodeNumericHTMLEntities(in input: String) -> String {
