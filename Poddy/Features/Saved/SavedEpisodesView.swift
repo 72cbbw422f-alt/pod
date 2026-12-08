@@ -209,7 +209,6 @@ struct SavedEpisodesView: View {
         let allItems = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
         let nextPosition = (allItems.map(\.position).max() ?? -1) + 1
         modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
-        stored.isInInbox = false
         try? modelContext.save()
     }
 }
