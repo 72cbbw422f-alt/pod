@@ -46,6 +46,15 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
     }
 
     private let feedURL: URL
+    // Reuse date parsers for every item in this feed. Creating DateFormatter
+    // instances for each of thousands of episodes is needlessly expensive.
+    private let dateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        return formatter
+    }()
+    private let isoDateFormatter = ISO8601DateFormatter()
     private var feedTitle = ""
     private var feedSummary = ""
     private var artworkURL: URL?
@@ -143,7 +152,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
             case "guid", "id":
                 currentEpisode?.identifier = value
             case "pubdate", "published", "updated", "date":
-                currentEpisode?.publishedAt = Self.parseDate(value)
+                currentEpisode?.publishedAt = parseDate(value)
             case "duration":
                 currentEpisode?.duration = Self.parseDuration(value)
             case "item", "entry":
@@ -265,21 +274,17 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         return seconds.isFinite ? seconds : nil
     }
 
-    private static func parseDate(_ value: String) -> Date? {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+    private func parseDate(_ value: String) -> Date? {
         for format in [
             "EEE, dd MMM yyyy HH:mm:ss zzz",
             "EEE, dd MMM yyyy HH:mm zzz",
             "yyyy-MM-dd'T'HH:mm:ssZ"
         ] {
-            formatter.dateFormat = format
-            if let date = formatter.date(from: value) { return date }
+            dateFormatter.dateFormat = format
+            if let date = dateFormatter.date(from: value) { return date }
         }
-        let isoFormatter = ISO8601DateFormatter()
-        if let date = isoFormatter.date(from: value) { return date }
-        isoFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return isoFormatter.date(from: value)
+        if let date = isoDateFormatter.date(from: value) { return date }
+        isoDateFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return isoDateFormatter.date(from: value)
     }
 }
