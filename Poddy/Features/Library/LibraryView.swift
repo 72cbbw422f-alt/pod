@@ -387,16 +387,14 @@ struct LibraryView: View {
 
     @MainActor private func refreshAllFeeds() async {
         guard !isRefreshing else { return }
-        // Keep the oldest feeds first, but fetch a small number concurrently.
-        // PodcastLibraryService is MainActor-isolated, so SwiftData mutations
-        // remain serialized while the network requests can overlap.
+        // Preserve the established refresh pipeline: stale feeds first, one
+        // feed at a time. Feed parsing and SwiftData writes stay predictable;
+        // the service already batches archive lookups to keep this responsive.
         let feedURLs = subscriptions
             .sorted {
                 ($0.lastRefreshedAt ?? .distantPast) < ($1.lastRefreshedAt ?? .distantPast)
             }
             .map(\.feedURL)
-        guard !feedURLs.isEmpty else { return }
-
         isRefreshing = true
         refreshMessage = nil
         refreshProgress = (completed: 0, total: feedURLs.count)
@@ -404,44 +402,19 @@ struct LibraryView: View {
             isRefreshing = false
             refreshProgress = nil
         }
-
         var updated = 0
         var failed = 0
-        var nextFeedIndex = 0
-        let concurrentRefreshLimit = min(4, feedURLs.count)
-
-        await withTaskGroup(of: Bool.self) { group in
-            for _ in 0..<concurrentRefreshLimit {
-                let feedURL = feedURLs[nextFeedIndex]
-                nextFeedIndex += 1
-                group.addTask { @MainActor in
-                    do {
-                        try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
-                        return true
-                    } catch {
-                        return false
-                    }
-                }
+        for (index, feedURL) in feedURLs.enumerated() {
+            if Task.isCancelled { break }
+            do {
+                try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
+                updated += 1
+            } catch {
+                if Task.isCancelled { break }
+                failed += 1
             }
-
-            while let succeeded = await group.next() {
-                if succeeded { updated += 1 } else { failed += 1 }
-                refreshProgress = (completed: updated + failed, total: feedURLs.count)
-
-                guard !Task.isCancelled, nextFeedIndex < feedURLs.count else { continue }
-                let feedURL = feedURLs[nextFeedIndex]
-                nextFeedIndex += 1
-                group.addTask { @MainActor in
-                    do {
-                        try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
-                        return true
-                    } catch {
-                        return false
-                    }
-                }
-            }
+            refreshProgress = (completed: index + 1, total: feedURLs.count)
         }
-
         if Task.isCancelled {
             refreshMessage = "Uppdateringen avbröts · \(updated) poddar uppdaterade"
         } else {
