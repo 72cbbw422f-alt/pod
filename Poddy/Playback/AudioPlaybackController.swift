@@ -436,10 +436,10 @@ final class AudioPlaybackController: ObservableObject {
                 switch player.timeControlStatus {
                 case .playing:
                     self.isPlaying = true
-                    if self.isRecoveringFromStall {
-                        self.isRecoveringFromStall = false
-                        self.errorMessage = nil
-                    }
+                    // A confirmed playing state means any earlier waiting,
+                    // interruption, or transient playback error has recovered.
+                    self.isRecoveringFromStall = false
+                    self.errorMessage = nil
                 case .waitingToPlayAtSpecifiedRate:
                     self.isPlaying = false
                     self.isRecoveringFromStall = true
