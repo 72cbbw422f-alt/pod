@@ -23,7 +23,7 @@ enum PodcastLibraryService {
     private static let refreshFailuresKey = "poddy.feed.refresh.failures.v1"
     private static let pendingNotificationsKey = "poddy.notifications.outbox.v1"
     private static let notificationLastQueuedKey = "poddy.notifications.lastQueuedAt"
-    private static let notificationLastDeliveredKey = "poddy.notifications.lastDeliveredAt"
+    private static let notificationLastScheduledKey = "poddy.notifications.lastScheduledAt"
     private static let notificationLastFailureKey = "poddy.notifications.lastFailure"
     private static let notificationFailureCountKey = "poddy.notifications.failureCount"
 
@@ -32,16 +32,16 @@ enum PodcastLibraryService {
         let pendingCount = pendingEpisodeNotifications().count
         let queuedAt = (defaults.object(forKey: notificationLastQueuedKey) as? Date)?
             .formatted(date: .abbreviated, time: .shortened) ?? "aldrig"
-        let deliveredAt = (defaults.object(forKey: notificationLastDeliveredKey) as? Date)?
+        let scheduledAt = (defaults.object(forKey: notificationLastScheduledKey) as? Date)?
             .formatted(date: .abbreviated, time: .shortened) ?? "aldrig"
         let failureCount = defaults.integer(forKey: notificationFailureCountKey)
         let lastFailure = defaults.string(forKey: notificationLastFailureKey) ?? "inga"
         return [
             "Väntande notiser: \\(pendingCount)",
             "Senast köad: \\(queuedAt)",
-            "Senast skickad: \\(deliveredAt)",
-            "Leveransfel totalt: \\(failureCount)",
-            "Senaste leveransfel: \\(lastFailure)"
+            "Senast schemalagd hos iOS: \\(scheduledAt)",
+            "Schemaläggningsfel totalt: \\(failureCount)",
+            "Senaste schemaläggningsfel: \\(lastFailure)"
         ].joined(separator: "\\n")
     }
 
@@ -163,6 +163,7 @@ enum PodcastLibraryService {
 
             if subscription.effectiveNotificationsEnabled && !newReleaseIDs.isEmpty && canNotify {
                     var queue = pendingEpisodeNotifications()
+                    let previousQueueCount = queue.count
                     let queuedIDs = Set(queue.map(\.stableID))
                     for stableID in newReleaseIDs where !queuedIDs.contains(stableID) {
                         guard let episode = newEpisodesByID[stableID],
@@ -173,6 +174,9 @@ enum PodcastLibraryService {
                             podcastTitle: subscription.title,
                             episodeTitle: episode.title
                         ))
+                    }
+                    if queue.count > previousQueueCount {
+                        UserDefaults.standard.set(Date.now, forKey: notificationLastQueuedKey)
                     }
                     persistPendingEpisodeNotifications(queue)
             }
@@ -198,9 +202,6 @@ enum PodcastLibraryService {
     private static func persistPendingEpisodeNotifications(_ entries: [PendingEpisodeNotification]) {
         guard let data = try? JSONEncoder().encode(entries) else { return }
         UserDefaults.standard.set(data, forKey: pendingNotificationsKey)
-        if !entries.isEmpty {
-            UserDefaults.standard.set(Date.now, forKey: notificationLastQueuedKey)
-        }
     }
 
     /// Replays durable notification work after a terminated or expired refresh.
@@ -238,6 +239,7 @@ enum PodcastLibraryService {
             }
 
             let identifier = notificationIdentifier(for: entry.stableID)
+            var didScheduleNotification = false
             if !existingIdentifiers.contains(identifier) {
                 let content = UNMutableNotificationContent()
                 content.title = subscription.title
@@ -248,6 +250,7 @@ enum PodcastLibraryService {
                 do {
                     try await center.add(request)
                     existingIdentifiers.insert(identifier)
+                    didScheduleNotification = true
                 } catch {
                     // Keep the entry for the next launch/background refresh and expose
                     // the failure in diagnostics instead of silently losing visibility.
@@ -261,7 +264,9 @@ enum PodcastLibraryService {
 
             queue.removeAll { $0.stableID == entry.stableID }
             persistPendingEpisodeNotifications(queue)
-            UserDefaults.standard.set(Date.now, forKey: notificationLastDeliveredKey)
+            if didScheduleNotification {
+                UserDefaults.standard.set(Date.now, forKey: notificationLastScheduledKey)
+            }
         }
     }
 
