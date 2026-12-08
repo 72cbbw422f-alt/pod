@@ -172,6 +172,46 @@ enum PodcastLibraryService {
         }
     }
 
+    /// Removes a subscription under the same per-feed gate used by refreshes.
+    /// This prevents a refresh that started earlier from recreating a subscription
+    /// after the listener has explicitly unsubscribed.
+    static func unsubscribe(feedURL: String, in context: ModelContext) async throws {
+        try await withFeedGate(for: feedURL) {
+            let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(
+                predicate: #Predicate { $0.feedURL == feedURL }
+            )
+            let episodeDescriptor = FetchDescriptor<StoredEpisode>(
+                predicate: #Predicate { $0.podcastFeedURL == feedURL }
+            )
+            let episodes = try context.fetch(episodeDescriptor)
+            let episodeIDs = Set(episodes.map(\\.stableID))
+
+            for episode in episodes {
+                episode.isInInbox = false
+                episode.isInCurrent = false
+                episode.isAutomaticInboxEpisode = false
+                EpisodeDownloadService.removeDownload(for: episode)
+            }
+
+            let queued = try context.fetch(FetchDescriptor<QueuedEpisode>())
+            for item in queued where episodeIDs.contains(item.episodeID) {
+                context.delete(item)
+            }
+
+            if let subscription = try context.fetch(subscriptionDescriptor).first {
+                context.delete(subscription)
+            }
+
+            let remainingQueue = try context.fetch(
+                FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
+            )
+            for (index, item) in remainingQueue.enumerated() {
+                item.position = index
+            }
+            try context.save()
+        }
+    }
+
     /// Imports the complete feed archive. The first import establishes a quiet
     /// back-catalogue baseline; subsequent unseen items enter Inbox and Active.
     @discardableResult
