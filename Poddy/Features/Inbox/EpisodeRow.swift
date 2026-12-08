@@ -172,6 +172,7 @@ struct PodcastArtwork: View {
     let tint: String
     var artworkURL: String? = nil
     let size: CGFloat
+    var cornerRadius: CGFloat = 12
     @State private var cachedImage: UIImage?
 
     private var color: Color {
@@ -195,9 +196,9 @@ struct PodcastArtwork: View {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .stroke(PoddyTheme.separator, lineWidth: 0.8)
         }
         .accessibilityHidden(true)
@@ -259,7 +260,7 @@ struct PodcastArtwork: View {
 
     private var placeholder: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(color.gradient)
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(color.gradient)
             Image(systemName: symbol)
                 .font(.system(size: size * 0.38, weight: .medium))
                 .foregroundStyle(.white.opacity(0.95))
