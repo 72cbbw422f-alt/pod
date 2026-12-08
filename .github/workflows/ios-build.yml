@@ -87,7 +87,7 @@ jobs:
           set_plist_value UIStatusBarHidden bool true
           set_plist_value UIUserInterfaceStyle string Light
           /usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 1.2' "$APP_INFO"
-          /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 47' "$APP_INFO"
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 48' "$APP_INFO"
           /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' "$APP_INFO"
           /usr/libexec/PlistBuddy -c 'Print :BGTaskSchedulerPermittedIdentifiers' "$APP_INFO"
           VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_INFO")
