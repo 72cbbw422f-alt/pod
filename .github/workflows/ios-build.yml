@@ -54,7 +54,7 @@ jobs:
               test
           fi
       - name: Archive unsigned iOS app
-        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh' || github.ref == 'refs/heads/diagnostics/persistence-readonly' || github.ref == 'refs/heads/fix/new-releases-visible-in-active'
+        if: github.event_name == 'workflow_dispatch'
         run: |
           xcodebuild \
             -project Poddy.xcodeproj \
@@ -63,11 +63,11 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath build/Poddy.xcarchive \
             MARKETING_VERSION=1.2 \
-            CURRENT_PROJECT_VERSION=50 \
+            CURRENT_PROJECT_VERSION=51 \
             CODE_SIGNING_ALLOWED=NO \
             archive
       - name: Package unsigned iOS app
-        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh' || github.ref == 'refs/heads/diagnostics/persistence-readonly' || github.ref == 'refs/heads/fix/new-releases-visible-in-active'
+        if: github.event_name == 'workflow_dispatch'
         run: |
           APP_INFO="build/Poddy.xcarchive/Products/Applications/Poddy.app/Info.plist"
           /usr/libexec/PlistBuddy -c 'Add :UIBackgroundModes array' "$APP_INFO" 2>/dev/null || true
@@ -87,7 +87,7 @@ jobs:
           set_plist_value UIStatusBarHidden bool true
           set_plist_value UIUserInterfaceStyle string Light
           /usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 1.2' "$APP_INFO"
-          /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 50' "$APP_INFO"
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 51' "$APP_INFO"
           /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' "$APP_INFO"
           /usr/libexec/PlistBuddy -c 'Print :BGTaskSchedulerPermittedIdentifiers' "$APP_INFO"
           VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_INFO")
@@ -99,7 +99,7 @@ jobs:
           cd build/ipa
           ditto -c -k --sequesterRsrc --keepParent Payload "Poddy-${VERSION}-build${BUILD}-unsigned.ipa"
       - name: Upload unsigned IPA
-        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/design/poddy-home-refresh' || github.ref == 'refs/heads/diagnostics/persistence-readonly' || github.ref == 'refs/heads/fix/new-releases-visible-in-active'
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: Poddy-${{ env.VERSION }}-build${{ env.BUILD }}-unsigned
