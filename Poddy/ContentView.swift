@@ -238,8 +238,8 @@ struct ContentView: View {
             artist: episode.podcast,
             artworkURL: episode.artworkURL,
             startAt: startAt,
-            introSkipSeconds: subscription?.introSkipSeconds ?? defaultIntroSkipSeconds,
-            outroSkipSeconds: subscription?.outroSkipSeconds ?? defaultOutroSkipSeconds
+            introSkipSeconds: subscription.map { $0.usesGlobalIntroSkip ? defaultIntroSkipSeconds : $0.introSkipSeconds } ?? defaultIntroSkipSeconds,
+            outroSkipSeconds: subscription.map { $0.usesGlobalOutroSkip ? defaultOutroSkipSeconds : $0.outroSkipSeconds } ?? defaultOutroSkipSeconds
         )
     }
 
