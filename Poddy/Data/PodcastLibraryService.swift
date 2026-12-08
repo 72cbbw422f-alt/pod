@@ -79,9 +79,16 @@ enum PodcastLibraryService {
             uniquingKeysWith: { first, _ in first }
         )
 
-        // First subscription imports the full back catalogue without inbox noise.
-        // Later, unseen releases newer than the last successful refresh enter both
-        // the inbox and Active so they are visible immediately when the podcast opens.
+        // Most RSS feeds publish newest-first. Locate the first item already
+        // present in our archive so undated or stale-dated releases inserted at
+        // the head can still be distinguished from older archive additions.
+        let firstKnownFeedIndex = feed.episodes.firstIndex { episode in
+            episodesByStableID["\(feed.id)#\(episode.id)"] != nil
+        }
+
+        // The first import remains a quiet back-catalogue import. Later refreshes
+        // prefer a trustworthy newer pubDate; when dates are absent or stale,
+        // feed order is used only for items inserted before the first known item.
         var newReleaseIDs: [String] = []
         for (index, episode) in feed.episodes.enumerated() {
             // Large podcast archives can contain hundreds or thousands of episodes.
@@ -92,13 +99,15 @@ enum PodcastLibraryService {
             }
             let stableID = "\(feed.id)#\(episode.id)"
             let existingEpisode = episodesByStableID[stableID]
-            // Once a feed has an established refresh baseline, any previously
-            // unseen item is a newly discovered release. Do not rely on pubDate:
-            // feeds often omit it, publish stale dates, or rewrite timestamps.
-            // The first import remains a quiet back-catalogue import.
+            let appearsBeforeKnownEpisode = firstKnownFeedIndex.map { index < $0 } ?? false
+            let hasNewPublicationDate = previousRefreshAt.map { lastRefresh in
+                episode.publishedAt.map { $0 > lastRefresh } == true
+            } ?? false
             let isNewRelease = subscription.followsNewEpisodes
                 && existingEpisode == nil
                 && previousRefreshAt != nil
+                && (hasNewPublicationDate || appearsBeforeKnownEpisode
+                    || (episode.publishedAt == nil && existingFeedEpisodes.isEmpty))
             if isNewRelease { newReleaseIDs.append(stableID) }
             let stored = existingEpisode ?? StoredEpisode(
                 stableID: stableID,
