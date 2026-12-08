@@ -23,22 +23,9 @@ struct ContentView: View {
         VStack(spacing: 0) {
             Group {
                 switch selectedTab {
-                case 0: HomeView(
-                    onPlay: play,
-                    isPlayingEpisode: { episode in
-                        selectedEpisode?.persistentID == episode.persistentID && playback.isPlaying
-                    },
-                    onTogglePlayback: { episode in
-                        if selectedEpisode?.persistentID == episode.persistentID {
-                            playback.togglePlayback()
-                        } else {
-                            play(episode)
-                        }
-                    }
-                )
-                case 1: InboxView(onPlay: play)
-                case 2: DiscoverView(onAddPodcast: addPodcastFromDirectory, onPlay: play, resetToken: discoverResetToken)
-                case 3: LibraryView(
+                case 0: InboxView(onPlay: play)
+                case 1: DiscoverView(onAddPodcast: addPodcastFromDirectory, onPlay: play, resetToken: discoverResetToken)
+                case 2: LibraryView(
                     onPlay: play,
                     isPlayingEpisode: { episode in
                         selectedEpisode?.persistentID == episode.persistentID && playback.isPlaying
@@ -141,11 +128,10 @@ struct ContentView: View {
 
     private var customTabBar: some View {
         HStack(spacing: 0) {
-            tabButton("Hem", symbol: "house.fill", index: 0)
-            tabButton("Inkorg", symbol: "tray.full", index: 1)
-            tabButton("Upptäck", symbol: "safari", index: 2)
-            tabButton("Bibliotek", symbol: "books.vertical", index: 3)
-            tabButton("Kö", symbol: "text.line.first.and.arrowtriangle.forward", index: 4)
+            tabButton("Inkorg", symbol: "tray.full", index: 0)
+            tabButton("Upptäck", symbol: "safari", index: 1)
+            tabButton("Bibliotek", symbol: "books.vertical", index: 2)
+            tabButton("Kö", symbol: "text.line.first.and.arrowtriangle.forward", index: 3)
         }
         .padding(.top, 9)
         .padding(.bottom, 5)
@@ -156,10 +142,10 @@ struct ContentView: View {
     private func tabButton(_ title: String, symbol: String, index: Int) -> some View {
         Button {
             if selectedTab == index {
-                if index == 2 { discoverResetToken += 1 }
+                if index == 1 { discoverResetToken += 1 }
             } else {
                 selectedTab = index
-                if index == 2 { discoverResetToken += 1 }
+                if index == 1 { discoverResetToken += 1 }
             }
         } label: {
             VStack(spacing: 4) {
