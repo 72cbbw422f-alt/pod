@@ -988,8 +988,21 @@ private struct DiscoverView: View {
                             }
                             .frame(maxWidth: .infinity, minHeight: 150)
                         } else {
-                            ContentUnavailableView.search(text: query)
-                                .frame(maxWidth: .infinity, minHeight: 180)
+                            VStack(spacing: 12) {
+                                ContentUnavailableView.search(text: query)
+                                    .frame(maxWidth: .infinity, minHeight: 140)
+                                if activeCategoryTitle != nil {
+                                    Button {
+                                        resetToDiscoverHome()
+                                    } label: {
+                                        Label("Tillbaka till Upptäck", systemImage: "chevron.left")
+                                            .font(.system(size: 12, weight: .semibold))
+                                            .foregroundStyle(PoddyTheme.accent)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
                         }
                     } else if results.isEmpty {
                         chartSection("Populära poddar", subtitle: "Sveriges topplista just nu", podcasts: popularPodcasts, style: .ranked)
