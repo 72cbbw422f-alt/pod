@@ -140,7 +140,7 @@ enum PodcastLibraryService {
                     settings.authorizationStatus == .ephemeral
                 if canNotify {
                     var queue = pendingEpisodeNotifications()
-                    let queuedIDs = Set(queue.map(\\.stableID))
+                    let queuedIDs = Set(queue.map(\.stableID))
                     for stableID in newReleaseIDs where !queuedIDs.contains(stableID) {
                         guard let episode = newEpisodesByID[stableID],
                               !episode.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
@@ -192,7 +192,7 @@ enum PodcastLibraryService {
 
         let pendingRequests = await center.pendingNotificationRequests()
         let deliveredNotifications = await center.deliveredNotifications()
-        var existingIdentifiers = Set(pendingRequests.map(\\.identifier))
+        var existingIdentifiers = Set(pendingRequests.map(\.identifier))
         existingIdentifiers.formUnion(deliveredNotifications.map { $0.request.identifier })
 
         for entry in queue {
@@ -218,7 +218,7 @@ enum PodcastLibraryService {
                 content.title = subscription.title
                 content.body = episode.title
                 content.sound = .default
-                content.threadIdentifier = "poddy.new.\\(subscription.feedURL)"
+                content.threadIdentifier = "poddy.new.\(subscription.feedURL)"
                 let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
                 do {
                     try await center.add(request)
@@ -237,7 +237,7 @@ enum PodcastLibraryService {
     private static func notificationIdentifier(for stableID: String) -> String {
         let digest = SHA256.hash(data: Data(stableID.utf8))
         let hex = digest.map { String(format: "%02x", $0) }.joined()
-        return "poddy.new.\\(hex)"
+        return "poddy.new.\(hex)"
     }
 
     /// Imports the complete feed archive. Feed discovery never activates or downloads
