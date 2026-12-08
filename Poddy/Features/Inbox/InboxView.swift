@@ -145,7 +145,6 @@ struct InboxView: View {
             onMarkPlayed: { markPlayed(stored) },
             onSave: {
                 stored.isSaved.toggle()
-                if stored.isSaved { stored.isInInbox = false }
                 try? modelContext.save()
             },
             onAddToPlaylist: { playlistEpisodeID = stored.stableID },
@@ -324,9 +323,6 @@ struct InboxView: View {
         })
         if (try? modelContext.fetch(descriptor).isEmpty) == true {
             modelContext.insert(PlaylistEpisode(playlistID: playlistID, episodeID: episodeID))
-            if let stored = episodes.first(where: { $0.stableID == episodeID }) {
-                stored.isInInbox = false
-            }
             try? modelContext.save()
         }
         playlistEpisodeID = nil
