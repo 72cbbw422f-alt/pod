@@ -23,6 +23,7 @@ struct QueueView: View {
             queuedItems.enumerated().map { ($0.element.episodeID, $0.offset) },
             uniquingKeysWith: { first, _ in first }
         )
+        let queueDuration = queueDurationLabel(episodesByID: episodesByID)
 
         NavigationStack {
             Group {
@@ -136,18 +137,14 @@ struct QueueView: View {
         }
     }
 
-    private var queueDurationLabel: String {
-        let episodesByID = Dictionary(
-            storedEpisodes.map { ($0.stableID, $0) },
-            uniquingKeysWith: { first, _ in first }
-        )
+    private func queueDurationLabel(episodesByID: [String: StoredEpisode]) -> String {
         let seconds = queuedItems.reduce(0.0) { total, item in
             total + (episodesByID[item.episodeID]?.duration ?? 0)
         }
         let minutes = Int(seconds / 60)
         let hours = minutes / 60
         let remainingMinutes = minutes % 60
-        return hours > 0 ? "\(hours) t \(remainingMinutes) min" : "\(remainingMinutes) min"
+        return hours > 0 ? "(hours) t (remainingMinutes) min" : "(remainingMinutes) min"
     }
 
     private func removeOrphanedQueueItems() {
