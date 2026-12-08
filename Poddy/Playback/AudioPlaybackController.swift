@@ -159,6 +159,11 @@ final class AudioPlaybackController: ObservableObject {
     func pause() {
         wantsPlayback = false
         shouldAutoplayWhenReady = false
+        // An explicit pause (including a headphone-route change) overrides any
+        // pending system-interruption resume request. Without this reset, iOS
+        // could send an interruption-ended event later and restart playback
+        // against the listener's most recent action.
+        shouldResumeAfterInterruption = false
         player.pause()
         isPlaying = false
         deactivateAudioSession()
