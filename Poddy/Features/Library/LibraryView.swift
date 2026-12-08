@@ -977,7 +977,7 @@ private struct PodcastDetailView: View {
         isRefreshing = true
         defer { isRefreshing = false }
         do {
-            try await PodcastLibraryService.addOrRefresh(from: subscription.feedURL, in: modelContext)
+            _ = try await PodcastLibraryService.addOrRefresh(from: subscription.feedURL, in: modelContext)
             refreshMessage = "Podcasten är uppdaterad"
         } catch {
             refreshMessage = "Kunde inte uppdatera podcasten"
