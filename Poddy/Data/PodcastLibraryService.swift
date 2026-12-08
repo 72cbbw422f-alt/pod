@@ -53,8 +53,8 @@ enum PodcastLibraryService {
         return feed.id
     }
 
-    /// Imports the complete feed archive. Feed discovery never activates or downloads
-    /// episodes: the listener must explicitly add an episode to Current.
+    /// Imports the complete feed archive. The first import establishes a quiet
+    /// back-catalogue baseline; subsequent unseen items enter Inbox and Active.
     @discardableResult
     static func save(_ feed: ParsedPodcastFeed, in context: ModelContext) async throws -> [String] {
         let feedURL = feed.id
@@ -92,15 +92,13 @@ enum PodcastLibraryService {
             }
             let stableID = "\(feed.id)#\(episode.id)"
             let existingEpisode = episodesByStableID[stableID]
-            // Only classify an unseen episode as a new release when its
-            // publication date is strictly newer than the last successful refresh.
-            // Do not use a fixed look-back window: listeners may go offline for
-            // several days and must still receive every release published meanwhile.
+            // Once a feed has an established refresh baseline, any previously
+            // unseen item is a newly discovered release. Do not rely on pubDate:
+            // feeds often omit it, publish stale dates, or rewrite timestamps.
+            // The first import remains a quiet back-catalogue import.
             let isNewRelease = subscription.followsNewEpisodes
                 && existingEpisode == nil
-                && previousRefreshAt.map { lastRefresh in
-                    episode.publishedAt.map { $0 > lastRefresh } == true
-                } == true
+                && previousRefreshAt != nil
             if isNewRelease { newReleaseIDs.append(stableID) }
             let stored = existingEpisode ?? StoredEpisode(
                 stableID: stableID,
