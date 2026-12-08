@@ -377,10 +377,16 @@ private struct HomeView: View {
         inbox.first ?? inProgress.first ?? allEpisodes.first(where: { $0.isInCurrent && !$0.isPlayed })
     }
     private var upcomingQueue: [StoredEpisode] {
-        queue.compactMap { queued in
-            allEpisodes.first(where: {
-                $0.stableID == queued.episodeID && $0.isInCurrent && !$0.isPlayed
-            })
+        // Build one index instead of scanning the full episode collection for
+        // every queued item. Large libraries otherwise make this O(queue × episodes).
+        let episodesByID = Dictionary(
+            allEpisodes.map { ($0.stableID, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        return queue.compactMap { queued in
+            guard let episode = episodesByID[queued.episodeID],
+                  episode.isInCurrent, !episode.isPlayed else { return nil }
+            return episode
         }
     }
     private var featuredPodcastDescription: String {
