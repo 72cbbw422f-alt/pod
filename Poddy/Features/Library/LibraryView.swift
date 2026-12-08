@@ -26,6 +26,7 @@ struct LibraryView: View {
     @State private var showingAddFeed = false
     @State private var isRefreshing = false
     @State private var refreshMessage: String?
+    @State private var refreshProgress: (completed: Int, total: Int)?
     @State private var searchText = ""
     @State private var destination: LibraryDestination?
     private let columns = [GridItem(.adaptive(minimum: 168, maximum: 240), spacing: 20)]
@@ -168,6 +169,25 @@ struct LibraryView: View {
                             }
                         }
                         }
+                    }
+                    if isRefreshing, let refreshProgress {
+                        VStack(alignment: .leading, spacing: 7) {
+                            HStack {
+                                ProgressView()
+                                    .tint(PoddyTheme.accent)
+                                Text("Uppdaterar poddar")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Spacer()
+                                Text("\(refreshProgress.completed)/\(refreshProgress.total)")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                            }
+                            ProgressView(value: Double(refreshProgress.completed), total: Double(max(refreshProgress.total, 1)))
+                                .tint(PoddyTheme.accent)
+                        }
+                        .padding(13)
+                        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 14))
                     }
                     if let refreshMessage {
                         Text(refreshMessage).font(.footnote.weight(.medium)).foregroundStyle(PoddyTheme.secondaryInk)
@@ -352,15 +372,22 @@ struct LibraryView: View {
 
     @MainActor private func refreshAllFeeds() async {
         guard !isRefreshing else { return }
+        let feedURLs = subscriptions.map(\.feedURL)
         isRefreshing = true
-        defer { isRefreshing = false }
+        refreshMessage = nil
+        refreshProgress = (completed: 0, total: feedURLs.count)
+        defer {
+            isRefreshing = false
+            refreshProgress = nil
+        }
         var updated = 0
         var failed = 0
-        for feedURL in subscriptions.map(\.feedURL) {
+        for (index, feedURL) in feedURLs.enumerated() {
             do {
                 try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
                 updated += 1
             } catch { failed += 1 }
+            refreshProgress = (completed: index + 1, total: feedURLs.count)
         }
         refreshMessage = failed == 0 ? "\(updated) poddar uppdaterade" : "\(updated) uppdaterade · \(failed) misslyckades"
     }
