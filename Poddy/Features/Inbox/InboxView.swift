@@ -414,14 +414,16 @@ struct InboxView: View {
                     return
                 }
 
+                let previousPath = refreshed.downloadedAudioPath
+                let previousDate = refreshed.downloadedAt
                 refreshed.downloadedAudioPath = localURL.path
                 refreshed.downloadedAt = .now
                 do {
                     try modelContext.save()
                 } catch {
-                    // Restore the last durable SwiftData state before removing
-                    // the newly downloaded file. Never try to save a partial repair.
-                    modelContext.rollback()
+                    // Preserve unrelated pending changes in the shared context.
+                    refreshed.downloadedAudioPath = previousPath
+                    refreshed.downloadedAt = previousDate
                     try? FileManager.default.removeItem(at: localURL)
                     downloadError = "Ljudfilen hämtades men kunde inte sparas i biblioteket. Försök igen."
                 }
