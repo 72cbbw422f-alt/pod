@@ -9,6 +9,7 @@ struct PlaylistsView: View {
     @State private var newName = ""
     @State private var editingPlaylist: PodcastPlaylist?
     @State private var editedName = ""
+    @State private var persistenceError: String?
 
     var body: some View {
         NavigationStack {
@@ -121,6 +122,14 @@ struct PlaylistsView: View {
                 .padding(.bottom, 30)
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
+            .alert("Spellistan kunde inte sparas", isPresented: Binding(
+                get: { persistenceError != nil },
+                set: { if !$0 { persistenceError = nil } }
+            )) {
+                Button("OK", role: .cancel) { persistenceError = nil }
+            } message: {
+                Text(persistenceError ?? "Försök igen.")
+            }
             .tint(PoddyTheme.accent)
             .sheet(item: $editingPlaylist) { playlist in
                 NavigationStack {
@@ -175,7 +184,7 @@ struct PlaylistsView: View {
         let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
         modelContext.insert(PodcastPlaylist(name: name, sortOrder: playlists.count))
-        try? modelContext.save()
+        guard saveChanges() else { return }
         newName = ""
         showingCreate = false
     }
@@ -184,7 +193,7 @@ struct PlaylistsView: View {
         let name = editedName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
         playlist.name = name
-        try? modelContext.save()
+        guard saveChanges() else { return }
         editingPlaylist = nil
     }
 
@@ -197,15 +206,32 @@ struct PlaylistsView: View {
         let oldOrder = playlist.sortOrder
         playlist.sortOrder = other.sortOrder
         other.sortOrder = oldOrder
-        try? modelContext.save()
+        _ = saveChanges()
     }
 
     private func delete(_ playlist: PodcastPlaylist) {
         let id = playlist.id
         let descriptor = FetchDescriptor<PlaylistEpisode>(predicate: #Predicate { $0.playlistID == id })
-        for item in (try? modelContext.fetch(descriptor)) ?? [] { modelContext.delete(item) }
-        modelContext.delete(playlist)
-        try? modelContext.save()
+        do {
+            let memberships = try modelContext.fetch(descriptor)
+            for item in memberships { modelContext.delete(item) }
+            modelContext.delete(playlist)
+            _ = saveChanges()
+        } catch {
+            persistenceError = error.localizedDescription
+        }
+    }
+
+    @discardableResult
+    private func saveChanges() -> Bool {
+        do {
+            try modelContext.save()
+            return true
+        } catch {
+            modelContext.rollback()
+            persistenceError = error.localizedDescription
+            return false
+        }
     }
 }
 
@@ -229,6 +255,7 @@ private struct PlaylistDetailView: View {
     let playlist: PodcastPlaylist
     let onPlay: (Episode) -> Void
     @State private var showingAddEpisodes = false
+    @State private var persistenceError: String?
 
     private var memberships: [PlaylistEpisode] {
         allMemberships.filter { $0.playlistID == playlist.id }
@@ -316,6 +343,14 @@ private struct PlaylistDetailView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(PoddyTheme.canvas)
+        .alert("Ändringen kunde inte sparas", isPresented: Binding(
+            get: { persistenceError != nil },
+            set: { if !$0 { persistenceError = nil } }
+        )) {
+            Button("OK", role: .cancel) { persistenceError = nil }
+        } message: {
+            Text(persistenceError ?? "Försök igen.")
+        }
         .navigationTitle(playlist.name)
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -403,6 +438,15 @@ private struct PlaylistDetailView: View {
         }
     }
 
+    private func saveChanges() {
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            persistenceError = error.localizedDescription
+        }
+    }
+
     private func localAudioURL(for stored: StoredEpisode) -> URL? {
         guard let path = stored.downloadedAudioPath, FileManager.default.fileExists(atPath: path) else { return nil }
         return URL(fileURLWithPath: path)
@@ -439,7 +483,7 @@ private struct PlaylistDetailView: View {
         guard canQueue(episode), !isQueued(episode) else { return }
         let nextPosition = (queuedItems.map(\.position).max() ?? -1) + 1
         modelContext.insert(QueuedEpisode(episodeID: episode.stableID, position: nextPosition))
-        try? modelContext.save()
+        saveChanges()
     }
 
     private func addAllToQueue() {
@@ -449,7 +493,7 @@ private struct PlaylistDetailView: View {
             modelContext.insert(QueuedEpisode(episodeID: episode.stableID, position: nextPosition))
             nextPosition += 1
         }
-        try? modelContext.save()
+        saveChanges()
     }
 
     private func toggle(_ episode: StoredEpisode, included: Bool) {
@@ -460,13 +504,13 @@ private struct PlaylistDetailView: View {
         } else {
             modelContext.insert(PlaylistEpisode(playlistID: playlist.id, episodeID: episode.stableID))
         }
-        try? modelContext.save()
+        saveChanges()
     }
 
     private func remove(_ episode: StoredEpisode) {
         if let item = memberships.first(where: { $0.episodeID == episode.stableID }) {
             modelContext.delete(item)
-            try? modelContext.save()
+            saveChanges()
         }
     }
 }
