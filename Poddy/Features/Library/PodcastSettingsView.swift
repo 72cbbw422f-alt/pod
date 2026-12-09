@@ -18,7 +18,6 @@ struct PodcastSettingsView: View {
         Binding(
             get: { subscription.usesGlobalNotifications ? defaultNotificationsEnabled : subscription.notificationsEnabled },
             set: { enabled in
-                subscription.usesGlobalNotifications = false
                 Task { await setNotificationsEnabled(enabled) }
             }
         )
@@ -247,12 +246,16 @@ struct PodcastSettingsView: View {
             granted = false
         }
 
-        subscription.notificationsEnabled = granted
+        guard granted else {
+            // Keep the previous value and global-inheritance setting when iOS
+            // denies permission; a failed enable attempt must not change policy.
+            showingNotificationSettingsAlert = true
+            return
+        }
+
+        subscription.notificationsEnabled = true
         subscription.usesGlobalNotifications = false
         try? modelContext.save()
-        if !granted {
-            showingNotificationSettingsAlert = true
-        }
     }
 
     private func preferenceToggle(_ binding: Binding<Bool>, symbol: String, title: String, subtitle: String) -> some View {
