@@ -556,15 +556,16 @@ struct GlobalSettingsView: View {
                         }
                     }
 
-                    // Commit the prepared feeds together. This avoids one full
-                    // SwiftData save per podcast; a failed commit rolls back the
-                    // entire uncommitted batch instead of leaving a partial import.
+                    // Use a dedicated context so a failed batch rollback cannot discard
+                    // unrelated pending edits in the settings or playback context.
+                    let importContext = ModelContext(modelContext.container)
+                    // Commit the prepared feeds together with one durable save.
                     let readyFeeds = parsedFeeds.compactMap { $0 }
                     if !readyFeeds.isEmpty {
                         importProgress = "Sparar \(readyFeeds.count) poddar i biblioteket…"
                         showStatus(importProgress, isError: false)
                         do {
-                            try await PodcastLibraryService.saveBatch(readyFeeds, in: modelContext)
+                            try await PodcastLibraryService.saveBatch(readyFeeds, in: importContext)
                             imported = readyFeeds.count
                         } catch {
                             failures.append("Importen kunde inte sparas: \(error.localizedDescription)")
