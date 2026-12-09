@@ -1236,6 +1236,13 @@ private struct DiscoverView: View {
             newPodcasts = ApplePodcastChartCache.load("new-releases")
         }
 
+        // Do not hit Apple's chart endpoints every time the listener switches
+        // tabs. Cached charts render immediately and remain usable for six hours.
+        if ApplePodcastChartCache.isFresh("top"),
+           ApplePodcastChartCache.isFresh("new-releases") {
+            return
+        }
+
         isLoadingCharts = true
         defer { isLoadingCharts = false }
         async let popular = fetchAppleChart("top")
