@@ -216,7 +216,12 @@ struct ContentView: View {
             // Starting playback does not dismiss an inbox item. It remains
             // there until the listener explicitly archives it or marks it played.
             stored.isInCurrent = true
-            try? modelContext.save()
+            do {
+                try modelContext.save()
+            } catch {
+                modelContext.rollback()
+                queuePersistenceError = "Uppspelningsstatusen kunde inte sparas: \\(error.localizedDescription)"
+            }
         }
         let stored = storedEpisode(for: episode)
         let startAt = stored?.playbackPosition ?? 0
@@ -288,6 +293,7 @@ struct ContentView: View {
             try modelContext.save()
         } catch {
             modelContext.rollback()
+            queuePersistenceError = "Avsnittets lyssningsstatus kunde inte sparas: \\(error.localizedDescription)"
             return
         }
 
@@ -300,7 +306,12 @@ struct ContentView: View {
             // Preserve a retryable download record if the file could not be removed.
             stored.downloadedAudioPath = path
             stored.downloadedAt = originalDownloadDate
-            try? modelContext.save()
+            do {
+                try modelContext.save()
+            } catch {
+                modelContext.rollback()
+                queuePersistenceError = "Nedladdningen kunde inte återställas efter filfelet: \\(error.localizedDescription)"
+            }
         }
     }
 
