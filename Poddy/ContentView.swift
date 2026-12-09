@@ -1139,13 +1139,29 @@ private struct DiscoverView: View {
             return (candidate.0, candidate.1, detail, matchingPodcasts, matchingEpisodes.count)
         }
 
-        return scored.sorted {
+        let topicSuggestions = scored.sorted {
             if $0.podcastCount != $1.podcastCount { return $0.podcastCount > $1.podcastCount }
             if $0.episodeCount != $1.episodeCount { return $0.episodeCount > $1.episodeCount }
             return $0.title < $1.title
         }
         .prefix(3)
         .map { (title: $0.title, query: $0.query, detail: $0.detail) }
+
+        // Do not hide recommendations when listening history has no matches
+        // among the predefined topic keywords. Seed catalogue searches from
+        // recently played shows instead; subscribed shows are filtered later.
+        guard topicSuggestions.isEmpty else { return topicSuggestions }
+        var seenShows = Set<String>()
+        return listened
+            .sorted { $0.firstSeenAt > $1.firstSeenAt }
+            .compactMap { episode -> (title: String, query: String, detail: String)? in
+                let show = episode.podcastTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                let key = show.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+                guard !show.isEmpty, seenShows.insert(key).inserted else { return nil }
+                return (title: show, query: show, detail: "Liknande poddar baserat på din lyssning")
+            }
+            .prefix(3)
+            .map { $0 }
     }
 
     var body: some View {
@@ -1219,7 +1235,7 @@ private struct DiscoverView: View {
                         }
                     }
 
-                    if results.isEmpty && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !personalizedSuggestions.isEmpty {
+                    if results.isEmpty && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !listeningHistory.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
                             HStack(alignment: .firstTextBaseline) {
                                 VStack(alignment: .leading, spacing: 3) {
@@ -1676,18 +1692,25 @@ private struct DiscoverView: View {
 
         isLoadingCharts = true
         defer { isLoadingCharts = false }
-        async let popular = refreshPopular ? fetchAppleChart("top") : []
-        async let fresh = refreshNew ? fetchAppleChart("new-releases") : []
-        let values = await (popular, fresh)
+        // Fetch both lists concurrently, but publish each result as soon as
+        // it arrives. The slower endpoint must not delay the healthy shelf.
+        await withTaskGroup(of: (String, [ApplePodcastChartItem]).self) { group in
+            if refreshPopular {
+                group.addTask { ("top", await fetchAppleChart("top")) }
+            }
+            if refreshNew {
+                group.addTask { ("new-releases", await fetchAppleChart("new-releases")) }
+            }
 
-        // Keep the last known-good chart if Apple is temporarily unavailable.
-        if refreshPopular, !values.0.isEmpty {
-            popularPodcasts = values.0
-            ApplePodcastChartCache.save(values.0, for: "top")
-        }
-        if refreshNew, !values.1.isEmpty {
-            newPodcasts = values.1
-            ApplePodcastChartCache.save(values.1, for: "new-releases")
+            for await (chart, values) in group {
+                guard !values.isEmpty else { continue }
+                if chart == "top" {
+                    popularPodcasts = values
+                } else {
+                    newPodcasts = values
+                }
+                ApplePodcastChartCache.save(values, for: chart)
+            }
         }
     }
 
@@ -1832,6 +1855,8 @@ private struct DiscoverView: View {
                         endPoint: .trailing
                     )
                 }
+                .frame(maxWidth: .infinity, minHeight: 80, maxHeight: 80)
+                .clipped()
             }
             .overlay(alignment: .topTrailing) {
                 Circle()
