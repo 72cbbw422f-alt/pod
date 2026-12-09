@@ -419,11 +419,9 @@ struct InboxView: View {
                 do {
                     try modelContext.save()
                 } catch {
-                    // Do not leave an untracked audio file behind when SwiftData
-                    // cannot commit the download metadata.
-                    refreshed.downloadedAudioPath = nil
-                    refreshed.downloadedAt = nil
-                    saveChanges()
+                    // Restore the last durable SwiftData state before removing
+                    // the newly downloaded file. Never try to save a partial repair.
+                    modelContext.rollback()
                     try? FileManager.default.removeItem(at: localURL)
                     downloadError = "Ljudfilen hämtades men kunde inte sparas i biblioteket. Försök igen."
                 }
