@@ -304,7 +304,13 @@ struct InboxView: View {
             item.episode.downloadedAudioPath = nil
             item.episode.downloadedAt = nil
         }
-        removeQueuedEpisodes(withIDs: episodeIDs)
+        do {
+            try removeQueuedEpisodes(withIDs: episodeIDs)
+        } catch {
+            modelContext.rollback()
+            persistenceError = "Kön kunde inte uppdateras: \\(error.localizedDescription)"
+            return
+        }
         expandedEpisodeID = nil
 
         do {
@@ -340,15 +346,15 @@ struct InboxView: View {
         }
     }
 
-    private func removeQueuedEpisodes(withIDs episodeIDs: Set<String>) {
+    private func removeQueuedEpisodes(withIDs episodeIDs: Set<String>) throws {
         guard !episodeIDs.isEmpty else { return }
-        let queuedItems = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
-        queuedItems
-            .filter { episodeIDs.contains($0.episodeID) }
-            .forEach { modelContext.delete($0) }
-        let remaining = (try? modelContext.fetch(
-            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
-        )) ?? []
+        let queuedItems = try modelContext.fetch(
+            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
+        )
+        for item in queuedItems where episodeIDs.contains(item.episodeID) {
+            modelContext.delete(item)
+        }
+        let remaining = queuedItems.filter { !episodeIDs.contains($0.episodeID) }
         for (index, item) in remaining.enumerated() {
             item.position = index
         }
