@@ -1279,12 +1279,11 @@ private struct DiscoverView: View {
                                             selectedResult = recommendation
                                         } label: {
                                             HStack(spacing: 12) {
-                                                AsyncImage(url: recommendation.artworkURL) { phase in
-                                                    if let image = phase.image { image.resizable().scaledToFill() }
-                                                    else { artworkFallback }
-                                                }
-                                                .frame(width: 58, height: 58)
-                                                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                                PodcastArtwork(
+                                                    symbol: "waveform", tint: "orange",
+                                                    artworkURL: recommendation.artworkURL?.absoluteString,
+                                                    size: 58, cornerRadius: 13
+                                                )
                                                 VStack(alignment: .leading, spacing: 4) {
                                                     Text(recommendation.title)
                                                         .font(.system(size: 13, weight: .semibold))
@@ -1432,16 +1431,11 @@ private struct DiscoverView: View {
                                         selectedResult = result
                                     } label: {
                                         HStack(spacing: 13) {
-                                            AsyncImage(url: result.artworkURL) { phase in
-                                                if let image = phase.image { image.resizable().scaledToFill() }
-                                                else { artworkFallback }
-                                            }
-                                            .frame(width: 70, height: 70)
-                                            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-                                            .overlay {
-                                                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                                    .stroke(PoddyTheme.separator, lineWidth: 0.8)
-                                            }
+                                            PodcastArtwork(
+                                                symbol: "waveform", tint: "orange",
+                                                artworkURL: result.artworkURL?.absoluteString,
+                                                size: 70, cornerRadius: 13
+                                            )
                                             VStack(alignment: .leading, spacing: 4) {
                                                 Text(result.title).font(.system(size: 14, weight: .semibold))
                                                     .foregroundStyle(PoddyTheme.ink).lineLimit(2).multilineTextAlignment(.leading)
@@ -1985,12 +1979,11 @@ private struct PodcastDirectoryDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack(alignment: .top, spacing: 16) {
-                        AsyncImage(url: result.artworkURL) { phase in
-                            if let image = phase.image { image.resizable().scaledToFill() }
-                            else { RoundedRectangle(cornerRadius: 20).fill(PoddyTheme.subtleSurface)
-                                .overlay(Image(systemName: "waveform").font(.largeTitle).foregroundStyle(PoddyTheme.accent)) }
-                        }
-                        .frame(width: 124, height: 124).clipShape(RoundedRectangle(cornerRadius: 20))
+                        PodcastArtwork(
+                            symbol: "waveform", tint: "orange",
+                            artworkURL: result.artworkURL?.absoluteString,
+                            size: 124, cornerRadius: 20
+                        )
                         VStack(alignment: .leading, spacing: 8) {
                             Text(result.title).font(.system(size: 22, weight: .bold, design: .rounded))
                                 .foregroundStyle(PoddyTheme.ink).fixedSize(horizontal: false, vertical: true)
