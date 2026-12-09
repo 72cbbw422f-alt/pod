@@ -1046,6 +1046,7 @@ private struct DiscoverView: View {
     @State private var isLoadingPersonalizedPodcasts = false
     @State private var personalizedRecommendationsFailed = false
     @State private var personalizedRequestID = UUID()
+    @State private var lastPersonalizedListeningSignature = ""
     @Environment(\.modelContext) private var modelContext
     @Query private var subscriptions: [PodcastSubscription]
 
@@ -1467,6 +1468,7 @@ private struct DiscoverView: View {
             }
             .task {
                 loadListeningHistory()
+                lastPersonalizedListeningSignature = personalizedListeningSignature
                 await loadDiscoverCharts()
                 await loadPersonalizedPodcastRecommendations(requestID: personalizedRequestID)
             }
@@ -1545,7 +1547,22 @@ private struct DiscoverView: View {
     }
 
 
+    private var personalizedListeningSignature: String {
+        listeningHistory
+            .filter { $0.isPlayed || $0.playbackPosition > 60 }
+            .map { episode in
+                let duration = max(episode.duration ?? 0, 1)
+                let progress = min(4, max(0, Int((episode.playbackPosition / duration * 4).rounded(.down))))
+                return "\(episode.stableID):\(episode.isPlayed ? 1 : 0):\(progress):\(episode.podcastTitle):\(episode.title):\(episode.summary)"
+            }
+            .joined(separator: "|")
+    }
+
     @MainActor private func refreshPersonalizedPodcastRecommendations() {
+        loadListeningHistory()
+        let signature = personalizedListeningSignature
+        guard signature != lastPersonalizedListeningSignature else { return }
+        lastPersonalizedListeningSignature = signature
         personalizedRequestID = UUID()
         let requestID = personalizedRequestID
         personalizedPodcastRecommendations = []
