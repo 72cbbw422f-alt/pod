@@ -912,6 +912,10 @@ final class PodcastLibraryServiceTests: XCTestCase {
         subscription.automaticDownloadsEnabled = true
         subscription.introSkipSeconds = 12
         subscription.outroSkipSeconds = 18
+        subscription.podcastPlaybackRate = 1.8
+        subscription.podcastVoiceBoostEnabled = true
+        subscription.usesGlobalPlaybackRate = false
+        subscription.usesGlobalVoiceBoost = false
         subscription.deleteAfterListening = true
         subscription.episodeLimit = 10
         subscription.usesGlobalDeleteAfterListening = false
@@ -935,6 +939,10 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertTrue(subscription.automaticDownloadsEnabled)
         XCTAssertEqual(subscription.introSkipSeconds, 12)
         XCTAssertEqual(subscription.outroSkipSeconds, 18)
+        XCTAssertEqual(subscription.podcastPlaybackRate, 1.8)
+        XCTAssertTrue(subscription.podcastVoiceBoostEnabled)
+        XCTAssertFalse(subscription.usesGlobalPlaybackRate)
+        XCTAssertFalse(subscription.usesGlobalVoiceBoost)
         XCTAssertTrue(subscription.deleteAfterListening)
         XCTAssertEqual(subscription.episodeLimit, 10)
         XCTAssertFalse(subscription.usesGlobalDeleteAfterListening)
