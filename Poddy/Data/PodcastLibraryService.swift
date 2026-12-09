@@ -274,6 +274,22 @@ enum PodcastLibraryService {
         }
     }
 
+    /// Saves a prepared OPML batch with one durable SwiftData commit.
+    /// If any feed fails, the caller can roll back the entire uncommitted batch.
+    static func saveBatch(_ feeds: [ParsedPodcastFeed], in context: ModelContext) async throws {
+        do {
+            for feed in feeds {
+                try await withFeedGate(for: feed.id) {
+                    _ = try await saveUnlocked(feed, in: context, saveChanges: false)
+                }
+            }
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
     @discardableResult
     private static func saveUnlocked(_ feed: ParsedPodcastFeed, in context: ModelContext, saveChanges: Bool = true) async throws -> [String] {
         let feedURL = feed.id
