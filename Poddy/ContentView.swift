@@ -692,6 +692,14 @@ private struct HomeView: View {
                                     .padding(.vertical, 5)
                                 } else {
                                     ForEach(inProgress.prefix(3)) { stored in
+                                    continueListeningRow(stored)
+                                }
+                            }
+    }
+
+
+    /// Keep each listening row's SwiftUI type-checking scope small without changing its actions or layout.
+    private func continueListeningRow(_ stored: StoredEpisode) -> some View {
                                         VStack(spacing: 0) {
                                             HStack(spacing: 12) {
                                                 PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: stored.artworkURL, size: 58)
@@ -776,8 +784,6 @@ private struct HomeView: View {
                                             }
                                         }
                                     }
-                                }
-                            }
     }
 
     @ViewBuilder
