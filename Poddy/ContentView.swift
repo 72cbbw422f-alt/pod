@@ -129,9 +129,12 @@ struct ContentView: View {
         }
     }
 
+    /// Only unread new episodes are counted; the badge belongs to the Inbox tab.
     private var inboxBadgeCount: Int {
         storedEpisodes.reduce(into: 0) { count, episode in
-            if episode.isInInbox && !episode.isPlayed { count += 1 }
+            if episode.isInInbox && !episode.isPlayed && !episode.isNotificationRead {
+                count += 1
+            }
         }
     }
 
@@ -162,7 +165,7 @@ struct ContentView: View {
                     Image(systemName: symbol)
                         .font(.system(size: 21, weight: selectedTab == index ? .semibold : .regular))
                         .frame(height: 25)
-                    if index == 1 && inboxBadgeCount > 0 {
+                    if index == 0 && inboxBadgeCount > 0 {
                         Text(inboxBadgeCount > 99 ? "99+" : "\(inboxBadgeCount)")
                             .font(.system(size: 9, weight: .bold).monospacedDigit())
                             .foregroundStyle(.white)
