@@ -111,7 +111,7 @@ struct ContentView: View {
         for feedURL in feedURLs {
             guard !Task.isCancelled else { break }
             do {
-                try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
+                _ = try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
             } catch {
                 // Keep going: one unavailable podcast must not block other feeds.
                 if Task.isCancelled { break }
@@ -178,7 +178,7 @@ struct ContentView: View {
     }
 
     @MainActor private func addPodcastFromDirectory(_ feedURL: String) async throws {
-        try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
+        _ = try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
     }
 
     private func play(_ episode: Episode) {
@@ -1811,7 +1811,7 @@ private struct SettingsView: View {
             var failed = 0
             for entry in entries {
                 do {
-                    try await PodcastLibraryService.importArchive(from: entry.feedURL.absoluteString, in: modelContext)
+                    _ = try await PodcastLibraryService.importArchive(from: entry.feedURL.absoluteString, in: modelContext)
                     imported += 1
                 } catch {
                     failed += 1
