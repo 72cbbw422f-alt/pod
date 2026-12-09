@@ -190,7 +190,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
     func testOPMLParserRejectsDocumentsWithoutFeeds() {
         let xml = Data("<opml version=\"2.0\"><body><outline text=\"Folder\" /></body></opml>".utf8)
         XCTAssertThrowsError(try OPMLParser.parse(data: xml)) { error in
-            XCTAssertEqual(error as? OPMLTransferError, .noFeeds)
+            guard case OPMLTransferError.noFeeds = error else { return XCTFail("Expected noFeeds") }
         }
     }
 
@@ -212,7 +212,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
 
     func testOPMLExporterRejectsEmptySubscriptions() {
         XCTAssertThrowsError(try OPMLExporter.data(from: [])) { error in
-            XCTAssertEqual(error as? OPMLTransferError, .noFeeds)
+            guard case OPMLTransferError.noFeeds = error else { return XCTFail("Expected noFeeds") }
         }
     }
 
