@@ -34,6 +34,10 @@ struct PoddyApp: App {
             )
             let storeURL = poddyDirectory.appendingPathComponent("PoddyStore.store")
 
+            // A queued restore must run before SwiftData opens the private store.
+            // Failure leaves the existing database in place and is recorded for diagnostics.
+            _ = PodcastStoreBackup.performPendingRestore(storeURL: storeURL)
+
             let configuration = ModelConfiguration(
                 "PoddyPrivateStore",
                 schema: schema,
@@ -50,6 +54,14 @@ struct PoddyApp: App {
         }
 
         BackgroundFeedRefresh.register(modelContainer: modelContainer)
+
+        // Keep a rolling, integrity-checked snapshot of Poddy's private store.
+        // This never selects an App Group or another app's database.
+        if let storeURL = modelContainer.configurations.first?.url {
+            Task.detached(priority: .utility) {
+                _ = try? PodcastStoreBackup.createSnapshot(storeURL: storeURL)
+            }
+        }
     }
 
     var body: some Scene {
