@@ -510,11 +510,13 @@ struct GlobalSettingsView: View {
                 }
                 do {
                     let data = try Self.readImportedFile(at: url)
-                    showStatus("Filen kunde läsas. Kontrollerar podcastflöden…", isError: false)
                     let feeds = try OPMLParser.parse(data: data)
                     var imported = 0
                     var failures: [String] = []
                     var parsedFeeds = Array<ParsedPodcastFeed?>(repeating: nil, count: feeds.count)
+                    var completedFeedCount = 0
+                    importProgress = "Kontrollerar podcastflöden 0 av \(feeds.count)…"
+                    showStatus(importProgress, isError: false)
 
                     // Download and parse a small bounded number of feeds at once.
                     // SwiftData writes remain sequential on this view context.
@@ -537,6 +539,10 @@ struct GlobalSettingsView: View {
 
                         while let (index, parsed, errorMessage) = await group.next() {
                             parsedFeeds[index] = parsed
+                            completedFeedCount += 1
+                            let successfulCount = parsedFeeds.compactMap { $0 }.count
+                            importProgress = "Kontrollerar podcastflöden \(completedFeedCount) av \(feeds.count)… \(successfulCount) klara"
+                            showStatus(importProgress, isError: false)
                             if let errorMessage {
                                 failures.append("\(feeds[index].title): \(errorMessage)")
                             }
