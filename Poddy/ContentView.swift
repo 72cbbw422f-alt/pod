@@ -1227,8 +1227,8 @@ private struct DiscoverView: View {
     @MainActor private func loadDiscoverCharts() async {
         guard !isLoadingCharts else { return }
 
-        // Paint cached content before waiting on the network. A refresh still runs
-        // every time the Discover screen is opened so the charts remain current.
+        // Paint cached content before waiting on the network. Refresh only after
+        // the cache expires so tab switching never waits on Apple's chart service.
         if popularPodcasts.isEmpty {
             popularPodcasts = ApplePodcastChartCache.load("top")
         }
