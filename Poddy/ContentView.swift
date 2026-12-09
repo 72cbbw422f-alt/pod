@@ -924,11 +924,14 @@ private struct HomeView: View {
         do {
             guard try modelContext.fetch(descriptor).isEmpty else { return }
             let queued = try modelContext.fetch(FetchDescriptor<QueuedEpisode>())
-            let nextPosition = (queued.map(\.position).max() ?? -1) + 1
-            modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
-            saveHomeChanges("Avsnittet kunde inte läggas i kön") {\n                modelContext.delete(queued.last!)\n            }
+            let nextPosition = (queued.map(\\.position).max() ?? -1) + 1
+            let newQueueItem = QueuedEpisode(episodeID: episodeID, position: nextPosition)
+            modelContext.insert(newQueueItem)
+            saveHomeChanges("Avsnittet kunde inte läggas i kön") {
+                modelContext.delete(newQueueItem)
+            }
         } catch {
-            queuePersistenceError = "Kön kunde inte läsas: \(error.localizedDescription)"
+            queuePersistenceError = "Kön kunde inte läsas: \\(error.localizedDescription)"
         }
     }
 
