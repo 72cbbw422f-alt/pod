@@ -919,7 +919,7 @@ private struct PodcastDetailView: View {
             try modelContext.save()
         } catch {
             modelContext.rollback()
-            refreshMessage = "Ändringen kunde inte sparas: \\(error.localizedDescription)"
+            refreshMessage = "Ändringen kunde inte sparas: \(error.localizedDescription)"
         }
     }
 
@@ -941,7 +941,7 @@ private struct PodcastDetailView: View {
             try modelContext.save()
         } catch {
             modelContext.rollback()
-            refreshMessage = "Avsnittet kunde inte tas bort: \\(error.localizedDescription)"
+            refreshMessage = "Avsnittet kunde inte tas bort: \(error.localizedDescription)"
             return
         }
 
@@ -958,7 +958,7 @@ private struct PodcastDetailView: View {
                 refreshMessage = "Avsnittet togs bort, men ljudfilen kunde inte raderas. Nedladdningen har behållits."
             } catch {
                 modelContext.rollback()
-                refreshMessage = "Ljudfilen kunde inte raderas och nedladdningsstatus kunde inte återställas: \\(error.localizedDescription)"
+                refreshMessage = "Ljudfilen kunde inte raderas och nedladdningsstatus kunde inte återställas: \(error.localizedDescription)"
             }
         }
     }
@@ -978,7 +978,7 @@ private struct PodcastDetailView: View {
             try modelContext.save()
         } catch {
             modelContext.rollback()
-            refreshMessage = "Avsnittet kunde inte markeras som lyssnat: \\(error.localizedDescription)"
+            refreshMessage = "Avsnittet kunde inte markeras som lyssnat: \(error.localizedDescription)"
             return
         }
 
@@ -995,7 +995,7 @@ private struct PodcastDetailView: View {
                 refreshMessage = "Avsnittet markerades som lyssnat, men ljudfilen kunde inte raderas. Nedladdningen har behållits."
             } catch {
                 modelContext.rollback()
-                refreshMessage = "Ljudfilen kunde inte raderas och nedladdningsstatus kunde inte återställas: \\(error.localizedDescription)"
+                refreshMessage = "Ljudfilen kunde inte raderas och nedladdningsstatus kunde inte återställas: \(error.localizedDescription)"
             }
         }
     }
