@@ -265,7 +265,7 @@ struct InboxView: View {
     /// A failed database save must never leave a live record pointing at deleted audio.
     private func markEpisodesPlayed(_ batch: [StoredEpisode]) {
         guard !batch.isEmpty else { return }
-        let episodeIDs = Set(batch.map(\\.stableID))
+        let episodeIDs = Set(batch.map(\.stableID))
         let subscriptionsByFeedURL = Dictionary(
             subscriptions.map { ($0.feedURL, $0) },
             uniquingKeysWith: { first, _ in first }
@@ -293,7 +293,7 @@ struct InboxView: View {
             try modelContext.save()
         } catch {
             modelContext.rollback()
-            downloadError = "Ändringen kunde inte sparas: \\(error.localizedDescription)"
+            downloadError = "Ändringen kunde inte sparas: \(error.localizedDescription)"
             return
         }
 
@@ -315,10 +315,10 @@ struct InboxView: View {
         }
         do {
             try modelContext.save()
-            downloadError = "\\(failedRemovals.count) nedladdad(e) ljudfil(er) kunde inte raderas. Nedladdningsstatus har behållits."
+            downloadError = "\(failedRemovals.count) nedladdad(e) ljudfil(er) kunde inte raderas. Nedladdningsstatus har behållits."
         } catch {
             modelContext.rollback()
-            downloadError = "En ljudfil kunde inte raderas och dess status kunde inte återställas: \\(error.localizedDescription)"
+            downloadError = "En ljudfil kunde inte raderas och dess status kunde inte återställas: \(error.localizedDescription)"
         }
     }
 
