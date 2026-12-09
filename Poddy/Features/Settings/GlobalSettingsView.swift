@@ -511,27 +511,66 @@ struct GlobalSettingsView: View {
                 do {
                     let data = try Self.readImportedFile(at: url)
                     showStatus("Filen kunde läsas. Kontrollerar podcastflöden…", isError: false)
-                    let feeds = try OPMLParser.parse(data: data)
+                    let feeds = OPMLParser.parse(data: data)
                     var imported = 0
                     var failures: [String] = []
-                    for (index, feed) in feeds.enumerated() {
-                        importProgress = "Importerar \(index + 1) av \(feeds.count): \(feed.title)"
-                        showStatus(importProgress, isError: false)
-                        do {
-                            _ = try await PodcastLibraryService.importArchive(
-                                from: feed.feedURL.absoluteString,
-                                in: modelContext
-                            )
-                            imported += 1
-                        } catch {
-                            // Each feed is committed independently by importArchive.
-                            // Roll back only the failed feed's uncommitted mutations so
-                            // the next feed cannot accidentally save a partial prior import.
-                            modelContext.rollback()
-                            failures.append("\(feed.title): \(error.localizedDescription)")
+                    var parsedFeeds = Array<ParsedPodcastFeed?>(repeating: nil, count: feeds.count)
+
+                    // Download and parse a small bounded number of feeds at once.
+                    // SwiftData writes remain sequential on this view context.
+                    await withTaskGroup(of: (Int, ParsedPodcastFeed?, String?).self) { group in
+                        var nextIndex = 0
+                        let initialCount = min(3, feeds.count)
+                        for _ in 0..<initialCount {
+                            let index = nextIndex
+                            nextIndex += 1
+                            let feed = feeds[index]
+                            group.addTask {
+                                do {
+                                    let parsed = try await PodcastLibraryService.preview(from: feed.feedURL.absoluteString)
+                                    return (index, parsed, nil)
+                                } catch {
+                                    return (index, nil, error.localizedDescription)
+                                }
+                            }
+                        }
+
+                        while let (index, parsed, errorMessage) = await group.next() {
+                            parsedFeeds[index] = parsed
+                            if let errorMessage {
+                                failures.append("\(feeds[index].title): \(errorMessage)")
+                            }
+                            if nextIndex < feeds.count {
+                                let next = nextIndex
+                                nextIndex += 1
+                                let feed = feeds[next]
+                                group.addTask {
+                                    do {
+                                        let parsed = try await PodcastLibraryService.preview(from: feed.feedURL.absoluteString)
+                                        return (next, parsed, nil)
+                                    } catch {
+                                        return (next, nil, error.localizedDescription)
+                                    }
+                                }
+                            }
                         }
                     }
-                    try modelContext.save()
+
+                    // Apply parsed feeds in the original OPML order. Each save
+                    // commits independently, so a failed feed cannot erase the
+                    // successful imports before or after it.
+                    for (index, parsedFeed) in parsedFeeds.enumerated() {
+                        guard let parsedFeed else { continue }
+                        importProgress = "Sparar \(index + 1) av \(feeds.count): \(parsedFeed.title)"
+                        showStatus(importProgress, isError: false)
+                        do {
+                            _ = try await PodcastLibraryService.save(parsedFeed, in: modelContext)
+                            imported += 1
+                        } catch {
+                            modelContext.rollback()
+                            failures.append("\(parsedFeed.title): \(error.localizedDescription)")
+                        }
+                    }
                     if failures.isEmpty {
                         showStatus("Klart! \(imported) prenumerationer importerades.", isError: false)
                     } else {
