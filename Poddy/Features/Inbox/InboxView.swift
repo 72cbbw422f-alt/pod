@@ -349,7 +349,7 @@ struct InboxView: View {
     private func removeQueuedEpisodes(withIDs episodeIDs: Set<String>) throws {
         guard !episodeIDs.isEmpty else { return }
         let queuedItems = try modelContext.fetch(
-            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
+            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
         )
         for item in queuedItems where episodeIDs.contains(item.episodeID) {
             modelContext.delete(item)
