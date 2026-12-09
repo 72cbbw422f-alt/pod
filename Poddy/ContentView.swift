@@ -20,12 +20,24 @@ struct ContentView: View {
     @AppStorage("poddy.defaultOutroSkipSeconds") private var defaultOutroSkipSeconds = 0.0
     @StateObject private var playback = AudioPlaybackController()
 
+    private var discoverListeningHistorySignature: String {
+        storedEpisodes
+            .filter { $0.isPlayed || $0.playbackPosition > 60 }
+            .prefix(300)
+            .map { episode in
+                let duration = max(episode.duration ?? 0, 1)
+                let progress = min(4, max(0, Int((episode.playbackPosition / duration * 4).rounded(.down))))
+                return "\(episode.stableID):\(episode.isPlayed ? 1 : 0):\(progress):\(episode.podcastTitle):\(episode.title):\(episode.summary)"
+            }
+            .joined(separator: "|")
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             Group {
                 switch selectedTab {
                 case 0: InboxView(onPlay: play)
-                case 1: DiscoverView(onAddPodcast: addPodcastFromDirectory, onPlay: play, resetToken: discoverResetToken)
+                case 1: DiscoverView(onAddPodcast: addPodcastFromDirectory, onPlay: play, resetToken: discoverResetToken, listeningHistorySignature: discoverListeningHistorySignature)
                 case 2: LibraryView(
                     onPlay: play,
                     isPlayingEpisode: { episode in
@@ -1028,6 +1040,7 @@ private struct DiscoverView: View {
     let onAddPodcast: (String) async throws -> Void
     let onPlay: (Episode) -> Void
     let resetToken: Int
+    let listeningHistorySignature: String
     @State private var query = ""
     @State private var shouldSearchImmediately = false
     @State private var activeCategoryTitle: String?
@@ -1250,53 +1263,6 @@ private struct DiscoverView: View {
                             }
                         }
                     }
-                    if results.isEmpty && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !personalizedSuggestions.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
-                            HStack(alignment: .firstTextBaseline) {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text("Baserat på vad du lyssnat på")
-                                        .font(PoddyTheme.sectionFont())
-                                        .foregroundStyle(PoddyTheme.ink)
-                                    Text("Personliga spår från din lyssningshistorik")
-                                        .font(.system(size: 11, weight: .medium))
-                                        .foregroundStyle(PoddyTheme.secondaryInk)
-                                }
-                                Spacer()
-                                Image(systemName: "sparkles")
-                                    .font(.system(size: 15, weight: .semibold))
-                                    .foregroundStyle(PoddyTheme.accent)
-                            }
-                            ForEach(personalizedSuggestions, id: \.query) { suggestion in
-                                Button {
-                                    searchImmediately(for: suggestion.query)
-                                } label: {
-                                    HStack(spacing: 12) {
-                                        Image(systemName: "waveform.path")
-                                            .font(.system(size: 17, weight: .semibold))
-                                            .foregroundStyle(PoddyTheme.accent)
-                                            .frame(width: 42, height: 42)
-                                            .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-                                        VStack(alignment: .leading, spacing: 3) {
-                                            Text(suggestion.title)
-                                                .font(.system(size: 14, weight: .semibold))
-                                                .foregroundStyle(PoddyTheme.ink)
-                                            Text(suggestion.detail)
-                                                .font(.system(size: 11))
-                                                .foregroundStyle(PoddyTheme.secondaryInk)
-                                        }
-                                        Spacer()
-                                        Image(systemName: "arrow.up.right")
-                                            .font(.system(size: 11, weight: .semibold))
-                                            .foregroundStyle(PoddyTheme.accent)
-                                    }
-                                    .padding(.vertical, 7)
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-
                     if results.isEmpty && !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         if isSearching {
                             HStack(spacing: 10) {
@@ -1477,6 +1443,9 @@ private struct DiscoverView: View {
                 if popularPodcasts.isEmpty || newPodcasts.isEmpty {
                     Task { await loadDiscoverCharts() }
                 }
+                refreshPersonalizedPodcastRecommendations()
+            }
+            .onChange(of: listeningHistorySignature) { _, _ in
                 refreshPersonalizedPodcastRecommendations()
             }
             .onChange(of: query) { _, value in
@@ -2198,144 +2167,3 @@ private struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .tint(PoddyTheme.accent)
-            .navigationTitle("Inställningar")
-            .navigationBarTitleDisplayMode(.large)
-            .fileImporter(
-                isPresented: $showingOPMLImporter,
-                allowedContentTypes: [.xml],
-                allowsMultipleSelection: false,
-                onCompletion: handleOPMLSelection
-            )
-            .alert("OPML", isPresented: Binding(
-                get: { transferMessage != nil && !isImportingOPML },
-                set: { if !$0 { transferMessage = nil } }
-            )) {
-                Button("OK", role: .cancel) { transferMessage = nil }
-            } message: {
-                Text(transferMessage ?? "")
-            }
-        }
-    }
-
-    private func handleOPMLSelection(_ result: Result<[URL], Error>) {
-        switch result {
-        case .failure(let error):
-            transferMessage = "Kunde inte öppna filen: \(error.localizedDescription)"
-        case .success(let urls):
-            guard let url = urls.first else {
-                transferMessage = "Ingen fil valdes."
-                return
-            }
-            // Start security-scoped access before leaving the document picker callback.
-            let didAccess = url.startAccessingSecurityScopedResource()
-            Task { @MainActor in
-                await importOPML(from: url, hasSecurityScopedAccess: didAccess)
-            }
-        }
-    }
-
-    @MainActor private func importOPML(from url: URL, hasSecurityScopedAccess didAccess: Bool) async {
-        isImportingOPML = true
-        defer {
-            isImportingOPML = false
-            if didAccess { url.stopAccessingSecurityScopedResource() }
-        }
-
-        do {
-            var coordinationError: NSError?
-            var readError: Error?
-            var fileData: Data?
-            NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) { coordinatedURL in
-                do { fileData = try Data(contentsOf: coordinatedURL) }
-                catch { readError = error }
-            }
-            if let coordinationError { throw coordinationError }
-            if let readError { throw readError }
-            guard let data = fileData else { throw OPMLTransferError.invalidDocument }
-            let entries = try OPMLParser.parse(data: data)
-            var imported = 0
-            var failed = 0
-            for entry in entries {
-                // Use a dedicated context for each feed. A failed import must not
-                // roll back unrelated unsaved edits in the visible library context.
-                let importContext = ModelContext(modelContext.container)
-                do {
-                    _ = try await PodcastLibraryService.importArchive(
-                        from: entry.feedURL.absoluteString,
-                        in: importContext
-                    )
-                    imported += 1
-                } catch {
-                    importContext.rollback()
-                    failed += 1
-                }
-            }
-            transferMessage = failed == 0
-                ? "Import klar. \(imported) poddar har lagts till eller uppdaterats."
-                : "Importen är klar: \(imported) poddar tillagda eller uppdaterade, \(failed) kunde inte hämtas."
-        } catch {
-            transferMessage = error.localizedDescription
-        }
-    }
-
-    private func exportOPML() {
-        do {
-            let data = try OPMLExporter.data(from: subscriptions)
-            let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent("Poddy-prenumerationer.opml")
-            try data.write(to: url, options: .atomic)
-            shareURL = url
-            transferMessage = "OPML-filen är skapad. Tryck på Dela OPML-filen för att spara eller skicka den."
-        } catch {
-            transferMessage = error.localizedDescription
-        }
-    }
-
-    private func sectionHeader(_ title: String) -> some View {
-        Text(title).font(.caption.weight(.bold)).tracking(1.1).foregroundStyle(PoddyTheme.secondaryInk)
-    }
-
-    private func settingsRow(_ title: String, detail: String, symbol: String, isComingSoon: Bool = false) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(PoddyTheme.turquoise)
-                .frame(width: 34, height: 34)
-                .background(PoddyTheme.turquoiseSoft, in: RoundedRectangle(cornerRadius: 10))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.subheadline.weight(.medium)).foregroundStyle(PoddyTheme.ink)
-                Text(detail).font(.caption).foregroundStyle(PoddyTheme.secondaryInk)
-            }
-            Spacer()
-            if isComingSoon {
-                Text("SNART").font(.system(size: 9, weight: .bold)).tracking(0.7)
-                    .foregroundStyle(PoddyTheme.secondaryInk)
-                    .padding(.horizontal, 7).padding(.vertical, 5)
-                    .background(PoddyTheme.subtleSurface, in: Capsule())
-            }
-        }
-        .padding(.vertical, 3)
-        .opacity(isComingSoon ? 0.72 : 1)
-    }
-}
-
-#Preview {
-    ContentView()
-}
-
-
-private struct PoddyWaveMark: View {
-    private let heights: [CGFloat] = [8, 15, 21, 13, 7]
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 2.5) {
-            ForEach(Array(heights.enumerated()), id: \.offset) { item in
-                Capsule()
-                    .fill(PoddyTheme.accent)
-                    .frame(width: 3.2, height: item.element)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .accessibilityHidden(true)
-    }
-}
