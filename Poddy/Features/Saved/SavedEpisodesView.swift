@@ -231,10 +231,13 @@ struct SavedEpisodesView: View {
         guard stored.isInCurrent && !stored.isPlayed else { return }
         let episodeID = stored.stableID
         let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == episodeID })
-        guard (try? modelContext.fetch(descriptor).isEmpty) == true else { return }
-        let allItems = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
-        let nextPosition = (allItems.map(\.position).max() ?? -1) + 1
-        modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
-        saveChanges()
-    }
-}
+        do {
+            guard try modelContext.fetch(descriptor).isEmpty else { return }
+            let allItems = try modelContext.fetch(FetchDescriptor<QueuedEpisode>())
+            let nextPosition = (allItems.map(\.position).max() ?? -1) + 1
+            modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
+            saveChanges()
+        } catch {
+            saveError = "Avsnittet kunde inte läggas i kön: \(error.localizedDescription)"
+        }
+    }}
