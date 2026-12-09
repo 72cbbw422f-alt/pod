@@ -163,20 +163,23 @@ struct SavedEpisodesView: View {
         stored.playbackPosition = 0
         // Saved episodes are protected from automatic download removal.
         // Marking one as played must not delete its offline copy.
-
-        let episodeID = stored.stableID
-        let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == episodeID })
-        if let queued = try? modelContext.fetch(descriptor) {
+        do {
+            let episodeID = stored.stableID
+            let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == episodeID })
+            let queued = try modelContext.fetch(descriptor)
             queued.forEach { modelContext.delete($0) }
+            try normalizeQueuePositions()
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            saveError = "Avsnittet kunde inte markeras som lyssnat: \\(error.localizedDescription)"
         }
-        normalizeQueuePositions()
-        saveChanges()
     }
 
-    private func normalizeQueuePositions() {
-        let queued = (try? modelContext.fetch(
-            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
-        )) ?? []
+    private func normalizeQueuePositions() throws {
+        let queued = try modelContext.fetch(
+            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
+        )
         for (index, item) in queued.enumerated() {
             item.position = index
         }
@@ -188,9 +191,13 @@ struct SavedEpisodesView: View {
         let descriptor = FetchDescriptor<PlaylistEpisode>(predicate: #Predicate {
             $0.playlistID == playlistID && $0.episodeID == episodeID
         })
-        if (try? modelContext.fetch(descriptor).isEmpty) == true {
-            modelContext.insert(PlaylistEpisode(playlistID: playlistID, episodeID: episodeID))
-            saveChanges()
+        do {
+            if try modelContext.fetch(descriptor).isEmpty {
+                modelContext.insert(PlaylistEpisode(playlistID: playlistID, episodeID: episodeID))
+                saveChanges()
+            }
+        } catch {
+            saveError = "Spellistan kunde inte uppdateras: \\(error.localizedDescription)"
         }
         playlistEpisodeID = nil
     }
