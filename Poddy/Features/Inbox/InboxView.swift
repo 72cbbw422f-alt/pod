@@ -345,12 +345,23 @@ struct InboxView: View {
             do {
                 let localURL = try await EpisodeDownloadService.download(from: url)
                 let descriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == episodeID })
-                if let refreshed = try? modelContext.fetch(descriptor).first {
-                    refreshed.downloadedAudioPath = localURL.path
-                    refreshed.downloadedAt = .now
-                    try? modelContext.save()
-                } else {
+                guard let refreshed = try? modelContext.fetch(descriptor).first else {
                     try? FileManager.default.removeItem(at: localURL)
+                    return
+                }
+
+                refreshed.downloadedAudioPath = localURL.path
+                refreshed.downloadedAt = .now
+                do {
+                    try modelContext.save()
+                } catch {
+                    // Do not leave an untracked audio file behind when SwiftData
+                    // cannot commit the download metadata.
+                    refreshed.downloadedAudioPath = nil
+                    refreshed.downloadedAt = nil
+                    try? modelContext.save()
+                    try? FileManager.default.removeItem(at: localURL)
+                    downloadError = "Ljudfilen hämtades men kunde inte sparas i biblioteket. Försök igen."
                 }
             } catch {
                 downloadError = error.localizedDescription
