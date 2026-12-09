@@ -696,7 +696,7 @@ private struct HomeView: View {
                                 }
                             }
     }
-
+    }
 
     /// Keep each listening row's SwiftUI type-checking scope small without changing its actions or layout.
     private func continueListeningRow(_ stored: StoredEpisode) -> some View {
