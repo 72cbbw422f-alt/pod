@@ -215,7 +215,7 @@ struct LibraryView: View {
             }
             .sheet(isPresented: $showingAddFeed) {
                 AddPodcastView { feedURL in
-                    try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
+                    _ = try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
                 }
             }
             .sheet(item: $destination) { route in
@@ -371,7 +371,7 @@ struct LibraryView: View {
 
     @MainActor private func refresh(feedURL: String) async {
         do {
-            try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
+            _ = try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
             refreshMessage = "Podcasten är uppdaterad"
         } catch { refreshMessage = "Kunde inte uppdatera podcasten" }
     }
@@ -398,7 +398,7 @@ struct LibraryView: View {
         for (index, feedURL) in feedURLs.enumerated() {
             if Task.isCancelled { break }
             do {
-                try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
+                _ = try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
                 updated += 1
             } catch {
                 if Task.isCancelled { break }
