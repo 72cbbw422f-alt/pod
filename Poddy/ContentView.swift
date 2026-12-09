@@ -294,6 +294,9 @@ struct ContentView: View {
             && !stored.isSaved
         let originalDownloadPath = shouldDeleteDownload ? stored.downloadedAudioPath : nil
         let originalDownloadDate = shouldDeleteDownload ? stored.downloadedAt : nil
+        let previousPlayed = stored.isPlayed
+        let previousInbox = stored.isInInbox
+        let previousPosition = stored.playbackPosition
 
         stored.isPlayed = true
         stored.isInInbox = false
