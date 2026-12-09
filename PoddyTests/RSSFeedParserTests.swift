@@ -34,6 +34,36 @@ final class RSSFeedParserTests: XCTestCase {
         XCTAssertEqual(feed.episodes[0].duration, 3_723)
     }
 
+    func testParsesRSSITunesChannelArtworkURL() throws {
+        let feedURL = URL(string: "https://example.com/podcast/feed.xml")!
+        let xml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+          <channel>
+            <title>Omslagspodden</title>
+            <itunes:image href="../images/show-cover.jpg" />
+            <item><title>Avsnitt 1</title><guid>cover-test-1</guid></item>
+          </channel>
+        </rss>
+        """
+        let feed = try RSSFeedParser(feedURL: feedURL).parse(data: Data(xml.utf8))
+        XCTAssertEqual(feed.artworkURL?.absoluteString, "https://example.com/images/show-cover.jpg")
+    }
+
+    func testParsesAtomLogoAsPodcastArtworkURL() throws {
+        let feedURL = URL(string: "https://example.com/atom/feed.xml")!
+        let xml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <feed xmlns="http://www.w3.org/2005/Atom">
+          <title>Atomomslag</title>
+          <logo>../images/atom-cover.png</logo>
+          <entry><title>Avsnitt 1</title><id>atom-cover-1</id></entry>
+        </feed>
+        """
+        let feed = try RSSFeedParser(feedURL: feedURL).parse(data: Data(xml.utf8))
+        XCTAssertEqual(feed.artworkURL?.absoluteString, "https://example.com/images/atom-cover.png")
+    }
+
     func testParsesAtomAudioEnclosureAndUpdatedDate() throws {
         let feedURL = URL(string: "https://example.com/atom.xml")!
         let xml = """
@@ -57,6 +87,26 @@ final class RSSFeedParserTests: XCTestCase {
         XCTAssertEqual(feed.episodes[0].id, "tag:example.com,2026:episode-2")
         XCTAssertEqual(feed.episodes[0].audioURL?.absoluteString, "https://example.com/audio/atom.mp3")
         XCTAssertNotNil(feed.episodes[0].publishedAt)
+    }
+
+    func testParsesISO8601DateWithFractionalSeconds() throws {
+        let feedURL = URL(string: "https://example.com/fractional-date.xml")!
+        let xml = """
+        <feed xmlns="http://www.w3.org/2005/Atom">
+          <title>Datumspodden</title>
+          <entry>
+            <title>Avsnitt med millisekunder</title>
+            <id>fractional-date</id>
+            <published>2026-11-29T08:30:15.250Z</published>
+          </entry>
+        </feed>
+        """
+        let feed = try RSSFeedParser(feedURL: feedURL).parse(data: Data(xml.utf8))
+
+        XCTAssertEqual(
+            feed.episodes.first?.publishedAt,
+            ISO8601DateFormatter().date(from: "2026-11-29T08:30:15Z")?.addingTimeInterval(0.25)
+        )
     }
 
     func testDuplicateEpisodeIdentifiersAreImportedOnlyOnce() throws {
@@ -94,6 +144,52 @@ final class RSSFeedParserTests: XCTestCase {
         XCTAssertEqual(firstFeed.episodes.map(\.id), ["one"])
         XCTAssertEqual(secondFeed.title, "Andra")
         XCTAssertEqual(secondFeed.episodes.map(\.id), ["two"])
+    }
+
+
+    func testRejectsInvalidAndNegativeDurations() throws {
+        let feedURL = URL(string: "https://example.com/duration.xml")!
+        let xml = """
+        <rss><channel><title>Varaktighetstest</title>
+          <item><title>Negativ</title><guid>negative</guid><itunes:duration xmlns:itunes="urn:itunes">-30</itunes:duration></item>
+          <item><title>Ogiltig</title><guid>invalid</guid><itunes:duration xmlns:itunes="urn:itunes">abc:30</itunes:duration></item>
+          <item><title>Ogiltiga sekunder</title><guid>seconds</guid><itunes:duration xmlns:itunes="urn:itunes">2:75</itunes:duration></item>
+          <item><title>Giltig</title><guid>valid</guid><itunes:duration xmlns:itunes="urn:itunes">01:02:03</itunes:duration></item>
+        </channel></rss>
+        """
+        let feed = try RSSFeedParser(feedURL: feedURL).parse(data: Data(xml.utf8))
+        XCTAssertNil(feed.episodes.first { $0.id == "negative" }?.duration)
+        XCTAssertNil(feed.episodes.first { $0.id == "invalid" }?.duration)
+        XCTAssertNil(feed.episodes.first { $0.id == "seconds" }?.duration)
+        XCTAssertEqual(feed.episodes.first { $0.id == "valid" }?.duration, 3_723)
+    }
+
+
+    func testDecodesDecimalAndHexadecimalHTMLEntitiesInDescriptions() {
+        let cleaned = RSSFeedParser.cleanHTML(
+            "Copyright &#169; &#x1F3A7; &amp; &#8211; &#x2014;"
+        )
+
+        XCTAssertEqual(cleaned, "Copyright © 🎧 & – —")
+    }
+
+    func testCleansMarkupAndNormalizesWhitespaceInDescriptions() {
+        let cleaned = RSSFeedParser.cleanHTML(
+            "<p>  Ett <strong>nytt</strong> avsnitt </p><script>alert('x')</script><style>.x{}</style> med   extra\n radbrytningar."
+        )
+
+        XCTAssertEqual(cleaned, "Ett nytt avsnitt med extra radbrytningar.")
+    }
+
+    func testNamedEntityDecodingIsSinglePassAndCaseInsensitive() {
+        let cleaned = RSSFeedParser.cleanHTML("&AMP; &Lt; &amp;lt; &hellip;")
+
+        XCTAssertEqual(cleaned, "& < &lt; …")
+    }
+
+    func testLeavesInvalidNumericHTMLEntitiesReadable() {
+        let cleaned = RSSFeedParser.cleanHTML("Invalid &#xZZZZ; and &#99999999;")
+        XCTAssertEqual(cleaned, "Invalid &#xZZZZ; and &#99999999;")
     }
 
     func testRejectsFeedWithoutTitle() {

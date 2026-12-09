@@ -1,144 +1,92 @@
 import SwiftUI
 import SwiftData
 
+private enum InboxFilter: String, CaseIterable {
+    case new
+    case saved
+    case inProgress
+
+    var title: String {
+        switch self {
+        case .new: return "Nya"
+        case .saved: return "Sparade"
+        case .inProgress: return "Påbörjade"
+        }
+    }
+}
+
+private struct InboxCounts {
+    var new = 0
+    var saved = 0
+    var inProgress = 0
+
+    init(episodes: [StoredEpisode]) {
+        for episode in episodes {
+            if episode.isInInbox && !episode.isPlayed { new += 1 }
+            if episode.isSaved { saved += 1 }
+            if !episode.isPlayed && episode.playbackPosition > 5 { inProgress += 1 }
+        }
+    }
+
+    subscript(filter: InboxFilter) -> Int {
+        switch filter {
+        case .new: return new
+        case .saved: return saved
+        case .inProgress: return inProgress
+        }
+    }
+}
+
 struct InboxView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var downloadingEpisodeIDs: Set<String> = []
     @State private var downloadError: String?
+    @State private var persistenceError: String?
     @State private var expandedEpisodeID: String?
     @State private var playlistEpisodeID: String?
+    @State private var showingSettings = false
     @Query(sort: \PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
+    @Query private var subscriptions: [PodcastSubscription]
 
+    @State private var selectedFilter: InboxFilter = .new
+    // Only fetch episodes that can appear in one of the inbox filters.
+    // Large imported archives should not force the inbox to materialize the full history.
     @Query(
-        filter: #Predicate<StoredEpisode> { $0.isInInbox && !$0.isPlayed },
+        filter: #Predicate<StoredEpisode> {
+            $0.isInInbox || $0.isSaved || $0.playbackPosition > 5
+        },
         sort: \StoredEpisode.firstSeenAt,
         order: .reverse
     )
-    private var episodes: [StoredEpisode]
+    private var allEpisodes: [StoredEpisode]
+
+    private var episodes: [StoredEpisode] {
+        switch selectedFilter {
+        case .new: return allEpisodes.filter { $0.isInInbox && !$0.isPlayed }
+        case .saved: return allEpisodes.filter { $0.isSaved }
+        case .inProgress: return allEpisodes.filter { !$0.isPlayed && $0.playbackPosition > 5 }
+        }
+    }
+
+    /// The three filter badges share one pass over the inbox's bounded query.
+    private var counts: InboxCounts { InboxCounts(episodes: allEpisodes) }
 
     let onPlay: (Episode) -> Void
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 26) {
-                    VStack(alignment: .leading, spacing: 9) {
-                        Text("DIN LYSSNINGSINKORG")
-                            .font(.system(size: 10, weight: .bold))
-                            .tracking(1.35)
-                            .foregroundStyle(PoddyTheme.accent)
-                        HStack(alignment: .center) {
-                            Text("Inkorg")
-                                .font(PoddyTheme.titleFont(34))
-                                .tracking(-1.1)
-                                .foregroundStyle(PoddyTheme.ink)
-                            Spacer()
-                            Text("\(episodes.count)")
-                                .font(.system(size: 14, weight: .bold, design: .rounded))
-                                .foregroundStyle(PoddyTheme.accent)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 7)
-                                .background(PoddyTheme.accentSoft, in: Capsule())
-                        }
-                        Text(episodes.isEmpty
-                             ? "Dina nya avsnitt samlas här innan du bestämmer vad du vill lyssna på."
-                             : "Nytt från poddarna du följer. Spela direkt eller sortera vidare.")
-                            .font(.system(size: 15))
-                            .lineSpacing(3)
-                            .foregroundStyle(PoddyTheme.secondaryInk)
-                            .fixedSize(horizontal: false, vertical: true)
-                        HStack(spacing: 8) {
-                            Label("Spela", systemImage: "play.fill")
-                            Text("·")
-                            Label("Lägg i kö", systemImage: "text.line.first.and.arrowtriangle.forward")
-                            Text("·")
-                            Label("Spara i lista", systemImage: "text.badge.plus")
-                        }
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(PoddyTheme.secondaryInk)
-                        .padding(.top, 3)
-                    }
-                    .padding(.top, 14)
+                VStack(alignment: .leading, spacing: 20) {
+                    header
+                    filterButtons
 
-                    if episodes.isEmpty {
-                        PoddyEmptyState(
-                            symbol: "tray",
-                            title: "Inkorgen är tom",
-                            message: "När dina poddar släpper nya avsnitt dyker de upp här. Lägg till några favoriter för att komma igång."
-                        )
-                        .padding(.top, 12)
-                    } else {
-                        LazyVStack(spacing: 0) {
-                            ForEach(episodes) { stored in
-                                EpisodeRow(
-                                    episode: makeEpisode(stored),
-                                    isExpanded: expandedEpisodeID == stored.stableID,
-                                    isSaved: stored.isSaved,
-                                    isDownloaded: hasDownload(stored),
-                                    isDownloading: downloadingEpisodeIDs.contains(stored.stableID),
-                                    onToggle: {
-                                        withAnimation(.snappy(duration: 0.22)) {
-                                            expandedEpisodeID = expandedEpisodeID == stored.stableID ? nil : stored.stableID
-                                        }
-                                    },
-                                    onPlay: { onPlay(makeEpisode(stored)) },
-                                    onQueue: { addToQueue(stored) },
-                                    onDownload: { download(stored) },
-                                    onMarkPlayed: {
-                                        stored.isPlayed = true
-                                        stored.isInInbox = false
-                                        stored.playbackPosition = 0
-                                        expandedEpisodeID = nil
-                                        try? modelContext.save()
-                                    },
-                                    onSave: {
-                                        stored.isSaved.toggle()
-                                        try? modelContext.save()
-                                    },
-                                    onAddToPlaylist: { playlistEpisodeID = stored.stableID },
-                                    onRemove: {
-                                        stored.isInInbox = false
-                                        expandedEpisodeID = nil
-                                        try? modelContext.save()
-                                    }
-                                )
-                                .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                                    Button { download(stored) } label: {
-                                        Label(hasDownload(stored) ? "Nedladdad" : "Ladda ner", systemImage: "arrow.down.circle")
-                                    }
-                                    .disabled(downloadingEpisodeIDs.contains(stored.stableID) || hasDownload(stored))
-                                    .tint(.blue)
-
-                                    Button {
-                                        stored.isPlayed = true
-                                        stored.isInInbox = false
-                                        stored.playbackPosition = 0
-                                        try? modelContext.save()
-                                    } label: {
-                                        Label("Lyssnat", systemImage: "checkmark")
-                                    }
-                                    .tint(.green)
-
-                                    Button { addToQueue(stored) } label: {
-                                        Label("Lägg i kön", systemImage: "text.line.first.and.arrowtriangle.forward")
-                                    }
-                                    .tint(PoddyTheme.accent)
-                                }
-                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                    Button {
-                                        stored.isInInbox = false
-                                        try? modelContext.save()
-                                    } label: {
-                                        Label("Ta bort", systemImage: "tray.and.arrow.down")
-                                    }
-                                    .tint(.red)
-                                }
-                            }
-                        }
-                    }
+                    episodeList
                 }
-                .padding(.horizontal, 20)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 18)
+                .padding(.top, 16)
                 .padding(.bottom, 32)
+                .frame(maxWidth: .infinity)
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
@@ -151,6 +99,14 @@ struct InboxView: View {
                 }
                 Button("Avbryt", role: .cancel) { playlistEpisodeID = nil }
             }
+            .alert("Ändringen kunde inte sparas", isPresented: Binding(
+                get: { persistenceError != nil },
+                set: { if !$0 { persistenceError = nil } }
+            )) {
+                Button("OK", role: .cancel) { persistenceError = nil }
+            } message: {
+                Text(persistenceError ?? "Försök igen.")
+            }
             .alert("Nedladdningen misslyckades", isPresented: Binding(
                 get: { downloadError != nil },
                 set: { if !$0 { downloadError = nil } }
@@ -159,6 +115,302 @@ struct InboxView: View {
             } message: {
                 Text(downloadError ?? "Ett okänt fel inträffade.")
             }
+            .sheet(isPresented: $showingSettings) {
+                NavigationStack {
+                    GlobalSettingsView()
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var episodeList: some View {
+        if episodes.isEmpty {
+            emptyState
+        } else {
+            LazyVStack(spacing: 0) {
+                ForEach(episodes) { stored in
+                    inboxRow(for: stored)
+                }
+            }
+        }
+    }
+
+    private func inboxRow(for stored: StoredEpisode) -> some View {
+        EpisodeRow(
+            episode: makeEpisode(stored),
+            isExpanded: expandedEpisodeID == stored.stableID,
+            isSaved: stored.isSaved,
+            isDownloaded: hasDownload(stored),
+            isDownloading: downloadingEpisodeIDs.contains(stored.stableID),
+            onToggle: {
+                withAnimation(.snappy(duration: 0.2)) {
+                    expandedEpisodeID = expandedEpisodeID == stored.stableID ? nil : stored.stableID
+                }
+            },
+            onPlay: { onPlay(makeEpisode(stored)) },
+            onQueue: { addToQueue(stored) },
+            onDownload: { download(stored) },
+            onMarkPlayed: { markPlayed(stored) },
+            onSave: {
+                let previousValue = stored.isSaved
+                stored.isSaved.toggle()
+                saveChanges {
+                    stored.isSaved = previousValue
+                }
+            },
+            onAddToPlaylist: { playlistEpisodeID = stored.stableID },
+            removeActionTitle: selectedFilter == .saved ? "Ta bort från sparade" : "Arkivera avsnitt",
+            canQueue: stored.isInCurrent && !stored.isPlayed,
+            onRemove: {
+                if selectedFilter == .saved {
+                    let previousValue = stored.isSaved
+                    stored.isSaved = false
+                    saveChanges {
+                        stored.isSaved = previousValue
+                    }
+                } else {
+                    archive(stored)
+                }
+            }
+        )
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .center, spacing: 12) {
+                Button { showingSettings = true } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(PoddyTheme.ink)
+                        .frame(width: 38, height: 38)
+                        .background(PoddyTheme.surface, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Inställningar")
+                PoddyMascotView(pose: .inbox, size: 82)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Inkorg")
+                        .font(PoddyTheme.titleFont(34))
+                        .tracking(-1.1)
+                        .foregroundStyle(PoddyTheme.ink)
+                    Capsule().fill(PoddyTheme.accent).frame(width: 34, height: 4)
+                }
+                Spacer()
+                if selectedFilter == .new && !episodes.isEmpty {
+                    Menu {
+                        Button {
+                            markAllAsPlayed()
+                        } label: {
+                            Label("Markera alla som lyssnade", systemImage: "checkmark.circle")
+                        }
+                        Button(role: .destructive) {
+                            archiveAll()
+                        } label: {
+                            Label("Arkivera alla", systemImage: "archivebox")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .font(.system(size: 21, weight: .regular))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                            .frame(width: 36, height: 36)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Inkorgsalternativ")
+                }
+            }
+        }
+    }
+
+    private var filterButtons: some View {
+        HStack(spacing: 8) {
+            ForEach(InboxFilter.allCases, id: \.self) { filter in
+                Button {
+                    withAnimation(.easeInOut(duration: 0.16)) {
+                        selectedFilter = filter
+                        expandedEpisodeID = nil
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(filter.title)
+                        Text("\(counts[filter])")
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(selectedFilter == filter ? .white : PoddyTheme.secondaryInk)
+                    .padding(.horizontal, 17)
+                    .padding(.vertical, 10)
+                    .background(selectedFilter == filter ? PoddyTheme.accent : PoddyTheme.surface, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.top, 2)
+    }
+
+    private var emptyState: some View {
+        PoddyEmptyState(
+            symbol: selectedFilter == .new ? "tray" : selectedFilter == .saved ? "bookmark" : "play.circle",
+            title: selectedFilter == .new ? "Inkorgen är tom" : selectedFilter == .saved ? "Inga sparade avsnitt" : "Inga påbörjade avsnitt",
+            message: selectedFilter == .new
+                ? "Gå till Alla i en podcast och tryck på plus för att lägga ett avsnitt bland Aktiva och i inkorgen."
+                : selectedFilter == .saved
+                    ? "Avsnitt du sparar samlas här."
+                    : "Avsnitt du har börjat lyssna på men inte avslutat visas här."
+        )
+        .padding(.top, 8)
+    }
+
+    /// Save a focused inbox change without rolling back unrelated edits in the
+    /// shared SwiftData context. The caller supplies the inverse mutation.
+    private func saveChanges(onFailure restoreChange: () -> Void) {
+        do {
+            try modelContext.save()
+        } catch {
+            restoreChange()
+            persistenceError = error.localizedDescription
+        }
+    }
+
+    private func markAllAsPlayed() {
+        markEpisodesPlayed(episodes)
+    }
+
+    private func archiveAll() {
+        let previouslyInInbox = episodes.filter(\.isInInbox)
+        previouslyInInbox.forEach { $0.isInInbox = false }
+        expandedEpisodeID = nil
+        saveChanges {
+            previouslyInInbox.forEach { $0.isInInbox = true }
+        }
+    }
+
+    private func markPlayed(_ stored: StoredEpisode) {
+        markEpisodesPlayed([stored])
+    }
+
+    /// Persist played state and cleared download metadata before deleting files.
+    /// A failed database save must never leave a live record pointing at deleted audio.
+    private func markEpisodesPlayed(_ batch: [StoredEpisode]) {
+        guard !batch.isEmpty else { return }
+        let episodeIDs = Set(batch.map(\.stableID))
+        let previousEpisodeStates = batch.map {
+            ($0, $0.isPlayed, $0.isInInbox, $0.playbackPosition, $0.downloadedAudioPath, $0.downloadedAt)
+        }
+        let queuedItemsBeforeChange: [QueuedEpisode]
+        do {
+            queuedItemsBeforeChange = try modelContext.fetch(
+                FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
+            )
+        } catch {
+            persistenceError = "Kön kunde inte läsas: \(error.localizedDescription)"
+            return
+        }
+        let queueItemsToRemove = queuedItemsBeforeChange.filter { episodeIDs.contains($0.episodeID) }
+        let previousQueuePositions = queuedItemsBeforeChange.map { ($0, $0.position) }
+
+        let subscriptionsByFeedURL = Dictionary(
+            subscriptions.map { ($0.feedURL, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let downloadsToRemove = batch.compactMap { stored -> (episode: StoredEpisode, path: String, date: Date?)? in
+            guard !stored.isSaved,
+                  subscriptionsByFeedURL[stored.podcastFeedURL]?.deleteAfterListening == true,
+                  let path = stored.downloadedAudioPath else { return nil }
+            return (stored, path, stored.downloadedAt)
+        }
+
+        for stored in batch {
+            stored.isPlayed = true
+            stored.isInInbox = false
+            stored.playbackPosition = 0
+        }
+        for item in downloadsToRemove {
+            item.episode.downloadedAudioPath = nil
+            item.episode.downloadedAt = nil
+        }
+        do {
+            try removeQueuedEpisodes(withIDs: episodeIDs)
+        } catch {
+            for (episode, wasPlayed, wasInInbox, oldPosition, oldPath, oldDate) in previousEpisodeStates {
+                episode.isPlayed = wasPlayed
+                episode.isInInbox = wasInInbox
+                episode.playbackPosition = oldPosition
+                episode.downloadedAudioPath = oldPath
+                episode.downloadedAt = oldDate
+            }
+            persistenceError = "Kön kunde inte uppdateras: \(error.localizedDescription)"
+            return
+        }
+        expandedEpisodeID = nil
+
+        do {
+            try modelContext.save()
+        } catch {
+            // Restore only the records touched by this operation. A shared
+            // context rollback could discard unrelated pending user changes.
+            for (episode, wasPlayed, wasInInbox, oldPosition, oldPath, oldDate) in previousEpisodeStates {
+                episode.isPlayed = wasPlayed
+                episode.isInInbox = wasInInbox
+                episode.playbackPosition = oldPosition
+                episode.downloadedAudioPath = oldPath
+                episode.downloadedAt = oldDate
+            }
+            for item in queueItemsToRemove {
+                modelContext.insert(item)
+            }
+            for (item, position) in previousQueuePositions {
+                item.position = position
+            }
+            downloadError = "Ändringen kunde inte sparas: \(error.localizedDescription)"
+            return
+        }
+
+        var failedRemovals: [(episode: StoredEpisode, path: String, date: Date?, message: String)] = []
+        for item in downloadsToRemove {
+            do {
+                if FileManager.default.fileExists(atPath: item.path) {
+                    try FileManager.default.removeItem(at: URL(fileURLWithPath: item.path))
+                }
+            } catch {
+                failedRemovals.append((item.episode, item.path, item.date, error.localizedDescription))
+            }
+        }
+
+        guard !failedRemovals.isEmpty else { return }
+        for item in failedRemovals {
+            item.episode.downloadedAudioPath = item.path
+            item.episode.downloadedAt = item.date
+        }
+        do {
+            try modelContext.save()
+            downloadError = "\(failedRemovals.count) nedladdad(e) ljudfil(er) kunde inte raderas. Nedladdningsstatus har behållits."
+        } catch {
+            downloadError = "En ljudfil kunde inte raderas och nedladdningsstatus kunde inte sparas om. Ljudfilen finns kvar på enheten. \(error.localizedDescription)"
+        }
+    }
+
+    private func removeQueuedEpisodes(withIDs episodeIDs: Set<String>) throws {
+        guard !episodeIDs.isEmpty else { return }
+        let queuedItems = try modelContext.fetch(
+            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
+        )
+        for item in queuedItems where episodeIDs.contains(item.episodeID) {
+            modelContext.delete(item)
+        }
+        let remaining = queuedItems.filter { !episodeIDs.contains($0.episodeID) }
+        for (index, item) in remaining.enumerated() {
+            item.position = index
+        }
+    }
+
+    private func archive(_ stored: StoredEpisode) {
+        let wasInInbox = stored.isInInbox
+        stored.isInInbox = false
+        if expandedEpisodeID == stored.stableID { expandedEpisodeID = nil }
+        saveChanges {
+            stored.isInInbox = wasInInbox
         }
     }
 
@@ -168,12 +420,16 @@ struct InboxView: View {
         let descriptor = FetchDescriptor<PlaylistEpisode>(predicate: #Predicate {
             $0.playlistID == playlistID && $0.episodeID == episodeID
         })
-        if (try? modelContext.fetch(descriptor).isEmpty) == true {
-            modelContext.insert(PlaylistEpisode(playlistID: playlistID, episodeID: episodeID))
-            if let stored = episodes.first(where: { $0.stableID == episodeID }) {
-                stored.isInInbox = false
+        do {
+            if try modelContext.fetch(descriptor).isEmpty {
+                let entry = PlaylistEpisode(playlistID: playlistID, episodeID: episodeID)
+                modelContext.insert(entry)
+                saveChanges {
+                    modelContext.delete(entry)
+                }
             }
-            try? modelContext.save()
+        } catch {
+            persistenceError = "Spellistan kunde inte uppdateras: \(error.localizedDescription)"
         }
         playlistEpisodeID = nil
     }
@@ -195,12 +451,32 @@ struct InboxView: View {
             do {
                 let localURL = try await EpisodeDownloadService.download(from: url)
                 let descriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == episodeID })
-                if let refreshed = try? modelContext.fetch(descriptor).first {
-                    refreshed.downloadedAudioPath = localURL.path
-                    refreshed.downloadedAt = .now
-                    try? modelContext.save()
-                } else {
+                let refreshed: StoredEpisode
+                do {
+                    guard let fetched = try modelContext.fetch(descriptor).first else {
+                        try? FileManager.default.removeItem(at: localURL)
+                        downloadError = "Avsnittet finns inte längre i biblioteket."
+                        return
+                    }
+                    refreshed = fetched
+                } catch {
                     try? FileManager.default.removeItem(at: localURL)
+                    downloadError = "Biblioteket kunde inte läsas: \(error.localizedDescription)"
+                    return
+                }
+
+                let previousPath = refreshed.downloadedAudioPath
+                let previousDate = refreshed.downloadedAt
+                refreshed.downloadedAudioPath = localURL.path
+                refreshed.downloadedAt = .now
+                do {
+                    try modelContext.save()
+                } catch {
+                    // Preserve unrelated pending changes in the shared context.
+                    refreshed.downloadedAudioPath = previousPath
+                    refreshed.downloadedAt = previousDate
+                    try? FileManager.default.removeItem(at: localURL)
+                    downloadError = "Ljudfilen hämtades men kunde inte sparas i biblioteket. Försök igen."
                 }
             } catch {
                 downloadError = error.localizedDescription
@@ -209,14 +485,23 @@ struct InboxView: View {
     }
 
     private func addToQueue(_ stored: StoredEpisode) {
+        // Saved and historical rows can appear in these filters without being active.
+        // Only explicitly selected, unplayed episodes are eligible for the queue.
+        guard stored.isInCurrent, !stored.isPlayed else { return }
         let episodeID = stored.stableID
         let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == episodeID })
-        guard (try? modelContext.fetch(descriptor).isEmpty) == true else { return }
-        let allItems = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
-        let nextPosition = (allItems.map(\.position).max() ?? -1) + 1
-        modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
-        stored.isInInbox = false
-        try? modelContext.save()
+        do {
+            guard try modelContext.fetch(descriptor).isEmpty else { return }
+            let allItems = try modelContext.fetch(FetchDescriptor<QueuedEpisode>())
+            let nextPosition = (allItems.map(\.position).max() ?? -1) + 1
+            let queued = QueuedEpisode(episodeID: episodeID, position: nextPosition)
+            modelContext.insert(queued)
+            saveChanges {
+                modelContext.delete(queued)
+            }
+        } catch {
+            persistenceError = "Avsnittet kunde inte läggas i kön: \(error.localizedDescription)"
+        }
     }
 
     private func localAudioURL(for stored: StoredEpisode) -> URL? {

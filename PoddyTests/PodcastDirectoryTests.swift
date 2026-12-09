@@ -82,3 +82,81 @@ final class PodcastDirectoryTests: XCTestCase {
         XCTAssertTrue(response.results.isEmpty)
     }
 }
+
+
+final class ApplePodcastChartCacheTests: XCTestCase {
+    func testChartCacheRoundTripsItems() throws {
+        let suiteName = "ApplePodcastChartCacheTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let item = ApplePodcastChartItem(
+            id: "podcast-1",
+            name: "Teknikpodden",
+            artistName: "Exempelredaktionen",
+            artworkUrl100: URL(string: "https://example.com/artwork.jpg"),
+            url: URL(string: "https://example.com/podcast/1")
+        )
+
+        ApplePodcastChartCache.save([item], for: "top", to: defaults)
+        let restored = ApplePodcastChartCache.load("top", from: defaults)
+
+        XCTAssertEqual(restored.count, 1)
+        XCTAssertEqual(restored.first?.id, item.id)
+        XCTAssertEqual(restored.first?.name, item.name)
+        XCTAssertEqual(restored.first?.artworkUrl100, item.artworkUrl100)
+    }
+
+    func testEmptyRefreshDoesNotOverwriteCachedChart() throws {
+        let suiteName = "ApplePodcastChartCacheEmptyTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let item = ApplePodcastChartItem(
+            id: "podcast-2",
+            name: "Historiepodden",
+            artistName: "Historikerna",
+            artworkUrl100: nil,
+            url: nil
+        )
+        ApplePodcastChartCache.save([item], for: "new-releases", to: defaults)
+        ApplePodcastChartCache.save([], for: "new-releases", to: defaults)
+
+        XCTAssertEqual(ApplePodcastChartCache.load("new-releases", from: defaults).first?.id, item.id)
+    }
+    func testFreshChartCacheRemainsFreshUntilMaximumAgeExpires() throws {
+        let suiteName = "ApplePodcastChartCacheFreshnessTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let savedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let item = ApplePodcastChartItem(
+            id: "podcast-fresh",
+            name: "Dagens podd",
+            artistName: "Redaktionen",
+            artworkUrl100: nil,
+            url: nil
+        )
+        ApplePodcastChartCache.save([item], for: "top", at: savedAt, to: defaults)
+
+        XCTAssertTrue(ApplePodcastChartCache.isFresh(
+            "top",
+            now: savedAt.addingTimeInterval(5 * 60 * 60),
+            from: defaults
+        ))
+        XCTAssertFalse(ApplePodcastChartCache.isFresh(
+            "top",
+            now: savedAt.addingTimeInterval(6 * 60 * 60),
+            from: defaults
+        ))
+    }
+
+    func testChartWithoutTimestampIsNotConsideredFresh() throws {
+        let suiteName = "ApplePodcastChartCacheMissingTimestampTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        XCTAssertFalse(ApplePodcastChartCache.isFresh("top", from: defaults))
+    }
+
+}

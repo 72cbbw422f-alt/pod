@@ -7,19 +7,32 @@ settings:
   base:
     SWIFT_VERSION: "5.9"
     TARGETED_DEVICE_FAMILY: "1,2"
-    MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "7"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    MARKETING_VERSION: "1.3"
+    CURRENT_PROJECT_VERSION: "52"
+    INFOPLIST_KEY_CFBundleDisplayName: Poddy
+    INFOPLIST_KEY_UIUserInterfaceStyle: Light
+    INFOPLIST_KEY_UILaunchStoryboardName: LaunchScreen
 targets:
   Poddy:
     type: application
     platform: iOS
     sources:
       - path: Poddy
-    info:
-      path: Poddy/Info.plist
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: se.poddy.app
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Poddy/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MARKETING_VERSION: "1.3"
+        CURRENT_PROJECT_VERSION: "52"
+        INFOPLIST_KEY_UIRequiresFullScreen: YES
+        INFOPLIST_KEY_UIStatusBarHidden: YES
+        INFOPLIST_KEY_UIUserInterfaceStyle: Light
+        INFOPLIST_KEY_UILaunchStoryboardName: LaunchScreen
+    info:
+      path: Poddy/Info.plist
     scheme:
       testTargets:
         - PoddyTests

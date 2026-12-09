@@ -2,6 +2,7 @@ import AVFoundation
 import MediaPlayer
 import Combine
 import Foundation
+import UIKit
 
 @MainActor
 final class AudioPlaybackController: ObservableObject {
@@ -9,12 +10,16 @@ final class AudioPlaybackController: ObservableObject {
     @Published private(set) var isPlaying = false
     @Published private(set) var currentTime: TimeInterval = 0
     @Published private(set) var duration: TimeInterval = 0
-    @Published private(set) var playbackRate: Float = UserDefaults.standard.object(forKey: "poddy.playbackRate") as? Float ?? 1.0
+    @Published private(set) var playbackRate: Float = {
+        (UserDefaults.standard.object(forKey: "poddy.playbackRate") as? NSNumber)?.floatValue ?? 1.0
+    }()
     @Published private(set) var errorMessage: String?
     @Published private(set) var playbackFinishedCount = 0
     @Published private(set) var voiceBoostEnabled = UserDefaults.standard.bool(forKey: "poddy.voiceBoostEnabled")
+    @Published private(set) var voiceBoostStatus = UserDefaults.standard.bool(forKey: "poddy.voiceBoostEnabled") ? "Kontrollerar…" : "Av"
     @Published private(set) var sleepTimerRemaining: TimeInterval?
     @Published private(set) var sleepTimerEndsWithEpisode = false
+    @Published private(set) var shouldStopQueueAfterCurrentEpisode = false
 
     private var sleepTimerTask: Task<Void, Never>?
     private var sleepTimerDeadline: Date?
@@ -22,43 +27,121 @@ final class AudioPlaybackController: ObservableObject {
     private var completionObserver: NSObjectProtocol?
     private var timeObserver: Any?
     private var statusObservation: NSKeyValueObservation?
+    private var timeControlObservation: NSKeyValueObservation?
+    private var isRecoveringFromStall = false
+    private var itemNotificationObservers: [NSObjectProtocol] = []
     private var interruptionObserver: NSObjectProtocol?
     private var routeChangeObserver: NSObjectProtocol?
     private var shouldResumeAfterInterruption = false
+    // Tracks listener intent separately from AVPlayer transport state. iOS may
+    // pause AVPlayer before delivering the interruption notification.
+    private var wantsPlayback = false
+    private var shouldAutoplayWhenReady = false
     private var voiceBoostTap: VoiceBoostAudioTap?
+    private var voiceBoostFormatSupported: Bool?
     private var voiceBoostInstallGeneration = 0
+    private var introSkipSeconds: TimeInterval = 0
+    private var outroSkipSeconds: TimeInterval = 0
+    private var didApplyIntroSkip = false
+    private var didApplyOutroSkip = false
+    private var artworkTask: Task<Void, Never>?
+    private var artworkTaskRequestID: UUID?
+    private var artworkRequestID = UUID()
 
     init() {
+        // UserDefaults may contain stale or malformed values from an older build.
+        if !playbackRate.isFinite || !(0.5...3.0).contains(playbackRate) {
+            playbackRate = 1.0
+            UserDefaults.standard.set(Double(playbackRate), forKey: "poddy.playbackRate")
+        }
         configureAudioSession()
         configureRemoteCommands()
         addPeriodicTimeObserver()
+        observePlayerTimeControl()
         observePlaybackCompletion()
         observeAudioSessionEvents()
     }
 
-    func load(url: URL, title: String, artist: String, startAt: TimeInterval = 0) {
+    func load(url: URL, title: String, artist: String, artworkURL: String? = nil, startAt: TimeInterval = 0, introSkipSeconds: TimeInterval = 0, outroSkipSeconds: TimeInterval = 0, autoplay: Bool = true) {
+        // Global playback defaults can be changed in Settings while this
+        // long-lived controller is already alive. Refresh them for each new
+        // episode so the next selection uses the latest saved preferences.
+        let defaults = UserDefaults.standard
+        let savedRate = (defaults.object(forKey: "poddy.playbackRate") as? NSNumber)?.floatValue ?? 1.0
+        if savedRate.isFinite && (0.5...3.0).contains(savedRate) {
+            playbackRate = savedRate
+        } else {
+            playbackRate = 1.0
+            defaults.set(Double(playbackRate), forKey: "poddy.playbackRate")
+        }
+        voiceBoostEnabled = defaults.bool(forKey: "poddy.voiceBoostEnabled")
+
         errorMessage = nil
-        currentTime = max(0, startAt)
+        artworkTask?.cancel()
+        artworkTask = nil
+        artworkTaskRequestID = nil
+        artworkRequestID = UUID()
+        let artworkID = artworkRequestID
+        self.introSkipSeconds = introSkipSeconds.isFinite ? min(max(0, introSkipSeconds), 120) : 0
+        self.outroSkipSeconds = outroSkipSeconds.isFinite ? min(max(0, outroSkipSeconds), 120) : 0
+        didApplyIntroSkip = false
+        didApplyOutroSkip = false
+        // Interruption and stall state belongs to the previous AVPlayerItem.
+        // Do not let a new selection inherit an old route/interruption decision.
+        shouldResumeAfterInterruption = false
+        isRecoveringFromStall = false
+        statusObservation = nil
+        shouldAutoplayWhenReady = autoplay
+        wantsPlayback = autoplay
+        player.pause()
+        isPlaying = false
+        let requestedStart = startAt.isFinite ? max(0, startAt) : 0
+        currentTime = requestedStart
         duration = 0
+        clearItemNotificationObservers()
         let item = AVPlayerItem(url: url)
         player.replaceCurrentItem(with: item)
+        observeItemFailures(item)
         installVoiceBoost(on: item)
         statusObservation = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, self.player.currentItem === item else { return }
                 if item.status == .failed {
+                    self.shouldAutoplayWhenReady = false
+                    self.wantsPlayback = false
+                    self.isPlaying = false
+                    self.deactivateAudioSession()
                     self.errorMessage = item.error?.localizedDescription ?? "Avsnittet kunde inte spelas."
+                    self.updatePlaybackState()
                 } else if item.status == .readyToPlay {
-                    self.duration = item.duration.seconds.isFinite ? item.duration.seconds : 0
-                    if startAt > 0 {
-                        self.player.seek(to: CMTime(seconds: startAt, preferredTimescale: 600))
+                    let seconds = item.duration.seconds
+                    self.duration = seconds.isFinite && seconds > 0 ? seconds : 0
+                    let resumePosition = requestedStart <= 2 && self.introSkipSeconds > 0 ? max(requestedStart, self.introSkipSeconds) : requestedStart
+                    let safeStart = self.duration > 0 ? min(resumePosition, self.duration) : resumePosition
+                    self.didApplyIntroSkip = self.introSkipSeconds <= 0 || requestedStart > 2 || safeStart >= self.duration
+                    self.updateNowPlaying(title: title, artist: artist, artworkURL: artworkURL, requestID: artworkID)
+                    if safeStart > 0 {
+                        self.player.seek(
+                            to: CMTime(seconds: safeStart, preferredTimescale: 600),
+                            toleranceBefore: .zero,
+                            toleranceAfter: .zero
+                        ) { _ in
+                            Task { @MainActor [weak self, weak item] in
+                                guard let self, let item,
+                                      self.player.currentItem === item,
+                                      self.shouldAutoplayWhenReady else { return }
+                                self.shouldAutoplayWhenReady = false
+                                self.play()
+                            }
+                        }
+                    } else if self.shouldAutoplayWhenReady {
+                        self.shouldAutoplayWhenReady = false
+                        self.play()
                     }
-                    self.updateNowPlaying(title: title, artist: artist)
                 }
             }
         }
-        updateNowPlaying(title: title, artist: artist)
-        play()
+        updateNowPlaying(title: title, artist: artist, artworkURL: artworkURL, requestID: artworkID)
     }
 
     func togglePlayback() {
@@ -66,10 +149,29 @@ final class AudioPlaybackController: ObservableObject {
     }
 
     func play() {
+        guard let item = player.currentItem, item.status != .failed else {
+            wantsPlayback = false
+            shouldAutoplayWhenReady = false
+            isPlaying = false
+            return
+        }
+        wantsPlayback = true
+        if item.status == .unknown {
+            shouldAutoplayWhenReady = true
+            return
+        }
         do {
             try AVAudioSession.sharedInstance().setActive(true)
         } catch {
+            // Do not retain a pending play request when iOS refuses to activate
+            // the audio session. A later interruption/route event must not turn
+            // this failed user action into an unexpected automatic restart.
+            wantsPlayback = false
+            shouldAutoplayWhenReady = false
+            shouldResumeAfterInterruption = false
+            isPlaying = false
             errorMessage = error.localizedDescription
+            updatePlaybackState()
             return
         }
         player.playImmediately(atRate: playbackRate)
@@ -78,16 +180,42 @@ final class AudioPlaybackController: ObservableObject {
     }
 
     func pause() {
+        wantsPlayback = false
+        shouldAutoplayWhenReady = false
+        // An explicit pause (including a headphone-route change) overrides any
+        // pending system-interruption resume request. Without this reset, iOS
+        // could send an interruption-ended event later and restart playback
+        // against the listener's most recent action.
+        shouldResumeAfterInterruption = false
         player.pause()
         isPlaying = false
+        deactivateAudioSession()
         updatePlaybackState()
+    }
+
+    /// Release the playback audio session after an explicit pause or completion
+    /// so other audio apps can resume promptly. play() reactivates it on demand.
+    private func deactivateAudioSession() {
+        do {
+            try AVAudioSession.sharedInstance().setActive(
+                false,
+                options: [.notifyOthersOnDeactivation]
+            )
+        } catch {
+            // Deactivation is best-effort; it must not replace the playback state
+            // or hide the original error from the listener.
+        }
     }
 
     func setVoiceBoostEnabled(_ enabled: Bool) {
         voiceBoostEnabled = enabled
+        voiceBoostStatus = enabled ? "Kontrollerar…" : "Av"
         UserDefaults.standard.set(enabled, forKey: "poddy.voiceBoostEnabled")
         if let voiceBoostTap {
             voiceBoostTap.setEnabled(enabled)
+            if enabled {
+                voiceBoostStatus = voiceBoostFormatSupported.map { $0 ? "Aktiv" : "Ej tillgänglig" } ?? "Kontrollerar…"
+            }
         } else if let item = player.currentItem {
             installVoiceBoost(on: item)
         }
@@ -98,10 +226,32 @@ final class AudioPlaybackController: ObservableObject {
         let generation = voiceBoostInstallGeneration
         item.audioMix = nil
         voiceBoostTap = nil
+        voiceBoostFormatSupported = nil
 
+        // Voice Boost is opt-in. Do not load audio tracks or create an
+        // MTAudioProcessingTap during normal playback when the feature is off.
+        guard voiceBoostEnabled else {
+            voiceBoostStatus = "Av"
+            return
+        }
+
+        voiceBoostStatus = "Kontrollerar…"
         Task { [weak self, weak item] in
             guard let self, let item else { return }
-            let tap = await VoiceBoostAudioTap.install(on: item, enabled: self.voiceBoostEnabled)
+            let tap = await VoiceBoostAudioTap.install(
+                on: item,
+                enabled: self.voiceBoostEnabled,
+                onFormatPrepared: { [weak self, weak item] isSupported in
+                    Task { @MainActor [weak self, weak item] in
+                        guard let self, let item,
+                              self.voiceBoostInstallGeneration == generation,
+                              self.player.currentItem === item,
+                              self.voiceBoostEnabled else { return }
+                        self.voiceBoostFormatSupported = isSupported
+                        self.voiceBoostStatus = isSupported ? "Aktiv" : "Ej tillgänglig"
+                    }
+                }
+            )
 
             // A newer item or toggle may have started another installation while
             // the asset tracks were loading. Only the newest request may attach.
@@ -110,7 +260,7 @@ final class AudioPlaybackController: ObservableObject {
 
             guard let tap else {
                 if self.voiceBoostEnabled {
-                    self.errorMessage = "Voice Boost kunde inte aktiveras för det här avsnittet."
+                    self.voiceBoostStatus = "Ej tillgänglig"
                 }
                 return
             }
@@ -123,14 +273,19 @@ final class AudioPlaybackController: ObservableObject {
     }
 
     func setRate(_ rate: Float) {
-        playbackRate = min(max(rate, 0.5), 3.0)
-        UserDefaults.standard.set(playbackRate, forKey: "poddy.playbackRate")
+        playbackRate = rate.isFinite ? min(max(rate, 0.5), 3.0) : 1.0
+        UserDefaults.standard.set(Double(playbackRate), forKey: "poddy.playbackRate")
         if isPlaying { player.rate = playbackRate }
         updatePlaybackState()
     }
 
     func seek(to seconds: TimeInterval) {
-        let target = CMTime(seconds: max(0, seconds), preferredTimescale: 600)
+        guard seconds.isFinite,
+              let item = player.currentItem,
+              item.status == .readyToPlay else { return }
+        let nonNegative = max(0, seconds)
+        let bounded = duration.isFinite && duration > 0 ? min(nonNegative, duration) : nonNegative
+        let target = CMTime(seconds: bounded, preferredTimescale: 600)
         player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
@@ -139,9 +294,13 @@ final class AudioPlaybackController: ObservableObject {
     }
 
     func setSleepTimer(minutes: Int) {
+        shouldStopQueueAfterCurrentEpisode = false
         sleepTimerTask?.cancel()
         sleepTimerEndsWithEpisode = false
-        let duration = TimeInterval(max(1, minutes) * 60)
+        // Keep the timer within a sensible range and avoid integer overflow
+        // if an invalid value is ever supplied by a caller.
+        let safeMinutes = min(max(1, minutes), 24 * 60)
+        let duration = TimeInterval(safeMinutes) * 60
         sleepTimerDeadline = Date().addingTimeInterval(duration)
         sleepTimerRemaining = duration
         sleepTimerTask = Task { [weak self] in
@@ -165,6 +324,7 @@ final class AudioPlaybackController: ObservableObject {
     }
 
     func setSleepTimerForEndOfEpisode() {
+        shouldStopQueueAfterCurrentEpisode = false
         sleepTimerTask?.cancel()
         sleepTimerTask = nil
         sleepTimerDeadline = nil
@@ -174,6 +334,12 @@ final class AudioPlaybackController: ObservableObject {
 
     func cancelSleepTimer() {
         clearSleepTimer()
+    }
+
+    func consumeQueueStopAfterCurrentEpisode() -> Bool {
+        let shouldStop = shouldStopQueueAfterCurrentEpisode
+        shouldStopQueueAfterCurrentEpisode = false
+        return shouldStop
     }
 
     var sleepTimerLabel: String {
@@ -191,6 +357,72 @@ final class AudioPlaybackController: ObservableObject {
         sleepTimerEndsWithEpisode = false
     }
 
+    /// Observe failures and stalls separately from normal end-of-item.
+    /// This keeps the selected episode intact and exposes the actual AVPlayer
+    /// failure instead of silently dropping the mini-player state.
+    private func observeItemFailures(_ item: AVPlayerItem) {
+        let center = NotificationCenter.default
+        let stalled = center.addObserver(
+            forName: .AVPlayerItemPlaybackStalled,
+            object: item,
+            queue: .main
+        ) { [weak self, weak item] _ in
+            Task { @MainActor in
+                guard let self, let item, self.player.currentItem === item else { return }
+                self.errorMessage = "Uppspelningen har stannat tillfälligt. Poddy försöker återuppta ljudet."
+            }
+        }
+
+        let failed = center.addObserver(
+            forName: .AVPlayerItemFailedToPlayToEndTime,
+            object: item,
+            queue: .main
+        ) { [weak self, weak item] notification in
+            let underlying = notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
+            Task { @MainActor in
+                guard let self, let item, self.player.currentItem === item else { return }
+                // A terminal item failure is not a temporary stall. Clear the
+                // listener's autoplay intent as well as the visible transport state,
+                // otherwise a later interruption callback could unexpectedly restart
+                // an item that has already failed.
+                self.wantsPlayback = false
+                self.shouldAutoplayWhenReady = false
+                self.isPlaying = false
+                self.player.pause()
+                self.deactivateAudioSession()
+                self.errorMessage = underlying?.localizedDescription
+                    ?? item.error?.localizedDescription
+                    ?? "Uppspelningen avbröts innan avsnittet var färdigt."
+                self.updatePlaybackState()
+            }
+        }
+
+        let errorLog = center.addObserver(
+            forName: .AVPlayerItemNewErrorLogEntry,
+            object: item,
+            queue: .main
+        ) { [weak self, weak item] _ in
+            Task { @MainActor in
+                guard let self, let item, self.player.currentItem === item,
+                      let event = item.errorLog()?.events.last else { return }
+                // Server error comments may contain signed URLs or access tokens.
+                // Expose only the numeric status code in the UI.
+                let code = event.errorStatusCode
+                self.errorMessage = code > 0
+                    ? "Ljudfel från uppspelningskällan (\(code))."
+                    : "Ett ljudfel uppstod från uppspelningskällan."
+            }
+        }
+        itemNotificationObservers = [stalled, failed, errorLog]
+    }
+
+    private func clearItemNotificationObservers() {
+        for observer in itemNotificationObservers {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        itemNotificationObservers.removeAll()
+    }
+
     private func observePlaybackCompletion() {
         completionObserver = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemDidPlayToEndTime,
@@ -202,10 +434,17 @@ final class AudioPlaybackController: ObservableObject {
                       let finishedItem = notification.object as? AVPlayerItem,
                       finishedItem === self.player.currentItem else { return }
                 self.isPlaying = false
+                self.wantsPlayback = false
+                self.shouldAutoplayWhenReady = false
                 self.currentTime = self.duration
+                self.deactivateAudioSession()
                 self.updatePlaybackState()
                 self.playbackFinishedCount += 1
-                if self.sleepTimerEndsWithEpisode { self.clearSleepTimer() }
+                if self.sleepTimerEndsWithEpisode {
+                    // Do not advance to the next queued episode when the sleep timer expires.
+                    self.shouldStopQueueAfterCurrentEpisode = true
+                    self.clearSleepTimer()
+                }
             }
         }
     }
@@ -222,8 +461,11 @@ final class AudioPlaybackController: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 if type == .began {
-                    self.shouldResumeAfterInterruption = self.isPlaying
-                    self.pause()
+                    self.shouldResumeAfterInterruption = self.wantsPlayback
+                    self.errorMessage = "iOS avbröt ljudsessionen. Poddy inväntar besked om automatisk återstart."
+                    // AVPlayer/iOS handles the interruption pause. Do not call
+                    // pause() here: doing so can turn a system interruption into
+                    // an explicit user pause and interfere with resumption.
                 } else if type == .ended {
                     let optionsRaw = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
                     let options = AVAudioSession.InterruptionOptions(rawValue: optionsRaw)
@@ -231,6 +473,8 @@ final class AudioPlaybackController: ObservableObject {
                     self.shouldResumeAfterInterruption = false
                     if shouldResume {
                         self.play()
+                    } else {
+                        self.errorMessage = "Ljudavbrottet är över. Tryck på play för att fortsätta."
                     }
                 }
             }
@@ -246,6 +490,7 @@ final class AudioPlaybackController: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 if reason == .oldDeviceUnavailable {
+                    self.errorMessage = "Ljudutrustningen kopplades från. Uppspelningen pausades."
                     self.pause()
                 }
             }
@@ -254,19 +499,64 @@ final class AudioPlaybackController: ObservableObject {
 
     private func configureAudioSession() {
         do {
-            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.allowAirPlay, .allowBluetoothA2DP])
-            try AVAudioSession.sharedInstance().setActive(true)
+            // Configure playback capability at launch, but do not activate the
+            // audio session until the user actually starts an episode. Activating
+            // here can interrupt music or other audio merely by opening Poddy.
+            try AVAudioSession.sharedInstance().setCategory(
+                .playback,
+                mode: .spokenAudio,
+                options: [.allowAirPlay, .allowBluetoothA2DP]
+            )
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
-    private func addPeriodicTimeObserver() {
-        let interval = CMTime(seconds: 0.5, preferredTimescale: 600)
-        timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
+    /// Keep the UI state aligned with AVPlayer's real transport state.
+    /// The previous optimistic isPlaying flag could remain true while AVPlayer
+    /// was actually waiting for media, hiding the reason audio had stopped.
+    private func observePlayerTimeControl() {
+        timeControlObservation = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] player, _ in
             Task { @MainActor in
                 guard let self else { return }
-                self.currentTime = time.seconds.isFinite ? time.seconds : 0
+                switch player.timeControlStatus {
+                case .playing:
+                    self.isPlaying = true
+                    // A confirmed playing state means any earlier waiting,
+                    // interruption, or transient playback error has recovered.
+                    self.isRecoveringFromStall = false
+                    self.errorMessage = nil
+                case .waitingToPlayAtSpecifiedRate:
+                    self.isPlaying = false
+                    self.isRecoveringFromStall = true
+                    let reason = player.reasonForWaitingToPlay.map { String(describing: $0) }
+                    self.errorMessage = reason.map { "Poddy väntar på ljudet (\($0))." }
+                        ?? "Poddy väntar på att ljuduppspelningen ska fortsätta."
+                case .paused:
+                    self.isPlaying = false
+                @unknown default:
+                    self.isPlaying = false
+                }
+                self.updatePlaybackState()
+            }
+        }
+    }
+
+    private func addPeriodicTimeObserver() {
+        let interval = CMTime(seconds: 1.0, preferredTimescale: 600)
+        timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
+            Task { @MainActor in
+                guard let self,
+                      let item = self.player.currentItem,
+                      item.status == .readyToPlay else { return }
+                let seconds = time.seconds
+                guard seconds.isFinite, seconds >= 0 else { return }
+                self.currentTime = seconds
+                if !self.didApplyOutroSkip, self.outroSkipSeconds > 0, self.duration > 0,
+                   self.duration - seconds <= self.outroSkipSeconds, seconds < self.duration {
+                    self.didApplyOutroSkip = true
+                    self.seek(to: max(0, self.duration - 0.1))
+                }
                 self.updatePlaybackState()
             }
         }
@@ -318,8 +608,12 @@ final class AudioPlaybackController: ObservableObject {
         MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? playbackRate : 0
     }
 
-    private func updateNowPlaying(title: String, artist: String) {
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = [
+    private func updateNowPlaying(title: String, artist: String, artworkURL: String?, requestID: UUID) {
+        let nowPlayingCenter = MPNowPlayingInfoCenter.default()
+        let existingArtwork = artworkTaskRequestID == requestID
+            ? nowPlayingCenter.nowPlayingInfo?[MPMediaItemPropertyArtwork]
+            : nil
+        var info: [String: Any] = [
             MPMediaItemPropertyTitle: title,
             MPMediaItemPropertyArtist: artist,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: currentTime,
@@ -327,5 +621,50 @@ final class AudioPlaybackController: ObservableObject {
             MPNowPlayingInfoPropertyDefaultPlaybackRate: playbackRate,
             MPMediaItemPropertyPlaybackDuration: duration
         ]
+        // The ready-to-play callback updates duration after the initial load.
+        // Preserve artwork already loaded for this same item when rebuilding metadata.
+        if let existingArtwork {
+            info[MPMediaItemPropertyArtwork] = existingArtwork
+        }
+        nowPlayingCenter.nowPlayingInfo = info
+
+        guard let artworkURL, let url = URL(string: artworkURL),
+              let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
+              artworkTaskRequestID != requestID else { return }
+        // load() and AVPlayer's ready-to-play callback both refresh Now Playing.
+        // Reuse the in-flight artwork request instead of downloading it twice.
+        artworkTaskRequestID = requestID
+        artworkTask = Task { [weak self] in
+            do {
+                var request = URLRequest(url: url)
+                request.cachePolicy = .returnCacheDataElseLoad
+                request.timeoutInterval = 12
+                request.setValue("image/avif,image/webp,image/apng,image/*,*/*;q=0.8", forHTTPHeaderField: "Accept")
+                let (bytes, response) = try await URLSession.shared.bytes(for: request)
+                let maximumArtworkSize = 8 * 1_024 * 1_024
+                let expectedSize = response.expectedContentLength
+                guard !Task.isCancelled,
+                      (response as? HTTPURLResponse).map({ (200...299).contains($0.statusCode) }) == true,
+                      response.mimeType?.lowercased().hasPrefix("image/") == true,
+                      expectedSize <= 0 || expectedSize <= Int64(maximumArtworkSize) else { return }
+                var data = Data()
+                data.reserveCapacity(expectedSize > 0 ? Int(expectedSize) : 128 * 1_024)
+                for try await byte in bytes {
+                    try Task.checkCancellation()
+                    guard data.count < maximumArtworkSize else { return }
+                    data.append(byte)
+                }
+                guard !data.isEmpty,
+                      let image = UIImage(data: data),
+                      let self,
+                      self.artworkRequestID == requestID else { return }
+                let artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+                var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
+                info[MPMediaItemPropertyArtwork] = artwork
+                MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+            } catch {
+                // Keep standard lock-screen controls available if artwork cannot load.
+            }
+        }
     }
 }

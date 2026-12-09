@@ -1,4 +1,5 @@
 import XCTest
+import SwiftData
 @testable import Poddy
 
 final class OPMLTransferTests: XCTestCase {
@@ -40,4 +41,21 @@ final class OPMLTransferTests: XCTestCase {
         """
         XCTAssertThrowsError(try OPMLParser.parse(data: Data(xml.utf8)))
     }
+    func testExporterRoundTripsEscapedTitlesAndFeedURLs() throws {
+        let schema = Schema([PodcastSubscription.self])
+        let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
+        let container = try ModelContainer(for: schema, configurations: [configuration])
+        let context = ModelContext(container)
+        let feedURL = "https://example.com/feed.xml?one=1&two=2"
+        let title = "Podd & <nyheter> \"special\""
+        context.insert(PodcastSubscription(feedURL: feedURL, title: title))
+
+        let exported = try OPMLExporter.data(from: context.fetch(FetchDescriptor<PodcastSubscription>()))
+        let imported = try OPMLParser.parse(data: exported)
+
+        XCTAssertEqual(imported.count, 1)
+        XCTAssertEqual(imported.first?.title, title)
+        XCTAssertEqual(imported.first?.feedURL.absoluteString, feedURL)
+    }
+
 }

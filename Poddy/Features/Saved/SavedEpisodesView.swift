@@ -5,6 +5,7 @@ struct SavedEpisodesView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var expandedEpisodeID: String?
     @State private var playlistEpisodeID: String?
+    @State private var saveError: String?
     @Query(sort: \PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
 
     @Query(
@@ -20,14 +21,34 @@ struct SavedEpisodesView: View {
         NavigationStack {
             Group {
                 if episodes.isEmpty {
-                    ContentUnavailableView {
-                        Label("Inget sparat ännu", systemImage: "bookmark")
-                    } description: {
-                        Text("Spara avsnitt från inkorgen så hittar du dem enkelt här.")
-                    }
+                    PoddyEmptyState(
+                        symbol: "bookmark",
+                        title: "Inget sparat ännu",
+                        message: "Spara avsnitt från inkorgen så hittar du dem enkelt här."
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    List {
-                        ForEach(episodes) { stored in
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(alignment: .center, spacing: 12) {
+                        PoddyMascotView(pose: .saved, size: 72)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("DINA BOKMÄRKEN")
+                                .font(.system(size: 10, weight: .bold))
+                                .tracking(1.2)
+                                .foregroundStyle(PoddyTheme.accent)
+                            Text("Sparat för senare")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                            Text("\(episodes.count) sparade avsnitt")
+                                .font(PoddyTheme.titleFont(27))
+                                .tracking(-0.65)
+                                .foregroundStyle(PoddyTheme.ink)
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.top, 16)
+                        }
+                        List {
+                            ForEach(episodes) { stored in
                             EpisodeRow(
                                 episode: makeEpisode(stored),
                                 isExpanded: expandedEpisodeID == stored.stableID,
@@ -38,19 +59,17 @@ struct SavedEpisodesView: View {
                                 onPlay: { onPlay(makeEpisode(stored)) },
                                 onQueue: { addToQueue(stored) },
                                 onDownload: {},
-                                onMarkPlayed: {
-                                    stored.isPlayed = true
-                                    stored.isInInbox = false
-                                    try? modelContext.save()
-                                },
+                                onMarkPlayed: { markPlayed(stored) },
                                 onSave: {
                                     stored.isSaved.toggle()
-                                    try? modelContext.save()
+                                    saveChanges()
                                 },
                                 onAddToPlaylist: { playlistEpisodeID = stored.stableID },
+                                canQueue: stored.isInCurrent && !stored.isPlayed,
+                                canDownload: false,
                                 onRemove: {
                                     stored.isSaved = false
-                                    try? modelContext.save()
+                                    saveChanges()
                                 }
                             )
                             .listRowSeparator(.hidden)
@@ -63,11 +82,10 @@ struct SavedEpisodesView: View {
                                     Label("Lägg i kön", systemImage: "text.line.first.and.arrowtriangle.forward")
                                 }
                                 .tint(PoddyTheme.accent)
+                                .disabled(!stored.isInCurrent || stored.isPlayed)
 
                                 Button {
-                                    stored.isPlayed = true
-                                    stored.isInInbox = false
-                                    try? modelContext.save()
+                                    markPlayed(stored)
                                 } label: {
                                     Label("Lyssnat", systemImage: "checkmark")
                                 }
@@ -76,19 +94,38 @@ struct SavedEpisodesView: View {
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 Button(role: .destructive) {
                                     stored.isSaved = false
-                                    try? modelContext.save()
+                                    saveChanges()
                                 } label: {
                                     Label("Ta bort från sparat", systemImage: "bookmark.slash")
                                 }
                             }
+                            }
                         }
+                        .listStyle(.plain)
+                        .scrollContentBackground(.hidden)
                     }
-                    .listStyle(.plain)
-                    .scrollContentBackground(.hidden)
                 }
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
+            .alert("Ändringen kunde inte sparas", isPresented: Binding(
+                get: { saveError != nil },
+                set: { if !$0 { saveError = nil } }
+            )) {
+                Button("OK", role: .cancel) { saveError = nil }
+            } message: {
+                Text(saveError ?? "Försök igen.")
+            }
             .navigationTitle("Sparat")
+            .toolbar {
+                if episodes.isEmpty {
+                    ToolbarItem(placement: .principal) {
+                        HStack(spacing: 8) {
+                            PoddyMascotView(pose: .saved, size: 58)
+                            Text("Sparat").font(.headline)
+                        }
+                    }
+                }
+            }
             .confirmationDialog("Lägg avsnitt i lista", isPresented: Binding(
                 get: { playlistEpisodeID != nil },
                 set: { if !$0 { playlistEpisodeID = nil } }
@@ -111,15 +148,56 @@ struct SavedEpisodesView: View {
         }
     }
 
+    private func saveChanges() {
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            saveError = error.localizedDescription
+        }
+    }
+
+    private func markPlayed(_ stored: StoredEpisode) {
+        stored.isPlayed = true
+        stored.isInInbox = false
+        stored.playbackPosition = 0
+        // Saved episodes are protected from automatic download removal.
+        // Marking one as played must not delete its offline copy.
+        do {
+            let episodeID = stored.stableID
+            let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == episodeID })
+            let queued = try modelContext.fetch(descriptor)
+            queued.forEach { modelContext.delete($0) }
+            try normalizeQueuePositions()
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            saveError = "Avsnittet kunde inte markeras som lyssnat: \(error.localizedDescription)"
+        }
+    }
+
+    private func normalizeQueuePositions() throws {
+        let queued = try modelContext.fetch(
+            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
+        )
+        for (index, item) in queued.enumerated() {
+            item.position = index
+        }
+    }
+
     private func addToPlaylist(_ playlist: PodcastPlaylist) {
         guard let episodeID = playlistEpisodeID else { return }
         let playlistID = playlist.id
         let descriptor = FetchDescriptor<PlaylistEpisode>(predicate: #Predicate {
             $0.playlistID == playlistID && $0.episodeID == episodeID
         })
-        if (try? modelContext.fetch(descriptor).isEmpty) == true {
-            modelContext.insert(PlaylistEpisode(playlistID: playlistID, episodeID: episodeID))
-            try? modelContext.save()
+        do {
+            if try modelContext.fetch(descriptor).isEmpty {
+                modelContext.insert(PlaylistEpisode(playlistID: playlistID, episodeID: episodeID))
+                saveChanges()
+            }
+        } catch {
+            saveError = "Spellistan kunde inte uppdateras: \(error.localizedDescription)"
         }
         playlistEpisodeID = nil
     }
@@ -150,12 +228,17 @@ struct SavedEpisodesView: View {
     }
 
     private func addToQueue(_ stored: StoredEpisode) {
+        guard stored.isInCurrent && !stored.isPlayed else { return }
         let episodeID = stored.stableID
         let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == episodeID })
-        guard (try? modelContext.fetch(descriptor).isEmpty) == true else { return }
-        let allItems = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
-        let nextPosition = (allItems.map(\.position).max() ?? -1) + 1
-        modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
-        try? modelContext.save()
+        do {
+            guard try modelContext.fetch(descriptor).isEmpty else { return }
+            let allItems = try modelContext.fetch(FetchDescriptor<QueuedEpisode>())
+            let nextPosition = (allItems.map(\.position).max() ?? -1) + 1
+            modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
+            saveChanges()
+        } catch {
+            saveError = "Avsnittet kunde inte läggas i kön: \(error.localizedDescription)"
+        }
     }
 }

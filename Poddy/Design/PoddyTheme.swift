@@ -2,24 +2,24 @@ import SwiftUI
 
 /// Poddy Studio Edition — warm editorial surfaces, crisp graphite typography and coral actions.
 enum PoddyTheme {
-    static let canvas = Color(red: 0.957, green: 0.945, blue: 0.918)       // warm ivory
-    static let surface = Color(red: 0.985, green: 0.978, blue: 0.961)      // porcelain
+    static let canvas = Color(red: 0.992, green: 0.961, blue: 0.937)       // warm porcelain
+    static let surface = Color(red: 1.000, green: 0.985, blue: 0.972)      // warm white
     static let elevatedSurface = Color.white
-    static let subtleSurface = Color(red: 0.925, green: 0.910, blue: 0.875)
-    static let ink = Color(red: 0.125, green: 0.145, blue: 0.165)         // graphite
-    static let secondaryInk = Color(red: 0.405, green: 0.425, blue: 0.435)
-    static let accent = Color(red: 0.925, green: 0.345, blue: 0.310)      // coral
-    static let accentSoft = Color(red: 0.925, green: 0.345, blue: 0.310).opacity(0.12)
+    static let subtleSurface = Color(red: 0.953, green: 0.910, blue: 0.875)
+    static let ink = Color(red: 0.105, green: 0.115, blue: 0.130)         // graphite
+    static let secondaryInk = Color(red: 0.405, green: 0.385, blue: 0.375)
+    static let accent = Color(red: 0.980, green: 0.410, blue: 0.145)      // Poddy coral orange
+    static let accentSoft = Color(red: 0.980, green: 0.410, blue: 0.145).opacity(0.13)
     static let turquoise = Color(red: 0.235, green: 0.650, blue: 0.680)
     static let turquoiseSoft = Color(red: 0.235, green: 0.650, blue: 0.680).opacity(0.12)
     static let separator = Color(red: 0.16, green: 0.18, blue: 0.19).opacity(0.10)
 
     // Dedicated dark studio palette for the immersive Now Playing experience.
-    static let playerCanvas = Color(red: 0.105, green: 0.090, blue: 0.105)
-    static let playerSurface = Color(red: 0.165, green: 0.145, blue: 0.160)
-    static let playerInk = Color(red: 0.985, green: 0.965, blue: 0.950)
-    static let playerSecondaryInk = Color(red: 0.790, green: 0.755, blue: 0.750)
-    static let playerSeparator = Color.white.opacity(0.13)
+    static let playerCanvas = Color(red: 0.075, green: 0.085, blue: 0.105)
+    static let playerSurface = Color(red: 0.125, green: 0.145, blue: 0.175)
+    static let playerInk = Color(red: 0.985, green: 0.985, blue: 0.980)
+    static let playerSecondaryInk = Color(red: 0.730, green: 0.760, blue: 0.810)
+    static let playerSeparator = Color.white.opacity(0.14)
 
     static func titleFont(_ size: CGFloat = 32) -> Font {
         .system(size: size, weight: .bold, design: .rounded)

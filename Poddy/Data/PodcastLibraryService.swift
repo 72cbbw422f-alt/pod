@@ -1,43 +1,482 @@
 import Foundation
 import SwiftData
+import UserNotifications
+
+@MainActor
+final class PodcastFeedOperationGate {
+    private struct Waiter {
+        let id: UUID
+        let continuation: CheckedContinuation<Void, Error>
+    }
+
+    private var isOccupied = false
+    private var waiters: [Waiter] = []
+    var pendingWaiterCount: Int { waiters.count }
+
+    func withLock<T>(_ operation: () async throws -> T) async throws -> T {
+        try await acquire()
+        defer { release() }
+        try Task.checkCancellation()
+        return try await operation()
+    }
+
+    private func acquire() async throws {
+        try Task.checkCancellation()
+        if !isOccupied {
+            isOccupied = true
+            return
+        }
+
+        let waiterID = UUID()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                if Task.isCancelled {
+                    continuation.resume(throwing: CancellationError())
+                } else {
+                    waiters.append(Waiter(id: waiterID, continuation: continuation))
+                }
+            }
+        } onCancel: {
+            Task { @MainActor in
+                cancelWaiter(waiterID)
+            }
+        }
+    }
+
+    private func cancelWaiter(_ id: UUID) {
+        guard let index = waiters.firstIndex(where: { $0.id == id }) else { return }
+        let waiter = waiters.remove(at: index)
+        waiter.continuation.resume(throwing: CancellationError())
+    }
+
+    private func release() {
+        if waiters.isEmpty {
+            isOccupied = false
+        } else {
+            waiters.removeFirst().continuation.resume()
+        }
+    }
+}
 
 @MainActor
 enum PodcastLibraryService {
-    static func addOrRefresh(from rawValue: String, in context: ModelContext) async throws {
-        let feed = try await loadFeed(from: rawValue)
-        try save(feed, in: context)
+    private static var operationGates: [String: PodcastFeedOperationGate] = [:]
+
+    private static func withFeedGate<T>(
+        for feedURL: String,
+        operation: () async throws -> T
+    ) async throws -> T {
+        let gate = operationGates[feedURL] ?? PodcastFeedOperationGate()
+        operationGates[feedURL] = gate
+        return try await gate.withLock(operation)
     }
 
-    static func save(_ feed: ParsedPodcastFeed, in context: ModelContext) throws {
+    // Reuse one lightweight session across feed requests so connections can be
+    // pooled, while bounding how long a stalled publisher can occupy a refresh.
+    private static let feedSession: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.timeoutIntervalForRequest = 20
+        configuration.timeoutIntervalForResource = 45
+        configuration.httpMaximumConnectionsPerHost = 4
+        configuration.waitsForConnectivity = false
+        return URLSession(configuration: configuration)
+    }()
+    static func preview(from rawValue: String) async throws -> ParsedPodcastFeed {
+        try await loadFeed(from: rawValue)
+    }
+
+    /// Imports a feed archive without triggering refresh side effects such as
+    /// notifications or automatic episode downloads. OPML import should only
+    /// populate the library; downloads remain an explicit listener action.
+    static func importArchive(from rawValue: String, in context: ModelContext, saveChanges: Bool = true) async throws -> String {
+        let feedURL = try validatedFeedURL(from: rawValue)
+        return try await withFeedGate(for: feedURL) {
+            let feed = try await loadFeed(from: feedURL)
+            try await saveUnlocked(feed, in: context, saveChanges: saveChanges)
+            return feed.id
+        }
+    }
+
+    static func addOrRefresh(from rawValue: String, in context: ModelContext) async throws -> String {
+        let feedURL = try validatedFeedURL(from: rawValue)
+        return try await withFeedGate(for: feedURL) {
+            // Acquire the feed gate before the network request. Otherwise an
+            // unsubscribe could complete while this refresh is downloading,
+            // only for the older refresh to recreate the subscription afterward.
+            let feed = try await loadFeed(from: feedURL)
+            let newReleaseIDs = try await saveUnlocked(feed, in: context)
+            let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
+            if let subscription = try context.fetch(descriptor).first, !newReleaseIDs.isEmpty {
+                let archiveDescriptor = FetchDescriptor<StoredEpisode>(
+                    predicate: #Predicate { $0.podcastFeedURL == feedURL }
+                )
+                let episodesByID = Dictionary(
+                    try context.fetch(archiveDescriptor).map { ($0.stableID, $0) },
+                    uniquingKeysWith: { first, _ in first }
+                )
+                let newEpisodes = newReleaseIDs.compactMap { episodesByID[$0] }
+
+                let notificationsEnabled = subscription.usesGlobalNotifications
+                    ? UserDefaults.standard.bool(forKey: "poddy.defaultNotificationsEnabled")
+                    : subscription.notificationsEnabled
+                if notificationsEnabled {
+                    let podcastTitle = subscription.title
+                    let notificationFeedURL = subscription.feedURL
+                    let episodeTitles = newEpisodes.map(\.title)
+                    Task {
+                        await notifyNewEpisodes(
+                            podcastTitle: podcastTitle,
+                            feedURL: notificationFeedURL,
+                            episodeTitles: episodeTitles
+                        )
+                    }
+                }
+                let automaticDownloadsEnabled = subscription.usesGlobalAutomaticDownloads
+                    ? UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")
+                    : subscription.automaticDownloadsEnabled
+                if automaticDownloadsEnabled {
+                    let candidates = automaticDownloadCandidates(
+                        from: newEpisodes,
+                        limit: subscription.episodeLimit
+                    )
+                    for episode in candidates {
+                        guard let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
+                        do {
+                            let localURL = try await EpisodeDownloadService.download(from: audioURL)
+                            do {
+                                try Task.checkCancellation()
+                            } catch {
+                                try? FileManager.default.removeItem(at: localURL)
+                                throw error
+                            }
+                            let previousPath = episode.downloadedAudioPath
+                            let previousDate = episode.downloadedAt
+                            episode.downloadedAudioPath = localURL.path
+                            episode.downloadedAt = .now
+                            do {
+                                try context.save()
+                            } catch {
+                                // Do not roll back a shared context: that could discard
+                                // unrelated pending library or playback changes. Restore
+                                // only the metadata changed by this download.
+                                episode.downloadedAudioPath = previousPath
+                                episode.downloadedAt = previousDate
+                                try? FileManager.default.removeItem(at: localURL)
+                                throw error
+                            }
+                        } catch {
+                            if Task.isCancelled { throw CancellationError() }
+                            continue
+                        }
+                    }
+                }
+            }
+            return feed.id
+        }
+    }
+
+    /// Applies the configured cap to eligible downloads, not to the raw feed order.
+    /// Saved episodes and episodes with a real local file do not consume the limit.
+    /// A persisted path alone is not proof of a download: app updates, restores,
+    /// or older storage locations can leave metadata pointing at a missing file.
+    static func automaticDownloadCandidates(from episodes: [StoredEpisode], limit: Int) -> [StoredEpisode] {
+        let fileManager = FileManager.default
+        let eligible = episodes.filter { episode in
+            let hasExistingLocalFile = episode.downloadedAudioPath.map {
+                fileManager.fileExists(atPath: $0)
+            } ?? false
+            return !episode.isSaved &&
+                !hasExistingLocalFile &&
+                episode.audioURL.flatMap(URL.init(string:)) != nil
+        }
+        return limit > 0 ? Array(eligible.prefix(limit)) : eligible
+    }
+
+    /// Removes a subscription under the same per-feed gate used by refreshes.
+    /// This prevents a refresh that started earlier from recreating a subscription
+    /// after the listener has explicitly unsubscribed.
+    static func unsubscribe(feedURL: String, in context: ModelContext) async throws {
+        try await withFeedGate(for: feedURL) {
+            let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(
+                predicate: #Predicate { $0.feedURL == feedURL }
+            )
+            let episodeDescriptor = FetchDescriptor<StoredEpisode>(
+                predicate: #Predicate { $0.podcastFeedURL == feedURL }
+            )
+            let episodes = try context.fetch(episodeDescriptor)
+            let episodeIDs = Set(episodes.map(\.stableID))
+
+            let downloadsToRemove = episodes.compactMap { episode -> (episode: StoredEpisode, path: String, date: Date?)? in
+                guard let path = episode.downloadedAudioPath else { return nil }
+                return (episode, path, episode.downloadedAt)
+            }
+
+            for episode in episodes {
+                episode.isInInbox = false
+                episode.isInCurrent = false
+                episode.isAutomaticInboxEpisode = false
+                episode.downloadedAudioPath = nil
+                episode.downloadedAt = nil
+            }
+
+            let queued = try context.fetch(FetchDescriptor<QueuedEpisode>())
+            for item in queued where episodeIDs.contains(item.episodeID) {
+                context.delete(item)
+            }
+
+            if let subscription = try context.fetch(subscriptionDescriptor).first {
+                context.delete(subscription)
+            }
+
+            let remainingQueue = try context.fetch(
+                FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
+            )
+            for (index, item) in remainingQueue.enumerated() {
+                item.position = index
+            }
+            // Persist the unsubscribe and cleared download metadata before
+            // deleting audio. If SwiftData rejects the save, all local files
+            // remain available and the transaction can be retried safely.
+            try context.save()
+
+            var failedRemovals: [(episode: StoredEpisode, path: String, date: Date?)] = []
+            for item in downloadsToRemove {
+                do {
+                    if FileManager.default.fileExists(atPath: item.path) {
+                        try FileManager.default.removeItem(at: URL(fileURLWithPath: item.path))
+                    }
+                } catch {
+                    failedRemovals.append(item)
+                }
+            }
+
+            if !failedRemovals.isEmpty {
+                for item in failedRemovals {
+                    item.episode.downloadedAudioPath = item.path
+                    item.episode.downloadedAt = item.date
+                }
+                try context.save()
+            }
+        }
+    }
+
+    /// Imports the complete feed archive. The first import establishes a quiet
+    /// back-catalogue baseline; subsequent unseen items enter Inbox and Active.
+    @discardableResult
+    static func save(_ feed: ParsedPodcastFeed, in context: ModelContext) async throws -> [String] {
+        try await withFeedGate(for: feed.id) {
+            try await saveUnlocked(feed, in: context)
+        }
+    }
+
+    @discardableResult
+    private static func saveUnlocked(_ feed: ParsedPodcastFeed, in context: ModelContext, saveChanges: Bool = true) async throws -> [String] {
         let feedURL = feed.id
         let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
-        let subscription = try context.fetch(descriptor).first ?? PodcastSubscription(feedURL: feedURL, title: feed.title)
-        subscription.title = feed.title
-        subscription.summary = feed.summary
-        subscription.artworkURL = feed.artworkURL?.absoluteString
-        subscription.lastRefreshedAt = .now
-        if subscription.modelContext == nil { context.insert(subscription) }
+        let existingSubscription = try context.fetch(descriptor).first
+        let previousRefreshAt = existingSubscription?.lastRefreshedAt
 
-        for episode in feed.episodes {
+        // Fetch this feed's archive once. Fetching one SwiftData record per
+        // episode makes large OPML imports increasingly expensive (N database
+        // round-trips per feed) and can make the UI feel unresponsive.
+        let archiveDescriptor = FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.podcastFeedURL == feedURL }
+        )
+        let existingFeedEpisodes = try context.fetch(archiveDescriptor)
+        let episodesByStableID = Dictionary(
+            existingFeedEpisodes.map { ($0.stableID, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+
+        // Most RSS feeds publish newest-first. Locate the first item already
+        // present in our archive so undated or stale-dated releases inserted at
+        // the head can still be distinguished from older archive additions.
+        // Scan the incoming feed once to find its known boundaries and the
+        // dated boundary items used to infer publication order. Avoid three
+        // separate traversals of potentially very large RSS archives.
+        var firstKnownFeedIndex: Int?
+        var lastKnownFeedIndex: Int?
+        var firstKnownDatedItem: (index: Int, date: Date)?
+        var lastKnownDatedItem: (index: Int, date: Date)?
+        for (index, episode) in feed.episodes.enumerated() {
+            guard episodesByStableID["\(feed.id)#\(episode.id)"] != nil else { continue }
+            if firstKnownFeedIndex == nil { firstKnownFeedIndex = index }
+            lastKnownFeedIndex = index
+            if let date = episode.publishedAt {
+                if firstKnownDatedItem == nil {
+                    firstKnownDatedItem = (index, date)
+                }
+                lastKnownDatedItem = (index, date)
+            }
+        }
+
+        // Feeds are not universally newest-first. Infer their direction from
+        // dated items already in our archive so undated/stale-dated additions at
+        // either edge can be recognized without treating appended back-catalogue
+        // episodes as new releases.
+        let isNewestFirst: Bool? = {
+            guard let first = firstKnownDatedItem, let last = lastKnownDatedItem,
+                  first.index != last.index else { return nil }
+            return first.date >= last.date
+        }()
+
+        // Build an immutable update plan before touching SwiftData models.
+        // Cancellation can happen while a large feed is being examined; keeping
+        // this phase read-only prevents half-applied model changes from leaking
+        // into the shared view context and being saved by an unrelated action.
+        var episodePlan: [(episode: ParsedPodcastEpisode, stableID: String, isNewRelease: Bool, existing: StoredEpisode?)] = []
+        episodePlan.reserveCapacity(feed.episodes.count)
+        var newReleaseIDs: [String] = []
+        newReleaseIDs.reserveCapacity(min(feed.episodes.count, 16))
+        var plannedStableIDs = Set<String>()
+        plannedStableIDs.reserveCapacity(feed.episodes.count)
+        for (index, episode) in feed.episodes.enumerated() {
+            try Task.checkCancellation()
+            if index > 0 && index.isMultiple(of: 32) {
+                await Task.yield()
+                try Task.checkCancellation()
+            }
             let stableID = "\(feed.id)#\(episode.id)"
-            let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == stableID })
-            let stored = try context.fetch(episodeDescriptor).first ?? StoredEpisode(
-                stableID: stableID, podcastFeedURL: feed.id, podcastTitle: feed.title,
-                artworkURL: feed.artworkURL?.absoluteString, title: episode.title
+            // Some publishers accidentally repeat an item in the same RSS
+            // document. Keep the first occurrence and never create duplicate
+            // SwiftData rows or duplicate inbox notifications for that ID.
+            guard plannedStableIDs.insert(stableID).inserted else { continue }
+            let existingEpisode = episodesByStableID[stableID]
+            let isBeyondKnownBoundary: Bool = {
+                guard existingEpisode == nil else { return false }
+                switch isNewestFirst {
+                case .some(true):
+                    return firstKnownFeedIndex.map { index < $0 } ?? false
+                case .some(false):
+                    return lastKnownFeedIndex.map { index > $0 } ?? false
+                case .none:
+                    // With no usable date ordering, retain the conservative
+                    // newest-first fallback used by most RSS publishers.
+                    return firstKnownFeedIndex.map { index < $0 } ?? false
+                }
+            }()
+            let hasNewPublicationDate = previousRefreshAt.map { lastRefresh in
+                episode.publishedAt.map { $0 > lastRefresh } == true
+            } ?? false
+            let isNewRelease = (existingSubscription?.followsNewEpisodes ?? true)
+                && existingEpisode == nil
+                && previousRefreshAt != nil
+                && (hasNewPublicationDate || isBeyondKnownBoundary
+                    || (episode.publishedAt == nil && existingFeedEpisodes.isEmpty))
+            if isNewRelease { newReleaseIDs.append(stableID) }
+            episodePlan.append((
+                episode: episode,
+                stableID: stableID,
+                isNewRelease: isNewRelease,
+                existing: existingEpisode
+            ))
+        }
+
+        // Apply the complete plan without suspension points. The context is
+        // mutated only after cancellation-sensitive planning has succeeded.
+        try Task.checkCancellation()
+        let subscription = existingSubscription ?? PodcastSubscription(feedURL: feedURL, title: feed.title)
+        if existingSubscription == nil {
+            subscription.usesGlobalNotifications = true
+            subscription.usesGlobalAutomaticDownloads = true
+            subscription.usesGlobalIntroSkip = true
+            subscription.usesGlobalOutroSkip = true
+        }
+        subscription.title = feed.title
+        // Incomplete publisher responses are common during feed migrations.
+        // Missing optional metadata must not erase richer data already stored.
+        if !feed.summary.isEmpty { subscription.summary = feed.summary }
+        if let artworkURL = feed.artworkURL?.absoluteString {
+            subscription.artworkURL = artworkURL
+        }
+        if existingSubscription == nil { context.insert(subscription) }
+
+        for item in episodePlan {
+            let episode = item.episode
+            let stored = item.existing ?? StoredEpisode(
+                stableID: item.stableID,
+                podcastFeedURL: feed.id,
+                podcastTitle: feed.title,
+                artworkURL: feed.artworkURL?.absoluteString,
+                title: episode.title,
+                isInInbox: item.isNewRelease,
+                isInCurrent: item.isNewRelease,
+                isAutomaticInboxEpisode: item.isNewRelease
             )
-            // Preserve playback position, download, inbox, saved and played state on refresh.
             stored.podcastFeedURL = feed.id
             stored.podcastTitle = feed.title
-            stored.artworkURL = feed.artworkURL?.absoluteString
-            stored.title = episode.title
-            stored.summary = episode.summary
-            stored.audioURL = episode.audioURL?.absoluteString
-            stored.chapterURL = episode.chapterURL?.absoluteString
-            stored.publishedAt = episode.publishedAt
-            stored.duration = episode.duration
-            if stored.modelContext == nil { context.insert(stored) }
+            if let artworkURL = feed.artworkURL?.absoluteString {
+                stored.artworkURL = artworkURL
+            }
+            if !episode.title.isEmpty { stored.title = episode.title }
+            if !episode.summary.isEmpty { stored.summary = episode.summary }
+            if let audioURL = episode.audioURL?.absoluteString { stored.audioURL = audioURL }
+            if let chapterURL = episode.chapterURL?.absoluteString { stored.chapterURL = chapterURL }
+            if let publishedAt = episode.publishedAt { stored.publishedAt = publishedAt }
+            if let duration = episode.duration, duration > 0 { stored.duration = duration }
+            if item.existing == nil { context.insert(stored) }
         }
+
+        // Keep unread inbox items visible under Active as well. This also
+        // promotes automatic releases already discovered by an earlier app version,
+        // so the fix applies to existing libraries after their next refresh.
+        for stored in existingFeedEpisodes where stored.isInInbox && !stored.isPlayed {
+            stored.isInCurrent = true
+        }
+
+        subscription.lastRefreshedAt = .now
+        if saveChanges { try context.save() }
+        return newReleaseIDs
+    }
+
+    /// Explicit plus action: activates an archived episode in Current/Inbox.
+    static func addToCurrent(_ episode: StoredEpisode, in context: ModelContext) throws {
+        episode.isInInbox = true
+        episode.isInCurrent = true
+        episode.isAutomaticInboxEpisode = false
         try context.save()
+    }
+
+
+    private static func notifyNewEpisodes(
+        podcastTitle: String,
+        feedURL: String,
+        episodeTitles: [String]
+    ) async {
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        // Permission is requested only from the explicit podcast-settings toggle.
+        // Background and manual refreshes must remain silent and non-interactive.
+        guard settings.authorizationStatus == .authorized ||
+              settings.authorizationStatus == .provisional ||
+              settings.authorizationStatus == .ephemeral else { return }
+        let content = UNMutableNotificationContent()
+        content.title = podcastTitle
+        let titles = episodeTitles.prefix(3)
+        if episodeTitles.count == 1, let title = episodeTitles.first {
+            content.body = "Nytt avsnitt: \(title)"
+        } else if !titles.isEmpty {
+            content.body = "Nya avsnitt: " + titles.joined(separator: " • ") + (episodeTitles.count > 3 ? " med flera" : "")
+        } else {
+            content.body = "Nya avsnitt finns i din inkorg."
+        }
+        content.sound = .default
+        let request = UNNotificationRequest(
+            identifier: "poddy.new.\(feedURL.hashValue).\(UUID().uuidString)",
+            content: content,
+            trigger: nil
+        )
+        try? await center.add(request)
+    }
+
+    private static func validatedFeedURL(from rawValue: String) throws -> String {
+        guard let url = URL(string: rawValue.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
+            throw RSSFeedError.invalidURL
+        }
+        return url.absoluteString
     }
 
     private static func loadFeed(from rawValue: String) async throws -> ParsedPodcastFeed {
@@ -45,12 +484,59 @@ enum PodcastLibraryService {
               let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
             throw RSSFeedError.invalidURL
         }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 20
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
+        // Podcast feeds change frequently; bypass stale local HTTP cache entries
+        // so a manual refresh actually asks the publisher for the latest XML.
+        var request = URLRequest(
+            url: url,
+            cachePolicy: .reloadIgnoringLocalCacheData,
+            timeoutInterval: 20
+        )
+        request.setValue(
+            "application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.8",
+            forHTTPHeaderField: "Accept"
+        )
+        // Identify the client consistently; some podcast hosts throttle or
+        // reject requests that arrive with a generic/empty user agent.
+        request.setValue("Poddy/1.2 (iOS; podcast app)", forHTTPHeaderField: "User-Agent")
+        // Stream the response instead of using data(for:), which buffers an
+        // entire publisher response before we can enforce the feed-size limit.
+        // Some directory and tracking URLs accidentally return very large pages.
+        let (bytes, response) = try await feedSession.bytes(for: request)
+        guard let httpResponse = response as? HTTPURLResponse,
+              (200..<300).contains(httpResponse.statusCode) else {
             throw RSSFeedError.invalidResponse
         }
-        return try RSSFeedParser(feedURL: url).parse(data: data)
+
+        let maximumFeedSize = 20 * 1_024 * 1_024
+        let mimeType = response.mimeType?.lowercased()
+        let expectedSize = response.expectedContentLength
+        guard mimeType != "text/html",
+              expectedSize <= 0 || expectedSize <= Int64(maximumFeedSize) else {
+            throw RSSFeedError.invalidResponse
+        }
+
+        var data = Data()
+        if expectedSize > 0 {
+            data.reserveCapacity(Int(expectedSize))
+        } else {
+            data.reserveCapacity(256 * 1_024)
+        }
+        for try await byte in bytes {
+            try Task.checkCancellation()
+            guard data.count < maximumFeedSize else {
+                throw RSSFeedError.invalidResponse
+            }
+            data.append(byte)
+        }
+        guard !data.isEmpty else {
+            throw RSSFeedError.invalidResponse
+        }
+
+        // XML parsing and HTML cleanup can be CPU-heavy for large archives.
+        // Run that work away from the main actor so importing a large feed does
+        // not freeze navigation, scrolling, or playback controls.
+        return try await Task.detached(priority: .userInitiated) {
+            try RSSFeedParser(feedURL: url).parse(data: data)
+        }.value
     }
 }
