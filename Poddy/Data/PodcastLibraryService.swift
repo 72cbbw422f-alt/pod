@@ -137,11 +137,12 @@ enum PodcastLibraryService {
                     ? UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")
                     : subscription.automaticDownloadsEnabled
                 if automaticDownloadsEnabled {
-                    let limit = subscription.episodeLimit > 0 ? subscription.episodeLimit : newEpisodes.count
-                    for episode in newEpisodes.prefix(limit) {
-                        guard !episode.isSaved,
-                              episode.downloadedAudioPath == nil,
-                              let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
+                    let candidates = automaticDownloadCandidates(
+                        from: newEpisodes,
+                        limit: subscription.episodeLimit
+                    )
+                    for episode in candidates {
+                        guard let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
                         do {
                             let localURL = try await EpisodeDownloadService.download(from: audioURL)
                             do {
@@ -162,6 +163,17 @@ enum PodcastLibraryService {
             }
             return feed.id
         }
+    }
+
+    /// Applies the configured cap to eligible downloads, not to the raw feed order.
+    /// Saved, already-downloaded, or URL-less episodes must not consume the limit.
+    static func automaticDownloadCandidates(from episodes: [StoredEpisode], limit: Int) -> [StoredEpisode] {
+        let eligible = episodes.filter {
+            !$0.isSaved &&
+            $0.downloadedAudioPath == nil &&
+            $0.audioURL.flatMap(URL.init(string:)) != nil
+        }
+        return limit > 0 ? Array(eligible.prefix(limit)) : eligible
     }
 
     /// Removes a subscription under the same per-feed gate used by refreshes.
