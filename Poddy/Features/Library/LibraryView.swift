@@ -1045,9 +1045,17 @@ private struct PodcastDetailView: View {
 
     private func addToQueue(_ stored: StoredEpisode) {
         guard stored.isInCurrent, !stored.isPlayed, !isQueued(stored) else { return }
-        let nextPosition = (queuedItems.map(\.position).max() ?? -1) + 1
-        modelContext.insert(QueuedEpisode(episodeID: stored.stableID, position: nextPosition))
-        try? modelContext.save()
+        let episodeID = stored.stableID
+        let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == episodeID })
+        do {
+            guard try modelContext.fetch(descriptor).isEmpty else { return }
+            let allItems = try modelContext.fetch(FetchDescriptor<QueuedEpisode>())
+            let nextPosition = (allItems.map(\.position).max() ?? -1) + 1
+            modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
+            saveLibraryChanges()
+        } catch {
+            refreshMessage = "Avsnittet kunde inte läggas i kön: \(error.localizedDescription)"
+        }
     }
 
     private func makeEpisode(_ stored: StoredEpisode) -> Episode {
