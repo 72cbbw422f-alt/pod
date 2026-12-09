@@ -159,9 +159,10 @@ enum PodcastLibraryService {
                                 // A completed transfer is not a successful download
                                 // until its metadata is durable. Remove the orphaned
                                 // file and restore the model so the next refresh can retry.
-                                episode.downloadedAudioPath = nil
-                                episode.downloadedAt = nil
-                                try? context.save()
+                                // Roll back to the last durable metadata before deleting
+                                // the new file. A second best-effort save could fail and leave
+                                // a persisted path pointing at audio that has been removed.
+                                context.rollback()
                                 try? FileManager.default.removeItem(at: localURL)
                                 throw error
                             }
