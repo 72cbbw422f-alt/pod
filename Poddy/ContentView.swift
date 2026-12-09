@@ -1477,7 +1477,6 @@ private struct DiscoverView: View {
                 if popularPodcasts.isEmpty || newPodcasts.isEmpty {
                     Task { await loadDiscoverCharts() }
                 }
-                loadListeningHistory()
                 refreshPersonalizedPodcastRecommendations()
             }
             .onChange(of: query) { _, value in
