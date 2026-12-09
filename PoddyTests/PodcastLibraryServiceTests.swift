@@ -223,6 +223,34 @@ final class PodcastLibraryServiceTests: XCTestCase {
         return ModelContext(container)
     }
 
+    func testRollbackInDedicatedImportContextDoesNotDiscardLibraryChanges() throws {
+        let libraryContext = try makeContext()
+        let pendingSubscription = PodcastSubscription(
+            feedURL: "https://example.com/pending-library-edit.xml",
+            title: "Osparad biblioteksändring"
+        )
+        libraryContext.insert(pendingSubscription)
+
+        let importContext = ModelContext(libraryContext.container)
+        let failedImportSubscription = PodcastSubscription(
+            feedURL: "https://example.com/failed-import.xml",
+            title: "Misslyckad import"
+        )
+        importContext.insert(failedImportSubscription)
+        importContext.rollback()
+
+        let librarySubscriptions = try libraryContext.fetch(FetchDescriptor<PodcastSubscription>())
+        XCTAssertTrue(
+            librarySubscriptions.contains { $0.feedURL == pendingSubscription.feedURL },
+            "Rolling back a feed-specific import must not discard pending library edits."
+        )
+        XCTAssertFalse(
+            librarySubscriptions.contains { $0.feedURL == failedImportSubscription.feedURL },
+            "Uncommitted changes from the failed import context must remain discarded."
+        )
+    }
+
+
     func testRefreshPreservesListenerStateAndUpdatesFeedMetadata() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/feed.xml"
