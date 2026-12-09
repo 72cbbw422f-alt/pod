@@ -266,22 +266,38 @@ struct ContentView: View {
     }
 
     private func playNextQueuedEpisode() {
-        let descriptor = FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\QueuedEpisode.position, order: .forward)])
-        while let next = (try? modelContext.fetch(descriptor))?.first {
-            let episodeID = next.episodeID
-            modelContext.delete(next)
-            normalizeQueuePositions()
-            try? modelContext.save()
-            let episodeDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == episodeID })
-            guard let stored = try? modelContext.fetch(episodeDescriptor).first else { continue }
-            // Queue membership is only valid while an episode remains explicitly active.
-            // Re-check at playback time because its state may have changed after enqueueing.
-            guard stored.isInCurrent, !stored.isPlayed else { continue }
+        let descriptor = FetchDescriptor<QueuedEpisode>(
+            sortBy: [SortDescriptor(\\QueuedEpisode.position, order: .forward)]
+        )
+        let queuedItems = (try? modelContext.fetch(descriptor)) ?? []
+
+        for queued in queuedItems {
+            let episodeID = queued.episodeID
+            let episodeDescriptor = FetchDescriptor<StoredEpisode>(
+                predicate: #Predicate { $0.stableID == episodeID }
+            )
+            let stored = try? modelContext.fetch(episodeDescriptor).first
+
+            // Revalidate membership at playback time; stale entries are discarded.
+            guard let stored, stored.isInCurrent, !stored.isPlayed else {
+                modelContext.delete(queued)
+                continue
+            }
+
             let episode = makeEpisode(stored)
-            guard episode.audioURL != nil else { continue }
+            guard episode.audioURL != nil else {
+                // A broken source must not block later playable queue entries.
+                modelContext.delete(queued)
+                continue
+            }
+
+            // play(_:) owns queue removal. Do not consume a valid item twice.
             play(episode)
             return
         }
+
+        normalizeQueuePositions()
+        try? modelContext.save()
     }
 
     private func localAudioURL(for stored: StoredEpisode) -> URL? {
