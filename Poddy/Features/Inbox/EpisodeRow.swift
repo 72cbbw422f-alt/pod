@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 import Foundation
 import ImageIO
+import CryptoKit
 
 struct EpisodeRow: View {
     let episode: Episode
@@ -161,6 +162,32 @@ struct EpisodeRow: View {
     }
 }
 
+private actor PodcastArtworkDiskCache {
+    static let shared = PodcastArtworkDiskCache()
+    private let directory: URL
+
+    private init() {
+        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        directory = caches.appendingPathComponent("PoddyPodcastArtwork", isDirectory: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    }
+
+    private func fileURL(for url: URL) -> URL {
+        let digest = SHA256.hash(data: Data(url.absoluteString.utf8))
+            .map { String(format: "%02x", $0) }.joined()
+        return directory.appendingPathComponent(digest).appendingPathExtension("image")
+    }
+
+    func data(for url: URL) -> Data? {
+        try? Data(contentsOf: fileURL(for: url))
+    }
+
+    func store(_ data: Data, for url: URL) {
+        try? data.write(to: fileURL(for: url), options: .atomic)
+    }
+}
+
 struct PodcastArtwork: View {
     private static let imageCache: NSCache<NSURL, UIImage> = {
         let cache = NSCache<NSURL, UIImage>()
@@ -216,6 +243,16 @@ struct PodcastArtwork: View {
                 cachedImage = image
                 return
             }
+
+            // NSCache may be purged by iOS; disk cache survives view recreation
+            // and memory pressure, avoiding repeated artwork downloads.
+            if let data = await PodcastArtworkDiskCache.shared.data(for: url),
+               let image = Self.decodeArtwork(data) {
+                Self.imageCache.setObject(image, forKey: key)
+                guard !Task.isCancelled else { return }
+                cachedImage = image
+                return
+            }
             do {
                 var request = URLRequest(url: url)
                 request.cachePolicy = .returnCacheDataElseLoad
@@ -250,12 +287,27 @@ struct PodcastArtwork: View {
                 let image = UIImage(cgImage: cgImage)
                 let cost = cgImage.bytesPerRow * cgImage.height
                 Self.imageCache.setObject(image, forKey: key, cost: cost)
+                await PodcastArtworkDiskCache.shared.store(data, for: url)
                 guard !Task.isCancelled else { return }
                 cachedImage = image
             } catch {
                 // Keep the lightweight placeholder; a later appearance can retry.
             }
         }
+    }
+
+    private static func decodeArtwork(_ data: Data) -> UIImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let cgImage = CGImageSourceCreateThumbnailAtIndex(
+                source,
+                0,
+                [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceShouldCacheImmediately: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 512
+                ] as CFDictionary
+              ) else { return nil }
+        return UIImage(cgImage: cgImage)
     }
 
     private var placeholder: some View {
