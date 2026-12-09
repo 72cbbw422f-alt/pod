@@ -93,10 +93,21 @@ final class PodcastLibraryServiceTests: XCTestCase {
             stableID: "saved", podcastFeedURL: "feed", podcastTitle: "Test",
             title: "Sparat", audioURL: "https://example.com/saved.mp3", isSaved: true
         )
+        let downloadedFile = FileManager.default.temporaryDirectory
+            .appendingPathComponent("poddy-download-\(UUID().uuidString).mp3")
+        XCTAssertTrue(FileManager.default.createFile(atPath: downloadedFile.path, contents: Data([1, 2, 3])))
+        defer { try? FileManager.default.removeItem(at: downloadedFile) }
+
         let alreadyDownloaded = StoredEpisode(
             stableID: "downloaded", podcastFeedURL: "feed", podcastTitle: "Test",
             title: "Nedladdat", audioURL: "https://example.com/downloaded.mp3",
-            downloadedAudioPath: "/tmp/downloaded.mp3"
+            downloadedAudioPath: downloadedFile.path
+        )
+        let staleDownloadPath = StoredEpisode(
+            stableID: "stale", podcastFeedURL: "feed", podcastTitle: "Test",
+            title: "Gammal nedladdningssökväg",
+            audioURL: "https://example.com/recover.mp3",
+            downloadedAudioPath: downloadedFile.appendingPathExtension("missing").path
         )
         let missingAudioURL = StoredEpisode(
             stableID: "missing", podcastFeedURL: "feed", podcastTitle: "Test",
@@ -106,7 +117,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
             stableID: "two", podcastFeedURL: "feed", podcastTitle: "Test",
             title: "Två", audioURL: "https://example.com/two.mp3"
         )
-        let episodes = [alreadySaved, alreadyDownloaded, missingAudioURL, eligibleOne, eligibleTwo]
+        let episodes = [alreadySaved, alreadyDownloaded, staleDownloadPath, missingAudioURL, eligibleOne, eligibleTwo]
 
         let limited = PodcastLibraryService.automaticDownloadCandidates(from: episodes, limit: 1)
         let unlimited = PodcastLibraryService.automaticDownloadCandidates(from: episodes, limit: 0)
