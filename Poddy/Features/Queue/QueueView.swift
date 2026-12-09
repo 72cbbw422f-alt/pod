@@ -177,12 +177,23 @@ struct QueueView: View {
     }
 
     private func moveItems(from source: IndexSet, to destination: Int) {
+        // Reordering touches only queue positions. Keep a local snapshot so a
+        // failed save cannot roll back unrelated edits in the shared context.
+        let previousPositions = queuedItems.map { ($0, $0.position) }
         var reordered = queuedItems
         reordered.move(fromOffsets: source, toOffset: destination)
         for (index, item) in reordered.enumerated() {
             item.position = index
         }
-        saveQueueChanges()
+
+        do {
+            try modelContext.save()
+        } catch {
+            for (item, position) in previousPositions {
+                item.position = position
+            }
+            queueSaveError = error.localizedDescription
+        }
     }
 
     private func normalizePositions() {
