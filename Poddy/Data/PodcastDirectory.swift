@@ -65,7 +65,8 @@ enum ApplePodcastChartCache {
         maximumAge: TimeInterval = defaultMaximumAge,
         from defaults: UserDefaults = .standard
     ) -> Bool {
-        guard maximumAge.isFinite, maximumAge >= 0,
+        guard !load(chart, from: defaults).isEmpty,
+              maximumAge.isFinite, maximumAge >= 0,
               let savedAt = defaults.object(forKey: timestampKey(for: chart)) as? Date else {
             return false
         }
