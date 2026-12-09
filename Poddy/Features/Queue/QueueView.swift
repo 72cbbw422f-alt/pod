@@ -109,9 +109,7 @@ struct QueueView: View {
                 stored: stored,
                 onPlay: { onPlay(makeEpisode(stored)) },
                 onDelete: {
-                    modelContext.delete(item)
-                    normalizePositions()
-                    saveQueueChanges()
+                    deleteQueueItems([item])
                 }
             )
         } else {
@@ -148,32 +146,61 @@ struct QueueView: View {
     }
 
     private func removeOrphanedQueueItems() {
-        let sortedItems = (try? modelContext.fetch(
-            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
-        )) ?? queuedItems
+        let sortedItems: [QueuedEpisode]
+        do {
+            sortedItems = try modelContext.fetch(
+                FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
+            )
+        } catch {
+            queueSaveError = "Kön kunde inte läsas: \\(error.localizedDescription)"
+            return
+        }
+
         let episodesByID = Dictionary(
             storedEpisodes.map { ($0.stableID, $0) },
             uniquingKeysWith: { first, _ in first }
         )
         var seenEpisodeIDs = Set<String>()
-        var itemsToDelete: [QueuedEpisode] = []
-
-        for item in sortedItems {
+        let itemsToDelete = sortedItems.filter { item in
             guard let stored = episodesByID[item.episodeID],
                   stored.isInCurrent, !stored.isPlayed,
                   seenEpisodeIDs.insert(item.episodeID).inserted else {
-                // Also collapse legacy duplicate queue entries, keeping the earliest one.
-                itemsToDelete.append(item)
-                continue
+                // Collapse legacy duplicates while keeping the earliest entry.
+                return true
             }
+            return false
         }
 
+        deleteQueueItems(itemsToDelete)
+    }
+
+    /// Delete queue records and compact positions as one recoverable operation.
+    /// On save failure, restore only queue objects and positions touched here.
+    private func deleteQueueItems(_ itemsToDelete: [QueuedEpisode]) {
         guard !itemsToDelete.isEmpty else { return }
+        let previousPositions = queuedItems.map { ($0, $0.position) }
+
         for item in itemsToDelete {
             modelContext.delete(item)
         }
-        normalizePositions()
-        saveQueueChanges()
+
+        do {
+            let remaining = try modelContext.fetch(
+                FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
+            )
+            for (index, item) in remaining.enumerated() {
+                item.position = index
+            }
+            try modelContext.save()
+        } catch {
+            for item in itemsToDelete {
+                modelContext.insert(item)
+            }
+            for (item, position) in previousPositions {
+                item.position = position
+            }
+            queueSaveError = error.localizedDescription
+        }
     }
 
     private func moveItems(from source: IndexSet, to destination: Int) {
@@ -192,26 +219,6 @@ struct QueueView: View {
             for (item, position) in previousPositions {
                 item.position = position
             }
-            queueSaveError = error.localizedDescription
-        }
-    }
-
-    private func normalizePositions() {
-        let remaining = (try? modelContext.fetch(
-            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
-        )) ?? queuedItems
-        for (index, item) in remaining.enumerated() {
-            item.position = index
-        }
-    }
-
-    private func saveQueueChanges() {
-        do {
-            try modelContext.save()
-        } catch {
-            // Revert the in-memory reorder/deletion so the UI does not claim
-            // that a queue change was persisted when SwiftData rejected it.
-            modelContext.rollback()
             queueSaveError = error.localizedDescription
         }
     }
