@@ -1041,6 +1041,11 @@ private struct DiscoverView: View {
     @State private var newPodcasts: [ApplePodcastChartItem] = []
     @State private var isLoadingCharts = false
     @State private var listeningHistory: [StoredEpisode] = []
+    @State private var personalizedPodcastRecommendations: [PodcastDirectoryResult] = []
+    @State private var personalizedPodcastReasons: [Int: String] = [:]
+    @State private var isLoadingPersonalizedPodcasts = false
+    @State private var personalizedRecommendationsFailed = false
+    @State private var personalizedRequestID = UUID()
     @Environment(\.modelContext) private var modelContext
     @Query private var subscriptions: [PodcastSubscription]
 
@@ -1156,6 +1161,91 @@ private struct DiscoverView: View {
                                 categoryTile("Hälsa", searchTerm: "hälsa", symbol: "heart.fill", color: Color(red: 0.30, green: 0.47, blue: 0.28))
                                 categoryTile("Sport", searchTerm: "sport", symbol: "figure.run", color: Color(red: 0.62, green: 0.40, blue: 0.18))
                                 categoryTile("Humor", searchTerm: "humor", symbol: "face.smiling.fill", color: Color(red: 0.58, green: 0.38, blue: 0.58))
+                            }
+                        }
+                    }
+
+                    if results.isEmpty && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !personalizedSuggestions.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack(alignment: .firstTextBaseline) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Rekommenderat för dig")
+                                        .font(PoddyTheme.sectionFont())
+                                        .foregroundStyle(PoddyTheme.ink)
+                                    Text("Poddar valda utifrån det du brukar lyssna på")
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                }
+                                Spacer()
+                                Image(systemName: "sparkles")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.accent)
+                            }
+                            if !personalizedPodcastRecommendations.isEmpty {
+                                LazyVStack(spacing: 10) {
+                                    ForEach(personalizedPodcastRecommendations) { recommendation in
+                                        Button {
+                                            selectedResult = recommendation
+                                        } label: {
+                                            HStack(spacing: 12) {
+                                                AsyncImage(url: recommendation.artworkURL) { phase in
+                                                    if let image = phase.image { image.resizable().scaledToFill() }
+                                                    else { artworkFallback }
+                                                }
+                                                .frame(width: 58, height: 58)
+                                                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                                VStack(alignment: .leading, spacing: 4) {
+                                                    Text(recommendation.title)
+                                                        .font(.system(size: 13, weight: .semibold))
+                                                        .foregroundStyle(PoddyTheme.ink)
+                                                        .lineLimit(2)
+                                                    Text(recommendation.artist)
+                                                        .font(.system(size: 10))
+                                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                                        .lineLimit(1)
+                                                    Text(personalizedPodcastReasons[recommendation.id] ?? "Matchar ämnen du brukar lyssna på")
+                                                        .font(.system(size: 10, weight: .medium))
+                                                        .foregroundStyle(PoddyTheme.accent)
+                                                        .lineLimit(2)
+                                                }
+                                                Spacer(minLength: 0)
+                                                Image(systemName: "chevron.right")
+                                                    .font(.system(size: 11, weight: .semibold))
+                                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                            }
+                                            .padding(10)
+                                            .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                            .overlay(RoundedRectangle(cornerRadius: 16).stroke(PoddyTheme.separator, lineWidth: 0.8))
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            } else if isLoadingPersonalizedPodcasts {
+                                HStack(spacing: 8) {
+                                    ProgressView().tint(PoddyTheme.accent)
+                                    Text("Hittar poddar som passar din lyssning…")
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                }
+                                .padding(.vertical, 4)
+                            } else if personalizedRecommendationsFailed {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "wifi.exclamationmark")
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                    Text("Kunde inte hämta personliga tips just nu.")
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                    Spacer()
+                                    Button("Försök igen") {
+                                        refreshPersonalizedPodcastRecommendations()
+                                    }
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.accent)
+                                }
+                            } else if personalizedPodcastRecommendations.isEmpty {
+                                Text("Vi behöver lite mer lyssningshistorik för att hitta fler poddar.")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
                             }
                         }
                     }
@@ -1378,12 +1468,15 @@ private struct DiscoverView: View {
             .task {
                 loadListeningHistory()
                 await loadDiscoverCharts()
+                await loadPersonalizedPodcastRecommendations(requestID: personalizedRequestID)
             }
             .onChange(of: resetToken) { _, _ in
                 resetToDiscoverHome()
                 if popularPodcasts.isEmpty || newPodcasts.isEmpty {
                     Task { await loadDiscoverCharts() }
                 }
+                loadListeningHistory()
+                refreshPersonalizedPodcastRecommendations()
             }
             .onChange(of: query) { _, value in
                 activeSearchID = UUID()
@@ -1449,6 +1542,90 @@ private struct DiscoverView: View {
         )
         descriptor.fetchLimit = 300
         listeningHistory = (try? modelContext.fetch(descriptor)) ?? []
+    }
+
+
+    @MainActor private func refreshPersonalizedPodcastRecommendations() {
+        personalizedRequestID = UUID()
+        let requestID = personalizedRequestID
+        personalizedPodcastRecommendations = []
+        personalizedPodcastReasons = [:]
+        personalizedRecommendationsFailed = false
+        Task { await loadPersonalizedPodcastRecommendations(requestID: requestID) }
+    }
+
+    @MainActor private func loadPersonalizedPodcastRecommendations(requestID: UUID) async {
+        guard requestID == personalizedRequestID else { return }
+        let suggestions = personalizedSuggestions
+        guard !suggestions.isEmpty else {
+            isLoadingPersonalizedPodcasts = false
+            personalizedRecommendationsFailed = false
+            personalizedPodcastRecommendations = []
+            personalizedPodcastReasons = [:]
+            return
+        }
+
+        isLoadingPersonalizedPodcasts = true
+        personalizedRecommendationsFailed = false
+        defer {
+            if requestID == personalizedRequestID {
+                isLoadingPersonalizedPodcasts = false
+            }
+        }
+
+        guard let endpoint = URL(string: "https://itunes.apple.com/search") else {
+            personalizedRecommendationsFailed = true
+            return
+        }
+
+        var collected: [PodcastDirectoryResult] = []
+        var reasons: [Int: String] = [:]
+        var seenFeedURLs = Set<String>()
+        var successfulLookups = 0
+
+        // At most three small catalogue requests; never fetch the full archive.
+        for suggestion in suggestions.prefix(3) {
+            guard !Task.isCancelled, requestID == personalizedRequestID else { return }
+            var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false)
+            components?.queryItems = [
+                URLQueryItem(name: "term", value: suggestion.query),
+                URLQueryItem(name: "entity", value: "podcast"),
+                URLQueryItem(name: "country", value: "se"),
+                URLQueryItem(name: "limit", value: "12")
+            ]
+            guard let url = components?.url else { continue }
+
+            do {
+                var request = URLRequest(url: url)
+                request.timeoutInterval = 12
+                request.setValue("application/json", forHTTPHeaderField: "Accept")
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard !Task.isCancelled, requestID == personalizedRequestID else { return }
+                guard (response as? HTTPURLResponse)?.statusCode == 200 else { continue }
+
+                let decoded = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data)
+                successfulLookups += 1
+                var countForTopic = 0
+                for result in decoded.results {
+                    guard let feedURL = result.feedURL,
+                          !isSubscribed(result),
+                          seenFeedURLs.insert(feedURL).inserted else { continue }
+                    collected.append(result)
+                    reasons[result.id] = "Matchar \(suggestion.title.lowercased()) – \(suggestion.detail.lowercased())"
+                    countForTopic += 1
+                    if countForTopic >= 2 || collected.count >= 6 { break }
+                }
+            } catch {
+                // One failed topic lookup must not suppress the other interests.
+                continue
+            }
+            if collected.count >= 6 { break }
+        }
+
+        guard !Task.isCancelled, requestID == personalizedRequestID else { return }
+        personalizedPodcastRecommendations = Array(collected.prefix(6))
+        personalizedPodcastReasons = reasons
+        personalizedRecommendationsFailed = successfulLookups == 0
     }
 
     @MainActor private func loadDiscoverCharts() async {
