@@ -511,7 +511,7 @@ struct GlobalSettingsView: View {
                 do {
                     let data = try Self.readImportedFile(at: url)
                     showStatus("Filen kunde läsas. Kontrollerar podcastflöden…", isError: false)
-                    let feeds = OPMLParser.parse(data: data)
+                    let feeds = try OPMLParser.parse(data: data)
                     var imported = 0
                     var failures: [String] = []
                     var parsedFeeds = Array<ParsedPodcastFeed?>(repeating: nil, count: feeds.count)
