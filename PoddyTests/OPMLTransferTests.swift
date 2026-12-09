@@ -1,4 +1,5 @@
 import XCTest
+import SwiftData
 @testable import Poddy
 
 final class OPMLTransferTests: XCTestCase {
