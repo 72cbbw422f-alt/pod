@@ -153,16 +153,22 @@ struct InboxView: View {
             onDownload: { download(stored) },
             onMarkPlayed: { markPlayed(stored) },
             onSave: {
+                let previousValue = stored.isSaved
                 stored.isSaved.toggle()
-                saveChanges()
+                saveChanges {
+                    stored.isSaved = previousValue
+                }
             },
             onAddToPlaylist: { playlistEpisodeID = stored.stableID },
             removeActionTitle: selectedFilter == .saved ? "Ta bort från sparade" : "Arkivera avsnitt",
             canQueue: stored.isInCurrent && !stored.isPlayed,
             onRemove: {
                 if selectedFilter == .saved {
+                    let previousValue = stored.isSaved
                     stored.isSaved = false
-                    saveChanges()
+                    saveChanges {
+                        stored.isSaved = previousValue
+                    }
                 } else {
                     archive(stored)
                 }
@@ -256,11 +262,13 @@ struct InboxView: View {
         .padding(.top, 8)
     }
 
-    private func saveChanges() {
+    /// Save a focused inbox change without rolling back unrelated edits in the
+    /// shared SwiftData context. The caller supplies the inverse mutation.
+    private func saveChanges(onFailure restoreChange: () -> Void) {
         do {
             try modelContext.save()
         } catch {
-            modelContext.rollback()
+            restoreChange()
             persistenceError = error.localizedDescription
         }
     }
@@ -270,9 +278,12 @@ struct InboxView: View {
     }
 
     private func archiveAll() {
-        episodes.forEach { $0.isInInbox = false }
+        let previouslyInInbox = episodes.filter(\\.isInInbox)
+        previouslyInInbox.forEach { $0.isInInbox = false }
         expandedEpisodeID = nil
-        saveChanges()
+        saveChanges {
+            previouslyInInbox.forEach { $0.isInInbox = true }
+        }
     }
 
     private func markPlayed(_ stored: StoredEpisode) {
@@ -361,9 +372,12 @@ struct InboxView: View {
     }
 
     private func archive(_ stored: StoredEpisode) {
+        let wasInInbox = stored.isInInbox
         stored.isInInbox = false
         if expandedEpisodeID == stored.stableID { expandedEpisodeID = nil }
-        saveChanges()
+        saveChanges {
+            stored.isInInbox = wasInInbox
+        }
     }
 
     private func addToPlaylist(_ playlist: PodcastPlaylist) {
@@ -374,8 +388,11 @@ struct InboxView: View {
         })
         do {
             if try modelContext.fetch(descriptor).isEmpty {
-                modelContext.insert(PlaylistEpisode(playlistID: playlistID, episodeID: episodeID))
-                saveChanges()
+                let entry = PlaylistEpisode(playlistID: playlistID, episodeID: episodeID)
+                modelContext.insert(entry)
+                saveChanges {
+                    modelContext.delete(entry)
+                }
             }
         } catch {
             persistenceError = "Spellistan kunde inte uppdateras: \(error.localizedDescription)"
@@ -443,8 +460,11 @@ struct InboxView: View {
             guard try modelContext.fetch(descriptor).isEmpty else { return }
             let allItems = try modelContext.fetch(FetchDescriptor<QueuedEpisode>())
             let nextPosition = (allItems.map(\.position).max() ?? -1) + 1
-            modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
-            saveChanges()
+            let queued = QueuedEpisode(episodeID: episodeID, position: nextPosition)
+            modelContext.insert(queued)
+            saveChanges {
+                modelContext.delete(queued)
+            }
         } catch {
             persistenceError = "Avsnittet kunde inte läggas i kön: \(error.localizedDescription)"
         }
