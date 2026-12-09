@@ -72,11 +72,14 @@ final class AudioPlaybackController: ObservableObject {
         self.onPlaybackRateChange = onPlaybackRateChange
         self.onVoiceBoostChange = onVoiceBoostChange
         let savedRate = playbackRate ?? ((defaults.object(forKey: "poddy.playbackRate") as? NSNumber)?.floatValue ?? 1.0)
+        let hasExplicitPlaybackRate = playbackRate != nil
         if savedRate.isFinite && (0.5...3.0).contains(savedRate) {
-            playbackRate = savedRate
+            self.playbackRate = savedRate
         } else {
-            playbackRate = 1.0
-            if playbackRate == nil { defaults.set(Double(self.playbackRate), forKey: "poddy.playbackRate") }
+            self.playbackRate = 1.0
+            if !hasExplicitPlaybackRate {
+                defaults.set(Double(self.playbackRate), forKey: "poddy.playbackRate")
+            }
         }
         self.voiceBoostEnabled = voiceBoostEnabled ?? defaults.bool(forKey: "poddy.voiceBoostEnabled")
 
