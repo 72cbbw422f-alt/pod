@@ -481,6 +481,7 @@ private struct HomeView: View {
     @Query(sort: \QueuedEpisode.position, order: .forward) private var queue: [QueuedEpisode]
     @State private var isFeaturedDescriptionExpanded = false
     @State private var expandedHomeEpisodeID: String?
+    @State private var queuePersistenceError: String?
     private var inbox: [StoredEpisode] { allEpisodes.filter { $0.isInInbox && !$0.isPlayed } }
     private var unreadNotificationCount: Int {
         inbox.filter { !$0.isNotificationRead }.count
@@ -816,6 +817,14 @@ private struct HomeView: View {
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .alert("Köändringen kunde inte sparas", isPresented: Binding(
+                get: { queuePersistenceError != nil },
+                set: { if !$0 { queuePersistenceError = nil } }
+            )) {
+                Button("OK", role: .cancel) { queuePersistenceError = nil }
+            } message: {
+                Text(queuePersistenceError ?? "Försök igen.")
+            }
             // Keep startup interaction responsive. Feed refresh remains available
             // from the library; importing large archives here can block SwiftData
             // work on the main actor while the home screen is opening.
