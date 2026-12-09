@@ -446,7 +446,7 @@ struct GlobalSettingsView: View {
                         importProgress = "Importerar \(index + 1) av \(feeds.count): \(feed.title)"
                         showStatus(importProgress, isError: false)
                         do {
-                            try await PodcastLibraryService.importArchive(
+                            _ = try await PodcastLibraryService.importArchive(
                                 from: feed.feedURL.absoluteString,
                                 in: modelContext
                             )
