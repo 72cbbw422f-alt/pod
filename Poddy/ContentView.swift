@@ -1235,7 +1235,7 @@ private struct DiscoverView: View {
                         }
                     }
 
-                    if results.isEmpty && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !listeningHistory.isEmpty {
+                    if results.isEmpty && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
                             HStack(alignment: .firstTextBaseline) {
                                 VStack(alignment: .leading, spacing: 3) {
