@@ -151,18 +151,18 @@ enum PodcastLibraryService {
                                 try? FileManager.default.removeItem(at: localURL)
                                 throw error
                             }
+                            let previousPath = episode.downloadedAudioPath
+                            let previousDate = episode.downloadedAt
                             episode.downloadedAudioPath = localURL.path
                             episode.downloadedAt = .now
                             do {
                                 try context.save()
                             } catch {
-                                // A completed transfer is not a successful download
-                                // until its metadata is durable. Remove the orphaned
-                                // file and restore the model so the next refresh can retry.
-                                // Roll back to the last durable metadata before deleting
-                                // the new file. A second best-effort save could fail and leave
-                                // a persisted path pointing at audio that has been removed.
-                                context.rollback()
+                                // Do not roll back a shared context: that could discard
+                                // unrelated pending library or playback changes. Restore
+                                // only the metadata changed by this download.
+                                episode.downloadedAudioPath = previousPath
+                                episode.downloadedAt = previousDate
                                 try? FileManager.default.removeItem(at: localURL)
                                 throw error
                             }
