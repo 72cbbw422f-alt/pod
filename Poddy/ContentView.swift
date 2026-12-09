@@ -247,7 +247,6 @@ struct ContentView: View {
 
     private func removeFromQueue(_ episode: Episode) {
         guard let persistentID = episode.persistentID else { return }
-        let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == persistentID })
         let allQueueItems: [QueuedEpisode]
         do {
             allQueueItems = try modelContext.fetch(
