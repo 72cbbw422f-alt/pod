@@ -12,6 +12,7 @@ struct ContentView: View {
     @State private var discoverResetToken = 0
     @State private var showingPlayer = false
     @State private var isMiniPlayerHidden = false
+    @State private var queuePersistenceError: String?
     @State private var lastSavedPosition: TimeInterval = 0
     @AppStorage("poddy.activeEpisodeID") private var persistedActiveEpisodeID = ""
     @AppStorage("poddy.lastPlaybackPosition") private var persistedPlaybackPosition = 0.0
@@ -44,6 +45,14 @@ struct ContentView: View {
             customTabBar
         }
         .tint(PoddyTheme.accent)
+        .alert("Köändringen kunde inte sparas", isPresented: Binding(
+            get: { queuePersistenceError != nil },
+            set: { if !$0 { queuePersistenceError = nil } }
+        )) {
+            Button("OK", role: .cancel) { queuePersistenceError = nil }
+        } message: {
+            Text(queuePersistenceError ?? "Försök igen.")
+        }
         .background(PoddyTheme.canvas.ignoresSafeArea())
         .overlay(alignment: .bottom) {
             if let selectedEpisode, !isMiniPlayerHidden {
@@ -232,20 +241,25 @@ struct ContentView: View {
     private func removeFromQueue(_ episode: Episode) {
         guard let persistentID = episode.persistentID else { return }
         let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == persistentID })
-        let queuedItems = (try? modelContext.fetch(descriptor)) ?? []
-        guard !queuedItems.isEmpty else { return }
-        // Remove every matching record so an old duplicate can never replay later.
-        for queued in queuedItems {
-            modelContext.delete(queued)
+        do {
+            let queuedItems = try modelContext.fetch(descriptor)
+            guard !queuedItems.isEmpty else { return }
+            // Remove every matching record so an old duplicate can never replay later.
+            for queued in queuedItems {
+                modelContext.delete(queued)
+            }
+            try normalizeQueuePositions()
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            queuePersistenceError = error.localizedDescription
         }
-        normalizeQueuePositions()
-        try? modelContext.save()
     }
 
-    private func normalizeQueuePositions() {
-        let remaining = (try? modelContext.fetch(
+    private func normalizeQueuePositions() throws {
+        let remaining = try modelContext.fetch(
             FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
-        )) ?? []
+        )
         for (index, item) in remaining.enumerated() {
             item.position = index
         }
@@ -294,7 +308,13 @@ struct ContentView: View {
         let descriptor = FetchDescriptor<QueuedEpisode>(
             sortBy: [SortDescriptor(\QueuedEpisode.position, order: .forward)]
         )
-        let queuedItems = (try? modelContext.fetch(descriptor)) ?? []
+        let queuedItems: [QueuedEpisode]
+        do {
+            queuedItems = try modelContext.fetch(descriptor)
+        } catch {
+            queuePersistenceError = error.localizedDescription
+            return
+        }
 
         for queued in queuedItems {
             let episodeID = queued.episodeID
@@ -321,8 +341,13 @@ struct ContentView: View {
             return
         }
 
-        normalizeQueuePositions()
-        try? modelContext.save()
+        do {
+            try normalizeQueuePositions()
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            queuePersistenceError = error.localizedDescription
+        }
     }
 
     private func localAudioURL(for stored: StoredEpisode) -> URL? {
