@@ -220,7 +220,7 @@ struct ContentView: View {
                 try modelContext.save()
             } catch {
                 modelContext.rollback()
-                queuePersistenceError = "Uppspelningsstatusen kunde inte sparas: \\(error.localizedDescription)"
+                queuePersistenceError = "Uppspelningsstatusen kunde inte sparas: \(error.localizedDescription)"
             }
         }
         let stored = storedEpisode(for: episode)
@@ -293,7 +293,7 @@ struct ContentView: View {
             try modelContext.save()
         } catch {
             modelContext.rollback()
-            queuePersistenceError = "Avsnittets lyssningsstatus kunde inte sparas: \\(error.localizedDescription)"
+            queuePersistenceError = "Avsnittets lyssningsstatus kunde inte sparas: \(error.localizedDescription)"
             return
         }
 
@@ -310,7 +310,7 @@ struct ContentView: View {
                 try modelContext.save()
             } catch {
                 modelContext.rollback()
-                queuePersistenceError = "Nedladdningen kunde inte återställas efter filfelet: \\(error.localizedDescription)"
+                queuePersistenceError = "Nedladdningen kunde inte återställas efter filfelet: \(error.localizedDescription)"
             }
         }
     }
@@ -338,7 +338,7 @@ struct ContentView: View {
             } catch {
                 // A failed read is not proof that the episode is stale. Keep the
                 // queue entry intact so a transient store error cannot lose it.
-                queuePersistenceError = "Kunde inte läsa avsnittet i uppspelningskön: \\(error.localizedDescription)"
+                queuePersistenceError = "Kunde inte läsa avsnittet i uppspelningskön: \(error.localizedDescription)"
                 return
             }
 
@@ -885,11 +885,11 @@ private struct HomeView: View {
         do {
             guard try modelContext.fetch(descriptor).isEmpty else { return }
             let queued = try modelContext.fetch(FetchDescriptor<QueuedEpisode>())
-            let nextPosition = (queued.map(\\.position).max() ?? -1) + 1
+            let nextPosition = (queued.map(\.position).max() ?? -1) + 1
             modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
             saveHomeChanges("Avsnittet kunde inte läggas i kön")
         } catch {
-            queuePersistenceError = "Kön kunde inte läsas: \\(error.localizedDescription)"
+            queuePersistenceError = "Kön kunde inte läsas: \(error.localizedDescription)"
         }
     }
 
@@ -908,7 +908,7 @@ private struct HomeView: View {
             try modelContext.save()
         } catch {
             modelContext.rollback()
-            queuePersistenceError = "\\(message): \\(error.localizedDescription)"
+            queuePersistenceError = "\(message): \(error.localizedDescription)"
         }
     }
 
