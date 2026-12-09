@@ -219,7 +219,13 @@ struct DownloadsView: View {
         // rejects the save, the offline audio remains untouched and usable.
         episode.downloadedAudioPath = nil
         episode.downloadedAt = nil
-        guard saveDownloadChanges() else { return }
+        guard saveDownloadChanges() else {
+            // Restore only this record; do not roll back unrelated edits in
+            // the shared view context.
+            episode.downloadedAudioPath = originalPath
+            episode.downloadedAt = originalDate
+            return
+        }
 
         do {
             try removeAudioFile(at: originalPath)
@@ -236,13 +242,22 @@ struct DownloadsView: View {
     }
 
     private func removeMissingFiles() {
-        let missingEpisodes = episodes.filter { !fileExists(for: $0) }
-        guard !missingEpisodes.isEmpty else { return }
-        for episode in missingEpisodes {
-            episode.downloadedAudioPath = nil
-            episode.downloadedAt = nil
+        let missingEpisodes = episodes.compactMap { episode -> (episode: StoredEpisode, path: String, date: Date?)? in
+            guard !fileExists(for: episode), let path = episode.downloadedAudioPath else { return nil }
+            return (episode, path, episode.downloadedAt)
         }
-        saveDownloadChanges()
+        guard !missingEpisodes.isEmpty else { return }
+        for item in missingEpisodes {
+            item.episode.downloadedAudioPath = nil
+            item.episode.downloadedAt = nil
+        }
+        guard saveDownloadChanges() else {
+            for item in missingEpisodes {
+                item.episode.downloadedAudioPath = item.path
+                item.episode.downloadedAt = item.date
+            }
+            return
+        }
     }
 
     private func deleteAllDownloads() {
@@ -258,7 +273,13 @@ struct DownloadsView: View {
             item.episode.downloadedAudioPath = nil
             item.episode.downloadedAt = nil
         }
-        guard saveDownloadChanges() else { return }
+        guard saveDownloadChanges() else {
+            for item in downloads {
+                item.episode.downloadedAudioPath = item.path
+                item.episode.downloadedAt = item.date
+            }
+            return
+        }
 
         var failedRemovals: [(episode: StoredEpisode, path: String, date: Date?, message: String)] = []
         for item in downloads {
@@ -292,7 +313,8 @@ struct DownloadsView: View {
             try modelContext.save()
             return true
         } catch {
-            modelContext.rollback()
+            // This is a shared SwiftData context. Callers restore only the
+            // fields they changed so unrelated pending edits are preserved.
             downloadSaveError = error.localizedDescription
             return false
         }
