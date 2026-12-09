@@ -267,7 +267,7 @@ struct ContentView: View {
 
     private func playNextQueuedEpisode() {
         let descriptor = FetchDescriptor<QueuedEpisode>(
-            sortBy: [SortDescriptor(\\QueuedEpisode.position, order: .forward)]
+            sortBy: [SortDescriptor(\QueuedEpisode.position, order: .forward)]
         )
         let queuedItems = (try? modelContext.fetch(descriptor)) ?? []
 
