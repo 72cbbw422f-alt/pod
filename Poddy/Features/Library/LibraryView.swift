@@ -689,12 +689,7 @@ private struct PodcastDetailView: View {
                                                 stored.isInInbox = false
                                                 stored.isInCurrent = false
                                                 stored.isAutomaticInboxEpisode = false
-                                                EpisodeDownloadService.removeDownload(for: stored)
-                                                for item in queuedItems where item.episodeID == stored.stableID {
-                                                    modelContext.delete(item)
-                                                }
-                                                normalizeQueuePositions()
-                                                try? modelContext.save()
+                                                removeFromCurrentAndDeleteDownload(stored)
                                             } label: {
                                                 Image(systemName: "checkmark.circle.fill")
                                                     .font(.system(size: 20, weight: .semibold))
@@ -768,12 +763,7 @@ private struct PodcastDetailView: View {
                     stored.isInCurrent = false
                     stored.isInInbox = false
                     stored.isAutomaticInboxEpisode = false
-                    EpisodeDownloadService.removeDownload(for: stored)
-                    for item in queuedItems where item.episodeID == stored.stableID {
-                        modelContext.delete(item)
-                    }
-                    normalizeQueuePositions()
-                    try? modelContext.save()
+                    removeFromCurrentAndDeleteDownload(stored)
                     expandedEpisodeID = nil
                 }
             } else {
@@ -917,14 +907,97 @@ private struct PodcastDetailView: View {
             // Manual "mark as played" must not delete a listener's offline copy
             // unless this podcast explicitly enables delete-after-listening.
             if subscription.deleteAfterListening {
-                EpisodeDownloadService.removeDownload(for: stored)
+                markPlayedAndDeleteDownload(stored)
+                return
             }
             for item in queuedItems where item.episodeID == stored.stableID {
                 modelContext.delete(item)
             }
             normalizeQueuePositions()
         }
-        try? modelContext.save()
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            refreshMessage = "Ändringen kunde inte sparas: \\(error.localizedDescription)"
+        }
+    }
+
+    /// Save library and queue changes before deleting the offline audio file.
+    private func removeFromCurrentAndDeleteDownload(_ stored: StoredEpisode) {
+        let path = stored.downloadedAudioPath
+        let date = stored.downloadedAt
+        stored.isInInbox = false
+        stored.isInCurrent = false
+        stored.isAutomaticInboxEpisode = false
+        stored.downloadedAudioPath = nil
+        stored.downloadedAt = nil
+        for item in queuedItems where item.episodeID == stored.stableID {
+            modelContext.delete(item)
+        }
+        normalizeQueuePositions()
+
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            refreshMessage = "Avsnittet kunde inte tas bort: \\(error.localizedDescription)"
+            return
+        }
+
+        guard let path else { return }
+        do {
+            if FileManager.default.fileExists(atPath: path) {
+                try FileManager.default.removeItem(atPath: path)
+            }
+        } catch {
+            stored.downloadedAudioPath = path
+            stored.downloadedAt = date
+            do {
+                try modelContext.save()
+                refreshMessage = "Avsnittet togs bort, men ljudfilen kunde inte raderas. Nedladdningen har behållits."
+            } catch {
+                modelContext.rollback()
+                refreshMessage = "Ljudfilen kunde inte raderas och nedladdningsstatus kunde inte återställas: \\(error.localizedDescription)"
+            }
+        }
+    }
+
+    /// Apply delete-after-listening only after the played state is safely stored.
+    private func markPlayedAndDeleteDownload(_ stored: StoredEpisode) {
+        let path = stored.downloadedAudioPath
+        let date = stored.downloadedAt
+        stored.downloadedAudioPath = nil
+        stored.downloadedAt = nil
+        for item in queuedItems where item.episodeID == stored.stableID {
+            modelContext.delete(item)
+        }
+        normalizeQueuePositions()
+
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            refreshMessage = "Avsnittet kunde inte markeras som lyssnat: \\(error.localizedDescription)"
+            return
+        }
+
+        guard let path else { return }
+        do {
+            if FileManager.default.fileExists(atPath: path) {
+                try FileManager.default.removeItem(atPath: path)
+            }
+        } catch {
+            stored.downloadedAudioPath = path
+            stored.downloadedAt = date
+            do {
+                try modelContext.save()
+                refreshMessage = "Avsnittet markerades som lyssnat, men ljudfilen kunde inte raderas. Nedladdningen har behållits."
+            } catch {
+                modelContext.rollback()
+                refreshMessage = "Ljudfilen kunde inte raderas och nedladdningsstatus kunde inte återställas: \\(error.localizedDescription)"
+            }
+        }
     }
 
     private func hasValidDownload(_ stored: StoredEpisode) -> Bool {
