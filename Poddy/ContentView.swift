@@ -797,7 +797,6 @@ private struct HomeView: View {
                                             }
                                         }
                                     }
-    }
 
     @ViewBuilder
     private var upcomingQueueSection: some View {
