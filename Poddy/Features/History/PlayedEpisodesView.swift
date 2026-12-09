@@ -3,6 +3,7 @@ import SwiftData
 
 struct PlayedEpisodesView: View {
     @Environment(\.modelContext) private var modelContext
+    @State private var persistenceError: String?
 
     @Query(
         filter: #Predicate<StoredEpisode> { $0.isPlayed },
@@ -17,6 +18,14 @@ struct PlayedEpisodesView: View {
         NavigationStack {
             historyContent
             .background(PoddyTheme.canvas.ignoresSafeArea())
+            .alert("Ändringen kunde inte sparas", isPresented: Binding(
+                get: { persistenceError != nil },
+                set: { if !$0 { persistenceError = nil } }
+            )) {
+                Button("OK", role: .cancel) { persistenceError = nil }
+            } message: {
+                Text(persistenceError ?? "Försök igen.")
+            }
              .navigationTitle("Historik")
             .toolbar {
                 ToolbarItem(placement: .principal) {
@@ -85,7 +94,7 @@ struct PlayedEpisodesView: View {
             onMarkPlayed: {},
             onSave: {
                 stored.isSaved.toggle()
-                try? modelContext.save()
+                saveChanges()
             },
             canQueue: false,
             canDownload: false,
@@ -108,11 +117,20 @@ struct PlayedEpisodesView: View {
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button {
                 stored.isSaved.toggle()
-                try? modelContext.save()
+                saveChanges()
             } label: {
                 Label(stored.isSaved ? "Sparat" : "Spara", systemImage: "bookmark")
             }
             .tint(PoddyTheme.accent)
+        }
+    }
+
+    private func saveChanges() {
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            persistenceError = error.localizedDescription
         }
     }
 
@@ -136,7 +154,7 @@ struct PlayedEpisodesView: View {
         for (index, item) in remaining.enumerated() {
             item.position = index
         }
-        try? modelContext.save()
+        saveChanges()
     }
 
     private func localAudioURL(for stored: StoredEpisode) -> URL? {
