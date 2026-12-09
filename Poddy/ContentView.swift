@@ -2172,3 +2172,147 @@ private struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .tint(PoddyTheme.accent)
+            .navigationTitle("Inställningar")
+            .navigationBarTitleDisplayMode(.large)
+            .fileImporter(
+                isPresented: $showingOPMLImporter,
+                allowedContentTypes: [.xml],
+                allowsMultipleSelection: false,
+                onCompletion: handleOPMLSelection
+            )
+            .alert("OPML", isPresented: Binding(
+                get: { transferMessage != nil && !isImportingOPML },
+                set: { if !$0 { transferMessage = nil } }
+            )) {
+                Button("OK", role: .cancel) { transferMessage = nil }
+            } message: {
+                Text(transferMessage ?? "")
+            }
+        }
+    }
+
+    private func handleOPMLSelection(_ result: Result<[URL], Error>) {
+        switch result {
+        case .failure(let error):
+            transferMessage = "Kunde inte öppna filen: \(error.localizedDescription)"
+        case .success(let urls):
+            guard let url = urls.first else {
+                transferMessage = "Ingen fil valdes."
+                return
+            }
+            // Start security-scoped access before leaving the document picker callback.
+            let didAccess = url.startAccessingSecurityScopedResource()
+            Task { @MainActor in
+                await importOPML(from: url, hasSecurityScopedAccess: didAccess)
+            }
+        }
+    }
+
+    @MainActor private func importOPML(from url: URL, hasSecurityScopedAccess didAccess: Bool) async {
+        isImportingOPML = true
+        defer {
+            isImportingOPML = false
+            if didAccess { url.stopAccessingSecurityScopedResource() }
+        }
+
+        do {
+            var coordinationError: NSError?
+            var readError: Error?
+            var fileData: Data?
+            NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) { coordinatedURL in
+                do { fileData = try Data(contentsOf: coordinatedURL) }
+                catch { readError = error }
+            }
+            if let coordinationError { throw coordinationError }
+            if let readError { throw readError }
+            guard let data = fileData else { throw OPMLTransferError.invalidDocument }
+            let entries = try OPMLParser.parse(data: data)
+            var imported = 0
+            var failed = 0
+            for (index, entry) in entries.enumerated() {
+                do {
+                    try await PodcastLibraryService.importArchive(
+                        from: entry.feedURL.absoluteString,
+                        in: modelContext,
+                        saveChanges: false
+                    )
+                    imported += 1
+                } catch {
+                    failed += 1
+                }
+                // Let the interface process progress during large OPML imports.
+                if index > 0 && index.isMultiple(of: 8) {
+                    await Task.yield()
+                }
+            }
+            // Commit the imported library once instead of saving every feed.
+            try modelContext.save()
+            transferMessage = failed == 0
+                ? "Import klar. \(imported) poddar har lagts till eller uppdaterats."
+                : "Importen är klar: \(imported) poddar tillagda eller uppdaterade, \(failed) kunde inte hämtas."
+        } catch {
+            transferMessage = error.localizedDescription
+        }
+    }
+
+    private func exportOPML() {
+        do {
+            let data = try OPMLExporter.data(from: subscriptions)
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("Poddy-prenumerationer.opml")
+            try data.write(to: url, options: .atomic)
+            shareURL = url
+            transferMessage = "OPML-filen är skapad. Tryck på Dela OPML-filen för att spara eller skicka den."
+        } catch {
+            transferMessage = error.localizedDescription
+        }
+    }
+
+    private func sectionHeader(_ title: String) -> some View {
+        Text(title).font(.caption.weight(.bold)).tracking(1.1).foregroundStyle(PoddyTheme.secondaryInk)
+    }
+
+    private func settingsRow(_ title: String, detail: String, symbol: String, isComingSoon: Bool = false) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(PoddyTheme.turquoise)
+                .frame(width: 34, height: 34)
+                .background(PoddyTheme.turquoiseSoft, in: RoundedRectangle(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.subheadline.weight(.medium)).foregroundStyle(PoddyTheme.ink)
+                Text(detail).font(.caption).foregroundStyle(PoddyTheme.secondaryInk)
+            }
+            Spacer()
+            if isComingSoon {
+                Text("SNART").font(.system(size: 9, weight: .bold)).tracking(0.7)
+                    .foregroundStyle(PoddyTheme.secondaryInk)
+                    .padding(.horizontal, 7).padding(.vertical, 5)
+                    .background(PoddyTheme.subtleSurface, in: Capsule())
+            }
+        }
+        .padding(.vertical, 3)
+        .opacity(isComingSoon ? 0.72 : 1)
+    }
+}
+
+#Preview {
+    ContentView()
+}
+
+
+private struct PoddyWaveMark: View {
+    private let heights: [CGFloat] = [8, 15, 21, 13, 7]
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 2.5) {
+            ForEach(Array(heights.enumerated()), id: \.offset) { item in
+                Capsule()
+                    .fill(PoddyTheme.accent)
+                    .frame(width: 3.2, height: item.element)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityHidden(true)
+    }
+}
