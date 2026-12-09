@@ -140,21 +140,25 @@ struct PlayedEpisodesView: View {
         stored.isInCurrent = true
         stored.playbackPosition = 0
 
-        let episodeID = stored.stableID
-        let descriptor = FetchDescriptor<QueuedEpisode>(
-            predicate: #Predicate { $0.episodeID == episodeID }
-        )
-        if let queued = try? modelContext.fetch(descriptor) {
+        do {
+            let episodeID = stored.stableID
+            let descriptor = FetchDescriptor<QueuedEpisode>(
+                predicate: #Predicate { $0.episodeID == episodeID }
+            )
+            let queued = try modelContext.fetch(descriptor)
             queued.forEach { modelContext.delete($0) }
-        }
 
-        let remaining = (try? modelContext.fetch(
-            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
-        )) ?? []
-        for (index, item) in remaining.enumerated() {
-            item.position = index
+            let remaining = try modelContext.fetch(
+                FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
+            )
+            for (index, item) in remaining.enumerated() {
+                item.position = index
+            }
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            persistenceError = "Avsnittet kunde inte återställas till inkorgen: \(error.localizedDescription)"
         }
-        saveChanges()
     }
 
     private func localAudioURL(for stored: StoredEpisode) -> URL? {
