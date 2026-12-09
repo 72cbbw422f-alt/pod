@@ -44,15 +44,15 @@ jobs:
         run: |
           DEVICE_ID="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); devices=[x for group in d.get("devices",{}).values() for x in group if x.get("isAvailable") and x.get("name","").startswith("iPhone")]; print(devices[0]["udid"] if devices else "")')"
           if [ -z "$DEVICE_ID" ]; then
-            echo "::warning::No available iPhone Simulator runtime on this runner; unit tests skipped."
-          else
-            xcodebuild \
-              -project Poddy.xcodeproj \
-              -scheme Poddy \
-              -destination "platform=iOS Simulator,id=$DEVICE_ID" \
-              CODE_SIGNING_ALLOWED=NO \
-              test
+            echo "::error::No available iPhone Simulator runtime; refusing to report a green build without running unit tests."
+            exit 1
           fi
+          xcodebuild \
+            -project Poddy.xcodeproj \
+            -scheme Poddy \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            CODE_SIGNING_ALLOWED=NO \
+            test
       - name: Archive unsigned iOS app
         if: github.event_name == 'workflow_dispatch'
         run: |
