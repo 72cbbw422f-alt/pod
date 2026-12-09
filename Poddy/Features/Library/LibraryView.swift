@@ -864,9 +864,7 @@ private struct PodcastDetailView: View {
                 try? FileManager.default.removeItem(at: localURL)
                 return
             }
-            stored.downloadedAudioPath = localURL.path
-            stored.downloadedAt = .now
-            try modelContext.save()
+            try persistDownloadedFile(localURL, for: stored)
             refreshMessage = "Nedladdat och tillagt bland aktiva"
         } catch {
             // Keep the episode active so the user can retry when Wi-Fi is available.
@@ -885,12 +883,25 @@ private struct PodcastDetailView: View {
                 try? FileManager.default.removeItem(at: localURL)
                 return
             }
-            stored.downloadedAudioPath = localURL.path
-            stored.downloadedAt = .now
-            try modelContext.save()
+            try persistDownloadedFile(localURL, for: stored)
             refreshMessage = "Nedladdningen är klar"
         } catch {
             refreshMessage = error.localizedDescription
+        }
+    }
+
+    /// Commit download metadata before keeping the transferred file. If SwiftData
+    /// rejects the save, restore the last durable model state before deleting the
+    /// new file so the store can never point at an audio file that was discarded.
+    private func persistDownloadedFile(_ localURL: URL, for stored: StoredEpisode) throws {
+        stored.downloadedAudioPath = localURL.path
+        stored.downloadedAt = .now
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            try? FileManager.default.removeItem(at: localURL)
+            throw error
         }
     }
 
