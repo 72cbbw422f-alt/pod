@@ -91,84 +91,76 @@ enum PodcastLibraryService {
     /// notifications or automatic episode downloads. OPML import should only
     /// populate the library; downloads remain an explicit listener action.
     static func importArchive(from rawValue: String, in context: ModelContext) async throws -> String {
-        let feed = try await loadFeed(from: rawValue)
-        return try await withFeedGate(for: feed.id) {
+        let feedURL = try validatedFeedURL(from: rawValue)
+        return try await withFeedGate(for: feedURL) {
+            let feed = try await loadFeed(from: feedURL)
             try await saveUnlocked(feed, in: context)
             return feed.id
         }
     }
 
     static func addOrRefresh(from rawValue: String, in context: ModelContext) async throws -> String {
-        let feed = try await loadFeed(from: rawValue)
-        return try await withFeedGate(for: feed.id) {
-        let newReleaseIDs = try await saveUnlocked(feed, in: context)
-        let feedURL = feed.id
-        let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
-        if let subscription = try context.fetch(descriptor).first, !newReleaseIDs.isEmpty {
-            // Resolve all newly discovered episodes with one feed-scoped fetch.
-            // Per-ID SwiftData fetches multiplied database work for feeds that
-            // publish several episodes at once and slowed manual/background refresh.
-            let archiveDescriptor = FetchDescriptor<StoredEpisode>(
-                predicate: #Predicate { $0.podcastFeedURL == feedURL }
-            )
-            let episodesByID = Dictionary(
-                try context.fetch(archiveDescriptor).map { ($0.stableID, $0) },
-                uniquingKeysWith: { first, _ in first }
-            )
-            let newEpisodes = newReleaseIDs.compactMap { episodesByID[$0] }
+        let feedURL = try validatedFeedURL(from: rawValue)
+        return try await withFeedGate(for: feedURL) {
+            // Acquire the feed gate before the network request. Otherwise an
+            // unsubscribe could complete while this refresh is downloading,
+            // only for the older refresh to recreate the subscription afterward.
+            let feed = try await loadFeed(from: feedURL)
+            let newReleaseIDs = try await saveUnlocked(feed, in: context)
+            let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
+            if let subscription = try context.fetch(descriptor).first, !newReleaseIDs.isEmpty {
+                let archiveDescriptor = FetchDescriptor<StoredEpisode>(
+                    predicate: #Predicate { $0.podcastFeedURL == feedURL }
+                )
+                let episodesByID = Dictionary(
+                    try context.fetch(archiveDescriptor).map { ($0.stableID, $0) },
+                    uniquingKeysWith: { first, _ in first }
+                )
+                let newEpisodes = newReleaseIDs.compactMap { episodesByID[$0] }
 
-            let notificationsEnabled = subscription.usesGlobalNotifications
-                ? UserDefaults.standard.bool(forKey: "poddy.defaultNotificationsEnabled")
-                : subscription.notificationsEnabled
-            if notificationsEnabled {
-                // Notification authorization is handled when the listener enables
-                // the setting. Scheduling must never prompt for permission mid-refresh
-                // or hold up the serial feed-update queue.
-                let podcastTitle = subscription.title
-                let notificationFeedURL = subscription.feedURL
-                let episodeTitles = newEpisodes.map(\.title)
-                Task {
-                    await notifyNewEpisodes(
-                        podcastTitle: podcastTitle,
-                        feedURL: notificationFeedURL,
-                        episodeTitles: episodeTitles
-                    )
+                let notificationsEnabled = subscription.usesGlobalNotifications
+                    ? UserDefaults.standard.bool(forKey: "poddy.defaultNotificationsEnabled")
+                    : subscription.notificationsEnabled
+                if notificationsEnabled {
+                    let podcastTitle = subscription.title
+                    let notificationFeedURL = subscription.feedURL
+                    let episodeTitles = newEpisodes.map(\\.title)
+                    Task {
+                        await notifyNewEpisodes(
+                            podcastTitle: podcastTitle,
+                            feedURL: notificationFeedURL,
+                            episodeTitles: episodeTitles
+                        )
+                    }
                 }
-            }
-            let automaticDownloadsEnabled = subscription.usesGlobalAutomaticDownloads
-                ? UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")
-                : subscription.automaticDownloadsEnabled
-            if automaticDownloadsEnabled {
-                let limit = subscription.episodeLimit > 0 ? subscription.episodeLimit : newEpisodes.count
-                for episode in newEpisodes.prefix(limit) {
-                    guard !episode.isSaved,
-                          episode.downloadedAudioPath == nil,
-                          let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
-                    do {
-                        let localURL = try await EpisodeDownloadService.download(from: audioURL)
+                let automaticDownloadsEnabled = subscription.usesGlobalAutomaticDownloads
+                    ? UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")
+                    : subscription.automaticDownloadsEnabled
+                if automaticDownloadsEnabled {
+                    let limit = subscription.episodeLimit > 0 ? subscription.episodeLimit : newEpisodes.count
+                    for episode in newEpisodes.prefix(limit) {
+                        guard !episode.isSaved,
+                              episode.downloadedAudioPath == nil,
+                              let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
                         do {
-                            try Task.checkCancellation()
+                            let localURL = try await EpisodeDownloadService.download(from: audioURL)
+                            do {
+                                try Task.checkCancellation()
+                            } catch {
+                                try? FileManager.default.removeItem(at: localURL)
+                                throw error
+                            }
+                            episode.downloadedAudioPath = localURL.path
+                            episode.downloadedAt = .now
+                            try context.save()
                         } catch {
-                            // The transfer may have completed just as iOS
-                            // expired the background task. Remove the file
-                            // rather than leave an untracked audio orphan.
-                            try? FileManager.default.removeItem(at: localURL)
-                            throw error
+                            if Task.isCancelled { throw CancellationError() }
+                            continue
                         }
-                        episode.downloadedAudioPath = localURL.path
-                        episode.downloadedAt = .now
-                        try context.save()
-                    } catch {
-                        // Propagate cancellation to the caller so the background
-                        // refresh reports expiration instead of a false success.
-                        // Ordinary enclosure failures must not abort later downloads.
-                        if Task.isCancelled { throw CancellationError() }
-                        continue
                     }
                 }
             }
-        }
-        return feed.id
+            return feed.id
         }
     }
 
@@ -419,6 +411,14 @@ enum PodcastLibraryService {
             trigger: nil
         )
         try? await center.add(request)
+    }
+
+    private static func validatedFeedURL(from rawValue: String) throws -> String {
+        guard let url = URL(string: rawValue.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
+            throw RSSFeedError.invalidURL
+        }
+        return url.absoluteString
     }
 
     private static func loadFeed(from rawValue: String) async throws -> ParsedPodcastFeed {
