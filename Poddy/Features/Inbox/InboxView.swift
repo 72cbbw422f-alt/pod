@@ -278,7 +278,7 @@ struct InboxView: View {
     }
 
     private func archiveAll() {
-        let previouslyInInbox = episodes.filter(\\.isInInbox)
+        let previouslyInInbox = episodes.filter(\.isInInbox)
         previouslyInInbox.forEach { $0.isInInbox = false }
         expandedEpisodeID = nil
         saveChanges {
@@ -295,6 +295,20 @@ struct InboxView: View {
     private func markEpisodesPlayed(_ batch: [StoredEpisode]) {
         guard !batch.isEmpty else { return }
         let episodeIDs = Set(batch.map(\.stableID))
+        let previousEpisodeStates = batch.map {
+            ($0, $0.isPlayed, $0.isInInbox, $0.playbackPosition, $0.downloadedAudioPath, $0.downloadedAt)
+        }
+        let queuedItemsBeforeChange: [QueuedEpisode]
+        do {
+            queuedItemsBeforeChange = try modelContext.fetch(
+                FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
+            )
+        } catch {
+            persistenceError = "Kön kunde inte läsas: \(error.localizedDescription)"
+            return
+        }
+        let previousQueuePositions = queuedItemsBeforeChange.map { ($0, $0.position) }
+
         let subscriptionsByFeedURL = Dictionary(
             subscriptions.map { ($0.feedURL, $0) },
             uniquingKeysWith: { first, _ in first }
@@ -318,7 +332,13 @@ struct InboxView: View {
         do {
             try removeQueuedEpisodes(withIDs: episodeIDs)
         } catch {
-            modelContext.rollback()
+            for (episode, wasPlayed, wasInInbox, oldPosition, oldPath, oldDate) in previousEpisodeStates {
+                episode.isPlayed = wasPlayed
+                episode.isInInbox = wasInInbox
+                episode.playbackPosition = oldPosition
+                episode.downloadedAudioPath = oldPath
+                episode.downloadedAt = oldDate
+            }
             persistenceError = "Kön kunde inte uppdateras: \(error.localizedDescription)"
             return
         }
@@ -327,7 +347,24 @@ struct InboxView: View {
         do {
             try modelContext.save()
         } catch {
-            modelContext.rollback()
+            // Restore only the records touched by this operation. A shared
+            // context rollback could discard unrelated pending user changes.
+            for (episode, wasPlayed, wasInInbox, oldPosition, oldPath, oldDate) in previousEpisodeStates {
+                episode.isPlayed = wasPlayed
+                episode.isInInbox = wasInInbox
+                episode.playbackPosition = oldPosition
+                episode.downloadedAudioPath = oldPath
+                episode.downloadedAt = oldDate
+            }
+            let removedQueueIDs = Set(queuedItemsBeforeChange.map(\.persistentModelID))
+            let currentQueueItems = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
+            let currentQueueIDs = Set(currentQueueItems.map(\.persistentModelID))
+            for item in queuedItemsBeforeChange where removedQueueIDs.contains(item.persistentModelID) && !currentQueueIDs.contains(item.persistentModelID) {
+                modelContext.insert(item)
+            }
+            for (item, position) in previousQueuePositions {
+                item.position = position
+            }
             downloadError = "Ändringen kunde inte sparas: \(error.localizedDescription)"
             return
         }
@@ -352,8 +389,7 @@ struct InboxView: View {
             try modelContext.save()
             downloadError = "\(failedRemovals.count) nedladdad(e) ljudfil(er) kunde inte raderas. Nedladdningsstatus har behållits."
         } catch {
-            modelContext.rollback()
-            downloadError = "En ljudfil kunde inte raderas och dess status kunde inte återställas: \(error.localizedDescription)"
+            downloadError = "En ljudfil kunde inte raderas och nedladdningsstatus kunde inte sparas om. Ljudfilen finns kvar på enheten. \(error.localizedDescription)"
         }
     }
 
