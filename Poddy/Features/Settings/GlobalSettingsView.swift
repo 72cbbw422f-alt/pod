@@ -556,19 +556,18 @@ struct GlobalSettingsView: View {
                         }
                     }
 
-                    // Apply parsed feeds in the original OPML order. Each save
-                    // commits independently, so a failed feed cannot erase the
-                    // successful imports before or after it.
-                    for (index, parsedFeed) in parsedFeeds.enumerated() {
-                        guard let parsedFeed else { continue }
-                        importProgress = "Sparar \(index + 1) av \(feeds.count): \(parsedFeed.title)"
+                    // Commit the prepared feeds together. This avoids one full
+                    // SwiftData save per podcast; a failed commit rolls back the
+                    // entire uncommitted batch instead of leaving a partial import.
+                    let readyFeeds = parsedFeeds.compactMap { $0 }
+                    if !readyFeeds.isEmpty {
+                        importProgress = "Sparar \(readyFeeds.count) poddar i biblioteket…"
                         showStatus(importProgress, isError: false)
                         do {
-                            _ = try await PodcastLibraryService.save(parsedFeed, in: modelContext)
-                            imported += 1
+                            try await PodcastLibraryService.saveBatch(readyFeeds, in: modelContext)
+                            imported = readyFeeds.count
                         } catch {
-                            modelContext.rollback()
-                            failures.append("\(parsedFeed.title): \(error.localizedDescription)")
+                            failures.append("Importen kunde inte sparas: \(error.localizedDescription)")
                         }
                     }
                     if failures.isEmpty {
