@@ -165,6 +165,27 @@ struct GlobalSettingsView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 13) {
+                    Text("SÄKERHET")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.2)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                    NavigationLink {
+                        BackupManagementView()
+                    } label: {
+                        settingsRow(
+                            symbol: "clock.arrow.circlepath",
+                            title: "Säkerhetskopior",
+                            subtitle: "Skapa, kontrollera och återställ biblioteket"
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 15)
+                    .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous)
+                        .stroke(PoddyTheme.separator, lineWidth: 0.8))
+                }
+
+                VStack(alignment: .leading, spacing: 13) {
                     Text("NEDLADDNINGAR")
                         .font(.system(size: 10, weight: .bold))
                         .tracking(1.2)
