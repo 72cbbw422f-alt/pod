@@ -405,14 +405,12 @@ final class AudioPlaybackController: ObservableObject {
             Task { @MainActor in
                 guard let self, let item, self.player.currentItem === item,
                       let event = item.errorLog()?.events.last else { return }
-                // Keep diagnostics concise; the full server URL can contain tokens.
+                // Server error comments may contain signed URLs or access tokens.
+                // Expose only the numeric status code in the UI.
                 let code = event.errorStatusCode
-                let comment = event.errorComment?.trimmingCharacters(in: .whitespacesAndNewlines)
-                if let comment, !comment.isEmpty {
-                    self.errorMessage = "Ljudfel (\(code)): \(comment)"
-                } else {
-                    self.errorMessage = "Ljudfel från uppspelningskällan (\(code))."
-                }
+                self.errorMessage = code > 0
+                    ? "Ljudfel från uppspelningskällan (\(code))."
+                    : "Ett ljudfel uppstod från uppspelningskällan."
             }
         }
         itemNotificationObservers = [stalled, failed, errorLog]
