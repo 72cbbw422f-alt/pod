@@ -217,8 +217,27 @@ struct DownloadsView: View {
     }
 
     private func deleteDownload(for episode: StoredEpisode) {
-        EpisodeDownloadService.removeDownload(for: episode)
-        saveDownloadChanges()
+        guard let originalPath = episode.downloadedAudioPath else { return }
+        let originalDate = episode.downloadedAt
+
+        // Commit the metadata change before deleting the file. If SwiftData
+        // rejects the save, the offline audio remains untouched and usable.
+        episode.downloadedAudioPath = nil
+        episode.downloadedAt = nil
+        guard saveDownloadChanges() else { return }
+
+        do {
+            try removeAudioFile(at: originalPath)
+        } catch {
+            // Keep the library record recoverable if filesystem cleanup fails.
+            episode.downloadedAudioPath = originalPath
+            episode.downloadedAt = originalDate
+            if !saveDownloadChanges() {
+                downloadSaveError = "Ljudfilen kunde inte raderas och avsnittets nedladdningsstatus kunde inte återställas. Kontrollera lagringsutrymmet och försök igen."
+            } else {
+                downloadSaveError = "Ljudfilen kunde inte raderas: \(error.localizedDescription)"
+            }
+        }
     }
 
     private func removeMissingFiles() {
@@ -232,18 +251,55 @@ struct DownloadsView: View {
     }
 
     private func deleteAllDownloads() {
-        for episode in episodes {
-            EpisodeDownloadService.removeDownload(for: episode)
+        let downloads = episodes.compactMap { episode -> (episode: StoredEpisode, path: String, date: Date?)? in
+            guard let path = episode.downloadedAudioPath else { return nil }
+            return (episode, path, episode.downloadedAt)
         }
-        saveDownloadChanges()
+        guard !downloads.isEmpty else { return }
+
+        // Persist the cleared metadata first. Never remove audio while the
+        // database can still roll back to a path that no longer exists.
+        for item in downloads {
+            item.episode.downloadedAudioPath = nil
+            item.episode.downloadedAt = nil
+        }
+        guard saveDownloadChanges() else { return }
+
+        var failedRemovals: [(episode: StoredEpisode, path: String, date: Date?, message: String)] = []
+        for item in downloads {
+            do {
+                try removeAudioFile(at: item.path)
+            } catch {
+                failedRemovals.append((item.episode, item.path, item.date, error.localizedDescription))
+            }
+        }
+
+        guard !failedRemovals.isEmpty else { return }
+        for item in failedRemovals {
+            item.episode.downloadedAudioPath = item.path
+            item.episode.downloadedAt = item.date
+        }
+        if saveDownloadChanges() {
+            downloadSaveError = "\(failedRemovals.count) ljudfil(er) kunde inte raderas. De har behållits i biblioteket så att du kan försöka igen."
+        } else {
+            downloadSaveError = "Några ljudfiler kunde inte raderas och deras status kunde inte återställas i biblioteket. Kontrollera lagringsutrymmet."
+        }
     }
 
-    private func saveDownloadChanges() {
+    private func removeAudioFile(at path: String) throws {
+        guard FileManager.default.fileExists(atPath: path) else { return }
+        try FileManager.default.removeItem(at: URL(fileURLWithPath: path))
+    }
+
+    @discardableResult
+    private func saveDownloadChanges() -> Bool {
         do {
             try modelContext.save()
+            return true
         } catch {
             modelContext.rollback()
             downloadSaveError = error.localizedDescription
+            return false
         }
     }
 }
