@@ -1163,7 +1163,10 @@ private struct DiscoverView: View {
             .sheet(item: $selectedResult) { result in
                 PodcastDirectoryDetailView(result: result, isAlreadySubscribed: isSubscribed(result), onAddPodcast: onAddPodcast, onPlay: onPlay)
             }
-            .task { await loadDiscoverCharts() }
+            .task {
+                loadListeningHistory()
+                await loadDiscoverCharts()
+            }
             .onChange(of: resetToken) { _, _ in
                 resetToDiscoverHome()
                 if popularPodcasts.isEmpty || newPodcasts.isEmpty {
@@ -1222,6 +1225,18 @@ private struct DiscoverView: View {
         results = []
         message = nil
         selectedResult = nil
+    }
+
+    @MainActor private func loadListeningHistory() {
+        // Recommendations only need a representative recent sample. Loading the
+        // entire episode archive here makes Discover increasingly expensive for
+        // listeners with large OPML imports.
+        var descriptor = FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.isPlayed || $0.playbackPosition > 60 },
+            sortBy: [SortDescriptor(\\.firstSeenAt, order: .reverse)]
+        )
+        descriptor.fetchLimit = 300
+        listeningHistory = (try? modelContext.fetch(descriptor)) ?? []
     }
 
     @MainActor private func loadDiscoverCharts() async {
