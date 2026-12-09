@@ -31,7 +31,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
             try await gate.withLock {
                 activeOperations += 1
                 maximumConcurrentOperations = max(maximumConcurrentOperations, activeOperations)
-                defer { activeOperations -= 1 }
+                activeOperations -= 1
             }
         }
 
