@@ -754,7 +754,7 @@ private struct PodcastDetailView: View {
                 detailAction(stored.isSaved ? "bookmark.fill" : "bookmark",
                              stored.isSaved ? "Sparat" : "Spara") {
                     stored.isSaved.toggle()
-                    try? modelContext.save()
+                    saveLibraryChanges()
                 }
                 detailAction("text.badge.plus", "Spellista") {
                     playlistEpisodeID = stored.stableID
@@ -792,10 +792,15 @@ private struct PodcastDetailView: View {
         let descriptor = FetchDescriptor<PlaylistEpisode>(predicate: #Predicate {
             $0.playlistID == playlistID && $0.episodeID == episodeID
         })
-        if (try? modelContext.fetch(descriptor).isEmpty) == true {
-            modelContext.insert(PlaylistEpisode(playlistID: playlistID, episodeID: episodeID))
-            // Adding an episode to a playlist is not an inbox dismissal.
-            try? modelContext.save()
+        do {
+            let existing = try modelContext.fetch(descriptor)
+            if existing.isEmpty {
+                modelContext.insert(PlaylistEpisode(playlistID: playlistID, episodeID: episodeID))
+                // Adding an episode to a playlist is not an inbox dismissal.
+                saveLibraryChanges()
+            }
+        } catch {
+            refreshMessage = "Spellistan kunde inte uppdateras: \\(error.localizedDescription)"
         }
         playlistEpisodeID = nil
     }
@@ -997,6 +1002,15 @@ private struct PodcastDetailView: View {
                 modelContext.rollback()
                 refreshMessage = "Ljudfilen kunde inte raderas och nedladdningsstatus kunde inte återställas: \(error.localizedDescription)"
             }
+        }
+    }
+
+    private func saveLibraryChanges() {
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            refreshMessage = "Ändringen kunde inte sparas: \\(error.localizedDescription)"
         }
     }
 
