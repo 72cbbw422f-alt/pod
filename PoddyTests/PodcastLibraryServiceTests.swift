@@ -113,7 +113,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertFalse(episode.isAutomaticInboxEpisode)
 
         let remainingQueue = try context.fetch(
-            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
+            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
         )
         XCTAssertEqual(remainingQueue.count, 1)
         XCTAssertEqual(remainingQueue.first?.episodeID, "\\(otherFeedURL)#episode-2")
