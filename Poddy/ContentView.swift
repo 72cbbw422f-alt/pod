@@ -358,9 +358,17 @@ struct ContentView: View {
         guard force || abs(safeTime - lastSavedPosition) >= 5 else { return }
         guard let episode = selectedEpisode, let stored = storedEpisode(for: episode) else { return }
         stored.playbackPosition = safeTime
-        lastSavedPosition = safeTime
-        persistedPlaybackPosition = safeTime
-        try? modelContext.save()
+        do {
+            try modelContext.save()
+            // Advance the retry threshold and app-session snapshot only after
+            // SwiftData confirms the position was persisted. Otherwise the old
+            // threshold remains and a later playback tick retries the save.
+            lastSavedPosition = safeTime
+            persistedPlaybackPosition = safeTime
+        } catch {
+            // Keep the new value staged in the context. Do not mark it as saved:
+            // the next forced save or five-second playback tick can retry it.
+        }
     }
 
     /// Restore the selected episode after iOS has recreated the app process.
