@@ -1,4 +1,66 @@
-# Poddy – färdigställandeplan
+# PODDY – EN SAMLAD ARBETSPLAN OCH REGRESSIONSLOGG
+
+Senast uppdaterad: 2026-12-09
+Aktiv utvecklingsgren: `main`
+Jämförelseinstallation: Poddy 1.2 (build 49), uppladdad IPA `Poddy_1.2_signed.ipa`.
+Aktuellt CI-bygge: Poddy 1.3 (build 52), unsigned artifact från run 1831. Simulatorbygge, enhetstester, arkivering, paketering och uppladdning är godkända. Detta är inte samma sak som praktiskt godkänd enhetstestning.
+
+## Arbetsregler – gäller hela projektet
+1. Allt arbete och alla godkända ändringar samlas på `main`. Inga parallella utvecklingsspår eller sidogrenar används som källa för nya ändringar utan uttryckligt beslut.
+2. Denna fil är den enda masterplanen. Nya krav, beslut, buggar, testresultat och kvarstående punkter dokumenteras här – inte i separata checklistor.
+3. Bevara befintliga funktioner och användardata. Ingen datamigrering, databasväxling eller rensning utan verifierad migreringsplan och säkerhetskopia.
+4. Ändra inte Poddy-databasens privata placering: `Library/Application Support/Poddy/PoddyStore.store`, konfiguration `PoddyPrivateStore`, CloudKit avstängt. Ingen App Group-delad SwiftData-store.
+5. Ingen funktion räknas som klar bara för att koden finns. Kräv relevanta automatiska tester och praktisk kontroll där hårdvara, notiser, bakgrundsläge, nätverk eller ljud krävs.
+6. Ingen ny IPA lämnas som testklar innan simulatorbygge, tester, arkivering, paketering och artefakt har verifierats. Ange alltid versions- och buildnummer.
+7. Samla relaterade förbättringar i genomtänkta leveranser. Undvik en IPA per liten ändring.
+
+## Aktuell regressionsbas – jämför mot installerad build 49
+Följande problem rapporterades efter installationen av build 49 och ska betraktas som öppna tills de är verifierade åtgärdade:
+
+- Gemensamma inställningar för alla poddar saknades eller var ofullständiga, trots att motsvarande inställningar fanns per podd.
+- Globala inställningar för mobildata och automatiska nedladdningar av nya avsnitt.
+- Podcastomslag laddades ibland och försvann sedan.
+- Upptäck – särskilt Nya och Populära – upplevdes som långsamt/laggigt.
+- Personliga rekommendationer i Upptäck försvann eller visade fel innehåll i tidigare iterationer.
+- Appen upplevdes generellt segare och mer instabil än föregående fungerande version.
+- Notiser om nya avsnitt ska vara tydliga och inte skapa en rörig mängdavisering; användarens önskemål var en notis per nytt avsnitt.
+
+### Krav: globalt och per podd
+En global standard ska kunna styra samtliga prenumerationer. Enskilda poddar ska kunna avvika. Varje relevant poddinställning ska tydligt visa om den följer global standard eller använder ett eget värde och erbjuda “Återställ till gemensam standard”. Ändring av global standard ska inte oavsiktligt skriva över sparade individuella undantag.
+
+Kontrollera och implementera konsekvent för:
+- Tillåt nedladdning via mobildata (global policy; utred om per-podd-undantag behövs innan det läggs till).
+- Automatisk nedladdning av nya avsnitt.
+- Avsnittsnotiser.
+- Standardhastighet och Voice Boost.
+- Hoppa över intro och outro.
+- Radera efter lyssning.
+- Gräns för antal automatiskt nedladdade avsnitt.
+- Eventuella övriga inställningar som finns per podd men saknar motsvarande global standard.
+
+Viktigt: skilj mellan en global standard för nya prenumerationer och en global policy som faktiskt gäller alla befintliga prenumerationer. UI-text och implementation måste säga samma sak. Befintliga individuella värden får inte tyst ändras vid migrering.
+
+## Verifieringsstatus
+- [x] Installerad jämförelsefil identifierad: 1.2 / build 49.
+- [x] Nuvarande main kan byggas för iOS Simulator.
+- [x] Nuvarande main:s enhetstester passerar i CI.
+- [x] CI kan arkivera och paketera unsigned IPA; artifact Poddy-1.3-build52-unsigned finns från run 1831.
+- [ ] Jämför samtliga relevanta vyer och inställningar i build 49 med nuvarande main.
+- [ ] Fullständig matris för globalt/per-podd-inställningar inklusive faktisk effekt i nedladdning, notiser och uppspelning.
+- [ ] Testa befintliga prenumerationer efter uppgradering utan att ändra användarens val.
+- [ ] Testa omslag över omstart, feed-refresh och långsam/otillgänglig nätverksanslutning.
+- [ ] Mät och åtgärda prestanda med stort bibliotek (10 000+ avsnitt).
+- [ ] Testa Upptäck: Nya, Populära, kategorier och lyssningsbaserade rekommendationer.
+- [ ] Testa notiser med flera nya avsnitt och iOS-behörigheter.
+- [ ] Testa bakgrundsuppdatering, bakgrundsljud, låsskärm och återupptagning på fysisk iPhone.
+- [ ] Slutlig regressionskontroll och samlat testbygge.
+
+## Ändringslogg
+- 2026-12-09: Samlad masterplan och regressionsbas skapad i huvudplanen. Jämförelseinstallation är build 49. CI för 1.3 build 52 passerade simulatorbygge, enhetstester, arkivering, paketering och artifact-uppladdning. Inga påståenden om praktiskt enhetstest ännu.
+
+---
+
+## Tidigare funktions- och designplan
 
 Aktuell arbetsordning: först en ren visuell färdigställning av iPhone-appen. Funktioner, datamodell och tekniska förbättringar parkeras tills designen är uttryckligen godkänd.
 
