@@ -153,7 +153,18 @@ enum PodcastLibraryService {
                             }
                             episode.downloadedAudioPath = localURL.path
                             episode.downloadedAt = .now
-                            try context.save()
+                            do {
+                                try context.save()
+                            } catch {
+                                // A completed transfer is not a successful download
+                                // until its metadata is durable. Remove the orphaned
+                                // file and restore the model so the next refresh can retry.
+                                episode.downloadedAudioPath = nil
+                                episode.downloadedAt = nil
+                                try? context.save()
+                                try? FileManager.default.removeItem(at: localURL)
+                                throw error
+                            }
                         } catch {
                             if Task.isCancelled { throw CancellationError() }
                             continue
