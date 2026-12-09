@@ -36,6 +36,8 @@ struct GlobalSettingsView: View {
     @AppStorage("poddy.downloadsOverCellular") private var downloadsOverCellular = false
     @AppStorage("poddy.defaultAutomaticDownloadsEnabled") private var defaultAutomaticDownloadsEnabled = false
     @AppStorage("poddy.defaultNotificationsEnabled") private var defaultNotificationsEnabled = false
+    @AppStorage("poddy.defaultDeleteAfterListening") private var defaultDeleteAfterListening = false
+    @AppStorage("poddy.defaultEpisodeLimit") private var defaultEpisodeLimit = 0
 
     @State private var showingImporter = false
     @State private var showingExporter = false
@@ -228,13 +230,62 @@ struct GlobalSettingsView: View {
                                     Text("Automatisk nedladdning")
                                         .font(.system(size: 14, weight: .semibold))
                                         .foregroundStyle(PoddyTheme.ink)
-                                    Text("Standard för nya prenumerationer och poddar som följer gemensamma val")
+                                    Text("Gäller poddar som följer den globala inställningen")
                                         .font(.system(size: 11))
                                         .foregroundStyle(PoddyTheme.secondaryInk)
                                 }
                             }
                         }
                         .tint(PoddyTheme.accent)
+                        .padding(15)
+
+                        Rectangle().fill(PoddyTheme.separator).frame(height: 1).padding(.leading, 70)
+
+                        Toggle(isOn: $defaultDeleteAfterListening) {
+                            HStack(spacing: 13) {
+                                Image(systemName: "trash")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.accent)
+                                    .frame(width: 42, height: 42)
+                                    .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Radera efter lyssning")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(PoddyTheme.ink)
+                                    Text("Global standard för poddar som följer gemensamma val")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                }
+                            }
+                        }
+                        .tint(PoddyTheme.accent)
+                        .padding(15)
+
+                        Rectangle().fill(PoddyTheme.separator).frame(height: 1).padding(.leading, 70)
+
+                        HStack(spacing: 13) {
+                            Image(systemName: "number")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(PoddyTheme.accent)
+                                .frame(width: 42, height: 42)
+                                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Avsnittsgräns")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Text("Max antal automatiska nedladdningar per podd")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                            }
+                            Spacer(minLength: 4)
+                            Picker("Avsnittsgräns", selection: $defaultEpisodeLimit) {
+                                Text("Obegränsat").tag(0)
+                                ForEach([5, 10, 20, 50], id: \.self) { count in Text("\(count)").tag(count) }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .tint(PoddyTheme.accent)
+                        }
                         .padding(15)
 
                         Rectangle().fill(PoddyTheme.separator).frame(height: 1).padding(.leading, 70)

@@ -307,8 +307,13 @@ struct ContentView: View {
         guard let episode = selectedEpisode, let stored = storedEpisode(for: episode) else { return }
         let feedURL = stored.podcastFeedURL
         let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
-        let shouldDeleteDownload = (try? modelContext.fetch(descriptor).first)?.deleteAfterListening == true
-            && !stored.isSaved
+        let subscription = try? modelContext.fetch(descriptor).first
+        let deleteAfterListening = subscription.map {
+            $0.usesGlobalDeleteAfterListening
+                ? UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
+                : $0.deleteAfterListening
+        } ?? false
+        let shouldDeleteDownload = deleteAfterListening && !stored.isSaved
         let originalDownloadPath = shouldDeleteDownload ? stored.downloadedAudioPath : nil
         let originalDownloadDate = shouldDeleteDownload ? stored.downloadedAt : nil
         let previousPlayed = stored.isPlayed

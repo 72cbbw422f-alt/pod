@@ -41,10 +41,11 @@ Kontrollera och implementera konsekvent för:
 - Tillåt nedladdning via mobildata (global policy; utred om per-podd-undantag behövs innan det läggs till).
 - Automatisk nedladdning av nya avsnitt.
 - Avsnittsnotiser.
+- Radera efter lyssning.
+- Gräns för antal automatiskt nedladdade avsnitt.
 - Standardhastighet och Voice Boost.
 - Hoppa över intro och outro.
 - Radera efter lyssning.
-- Gräns för antal automatiskt nedladdade avsnitt.
 - Eventuella övriga inställningar som finns per podd men saknar motsvarande global standard.
 
 Viktigt: globalt och individuellt är två uttryckliga lägen per inställning och podcast. Globalt värde gäller bara poddar som valt globalt; individuella värden är helt fristående och får aldrig ersättas av en global ändring. UI-text och implementation måste säga samma sak. Befintliga individuella värden och lägen får inte tyst ändras vid migrering.
@@ -65,6 +66,7 @@ Viktigt: globalt och individuellt är två uttryckliga lägen per inställning o
 - [ ] Slutlig regressionskontroll och samlat testbygge.
 
 ## Ändringslogg
+- 2026-12-09: Datamodell och funktionell koppling för globala standarder för radering efter lyssning och avsnittsgräns tillagda. Nya prenumerationer följer globalt; befintliga prenumerationer behåller individuella lägen och värden. Individuella inställningar påverkas inte av globala ändringar. CI och migrering med befintligt bibliotek måste verifieras innan detta betraktas som klart.
 - 2026-12-09: Samlad masterplan och regressionsbas skapad i huvudplanen. Jämförelseinstallation är build 49. CI för 1.3 build 52 passerade simulatorbygge, enhetstester, arkivering, paketering och artifact-uppladdning. Inga påståenden om praktiskt enhetstest ännu.
 
 ---

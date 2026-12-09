@@ -137,9 +137,12 @@ enum PodcastLibraryService {
                     ? UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")
                     : subscription.automaticDownloadsEnabled
                 if automaticDownloadsEnabled {
+                    let downloadLimit = subscription.usesGlobalEpisodeLimit
+                        ? UserDefaults.standard.integer(forKey: "poddy.defaultEpisodeLimit")
+                        : subscription.episodeLimit
                     let candidates = automaticDownloadCandidates(
                         from: newEpisodes,
-                        limit: subscription.episodeLimit
+                        limit: downloadLimit
                     )
                     for episode in candidates {
                         guard let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
@@ -383,6 +386,8 @@ enum PodcastLibraryService {
             subscription.usesGlobalAutomaticDownloads = true
             subscription.usesGlobalIntroSkip = true
             subscription.usesGlobalOutroSkip = true
+            subscription.usesGlobalDeleteAfterListening = true
+            subscription.usesGlobalEpisodeLimit = true
         }
         subscription.title = feed.title
         // Incomplete publisher responses are common during feed migrations.

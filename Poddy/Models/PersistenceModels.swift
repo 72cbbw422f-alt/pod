@@ -22,7 +22,9 @@ final class PodcastSubscription {
     var usesGlobalIntroSkip: Bool = false
     var usesGlobalOutroSkip: Bool = false
     var deleteAfterListening: Bool = false
+    var usesGlobalDeleteAfterListening: Bool = false
     var episodeLimit: Int = 0
+    var usesGlobalEpisodeLimit: Bool = false
     var introSkipSeconds: Double = 0
     var outroSkipSeconds: Double = 0
 

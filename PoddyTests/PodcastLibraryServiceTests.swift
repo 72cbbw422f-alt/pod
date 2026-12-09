@@ -896,6 +896,8 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertTrue(subscription.usesGlobalAutomaticDownloads)
         XCTAssertTrue(subscription.usesGlobalIntroSkip)
         XCTAssertTrue(subscription.usesGlobalOutroSkip)
+        XCTAssertTrue(subscription.usesGlobalDeleteAfterListening)
+        XCTAssertTrue(subscription.usesGlobalEpisodeLimit)
     }
 
     func testExistingPodcastOverridesSurviveFeedRefresh() async throws {
@@ -910,6 +912,10 @@ final class PodcastLibraryServiceTests: XCTestCase {
         subscription.automaticDownloadsEnabled = true
         subscription.introSkipSeconds = 12
         subscription.outroSkipSeconds = 18
+        subscription.deleteAfterListening = true
+        subscription.episodeLimit = 10
+        subscription.usesGlobalDeleteAfterListening = false
+        subscription.usesGlobalEpisodeLimit = false
         subscription.usesGlobalNotifications = false
         subscription.usesGlobalAutomaticDownloads = false
         subscription.usesGlobalIntroSkip = false
@@ -929,6 +935,10 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertTrue(subscription.automaticDownloadsEnabled)
         XCTAssertEqual(subscription.introSkipSeconds, 12)
         XCTAssertEqual(subscription.outroSkipSeconds, 18)
+        XCTAssertTrue(subscription.deleteAfterListening)
+        XCTAssertEqual(subscription.episodeLimit, 10)
+        XCTAssertFalse(subscription.usesGlobalDeleteAfterListening)
+        XCTAssertFalse(subscription.usesGlobalEpisodeLimit)
         XCTAssertFalse(subscription.usesGlobalNotifications)
         XCTAssertFalse(subscription.usesGlobalAutomaticDownloads)
         XCTAssertFalse(subscription.usesGlobalIntroSkip)

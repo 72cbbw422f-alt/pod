@@ -13,6 +13,8 @@ struct PodcastSettingsView: View {
     @AppStorage("poddy.defaultAutomaticDownloadsEnabled") private var defaultAutomaticDownloadsEnabled = false
     @AppStorage("poddy.defaultIntroSkipSeconds") private var defaultIntroSkipSeconds = 0.0
     @AppStorage("poddy.defaultOutroSkipSeconds") private var defaultOutroSkipSeconds = 0.0
+    @AppStorage("poddy.defaultDeleteAfterListening") private var defaultDeleteAfterListening = false
+    @AppStorage("poddy.defaultEpisodeLimit") private var defaultEpisodeLimit = 0
     @Bindable var subscription: PodcastSubscription
 
     private var notificationsBinding: Binding<Bool> {
@@ -41,6 +43,28 @@ struct PodcastSettingsView: View {
             set: { value in
                 subscription.usesGlobalOutroSkip = false
                 subscription.outroSkipSeconds = value
+                saveChanges()
+            }
+        )
+    }
+
+    private var deleteAfterListeningBinding: Binding<Bool> {
+        Binding(
+            get: { subscription.usesGlobalDeleteAfterListening ? defaultDeleteAfterListening : subscription.deleteAfterListening },
+            set: { value in
+                subscription.usesGlobalDeleteAfterListening = false
+                subscription.deleteAfterListening = value
+                saveChanges()
+            }
+        )
+    }
+
+    private var episodeLimitBinding: Binding<Int> {
+        Binding(
+            get: { subscription.usesGlobalEpisodeLimit ? defaultEpisodeLimit : subscription.episodeLimit },
+            set: { value in
+                subscription.usesGlobalEpisodeLimit = false
+                subscription.episodeLimit = value
                 saveChanges()
             }
         )
@@ -126,20 +150,32 @@ struct PodcastSettingsView: View {
                                 }
                             }
                             Divider().overlay(PoddyTheme.separator)
-                            preferenceToggle($subscription.deleteAfterListening, symbol: "trash", title: "Radera efter lyssning", subtitle: "Ta bort automatisk nedladdning när avsnittet är klart")
-                            Divider().overlay(PoddyTheme.separator)
-                            HStack {
-                                settingsLabel(symbol: "number", title: "Avsnittsgräns", subtitle: "0 betyder obegränsat")
-                                Spacer()
-                                Picker("Avsnittsgräns", selection: $subscription.episodeLimit) {
-                                    Text("Obegränsat").tag(0)
-                                    ForEach([5, 10, 20, 50], id: \.self) { count in Text("\(count)").tag(count) }
+                            VStack(alignment: .leading, spacing: 2) {
+                                preferenceToggle(deleteAfterListeningBinding, symbol: "trash", title: "Radera efter lyssning", subtitle: subscription.usesGlobalDeleteAfterListening ? "Följer gemensam standard" : "Egen inställning för denna podd")
+                                inheritanceButton(isGlobal: subscription.usesGlobalDeleteAfterListening) {
+                                    subscription.usesGlobalDeleteAfterListening = true
+                                    saveChanges()
                                 }
-                                .labelsHidden()
-                                .pickerStyle(.menu)
-                                .tint(PoddyTheme.accent)
                             }
-                            .padding(15)
+                            Divider().overlay(PoddyTheme.separator)
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack {
+                                    settingsLabel(symbol: "number", title: "Avsnittsgräns", subtitle: subscription.usesGlobalEpisodeLimit ? "Följer gemensam standard" : "Egen inställning för denna podd")
+                                    Spacer()
+                                    Picker("Avsnittsgräns", selection: episodeLimitBinding) {
+                                        Text("Obegränsat").tag(0)
+                                        ForEach([5, 10, 20, 50], id: \.self) { count in Text("\(count)").tag(count) }
+                                    }
+                                    .labelsHidden()
+                                    .pickerStyle(.menu)
+                                    .tint(PoddyTheme.accent)
+                                }
+                                .padding(.vertical, 12)
+                                inheritanceButton(isGlobal: subscription.usesGlobalEpisodeLimit) {
+                                    subscription.usesGlobalEpisodeLimit = true
+                                    saveChanges()
+                                }
+                            }
                         }
                         .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(PoddyTheme.separator, lineWidth: 0.8))
@@ -230,6 +266,17 @@ struct PodcastSettingsView: View {
             Button("Avbryt", role: .cancel) {}
         } message: {
             Text("Poddy behöver tillstånd från iOS för att kunna visa notiser om nya avsnitt. Aktivera notiser under Inställningar för Poddy.")
+        }
+    }
+
+    @ViewBuilder
+    private func inheritanceButton(isGlobal: Bool, action: @escaping () -> Void) -> some View {
+        if !isGlobal {
+            Button("Använd global inställning") { action() }
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(PoddyTheme.accent)
+                .padding(.leading, 52)
+                .padding(.bottom, 10)
         }
     }
 
