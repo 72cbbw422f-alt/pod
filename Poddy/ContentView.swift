@@ -332,9 +332,18 @@ struct ContentView: View {
             let episodeDescriptor = FetchDescriptor<StoredEpisode>(
                 predicate: #Predicate { $0.stableID == episodeID }
             )
-            let stored = try? modelContext.fetch(episodeDescriptor).first
+            let stored: StoredEpisode?
+            do {
+                stored = try modelContext.fetch(episodeDescriptor).first
+            } catch {
+                // A failed read is not proof that the episode is stale. Keep the
+                // queue entry intact so a transient store error cannot lose it.
+                queuePersistenceError = "Kunde inte läsa avsnittet i uppspelningskön: \\(error.localizedDescription)"
+                return
+            }
 
-            // Revalidate membership at playback time; stale entries are discarded.
+            // Revalidate membership at playback time; only a successful read
+            // that confirms stale state is allowed to discard the queue entry.
             guard let stored, stored.isInCurrent, !stored.isPlayed else {
                 modelContext.delete(queued)
                 continue
