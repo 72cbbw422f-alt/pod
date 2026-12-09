@@ -124,7 +124,7 @@ enum PodcastLibraryService {
                 if notificationsEnabled {
                     let podcastTitle = subscription.title
                     let notificationFeedURL = subscription.feedURL
-                    let episodeTitles = newEpisodes.map(\\.title)
+                    let episodeTitles = newEpisodes.map(\.title)
                     Task {
                         await notifyNewEpisodes(
                             podcastTitle: podcastTitle,
