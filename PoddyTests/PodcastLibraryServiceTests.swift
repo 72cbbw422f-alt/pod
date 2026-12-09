@@ -120,9 +120,11 @@ final class PodcastLibraryServiceTests: XCTestCase {
         let episodes = [alreadySaved, alreadyDownloaded, missingAudioURL, eligibleOne, staleDownloadPath, eligibleTwo]
 
         let limited = PodcastLibraryService.automaticDownloadCandidates(from: episodes, limit: 1)
+        let limitedToTwo = PodcastLibraryService.automaticDownloadCandidates(from: episodes, limit: 2)
         let unlimited = PodcastLibraryService.automaticDownloadCandidates(from: episodes, limit: 0)
 
         XCTAssertEqual(limited.map(\\.stableID), ["one"])
+        XCTAssertEqual(limitedToTwo.map(\\.stableID), ["one", "stale"])
         XCTAssertEqual(unlimited.map(\\.stableID), ["one", "stale", "two"])
     }
 
