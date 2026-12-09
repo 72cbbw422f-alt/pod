@@ -49,6 +49,8 @@ struct ApplePodcastChartItem: Codable, Identifiable {
 /// Small local cache so Discover can render the last successful charts immediately
 /// while a fresh response is fetched in the background.
 enum ApplePodcastChartCache {
+    private static let maximumAge: TimeInterval = 6 * 60 * 60
+
     static func load(_ chart: String, from defaults: UserDefaults = .standard) -> [ApplePodcastChartItem] {
         guard let data = defaults.data(forKey: cacheKey(for: chart)),
               let items = try? JSONDecoder().decode([ApplePodcastChartItem].self, from: data) else {
@@ -57,12 +59,36 @@ enum ApplePodcastChartCache {
         return items
     }
 
-    static func save(_ items: [ApplePodcastChartItem], for chart: String, to defaults: UserDefaults = .standard) {
+    static func isFresh(
+        _ chart: String,
+        now: Date = .now,
+        maximumAge: TimeInterval = maximumAge,
+        from defaults: UserDefaults = .standard
+    ) -> Bool {
+        guard maximumAge.isFinite, maximumAge >= 0,
+              let savedAt = defaults.object(forKey: timestampKey(for: chart)) as? Date else {
+            return false
+        }
+        let age = now.timeIntervalSince(savedAt)
+        return age >= 0 && age < maximumAge
+    }
+
+    static func save(
+        _ items: [ApplePodcastChartItem],
+        for chart: String,
+        at date: Date = .now,
+        to defaults: UserDefaults = .standard
+    ) {
         guard !items.isEmpty, let data = try? JSONEncoder().encode(items) else { return }
         defaults.set(data, forKey: cacheKey(for: chart))
+        defaults.set(date, forKey: timestampKey(for: chart))
     }
 
     private static func cacheKey(for chart: String) -> String {
         "poddy.discover.apple-chart.se.\(chart)"
+    }
+
+    private static func timestampKey(for chart: String) -> String {
+        "\(cacheKey(for: chart)).saved-at"
     }
 }
