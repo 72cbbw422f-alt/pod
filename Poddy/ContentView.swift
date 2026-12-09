@@ -547,8 +547,7 @@ private struct HomeView: View {
         )
         return queue.compactMap { queued in
             guard let episode = episodesByID[queued.episodeID],
-                  episode.isInCurrent, !episode.isPlayed else { return nil }            return episode
-        }
+                  episode.isInCurrent, !episode.isPlayed else { return nil }            return episode        }
     }
     private var featuredPodcastDescription: String {
         guard let featured else { return "" }
@@ -656,7 +655,6 @@ private struct HomeView: View {
                                         .accessibilityLabel(featuredIsPlaying ? "Pausa \(featured.title)" : "Spela \(featured.title)")
                                     }
                             }
-    }
     }
 
     @ViewBuilder
@@ -1097,8 +1095,7 @@ private struct DiscoverView: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 27) {
-                    HStack(alignment: .center, spacing: 12) {                        PoddyMascotView(pose: .discover, size: 82)
-                        VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .center, spacing: 12) {                        PoddyMascotView(pose: .discover, size: 82)                        VStack(alignment: .leading, spacing: 4) {
                             Text("Upptäck")
                                 .font(.system(size: 36, weight: .bold, design: .rounded))
                                 .tracking(-1.2)
@@ -1647,8 +1644,7 @@ private struct DiscoverView: View {
     }
 
     @MainActor private func search() async {        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !term.isEmpty else { return }
-        let searchID = UUID()
+        guard !term.isEmpty else { return }        let searchID = UUID()
         activeSearchID = searchID
         isSearching = true
         message = nil
