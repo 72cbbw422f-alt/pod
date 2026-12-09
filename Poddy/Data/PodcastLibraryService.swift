@@ -207,11 +207,17 @@ enum PodcastLibraryService {
             let episodes = try context.fetch(episodeDescriptor)
             let episodeIDs = Set(episodes.map(\.stableID))
 
+            let downloadsToRemove = episodes.compactMap { episode -> (episode: StoredEpisode, path: String, date: Date?)? in
+                guard let path = episode.downloadedAudioPath else { return nil }
+                return (episode, path, episode.downloadedAt)
+            }
+
             for episode in episodes {
                 episode.isInInbox = false
                 episode.isInCurrent = false
                 episode.isAutomaticInboxEpisode = false
-                EpisodeDownloadService.removeDownload(for: episode)
+                episode.downloadedAudioPath = nil
+                episode.downloadedAt = nil
             }
 
             let queued = try context.fetch(FetchDescriptor<QueuedEpisode>())
@@ -229,7 +235,29 @@ enum PodcastLibraryService {
             for (index, item) in remainingQueue.enumerated() {
                 item.position = index
             }
+            // Persist the unsubscribe and cleared download metadata before
+            // deleting audio. If SwiftData rejects the save, all local files
+            // remain available and the transaction can be retried safely.
             try context.save()
+
+            var failedRemovals: [(episode: StoredEpisode, path: String, date: Date?)] = []
+            for item in downloadsToRemove {
+                do {
+                    if FileManager.default.fileExists(atPath: item.path) {
+                        try FileManager.default.removeItem(at: URL(fileURLWithPath: item.path))
+                    }
+                } catch {
+                    failedRemovals.append(item)
+                }
+            }
+
+            if !failedRemovals.isEmpty {
+                for item in failedRemovals {
+                    item.episode.downloadedAudioPath = item.path
+                    item.episode.downloadedAt = item.date
+                }
+                try context.save()
+            }
         }
     }
 
