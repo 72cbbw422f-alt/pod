@@ -253,7 +253,7 @@ struct ContentView: View {
         let allQueueItems: [QueuedEpisode]
         do {
             allQueueItems = try modelContext.fetch(
-                FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
+                FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
             )
         } catch {
             queuePersistenceError = "Kön kunde inte läsas: \(error.localizedDescription)"
@@ -943,7 +943,7 @@ private struct HomeView: View {
                 modelContext.delete(newQueueItem)
             }
         } catch {
-            queuePersistenceError = "Kön kunde inte läsas: \\(error.localizedDescription)"
+            queuePersistenceError = "Kön kunde inte läsas: \(error.localizedDescription)"
         }
     }
 
