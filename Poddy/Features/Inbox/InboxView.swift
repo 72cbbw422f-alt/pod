@@ -41,6 +41,7 @@ struct InboxView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var downloadingEpisodeIDs: Set<String> = []
     @State private var downloadError: String?
+    @State private var persistenceError: String?
     @State private var expandedEpisodeID: String?
     @State private var playlistEpisodeID: String?
     @State private var showingSettings = false
@@ -98,6 +99,14 @@ struct InboxView: View {
                 }
                 Button("Avbryt", role: .cancel) { playlistEpisodeID = nil }
             }
+            .alert("Ändringen kunde inte sparas", isPresented: Binding(
+                get: { persistenceError != nil },
+                set: { if !$0 { persistenceError = nil } }
+            )) {
+                Button("OK", role: .cancel) { persistenceError = nil }
+            } message: {
+                Text(persistenceError ?? "Försök igen.")
+            }
             .alert("Nedladdningen misslyckades", isPresented: Binding(
                 get: { downloadError != nil },
                 set: { if !$0 { downloadError = nil } }
@@ -145,7 +154,7 @@ struct InboxView: View {
             onMarkPlayed: { markPlayed(stored) },
             onSave: {
                 stored.isSaved.toggle()
-                try? modelContext.save()
+                saveChanges()
             },
             onAddToPlaylist: { playlistEpisodeID = stored.stableID },
             removeActionTitle: selectedFilter == .saved ? "Ta bort från sparade" : "Arkivera avsnitt",
@@ -153,7 +162,7 @@ struct InboxView: View {
             onRemove: {
                 if selectedFilter == .saved {
                     stored.isSaved = false
-                    try? modelContext.save()
+                    saveChanges()
                 } else {
                     archive(stored)
                 }
@@ -247,6 +256,15 @@ struct InboxView: View {
         .padding(.top, 8)
     }
 
+    private func saveChanges() {
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            persistenceError = error.localizedDescription
+        }
+    }
+
     private func markAllAsPlayed() {
         markEpisodesPlayed(episodes)
     }
@@ -254,7 +272,7 @@ struct InboxView: View {
     private func archiveAll() {
         episodes.forEach { $0.isInInbox = false }
         expandedEpisodeID = nil
-        try? modelContext.save()
+        saveChanges()
     }
 
     private func markPlayed(_ stored: StoredEpisode) {
@@ -339,7 +357,7 @@ struct InboxView: View {
     private func archive(_ stored: StoredEpisode) {
         stored.isInInbox = false
         if expandedEpisodeID == stored.stableID { expandedEpisodeID = nil }
-        try? modelContext.save()
+        saveChanges()
     }
 
     private func addToPlaylist(_ playlist: PodcastPlaylist) {
@@ -350,7 +368,7 @@ struct InboxView: View {
         })
         if (try? modelContext.fetch(descriptor).isEmpty) == true {
             modelContext.insert(PlaylistEpisode(playlistID: playlistID, episodeID: episodeID))
-            try? modelContext.save()
+            saveChanges()
         }
         playlistEpisodeID = nil
     }
@@ -386,7 +404,7 @@ struct InboxView: View {
                     // cannot commit the download metadata.
                     refreshed.downloadedAudioPath = nil
                     refreshed.downloadedAt = nil
-                    try? modelContext.save()
+                    saveChanges()
                     try? FileManager.default.removeItem(at: localURL)
                     downloadError = "Ljudfilen hämtades men kunde inte sparas i biblioteket. Försök igen."
                 }
@@ -406,7 +424,7 @@ struct InboxView: View {
         let allItems = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
         let nextPosition = (allItems.map(\.position).max() ?? -1) + 1
         modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
-        try? modelContext.save()
+        saveChanges()
     }
 
     private func localAudioURL(for stored: StoredEpisode) -> URL? {
