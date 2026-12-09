@@ -914,7 +914,11 @@ private struct PodcastDetailView: View {
             stored.isInInbox = false
             stored.isInCurrent = false
             stored.playbackPosition = 0
-            EpisodeDownloadService.removeDownload(for: stored)
+            // Manual "mark as played" must not delete a listener's offline copy
+            // unless this podcast explicitly enables delete-after-listening.
+            if subscription.deleteAfterListening {
+                EpisodeDownloadService.removeDownload(for: stored)
+            }
             for item in queuedItems where item.episodeID == stored.stableID {
                 modelContext.delete(item)
             }
