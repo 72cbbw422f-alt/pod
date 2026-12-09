@@ -8,6 +8,7 @@ struct PodcastSettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.openURL) private var openURL
     @State private var showingNotificationSettingsAlert = false
+    @State private var persistenceError: String?
     @AppStorage("poddy.defaultNotificationsEnabled") private var defaultNotificationsEnabled = false
     @AppStorage("poddy.defaultAutomaticDownloadsEnabled") private var defaultAutomaticDownloadsEnabled = false
     @AppStorage("poddy.defaultIntroSkipSeconds") private var defaultIntroSkipSeconds = 0.0
@@ -29,7 +30,7 @@ struct PodcastSettingsView: View {
             set: { value in
                 subscription.usesGlobalIntroSkip = false
                 subscription.introSkipSeconds = value
-                try? modelContext.save()
+                saveChanges()
             }
         )
     }
@@ -40,7 +41,7 @@ struct PodcastSettingsView: View {
             set: { value in
                 subscription.usesGlobalOutroSkip = false
                 subscription.outroSkipSeconds = value
-                try? modelContext.save()
+                saveChanges()
             }
         )
     }
@@ -51,7 +52,7 @@ struct PodcastSettingsView: View {
             set: { enabled in
                 subscription.usesGlobalAutomaticDownloads = false
                 subscription.automaticDownloadsEnabled = enabled
-                try? modelContext.save()
+                saveChanges()
             }
         )
     }
@@ -92,7 +93,7 @@ struct PodcastSettingsView: View {
                                 if !subscription.usesGlobalNotifications {
                                     Button("Återställ till gemensam standard") {
                                         subscription.usesGlobalNotifications = true
-                                        try? modelContext.save()
+                                        saveChanges()
                                     }
                                     .font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(PoddyTheme.accent)
@@ -116,7 +117,7 @@ struct PodcastSettingsView: View {
                                 if !subscription.usesGlobalAutomaticDownloads {
                                     Button("Återställ till gemensam standard") {
                                         subscription.usesGlobalAutomaticDownloads = true
-                                        try? modelContext.save()
+                                        saveChanges()
                                     }
                                     .font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(PoddyTheme.accent)
@@ -152,7 +153,7 @@ struct PodcastSettingsView: View {
                                 if !subscription.usesGlobalIntroSkip {
                                     Button("Återställ till gemensam standard") {
                                         subscription.usesGlobalIntroSkip = true
-                                        try? modelContext.save()
+                                        saveChanges()
                                     }
                                     .font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(PoddyTheme.accent)
@@ -166,7 +167,7 @@ struct PodcastSettingsView: View {
                                 if !subscription.usesGlobalOutroSkip {
                                     Button("Återställ till gemensam standard") {
                                         subscription.usesGlobalOutroSkip = true
-                                        try? modelContext.save()
+                                        saveChanges()
                                     }
                                     .font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(PoddyTheme.accent)
@@ -205,13 +206,21 @@ struct PodcastSettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Klar") {
-                        try? modelContext.save()
+                        saveChanges()
                         dismiss()
                     }
                 }
             }
         }
         .tint(PoddyTheme.accent)
+        .alert("Ändringen kunde inte sparas", isPresented: Binding(
+            get: { persistenceError != nil },
+            set: { if !$0 { persistenceError = nil } }
+        )) {
+            Button("OK", role: .cancel) { persistenceError = nil }
+        } message: {
+            Text(persistenceError ?? "Försök igen.")
+        }
         .alert("Notiser är avstängda", isPresented: $showingNotificationSettingsAlert) {
             Button("Öppna Inställningar") {
                 if let url = URL(string: UIApplication.openSettingsURLString) {
@@ -224,10 +233,22 @@ struct PodcastSettingsView: View {
         }
     }
 
+    @discardableResult
+    private func saveChanges() -> Bool {
+        do {
+            try modelContext.save()
+            return true
+        } catch {
+            modelContext.rollback()
+            persistenceError = error.localizedDescription
+            return false
+        }
+    }
+
     private func setNotificationsEnabled(_ enabled: Bool) async {
         guard enabled else {
             subscription.notificationsEnabled = false
-            try? modelContext.save()
+            saveChanges()
             return
         }
 
@@ -255,7 +276,7 @@ struct PodcastSettingsView: View {
 
         subscription.notificationsEnabled = true
         subscription.usesGlobalNotifications = false
-        try? modelContext.save()
+        saveChanges()
     }
 
     private func preferenceToggle(_ binding: Binding<Bool>, symbol: String, title: String, subtitle: String) -> some View {
