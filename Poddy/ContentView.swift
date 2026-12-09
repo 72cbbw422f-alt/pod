@@ -559,7 +559,9 @@ private struct HomeView: View {
         )
         return queue.compactMap { queued in
             guard let episode = episodesByID[queued.episodeID],
-                  episode.isInCurrent, !episode.isPlayed else { return nil }            return episode        }
+                  episode.isInCurrent, !episode.isPlayed else { return nil }
+            return episode
+        }
     }
     private var featuredPodcastDescription: String {
         guard let featured else { return "" }
@@ -779,6 +781,9 @@ private struct HomeView: View {
                                                     homeEpisodeAction(stored.isSaved ? "bookmark.fill" : "bookmark", stored.isSaved ? "Sparat" : "Spara") { toggleSaved(stored) }
                                                     homeEpisodeAction(stored.isPlayed ? "arrow.uturn.backward.circle" : "checkmark.circle", stored.isPlayed ? "Ospelat" : "Spelad") {
                                                         let wasPlayed = stored.isPlayed
+                                                        let wasInCurrent = stored.isInCurrent
+                                                        let wasInInbox = stored.isInInbox
+                                                        let previousPlaybackPosition = stored.playbackPosition
                                                         stored.isPlayed.toggle()
                                                         if stored.isPlayed {
                                                             stored.isInCurrent = false
@@ -788,7 +793,12 @@ private struct HomeView: View {
                                                             stored.isInCurrent = true
                                                             stored.isInInbox = true
                                                         }
-                                                        saveHomeChanges("Avsnittets status kunde inte sparas")
+                                                        saveHomeChanges("Avsnittets status kunde inte sparas") {
+                                                            stored.isPlayed = wasPlayed
+                                                            stored.isInCurrent = wasInCurrent
+                                                            stored.isInInbox = wasInInbox
+                                                            stored.playbackPosition = previousPlaybackPosition
+                                                        }
                                                     }
                                                     homeEpisodeAction("archivebox", "Arkivera", destructive: true) { archive(stored) }
                                                 }
@@ -1116,7 +1126,9 @@ private struct DiscoverView: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 27) {
-                    HStack(alignment: .center, spacing: 12) {                        PoddyMascotView(pose: .discover, size: 82)                        VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .center, spacing: 12) {
+                        PoddyMascotView(pose: .discover, size: 82)
+                        VStack(alignment: .leading, spacing: 4) {
                             Text("Upptäck")
                                 .font(.system(size: 36, weight: .bold, design: .rounded))
                                 .tracking(-1.2)
@@ -1836,8 +1848,10 @@ private struct DiscoverView: View {
         }
     }
 
-    @MainActor private func search() async {        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !term.isEmpty else { return }        let searchID = UUID()
+    @MainActor private func search() async {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return }
+        let searchID = UUID()
         activeSearchID = searchID
         isSearching = true
         message = nil
