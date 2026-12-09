@@ -452,6 +452,10 @@ struct GlobalSettingsView: View {
                             )
                             imported += 1
                         } catch {
+                            // Each feed is committed independently by importArchive.
+                            // Roll back only the failed feed's uncommitted mutations so
+                            // the next feed cannot accidentally save a partial prior import.
+                            modelContext.rollback()
                             failures.append("\(feed.title): \(error.localizedDescription)")
                         }
                     }
