@@ -307,6 +307,7 @@ struct InboxView: View {
             persistenceError = "Kön kunde inte läsas: \(error.localizedDescription)"
             return
         }
+        let queueItemsToRemove = queuedItemsBeforeChange.filter { episodeIDs.contains($0.episodeID) }
         let previousQueuePositions = queuedItemsBeforeChange.map { ($0, $0.position) }
 
         let subscriptionsByFeedURL = Dictionary(
@@ -356,10 +357,7 @@ struct InboxView: View {
                 episode.downloadedAudioPath = oldPath
                 episode.downloadedAt = oldDate
             }
-            let removedQueueIDs = Set(queuedItemsBeforeChange.map(\.persistentModelID))
-            let currentQueueItems = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
-            let currentQueueIDs = Set(currentQueueItems.map(\.persistentModelID))
-            for item in queuedItemsBeforeChange where removedQueueIDs.contains(item.persistentModelID) && !currentQueueIDs.contains(item.persistentModelID) {
+            for item in queueItemsToRemove {
                 modelContext.insert(item)
             }
             for (item, position) in previousQueuePositions {
