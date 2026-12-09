@@ -76,7 +76,7 @@ final class AudioPlaybackController: ObservableObject {
             playbackRate = savedRate
         } else {
             playbackRate = 1.0
-            defaults.set(Double(playbackRate), forKey: "poddy.playbackRate")
+            if playbackRate == nil { defaults.set(Double(self.playbackRate), forKey: "poddy.playbackRate") }
         }
         self.voiceBoostEnabled = voiceBoostEnabled ?? defaults.bool(forKey: "poddy.voiceBoostEnabled")
 

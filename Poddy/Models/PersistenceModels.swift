@@ -27,9 +27,10 @@ final class PodcastSubscription {
     var usesGlobalEpisodeLimit: Bool = false
     var introSkipSeconds: Double = 0
     var outroSkipSeconds: Double = 0
-    // nil means this podcast follows the global playback preference.
-    var playbackRateOverride: Double? = nil
-    var voiceBoostEnabledOverride: Bool? = nil
+    var podcastPlaybackRate: Double = 1.0
+    var podcastVoiceBoostEnabled: Bool = false
+    var usesGlobalPlaybackRate: Bool = true
+    var usesGlobalVoiceBoost: Bool = true
 
     init(feedURL: String, title: String, summary: String = "", artworkURL: String? = nil, addedAt: Date = .now, lastRefreshedAt: Date? = nil) {
         self.feedURL = feedURL

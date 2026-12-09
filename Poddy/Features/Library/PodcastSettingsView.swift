@@ -20,11 +20,11 @@ struct PodcastSettingsView: View {
     @Bindable var subscription: PodcastSubscription
 
     private var playbackRateBinding: Binding<Double> {
-        Binding(get: { subscription.playbackRateOverride ?? defaultPlaybackRate }, set: { subscription.playbackRateOverride = $0; saveChanges() })
+        Binding(get: { subscription.usesGlobalPlaybackRate ? defaultPlaybackRate : subscription.podcastPlaybackRate }, set: { subscription.usesGlobalPlaybackRate = false; subscription.podcastPlaybackRate = $0; saveChanges() })
     }
 
     private var voiceBoostBinding: Binding<Bool> {
-        Binding(get: { subscription.voiceBoostEnabledOverride ?? defaultVoiceBoostEnabled }, set: { subscription.voiceBoostEnabledOverride = $0; saveChanges() })
+        Binding(get: { subscription.usesGlobalVoiceBoost ? defaultVoiceBoostEnabled : subscription.podcastVoiceBoostEnabled }, set: { subscription.usesGlobalVoiceBoost = false; subscription.podcastVoiceBoostEnabled = $0; saveChanges() })
     }
 
     private var notificationsBinding: Binding<Bool> {
@@ -196,7 +196,7 @@ struct PodcastSettingsView: View {
                         VStack(spacing: 0) {
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack {
-                                    settingsLabel(symbol: "speedometer", title: "Uppspelningshastighet", subtitle: subscription.playbackRateOverride == nil ? "Följer global standard" : "Egen inställning för denna podd")
+                                    settingsLabel(symbol: "speedometer", title: "Uppspelningshastighet", subtitle: subscription.usesGlobalPlaybackRate ? "Följer global standard" : "Egen inställning för denna podd")
                                     Spacer()
                                     Picker("Uppspelningshastighet", selection: playbackRateBinding) {
                                         ForEach([0.8, 1.0, 1.2, 1.5, 1.8, 2.0, 2.5, 3.0], id: \.self) { rate in
@@ -208,12 +208,12 @@ struct PodcastSettingsView: View {
                                     .tint(PoddyTheme.accent)
                                 }
                                 .padding(.vertical, 12)
-                                inheritanceButton(isGlobal: subscription.playbackRateOverride == nil) { subscription.playbackRateOverride = nil; saveChanges() }
+                                inheritanceButton(isGlobal: subscription.usesGlobalPlaybackRate) { subscription.usesGlobalPlaybackRate = true; saveChanges() }
                             }
                             Divider().overlay(PoddyTheme.separator)
                             VStack(alignment: .leading, spacing: 2) {
-                                preferenceToggle(voiceBoostBinding, symbol: "waveform", title: "Voice Boost", subtitle: subscription.voiceBoostEnabledOverride == nil ? "Följer global standard" : "Egen inställning för denna podd")
-                                inheritanceButton(isGlobal: subscription.voiceBoostEnabledOverride == nil) { subscription.voiceBoostEnabledOverride = nil; saveChanges() }
+                                preferenceToggle(voiceBoostBinding, symbol: "waveform", title: "Voice Boost", subtitle: subscription.usesGlobalVoiceBoost ? "Följer global standard" : "Egen inställning för denna podd")
+                                inheritanceButton(isGlobal: subscription.usesGlobalVoiceBoost) { subscription.usesGlobalVoiceBoost = true; saveChanges() }
                             }
                             Divider().overlay(PoddyTheme.separator)
                             VStack(alignment: .leading, spacing: 2) {
