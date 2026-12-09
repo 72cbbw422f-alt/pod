@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffad39"/><stop offset=".55" stop-color="#ff7b21"/><stop offset="1" stop-color="#ed531d"/></linearGradient>
+ <linearGradient id="body" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#fffdf5"/><stop offset=".65" stop-color="#f6e8d0"/><stop offset="1" stop-color="#e6c9a7"/></linearGradient>
+ <linearGradient id="ear" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffb331"/><stop offset="1" stop-color="#f05a18"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="13"/></filter>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<ellipse cx="256" cy="425" rx="150" ry="28" fill="#9d431c" opacity=".3" filter="url(#shadow)"/>
+<path d="M125 210V171C125 87 183 38 256 38s131 49 131 133v39" fill="none" stroke="#382d2a" stroke-width="38" stroke-linecap="round"/>
+<path d="M126 202V170C126 95 183 51 256 51s130 44 130 119v32" fill="none" stroke="url(#ear)" stroke-width="24" stroke-linecap="round"/>
+<rect x="76" y="174" width="83" height="157" rx="38" fill="#352c2a"/>
+<rect x="353" y="174" width="83" height="157" rx="38" fill="#352c2a"/>
+<rect x="63" y="183" width="78" height="137" rx="35" fill="url(#ear)"/>
+<rect x="371" y="183" width="78" height="137" rx="35" fill="url(#ear)"/>
+<rect x="83" y="208" width="37" height="86" rx="18" fill="#ffc15c" opacity=".55"/>
+<rect x="392" y="208" width="37" height="86" rx="18" fill="#ffc15c" opacity=".55"/>
+<path d="M145 375c0-103 43-164 111-164s111 61 111 164v53c0 34-28 62-62 62H207c-34 0-62-28-62-62z" fill="url(#body)"/>
+<ellipse cx="256" cy="197" rx="130" ry="137" fill="url(#body)"/>
+<path d="M190 188q20-28 40 0M282 188q20-28 40 0" fill="none" stroke="#352e2b" stroke-width="13" stroke-linecap="round"/>
+<path d="M229 220q27 27 54 0" fill="none" stroke="#d96d43" stroke-width="12" stroke-linecap="round"/>
+<ellipse cx="170" cy="365" rx="38" ry="31" fill="#fff5e6"/>
+<ellipse cx="342" cy="365" rx="38" ry="31" fill="#f3dfc5"/>
+<path d="M238 305v72l66-36z" fill="url(#ear)" stroke="#e65e1b" stroke-width="5" stroke-linejoin="round"/>
+<path d="M114 94l-25-24M398 94l25-24M78 132l-29-9M434 132l29-9" stroke="#ffd38a" stroke-width="13" stroke-linecap="round"/>
+</svg>

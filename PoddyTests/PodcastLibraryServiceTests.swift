@@ -1,0 +1,948 @@
+import XCTest
+import SwiftData
+@testable import Poddy
+
+@MainActor
+final class PodcastLibraryServiceTests: XCTestCase {
+    func testFeedOperationGateSerializesWorkAndReleasesAfterFailure() async throws {
+        enum ExpectedFailure: Error { case deliberate }
+
+        let gate = PodcastFeedOperationGate()
+        var firstOperationStarted = false
+        var activeOperations = 0
+        var maximumConcurrentOperations = 0
+
+        let first = Task { @MainActor in
+            try await gate.withLock {
+                firstOperationStarted = true
+                activeOperations += 1
+                maximumConcurrentOperations = max(maximumConcurrentOperations, activeOperations)
+                defer { activeOperations -= 1 }
+                try await Task.sleep(for: .milliseconds(40))
+                throw ExpectedFailure.deliberate
+            }
+        }
+
+        while !firstOperationStarted {
+            await Task.yield()
+        }
+
+        let second = Task { @MainActor in
+            try await gate.withLock {
+                activeOperations += 1
+                maximumConcurrentOperations = max(maximumConcurrentOperations, activeOperations)
+                activeOperations -= 1
+            }
+        }
+
+        do {
+            try await first.value
+            XCTFail("The first operation should fail")
+        } catch is ExpectedFailure {
+            // Expected: the gate must still release its next waiter.
+        }
+
+        try await second.value
+        XCTAssertEqual(maximumConcurrentOperations, 1)
+        XCTAssertEqual(activeOperations, 0)
+    }
+
+    func testFeedOperationGateCancelsWaiterWithoutWaitingForCurrentOperation() async throws {
+        let gate = PodcastFeedOperationGate()
+        var firstOperationStarted = false
+
+        let first = Task { @MainActor in
+            try await gate.withLock {
+                firstOperationStarted = true
+                try await Task.sleep(for: .milliseconds(250))
+            }
+        }
+
+        while !firstOperationStarted {
+            await Task.yield()
+        }
+
+        let waiting = Task { @MainActor in
+            try await gate.withLock {
+                XCTFail("A cancelled waiter must not enter the protected operation")
+            }
+        }
+
+        while gate.pendingWaiterCount == 0 {
+            await Task.yield()
+        }
+
+        waiting.cancel()
+        do {
+            try await waiting.value
+            XCTFail("The waiting operation should throw CancellationError")
+        } catch is CancellationError {
+            // Expected: cancellation removes the waiter immediately.
+        }
+
+        XCTAssertTrue(firstOperationStarted)
+        try await first.value
+    }
+
+    func testAutomaticDownloadLimitCountsOnlyEligibleEpisodes() throws {
+        let eligibleOne = StoredEpisode(
+            stableID: "one", podcastFeedURL: "feed", podcastTitle: "Test",
+            title: "Ett", audioURL: "https://example.com/one.mp3"
+        )
+        let alreadySaved = StoredEpisode(
+            stableID: "saved", podcastFeedURL: "feed", podcastTitle: "Test",
+            title: "Sparat", audioURL: "https://example.com/saved.mp3", isSaved: true
+        )
+        let downloadedFile = FileManager.default.temporaryDirectory
+            .appendingPathComponent("poddy-download-\(UUID().uuidString).mp3")
+        XCTAssertTrue(FileManager.default.createFile(atPath: downloadedFile.path, contents: Data([1, 2, 3])))
+        defer { try? FileManager.default.removeItem(at: downloadedFile) }
+
+        let alreadyDownloaded = StoredEpisode(
+            stableID: "downloaded", podcastFeedURL: "feed", podcastTitle: "Test",
+            title: "Nedladdat", audioURL: "https://example.com/downloaded.mp3",
+            downloadedAudioPath: downloadedFile.path
+        )
+        let staleDownloadPath = StoredEpisode(
+            stableID: "stale", podcastFeedURL: "feed", podcastTitle: "Test",
+            title: "Gammal nedladdningssökväg",
+            audioURL: "https://example.com/recover.mp3",
+            downloadedAudioPath: downloadedFile.appendingPathExtension("missing").path
+        )
+        let missingAudioURL = StoredEpisode(
+            stableID: "missing", podcastFeedURL: "feed", podcastTitle: "Test",
+            title: "Saknar ljudadress"
+        )
+        let eligibleTwo = StoredEpisode(
+            stableID: "two", podcastFeedURL: "feed", podcastTitle: "Test",
+            title: "Två", audioURL: "https://example.com/two.mp3"
+        )
+        let episodes = [alreadySaved, alreadyDownloaded, missingAudioURL, eligibleOne, staleDownloadPath, eligibleTwo]
+
+        let limited = PodcastLibraryService.automaticDownloadCandidates(from: episodes, limit: 1)
+        let limitedToTwo = PodcastLibraryService.automaticDownloadCandidates(from: episodes, limit: 2)
+        let unlimited = PodcastLibraryService.automaticDownloadCandidates(from: episodes, limit: 0)
+
+        XCTAssertEqual(limited.map(\.stableID), ["one"])
+        XCTAssertEqual(limitedToTwo.map(\.stableID), ["one", "stale"])
+        XCTAssertEqual(unlimited.map(\.stableID), ["one", "stale", "two"])
+    }
+
+    func testUnsubscribeRemovesFeedStateAndNormalizesRemainingQueue() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/unsubscribe.xml"
+        let otherFeedURL = "https://example.com/other.xml"
+        let episodeID = "\(feedURL)#episode-1"
+
+        context.insert(PodcastSubscription(feedURL: feedURL, title: "Ta bort"))
+        let episode = StoredEpisode(
+            stableID: episodeID,
+            podcastFeedURL: feedURL,
+            podcastTitle: "Ta bort",
+            title: "Avsnitt",
+            isInInbox: true,
+            isInCurrent: true,
+            isAutomaticInboxEpisode: true
+        )
+        context.insert(episode)
+        context.insert(QueuedEpisode(episodeID: episodeID, position: 0))
+        context.insert(QueuedEpisode(episodeID: "\(otherFeedURL)#episode-2", position: 1))
+        try context.save()
+
+        try await PodcastLibraryService.unsubscribe(feedURL: feedURL, in: context)
+
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<PodcastSubscription>()), 0)
+        XCTAssertFalse(episode.isInInbox)
+        XCTAssertFalse(episode.isInCurrent)
+        XCTAssertFalse(episode.isAutomaticInboxEpisode)
+
+        let remainingQueue = try context.fetch(
+            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
+        )
+        XCTAssertEqual(remainingQueue.count, 1)
+        XCTAssertEqual(remainingQueue.first?.episodeID, "\(otherFeedURL)#episode-2")
+        XCTAssertEqual(remainingQueue.first?.position, 0)
+    }
+
+    func testOPMLParserDeduplicatesFeedsAndAcceptsNestedOutlines() throws {
+        let xml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <opml version="2.0">
+          <body>
+            <outline text="Grupp">
+              <outline text="Första" xmlUrl="https://example.com/feed.xml" />
+              <outline text="Duplicerad" xmlUrl="https://EXAMPLE.com/feed.xml" />
+              <outline text="Ogiltig" xmlUrl="file:///tmp/feed.xml" />
+            </outline>
+          </body>
+        </opml>
+        """
+        let subscriptions = try OPMLParser.parse(data: Data(xml.utf8))
+        XCTAssertEqual(subscriptions.count, 1)
+        XCTAssertEqual(subscriptions.first?.feedURL.absoluteString, "https://example.com/feed.xml")
+    }
+
+    func testOPMLParserRejectsMalformedXML() {
+        let xml = Data("<opml><body><outline".utf8)
+        XCTAssertThrowsError(try OPMLParser.parse(data: xml))
+    }
+
+    func testOPMLParserRejectsDocumentsWithoutFeeds() {
+        let xml = Data("<opml version=\"2.0\"><body><outline text=\"Folder\" /></body></opml>".utf8)
+        XCTAssertThrowsError(try OPMLParser.parse(data: xml)) { error in
+            guard case OPMLTransferError.noFeeds = error else { return XCTFail("Expected noFeeds") }
+        }
+    }
+
+    func testOPMLExporterEscapesSubscriptionMetadataAndRoundTrips() throws {
+        let subscription = PodcastSubscription(
+            feedURL: "https://example.com/feed?a=1&b=2",
+            title: "Rock & Roll <Live>"
+        )
+        let data = try OPMLExporter.data(from: [subscription])
+        let xml = try XCTUnwrap(String(data: data, encoding: .utf8))
+        XCTAssertTrue(xml.contains("Rock &amp; Roll &lt;Live&gt;"))
+        XCTAssertTrue(xml.contains("a=1&amp;b=2"))
+
+        let imported = try OPMLParser.parse(data: data)
+        XCTAssertEqual(imported.count, 1)
+        XCTAssertEqual(imported.first?.title, "Rock & Roll <Live>")
+        XCTAssertEqual(imported.first?.feedURL.absoluteString, "https://example.com/feed?a=1&b=2")
+    }
+
+    func testOPMLExporterRejectsEmptySubscriptions() {
+        XCTAssertThrowsError(try OPMLExporter.data(from: [])) { error in
+            guard case OPMLTransferError.noFeeds = error else { return XCTFail("Expected noFeeds") }
+        }
+    }
+
+    private func makeContext() throws -> ModelContext {
+        let schema = Schema([PodcastSubscription.self, StoredEpisode.self, QueuedEpisode.self])
+        let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
+        let container = try ModelContainer(for: schema, configurations: [configuration])
+        return ModelContext(container)
+    }
+
+    func testRollbackInDedicatedImportContextDoesNotDiscardLibraryChanges() throws {
+        let libraryContext = try makeContext()
+        let pendingSubscription = PodcastSubscription(
+            feedURL: "https://example.com/pending-library-edit.xml",
+            title: "Osparad biblioteksändring"
+        )
+        libraryContext.insert(pendingSubscription)
+
+        let importContext = ModelContext(libraryContext.container)
+        let failedImportSubscription = PodcastSubscription(
+            feedURL: "https://example.com/failed-import.xml",
+            title: "Misslyckad import"
+        )
+        importContext.insert(failedImportSubscription)
+        importContext.rollback()
+
+        let librarySubscriptions = try libraryContext.fetch(FetchDescriptor<PodcastSubscription>())
+        XCTAssertTrue(
+            librarySubscriptions.contains { $0.feedURL == pendingSubscription.feedURL },
+            "Rolling back a feed-specific import must not discard pending library edits."
+        )
+        XCTAssertFalse(
+            librarySubscriptions.contains { $0.feedURL == failedImportSubscription.feedURL },
+            "Uncommitted changes from the failed import context must remain discarded."
+        )
+    }
+
+
+    func testRefreshPreservesListenerStateAndUpdatesFeedMetadata() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/feed.xml"
+        let stableID = "\(feedURL)#episode-1"
+        let stored = StoredEpisode(
+            stableID: stableID,
+            podcastFeedURL: feedURL,
+            podcastTitle: "Gammalt namn",
+            title: "Gammal titel",
+            isPlayed: true,
+            isSaved: true,
+            isInInbox: false,
+            isInCurrent: true,
+            playbackPosition: 245,
+            downloadedAudioPath: "/tmp/episode.mp3",
+            downloadedAt: Date(timeIntervalSince1970: 100)
+        )
+        context.insert(stored)
+
+        let refreshed = ParsedPodcastFeed(
+            id: feedURL,
+            title: "Nytt poddnamn",
+            summary: "Ny beskrivning",
+            artworkURL: URL(string: "https://example.com/new-art.jpg"),
+            episodes: [
+                ParsedPodcastEpisode(
+                    id: "episode-1",
+                    title: "Uppdaterad avsnittstitel",
+                    summary: "Uppdaterad text",
+                    audioURL: URL(string: "https://example.com/new.mp3"),
+                    chapterURL: URL(string: "https://example.com/chapters.json"),
+                    publishedAt: Date(timeIntervalSince1970: 200),
+                    duration: 900
+                )
+            ]
+        )
+
+        try await PodcastLibraryService.save(refreshed, in: context)
+
+        let subscriptions = try context.fetch(FetchDescriptor<PodcastSubscription>())
+        let episodes = try context.fetch(FetchDescriptor<StoredEpisode>())
+        let result = try XCTUnwrap(episodes.first)
+
+        XCTAssertEqual(subscriptions.count, 1)
+        XCTAssertEqual(subscriptions.first?.title, "Nytt poddnamn")
+        XCTAssertEqual(subscriptions.first?.summary, "Ny beskrivning")
+        XCTAssertEqual(episodes.count, 1)
+        XCTAssertEqual(result.title, "Uppdaterad avsnittstitel")
+        XCTAssertEqual(result.summary, "Uppdaterad text")
+        XCTAssertEqual(result.audioURL, "https://example.com/new.mp3")
+        XCTAssertEqual(result.chapterURL, "https://example.com/chapters.json")
+        XCTAssertEqual(result.isPlayed, true)
+        XCTAssertEqual(result.isSaved, true)
+        XCTAssertEqual(result.isInInbox, false)
+        XCTAssertEqual(result.isInCurrent, true)
+        XCTAssertEqual(result.playbackPosition, 245)
+        XCTAssertEqual(result.downloadedAudioPath, "/tmp/episode.mp3")
+        XCTAssertEqual(result.downloadedAt, Date(timeIntervalSince1970: 100))
+    }
+
+    func testImportingSameFeedTwiceDoesNotCreateDuplicateRecords() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/feed.xml"
+        let episode = ParsedPodcastEpisode(
+            id: "episode-1",
+            title: "Avsnitt ett",
+            summary: "",
+            audioURL: URL(string: "https://example.com/one.mp3"),
+            chapterURL: nil,
+            publishedAt: nil,
+            duration: nil
+        )
+        let feed = ParsedPodcastFeed(
+            id: feedURL,
+            title: "Testpodden",
+            summary: "",
+            artworkURL: nil,
+            episodes: [episode]
+        )
+
+        try await PodcastLibraryService.save(feed, in: context)
+        try await PodcastLibraryService.save(feed, in: context)
+
+        XCTAssertEqual(try context.fetch(FetchDescriptor<PodcastSubscription>()).count, 1)
+        XCTAssertEqual(try context.fetch(FetchDescriptor<StoredEpisode>()).count, 1)
+    }
+
+    func testDisabledNewEpisodeFollowingKeepsDiscoveredReleaseOutOfInbox() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/not-following.xml"
+        let subscription = PodcastSubscription(
+            feedURL: feedURL,
+            title: "Pausad bevakning",
+            lastRefreshedAt: Date(timeIntervalSince1970: 1_700_000_000)
+        )
+        subscription.followsNewEpisodes = false
+        context.insert(subscription)
+
+        let feed = ParsedPodcastFeed(
+            id: feedURL,
+            title: "Pausad bevakning",
+            summary: "",
+            artworkURL: nil,
+            episodes: [
+                ParsedPodcastEpisode(
+                    id: "new-release",
+                    title: "Nytt men inte bevakat",
+                    summary: "",
+                    audioURL: nil,
+                    chapterURL: nil,
+                    publishedAt: Date(),
+                    duration: nil
+                )
+            ]
+        )
+
+        let newReleaseIDs = try await PodcastLibraryService.save(feed, in: context)
+        let stored = try XCTUnwrap(context.fetch(FetchDescriptor<StoredEpisode>()).first)
+
+        XCTAssertTrue(newReleaseIDs.isEmpty)
+        XCTAssertFalse(stored.isInInbox)
+        XCTAssertFalse(stored.isInCurrent)
+        XCTAssertFalse(stored.isAutomaticInboxEpisode)
+    }
+
+    func testNewReleaseAutomaticallyEntersInboxAndCurrent() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/feed.xml"
+        let oldEpisode = ParsedPodcastEpisode(
+            id: "back-catalogue",
+            title: "Äldre avsnitt",
+            summary: "",
+            audioURL: URL(string: "https://example.com/old.mp3"),
+            chapterURL: nil,
+            publishedAt: Date(timeIntervalSinceNow: -60 * 24 * 60 * 60),
+            duration: nil
+        )
+        let initialFeed = ParsedPodcastFeed(
+            id: feedURL,
+            title: "Testpodden",
+            summary: "",
+            artworkURL: nil,
+            episodes: [oldEpisode]
+        )
+
+        // The first subscription establishes a baseline, not a backlog of inbox items.
+        try await PodcastLibraryService.save(initialFeed, in: context)
+        let initialEpisode = try XCTUnwrap(
+            context.fetch(FetchDescriptor<StoredEpisode>()).first
+        )
+        XCTAssertFalse(initialEpisode.isInInbox)
+
+        let newEpisode = ParsedPodcastEpisode(
+            id: "new-episode",
+            title: "Nytt avsnitt",
+            summary: "",
+            audioURL: URL(string: "https://example.com/new.mp3"),
+            chapterURL: nil,
+            publishedAt: Date(),
+            duration: nil
+        )
+        let refreshedFeed = ParsedPodcastFeed(
+            id: feedURL,
+            title: "Testpodden",
+            summary: "",
+            artworkURL: nil,
+            episodes: [oldEpisode, newEpisode]
+        )
+
+        try await PodcastLibraryService.save(refreshedFeed, in: context)
+
+        let episodes = try context.fetch(FetchDescriptor<StoredEpisode>())
+        let stored = try XCTUnwrap(episodes.first { $0.stableID == "\(feedURL)#new-episode" })
+        XCTAssertTrue(stored.isInInbox)
+        XCTAssertTrue(stored.isAutomaticInboxEpisode)
+        XCTAssertTrue(stored.isInCurrent)
+        XCTAssertFalse(stored.isPlayed)
+        XCTAssertFalse(stored.isSaved)
+        XCTAssertEqual(stored.playbackPosition, 0)
+    }
+
+
+    func testReleasePublishedSeveralDaysAfterLastRefreshStillEntersInbox() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/delayed-refresh.xml"
+        let lastRefresh = Date(timeIntervalSince1970: 1_700_000_000)
+        context.insert(PodcastSubscription(
+            feedURL: feedURL,
+            title: "Försenad uppdatering",
+            lastRefreshedAt: lastRefresh
+        ))
+
+        let releaseDate = lastRefresh.addingTimeInterval(4 * 24 * 60 * 60)
+        let feed = ParsedPodcastFeed(
+            id: feedURL,
+            title: "Försenad uppdatering",
+            summary: "",
+            artworkURL: nil,
+            episodes: [
+                ParsedPodcastEpisode(
+                    id: "missed-window",
+                    title: "Avsnitt efter fyra dagar",
+                    summary: "",
+                    audioURL: URL(string: "https://example.com/four-days.mp3"),
+                    chapterURL: nil,
+                    publishedAt: releaseDate,
+                    duration: nil
+                )
+            ]
+        )
+
+        try await PodcastLibraryService.save(feed, in: context)
+
+        let stored = try XCTUnwrap(context.fetch(FetchDescriptor<StoredEpisode>()).first)
+        XCTAssertTrue(stored.isInInbox)
+        XCTAssertTrue(stored.isAutomaticInboxEpisode)
+        XCTAssertTrue(stored.isInCurrent)
+    }
+
+    func testInitialImportKeepsEntireBackCatalogueOutOfInbox() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/archive.xml"
+        let episodes = (1...427).map { index in
+            ParsedPodcastEpisode(
+                id: "episode-\(index)",
+                title: "Avsnitt \(index)",
+                summary: "",
+                audioURL: URL(string: "https://example.com/\(index).mp3"),
+                chapterURL: nil,
+                publishedAt: Date(timeIntervalSince1970: TimeInterval(index * 86_400)),
+                duration: nil
+            )
+        }
+        let feed = ParsedPodcastFeed(
+            id: feedURL, title: "Arkivpodden", summary: "", artworkURL: nil, episodes: episodes
+        )
+
+        try await PodcastLibraryService.save(feed, in: context)
+
+        let stored = try context.fetch(FetchDescriptor<StoredEpisode>())
+        XCTAssertEqual(stored.count, 427)
+        XCTAssertTrue(stored.allSatisfy { !$0.isInInbox })
+        XCTAssertTrue(stored.allSatisfy { !$0.isAutomaticInboxEpisode })
+    }
+
+    func testNewReleasesEnterInboxAndCurrentAutomatically() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/archive-selection.xml"
+        let subscription = PodcastSubscription(feedURL: feedURL, title: "Arkivet", lastRefreshedAt: Date(timeIntervalSince1970: 10_000))
+        context.insert(subscription)
+        let items = (1...4).map { index in
+            ParsedPodcastEpisode(
+                id: "episode-\(index)", title: "Avsnitt \(index)", summary: "",
+                audioURL: URL(string: "https://example.com/episode-\(index).mp3"),
+                chapterURL: nil, publishedAt: Date(timeIntervalSince1970: TimeInterval(20_000 + index)), duration: nil
+            )
+        }
+        try await PodcastLibraryService.save(
+            ParsedPodcastFeed(id: feedURL, title: "Arkivet", summary: "", artworkURL: nil, episodes: items),
+            in: context
+        )
+        let stored = try context.fetch(FetchDescriptor<StoredEpisode>())
+        XCTAssertEqual(stored.count, 4)
+        XCTAssertTrue(stored.allSatisfy { $0.isInInbox && $0.isInCurrent && $0.isAutomaticInboxEpisode })
+        let selected = try XCTUnwrap(stored.first)
+        try PodcastLibraryService.addToCurrent(selected, in: context)
+        XCTAssertTrue(selected.isInInbox)
+        XCTAssertTrue(selected.isInCurrent)
+        XCTAssertFalse(selected.isAutomaticInboxEpisode)
+        XCTAssertEqual(stored.filter { $0.isInInbox }.count, 4)
+    }
+
+    func testCurrentSelectionSurvivesRemovalFromInbox() async throws {
+        let context = try makeContext()
+        let episode = StoredEpisode(
+            stableID: "https://example.com/feed.xml#selected",
+            podcastFeedURL: "https://example.com/feed.xml",
+            podcastTitle: "Testpodden",
+            title: "Valt avsnitt",
+            isInInbox: true,
+            isInCurrent: true
+        )
+        context.insert(episode)
+        episode.isInInbox = false
+        try context.save()
+        XCTAssertFalse(episode.isInInbox)
+        XCTAssertTrue(episode.isInCurrent)
+    }
+
+    func testRefreshPromotesExistingAutomaticInboxAndPreservesManualSelection() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/legacy.xml"
+        context.insert(PodcastSubscription(feedURL: feedURL, title: "Migrering"))
+        let legacyAutomatic = StoredEpisode(
+            stableID: "\(feedURL)#legacy-auto", podcastFeedURL: feedURL,
+            podcastTitle: "Migrering", title: "Gammalt autoavsnitt",
+            audioURL: "https://example.com/legacy-auto.mp3",
+            isInInbox: true, isAutomaticInboxEpisode: true
+        )
+        let manual = StoredEpisode(
+            stableID: "\(feedURL)#manual", podcastFeedURL: feedURL,
+            podcastTitle: "Migrering", title: "Manuellt valt",
+            isInInbox: true, isAutomaticInboxEpisode: false
+        )
+        context.insert(legacyAutomatic)
+        context.insert(manual)
+        let feed = ParsedPodcastFeed(
+            id: feedURL, title: "Migrering", summary: "", artworkURL: nil,
+            episodes: [
+                ParsedPodcastEpisode(id: "legacy-auto", title: "Gammalt autoavsnitt", summary: "",
+                                     audioURL: URL(string: "https://example.com/legacy-auto.mp3"),
+                                     chapterURL: nil, publishedAt: nil, duration: nil)
+            ]
+        )
+        try await PodcastLibraryService.save(feed, in: context)
+        XCTAssertTrue(legacyAutomatic.isInInbox)
+        XCTAssertTrue(legacyAutomatic.isInCurrent)
+        XCTAssertTrue(legacyAutomatic.isAutomaticInboxEpisode)
+        XCTAssertTrue(manual.isInInbox)
+        XCTAssertTrue(manual.isInCurrent)
+        XCTAssertFalse(manual.isAutomaticInboxEpisode)
+    }
+
+    func testUndatedEpisodeDiscoveredAfterSubscriptionEntersInboxAndCurrent() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/undated.xml"
+        context.insert(PodcastSubscription(
+            feedURL: feedURL,
+            title: "Utan datum",
+            lastRefreshedAt: Date(timeIntervalSince1970: 10_000)
+        ))
+        context.insert(StoredEpisode(
+            stableID: "\(feedURL)#known-old",
+            podcastFeedURL: feedURL,
+            podcastTitle: "Utan datum",
+            title: "Tidigare känt avsnitt",
+            publishedAt: Date(timeIntervalSince1970: 9_000),
+            isInInbox: false,
+            isInCurrent: false
+        ))
+        let feed = ParsedPodcastFeed(
+            id: feedURL,
+            title: "Utan datum",
+            summary: "",
+            artworkURL: nil,
+            episodes: [
+                ParsedPodcastEpisode(
+                    id: "unknown-date",
+                    title: "Datum saknas",
+                    summary: "",
+                    audioURL: URL(string: "https://example.com/unknown.mp3"),
+                    chapterURL: nil,
+                    publishedAt: nil,
+                    duration: nil
+                ),
+                ParsedPodcastEpisode(
+                    id: "known-old",
+                    title: "Tidigare känt avsnitt",
+                    summary: "",
+                    audioURL: URL(string: "https://example.com/old.mp3"),
+                    chapterURL: nil,
+                    publishedAt: Date(timeIntervalSince1970: 9_000),
+                    duration: nil
+                )
+            ]
+        )
+
+        try await PodcastLibraryService.save(feed, in: context)
+
+        let stableID = "\(feedURL)#unknown-date"
+        let descriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == stableID })
+        let stored = try XCTUnwrap(context.fetch(descriptor).first)
+        XCTAssertTrue(stored.isInInbox)
+        XCTAssertTrue(stored.isInCurrent)
+        XCTAssertTrue(stored.isAutomaticInboxEpisode)
+    }
+
+    func testUndatedReleaseAtEndOfOldestFirstFeedEntersInbox() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/oldest-first.xml"
+        let lastRefresh = Date(timeIntervalSince1970: 1_800_000_000)
+        context.insert(PodcastSubscription(feedURL: feedURL, title: "Äldst först", lastRefreshedAt: lastRefresh))
+        let oldDate = lastRefresh.addingTimeInterval(-90 * 86_400)
+        let newerDate = lastRefresh.addingTimeInterval(-30 * 86_400)
+        for (id, title, date) in [
+            ("known-old", "Äldsta kända", oldDate),
+            ("known-new", "Nyare kända", newerDate)
+        ] {
+            context.insert(StoredEpisode(
+                stableID: "\(feedURL)#\(id)",
+                podcastFeedURL: feedURL,
+                podcastTitle: "Äldst först",
+                title: title,
+                publishedAt: date
+            ))
+        }
+
+        let feed = ParsedPodcastFeed(
+            id: feedURL, title: "Äldst först", summary: "", artworkURL: nil,
+            episodes: [
+                ParsedPodcastEpisode(id: "known-old", title: "Äldsta kända", summary: "",
+                                     audioURL: nil, chapterURL: nil, publishedAt: oldDate, duration: nil),
+                ParsedPodcastEpisode(id: "known-new", title: "Nyare kända", summary: "",
+                                     audioURL: nil, chapterURL: nil, publishedAt: newerDate, duration: nil),
+                ParsedPodcastEpisode(id: "new-undated", title: "Nytt utan datum", summary: "",
+                                     audioURL: nil, chapterURL: nil, publishedAt: nil, duration: nil)
+            ]
+        )
+
+        try await PodcastLibraryService.save(feed, in: context)
+
+        let stableID = "\(feedURL)#new-undated"
+        let descriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == stableID })
+        let stored = try XCTUnwrap(context.fetch(descriptor).first)
+        XCTAssertTrue(stored.isInInbox)
+        XCTAssertTrue(stored.isInCurrent)
+        XCTAssertTrue(stored.isAutomaticInboxEpisode)
+    }
+
+    func testOlderArchiveItemsAppendedAfterKnownEpisodesDoNotBecomeNewReleases() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/expanded-archive.xml"
+        let lastRefresh = Date(timeIntervalSince1970: 1_800_000_000)
+        context.insert(PodcastSubscription(feedURL: feedURL, title: "Arkiv", lastRefreshedAt: lastRefresh))
+        context.insert(StoredEpisode(
+            stableID: "\(feedURL)#known-newest",
+            podcastFeedURL: feedURL,
+            podcastTitle: "Arkiv",
+            title: "Känt avsnitt",
+            publishedAt: lastRefresh.addingTimeInterval(-60),
+            isInInbox: false,
+            isInCurrent: false
+        ))
+        let feed = ParsedPodcastFeed(
+            id: feedURL, title: "Arkiv", summary: "", artworkURL: nil,
+            episodes: [
+                ParsedPodcastEpisode(id: "known-newest", title: "Känt avsnitt", summary: "",
+                                     audioURL: URL(string: "https://example.com/known.mp3"),
+                                     chapterURL: nil, publishedAt: lastRefresh.addingTimeInterval(-60), duration: nil),
+                ParsedPodcastEpisode(id: "old-appended", title: "Äldre arkivavsnitt", summary: "",
+                                     audioURL: URL(string: "https://example.com/old.mp3"),
+                                     chapterURL: nil, publishedAt: lastRefresh.addingTimeInterval(-90 * 86_400), duration: nil)
+            ]
+        )
+
+        try await PodcastLibraryService.save(feed, in: context)
+
+        let old = try XCTUnwrap(context.fetch(FetchDescriptor<StoredEpisode>()).first { $0.stableID == "\(feedURL)#old-appended" })
+        XCTAssertFalse(old.isInInbox)
+        XCTAssertFalse(old.isInCurrent)
+        XCTAssertFalse(old.isAutomaticInboxEpisode)
+    }
+
+    func testRemovingDownloadDeletesLocalFileAndClearsMetadata() async throws {
+        let context = try makeContext()
+        let fileURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("poddy-download-\(UUID().uuidString).mp3")
+        try Data("test audio".utf8).write(to: fileURL)
+
+        let stored = StoredEpisode(
+            stableID: "https://example.com/feed.xml#download-test",
+            podcastFeedURL: "https://example.com/feed.xml",
+            podcastTitle: "Testpodden",
+            title: "Nedladdat avsnitt",
+            downloadedAudioPath: fileURL.path,
+            downloadedAt: .now
+        )
+        context.insert(stored)
+
+        EpisodeDownloadService.removeDownload(for: stored)
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fileURL.path))
+        XCTAssertNil(stored.downloadedAudioPath)
+        XCTAssertNil(stored.downloadedAt)
+    }
+
+    func testExplicitSelectionActivatesEpisodeEvenIfAlreadyInInbox() async throws {
+        let context = try makeContext()
+        let episode = StoredEpisode(
+            stableID: "https://example.com/feed.xml#legacy-inbox",
+            podcastFeedURL: "https://example.com/feed.xml",
+            podcastTitle: "Testpodden",
+            title: "Äldre inkorgsavsnitt",
+            isInInbox: true,
+            isInCurrent: false
+        )
+        context.insert(episode)
+
+        try PodcastLibraryService.addToCurrent(episode, in: context)
+
+        XCTAssertTrue(episode.isInInbox)
+        XCTAssertTrue(episode.isInCurrent)
+        XCTAssertFalse(episode.isAutomaticInboxEpisode)
+    }
+
+
+    func testRefreshPreservesActiveEpisodeOutsideInbox() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/active.xml"
+        let active = StoredEpisode(
+            stableID: "\(feedURL)#active",
+            podcastFeedURL: feedURL,
+            podcastTitle: "Aktiv podd",
+            title: "Pågående avsnitt",
+            isInInbox: false,
+            isInCurrent: true
+        )
+        context.insert(active)
+
+        let feed = ParsedPodcastFeed(
+            id: feedURL,
+            title: "Aktiv podd",
+            summary: "",
+            artworkURL: nil,
+            episodes: [
+                ParsedPodcastEpisode(
+                    id: "active",
+                    title: "Pågående avsnitt",
+                    summary: "",
+                    audioURL: URL(string: "https://example.com/active.mp3"),
+                    chapterURL: nil,
+                    publishedAt: nil,
+                    duration: nil
+                )
+            ]
+        )
+
+        try await PodcastLibraryService.save(feed, in: context)
+
+        XCTAssertTrue(active.isInCurrent)
+        XCTAssertFalse(active.isInInbox)
+        XCTAssertFalse(active.isPlayed)
+    }
+
+
+
+    func testDuplicateEpisodeIDsInFeedCreateOnlyOneStoredEpisodeAndRelease() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/duplicate-items.xml"
+        context.insert(PodcastSubscription(
+            feedURL: feedURL,
+            title: "Dubblettpodden",
+            lastRefreshedAt: Date(timeIntervalSince1970: 1_700_000_000)
+        ))
+        let publishedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let duplicateItems = [
+            ParsedPodcastEpisode(
+                id: "same-id", title: "Första förekomsten", summary: "",
+                audioURL: URL(string: "https://example.com/first.mp3"),
+                chapterURL: nil, publishedAt: publishedAt, duration: nil
+            ),
+            ParsedPodcastEpisode(
+                id: "same-id", title: "Dubblett från utgivaren", summary: "",
+                audioURL: URL(string: "https://example.com/duplicate.mp3"),
+                chapterURL: nil, publishedAt: publishedAt, duration: nil
+            )
+        ]
+        let newReleaseIDs = try await PodcastLibraryService.save(
+            ParsedPodcastFeed(
+                id: feedURL, title: "Dubblettpodden", summary: "",
+                artworkURL: nil, episodes: duplicateItems
+            ),
+            in: context
+        )
+
+        let stored = try context.fetch(FetchDescriptor<StoredEpisode>())
+        XCTAssertEqual(stored.count, 1)
+        XCTAssertEqual(stored.first?.title, "Första förekomsten")
+        XCTAssertEqual(newReleaseIDs, ["\(feedURL)#same-id"])
+    }
+
+    func testRefreshPreservesExistingOptionalMetadataWhenPublisherOmitsIt() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/partial-metadata.xml"
+        let subscription = PodcastSubscription(feedURL: feedURL, title: "Testpodden")
+        subscription.summary = "Tidigare poddbeskrivning"
+        subscription.artworkURL = "https://example.com/cover.jpg"
+        context.insert(subscription)
+
+        let stored = StoredEpisode(
+            stableID: "\(feedURL)#episode-1",
+            podcastFeedURL: feedURL,
+            podcastTitle: "Testpodden",
+            artworkURL: "https://example.com/cover.jpg",
+            title: "Avsnittet",
+            summary: "Tidigare avsnittsbeskrivning"
+        )
+        stored.audioURL = "https://example.com/audio.mp3"
+        stored.chapterURL = "https://example.com/chapters.json"
+        stored.publishedAt = Date(timeIntervalSince1970: 1_700_000_000)
+        stored.duration = 1_200
+        context.insert(stored)
+
+        let incompleteFeed = ParsedPodcastFeed(
+            id: feedURL,
+            title: "Testpodden",
+            summary: "",
+            artworkURL: nil,
+            episodes: [
+                ParsedPodcastEpisode(
+                    id: "episode-1",
+                    title: "Avsnittet uppdaterat",
+                    summary: "",
+                    audioURL: nil,
+                    chapterURL: nil,
+                    publishedAt: nil,
+                    duration: nil
+                )
+            ]
+        )
+
+        try await PodcastLibraryService.save(incompleteFeed, in: context)
+
+        XCTAssertEqual(subscription.summary, "Tidigare poddbeskrivning")
+        XCTAssertEqual(subscription.artworkURL, "https://example.com/cover.jpg")
+        XCTAssertEqual(stored.title, "Avsnittet uppdaterat")
+        XCTAssertEqual(stored.summary, "Tidigare avsnittsbeskrivning")
+        XCTAssertEqual(stored.artworkURL, "https://example.com/cover.jpg")
+        XCTAssertEqual(stored.audioURL, "https://example.com/audio.mp3")
+        XCTAssertEqual(stored.chapterURL, "https://example.com/chapters.json")
+        XCTAssertEqual(stored.publishedAt, Date(timeIntervalSince1970: 1_700_000_000))
+        XCTAssertEqual(stored.duration, 1_200)
+    }
+
+
+    func testNewSubscriptionUsesSharedDefaultsWithoutForcingLegacyOverrides() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/shared-defaults.xml"
+        let feed = ParsedPodcastFeed(
+            id: feedURL,
+            title: "Standardpodden",
+            summary: "",
+            artworkURL: nil,
+            episodes: []
+        )
+
+        try await PodcastLibraryService.save(feed, in: context)
+
+        let subscription = try XCTUnwrap(
+            context.fetch(FetchDescriptor<PodcastSubscription>()).first
+        )
+        XCTAssertTrue(subscription.usesGlobalNotifications)
+        XCTAssertTrue(subscription.usesGlobalAutomaticDownloads)
+        XCTAssertTrue(subscription.usesGlobalIntroSkip)
+        XCTAssertTrue(subscription.usesGlobalOutroSkip)
+        XCTAssertTrue(subscription.usesGlobalDeleteAfterListening)
+        XCTAssertTrue(subscription.usesGlobalEpisodeLimit)
+    }
+
+    func testExistingPodcastOverridesSurviveFeedRefresh() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/keep-overrides.xml"
+        let subscription = PodcastSubscription(
+            feedURL: feedURL,
+            title: "Egna val",
+            lastRefreshedAt: Date(timeIntervalSince1970: 1_700_000_000)
+        )
+        subscription.notificationsEnabled = true
+        subscription.automaticDownloadsEnabled = true
+        subscription.introSkipSeconds = 12
+        subscription.outroSkipSeconds = 18
+        subscription.deleteAfterListening = true
+        subscription.episodeLimit = 10
+        subscription.usesGlobalDeleteAfterListening = false
+        subscription.usesGlobalEpisodeLimit = false
+        subscription.usesGlobalNotifications = false
+        subscription.usesGlobalAutomaticDownloads = false
+        subscription.usesGlobalIntroSkip = false
+        subscription.usesGlobalOutroSkip = false
+        context.insert(subscription)
+
+        let feed = ParsedPodcastFeed(
+            id: feedURL,
+            title: "Egna val",
+            summary: "",
+            artworkURL: nil,
+            episodes: []
+        )
+        try await PodcastLibraryService.save(feed, in: context)
+
+        XCTAssertTrue(subscription.notificationsEnabled)
+        XCTAssertTrue(subscription.automaticDownloadsEnabled)
+        XCTAssertEqual(subscription.introSkipSeconds, 12)
+        XCTAssertEqual(subscription.outroSkipSeconds, 18)
+        XCTAssertTrue(subscription.deleteAfterListening)
+        XCTAssertEqual(subscription.episodeLimit, 10)
+        XCTAssertFalse(subscription.usesGlobalDeleteAfterListening)
+        XCTAssertFalse(subscription.usesGlobalEpisodeLimit)
+        XCTAssertFalse(subscription.usesGlobalNotifications)
+        XCTAssertFalse(subscription.usesGlobalAutomaticDownloads)
+        XCTAssertFalse(subscription.usesGlobalIntroSkip)
+        XCTAssertFalse(subscription.usesGlobalOutroSkip)
+    }
+
+}

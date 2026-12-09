@@ -1,0 +1,322 @@
+import SwiftUI
+import SwiftData
+
+struct DownloadsView: View {
+    let onPlay: (Episode) -> Void
+    @Environment(\.modelContext) private var modelContext
+    @State private var showingDeleteAllConfirmation = false
+    @State private var downloadSaveError: String?
+
+    @Query(
+        filter: #Predicate<StoredEpisode> { $0.downloadedAudioPath != nil },
+        sort: \StoredEpisode.downloadedAt,
+        order: .reverse
+    )
+    private var episodes: [StoredEpisode]
+
+    private var totalBytes: Int64 {
+        episodes.reduce(Int64(0)) { $0 + fileSize(for: $1) }
+    }
+
+    private var missingCount: Int {
+        episodes.filter { !fileExists(for: $0) }.count
+    }
+
+    var body: some View {
+        List {
+            if !episodes.isEmpty {
+                Section {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("OFFLINE PÅ ENHETEN")
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(1.2)
+                            .foregroundStyle(PoddyTheme.accent)
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("Använt utrymme")
+                                .font(.subheadline.weight(.medium))
+                            Spacer()
+                            Text(ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file))
+                                .font(.title3.weight(.semibold).monospacedDigit())
+                        }
+                        HStack {
+                            Label("\(episodes.count) avsnitt", systemImage: "arrow.down.circle")
+                            Spacer()
+                            if missingCount > 0 {
+                                Text("\(missingCount) saknas")
+                                    .foregroundStyle(.orange)
+                            }
+                        }
+                        .font(.caption)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                    }
+                    .padding(18)
+                    .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                }
+
+                Section {
+                    ForEach(episodes) { episode in
+                        HStack(spacing: 12) {
+                            PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: episode.artworkURL, size: 58)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(episode.title)
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                    .lineLimit(2)
+                                Text(episode.podcastTitle)
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                                    .lineLimit(1)
+                                HStack(spacing: 7) {
+                                    Text(fileExists(for: episode) ? ByteCountFormatter.string(fromByteCount: fileSize(for: episode), countStyle: .file) : "Saknad fil")
+                                        .foregroundStyle(fileExists(for: episode) ? PoddyTheme.secondaryInk : .orange)
+                                    if let date = episode.downloadedAt {
+                                        Text("·")
+                                        Text(date.formatted(date: .abbreviated, time: .omitted))
+                                            .foregroundStyle(PoddyTheme.secondaryInk)
+                                    }
+                                }
+                                .font(.caption)
+                            }
+                            Spacer(minLength: 4)
+                            Button { onPlay(makeEpisode(episode)) } label: {
+                                Image(systemName: "play.fill")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 36, height: 36)
+                                    .background(PoddyTheme.accent, in: Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(!fileExists(for: episode))
+                            .accessibilityLabel("Spela nedladdat avsnitt")
+                        }
+                        .padding(.vertical, 11)
+                        .overlay(alignment: .bottom) {
+                            Rectangle()
+                                .fill(PoddyTheme.separator)
+                                .frame(height: 1)
+                        }
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                        .swipeActions {
+                            Button(role: .destructive) {
+                                deleteDownload(for: episode)
+                            } label: {
+                                Label("Radera", systemImage: "trash")
+                            }
+                        }
+                    }
+                } header: {
+                    Text("NEDLADDADE AVSNITT")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.2)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                        .textCase(nil)
+                }
+
+                Section {
+                    if missingCount > 0 {
+                        Button {
+                            removeMissingFiles()
+                        } label: {
+                            Label("Rensa saknade filer", systemImage: "arrow.clockwise")
+                        }
+                    }
+                    Button(role: .destructive) {
+                        showingDeleteAllConfirmation = true
+                    } label: {
+                        Label("Radera alla nedladdningar", systemImage: "trash")
+                    }
+                }
+            } else {
+                PoddyEmptyState(
+                    symbol: "arrow.down.circle",
+                    title: "Inga nedladdningar",
+                    message: "Avsnitt du hämtar sparas här och kan spelas även när du saknar internet."
+                )
+                .frame(maxWidth: .infinity, minHeight: 300)
+                .listRowBackground(PoddyTheme.canvas)
+                .listRowSeparator(.hidden)
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(PoddyTheme.canvas.ignoresSafeArea())
+        .tint(PoddyTheme.accent)
+        .alert("Nedladdningar kunde inte sparas", isPresented: Binding(
+            get: { downloadSaveError != nil },
+            set: { if !$0 { downloadSaveError = nil } }
+        )) {
+            Button("OK", role: .cancel) { downloadSaveError = nil }
+        } message: {
+            Text(downloadSaveError ?? "Försök igen.")
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 8) {
+                        PoddyMascotView(pose: .downloads, size: 58)
+                        Text("Nedladdningar").font(.headline)
+                    }
+                }
+            }
+        .confirmationDialog(
+            "Radera alla nedladdningar?",
+            isPresented: $showingDeleteAllConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Radera alla", role: .destructive) {
+                deleteAllDownloads()
+            }
+            Button("Avbryt", role: .cancel) {}
+        } message: {
+            Text("Ljudfilerna tas bort från enheten. Avsnitten finns kvar i poddbiblioteket.")
+        }
+    }
+
+    private func makeEpisode(_ stored: StoredEpisode) -> Episode {
+        let localURL = stored.downloadedAudioPath.flatMap { path -> URL? in
+            guard FileManager.default.fileExists(atPath: path) else { return nil }
+            return URL(fileURLWithPath: path)
+        }
+        return Episode(
+            persistentID: stored.stableID,
+            podcast: stored.podcastTitle,
+            title: stored.title,
+            subtitle: stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Avsnitt",
+            duration: stored.duration ?? 0,
+            artworkSymbol: "waveform",
+            artworkTint: "orange",
+            artworkURL: stored.artworkURL,
+            audioURL: localURL ?? stored.audioURL.flatMap(URL.init(string:)),
+            chapterURL: stored.chapterURL.flatMap(URL.init(string:)),
+            isPlayed: stored.isPlayed,
+            isSaved: stored.isSaved,
+            isInInbox: stored.isInInbox,
+            progress: stored.duration.map { $0 > 0 ? stored.playbackPosition / $0 : 0 } ?? 0
+        )
+    }
+
+    private func fileExists(for episode: StoredEpisode) -> Bool {
+        guard let path = episode.downloadedAudioPath else { return false }
+        return FileManager.default.fileExists(atPath: path)
+    }
+
+    private func fileSize(for episode: StoredEpisode) -> Int64 {
+        guard let path = episode.downloadedAudioPath,
+              let attributes = try? FileManager.default.attributesOfItem(atPath: path),
+              let size = attributes[.size] as? NSNumber else { return 0 }
+        return size.int64Value
+    }
+
+    private func deleteDownload(for episode: StoredEpisode) {
+        guard let originalPath = episode.downloadedAudioPath else { return }
+        let originalDate = episode.downloadedAt
+
+        // Commit the metadata change before deleting the file. If SwiftData
+        // rejects the save, the offline audio remains untouched and usable.
+        episode.downloadedAudioPath = nil
+        episode.downloadedAt = nil
+        guard saveDownloadChanges() else {
+            // Restore only this record; do not roll back unrelated edits in
+            // the shared view context.
+            episode.downloadedAudioPath = originalPath
+            episode.downloadedAt = originalDate
+            return
+        }
+
+        do {
+            try removeAudioFile(at: originalPath)
+        } catch {
+            // Keep the library record recoverable if filesystem cleanup fails.
+            episode.downloadedAudioPath = originalPath
+            episode.downloadedAt = originalDate
+            if !saveDownloadChanges() {
+                downloadSaveError = "Ljudfilen kunde inte raderas och avsnittets nedladdningsstatus kunde inte återställas. Kontrollera lagringsutrymmet och försök igen."
+            } else {
+                downloadSaveError = "Ljudfilen kunde inte raderas: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func removeMissingFiles() {
+        let missingEpisodes = episodes.compactMap { episode -> (episode: StoredEpisode, path: String, date: Date?)? in
+            guard !fileExists(for: episode), let path = episode.downloadedAudioPath else { return nil }
+            return (episode, path, episode.downloadedAt)
+        }
+        guard !missingEpisodes.isEmpty else { return }
+        for item in missingEpisodes {
+            item.episode.downloadedAudioPath = nil
+            item.episode.downloadedAt = nil
+        }
+        guard saveDownloadChanges() else {
+            for item in missingEpisodes {
+                item.episode.downloadedAudioPath = item.path
+                item.episode.downloadedAt = item.date
+            }
+            return
+        }
+    }
+
+    private func deleteAllDownloads() {
+        let downloads = episodes.compactMap { episode -> (episode: StoredEpisode, path: String, date: Date?)? in
+            guard let path = episode.downloadedAudioPath else { return nil }
+            return (episode, path, episode.downloadedAt)
+        }
+        guard !downloads.isEmpty else { return }
+
+        // Persist the cleared metadata first. Never remove audio while the
+        // database can still roll back to a path that no longer exists.
+        for item in downloads {
+            item.episode.downloadedAudioPath = nil
+            item.episode.downloadedAt = nil
+        }
+        guard saveDownloadChanges() else {
+            for item in downloads {
+                item.episode.downloadedAudioPath = item.path
+                item.episode.downloadedAt = item.date
+            }
+            return
+        }
+
+        var failedRemovals: [(episode: StoredEpisode, path: String, date: Date?, message: String)] = []
+        for item in downloads {
+            do {
+                try removeAudioFile(at: item.path)
+            } catch {
+                failedRemovals.append((item.episode, item.path, item.date, error.localizedDescription))
+            }
+        }
+
+        guard !failedRemovals.isEmpty else { return }
+        for item in failedRemovals {
+            item.episode.downloadedAudioPath = item.path
+            item.episode.downloadedAt = item.date
+        }
+        if saveDownloadChanges() {
+            downloadSaveError = "\(failedRemovals.count) ljudfil(er) kunde inte raderas. De har behållits i biblioteket så att du kan försöka igen."
+        } else {
+            downloadSaveError = "Några ljudfiler kunde inte raderas och deras status kunde inte återställas i biblioteket. Kontrollera lagringsutrymmet."
+        }
+    }
+
+    private func removeAudioFile(at path: String) throws {
+        guard FileManager.default.fileExists(atPath: path) else { return }
+        try FileManager.default.removeItem(at: URL(fileURLWithPath: path))
+    }
+
+    @discardableResult
+    private func saveDownloadChanges() -> Bool {
+        do {
+            try modelContext.save()
+            return true
+        } catch {
+            // This is a shared SwiftData context. Callers restore only the
+            // fields they changed so unrelated pending edits are preserved.
+            downloadSaveError = error.localizedDescription
+            return false
+        }
+    }
+}
