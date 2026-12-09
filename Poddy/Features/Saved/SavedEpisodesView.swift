@@ -172,13 +172,13 @@ struct SavedEpisodesView: View {
             try modelContext.save()
         } catch {
             modelContext.rollback()
-            saveError = "Avsnittet kunde inte markeras som lyssnat: \\(error.localizedDescription)"
+            saveError = "Avsnittet kunde inte markeras som lyssnat: \(error.localizedDescription)"
         }
     }
 
     private func normalizeQueuePositions() throws {
         let queued = try modelContext.fetch(
-            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
+            FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
         )
         for (index, item) in queued.enumerated() {
             item.position = index
@@ -197,7 +197,7 @@ struct SavedEpisodesView: View {
                 saveChanges()
             }
         } catch {
-            saveError = "Spellistan kunde inte uppdateras: \\(error.localizedDescription)"
+            saveError = "Spellistan kunde inte uppdateras: \(error.localizedDescription)"
         }
         playlistEpisodeID = nil
     }
