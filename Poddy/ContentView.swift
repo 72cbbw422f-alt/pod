@@ -9,6 +9,7 @@ struct ContentView: View {
     @State private var isRefreshingFeeds = false
     @State private var selectedEpisode: Episode?
     @State private var selectedTab = 0
+    @State private var hasVisitedDiscover = false
     @State private var discoverResetToken = 0
     @State private var showingPlayer = false
     @State private var isMiniPlayerHidden = false
@@ -34,26 +35,45 @@ struct ContentView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Group {
-                switch selectedTab {
-                case 0: InboxView(onPlay: play)
-                case 1: DiscoverView(onAddPodcast: addPodcastFromDirectory, onPlay: play, resetToken: discoverResetToken, listeningHistorySignature: discoverListeningHistorySignature)
-                case 2: LibraryView(
-                    onPlay: play,
-                    isPlayingEpisode: { episode in
-                        selectedEpisode?.persistentID == episode.persistentID && playback.isPlaying
-                    },
-                    onTogglePlayback: { episode in
-                        if selectedEpisode?.persistentID == episode.persistentID {
-                            playback.togglePlayback()
-                        } else {
-                            play(episode)
+            ZStack {
+                // Keep Discover mounted after its first visit. Recreating the
+                // view on every tab switch repeatedly decodes its local category
+                // artwork and restarts directory loading, causing visible flashes.
+                if hasVisitedDiscover {
+                    DiscoverView(
+                        onAddPodcast: addPodcastFromDirectory,
+                        onPlay: play,
+                        resetToken: discoverResetToken,
+                        listeningHistorySignature: discoverListeningHistorySignature
+                    )
+                    .opacity(selectedTab == 1 ? 1 : 0)
+                    .allowsHitTesting(selectedTab == 1)
+                    .accessibilityHidden(selectedTab != 1)
+                }
+
+                if selectedTab != 1 {
+                    Group {
+                        switch selectedTab {
+                        case 0: InboxView(onPlay: play)
+                        case 2: LibraryView(
+                            onPlay: play,
+                            isPlayingEpisode: { episode in
+                                selectedEpisode?.persistentID == episode.persistentID && playback.isPlaying
+                            },
+                            onTogglePlayback: { episode in
+                                if selectedEpisode?.persistentID == episode.persistentID {
+                                    playback.togglePlayback()
+                                } else {
+                                    play(episode)
+                                }
+                            }
+                        )
+                        default: QueueView(onPlay: play)
                         }
                     }
-                )
-                default: QueueView(onPlay: play)
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             customTabBar
         }
         .tint(PoddyTheme.accent)
@@ -168,6 +188,7 @@ struct ContentView: View {
             if selectedTab == index {
                 if index == 1 { discoverResetToken += 1 }
             } else {
+                if index == 1 { hasVisitedDiscover = true }
                 selectedTab = index
                 if index == 1 { discoverResetToken += 1 }
             }
