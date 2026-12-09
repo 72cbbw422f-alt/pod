@@ -166,3 +166,24 @@ Användaren har visat en Dribbble-referens med tre iPhone-skärmar (Content / or
 
 ## Arbetsläge – funktionell färdigställning inför build 28
 Användarens senaste prioritering är att få med så mycket som möjligt av den planerade funktionaliteten i samma bygge. Fortsätt därför med både funktioner, teknisk kvalitet och den godkända visuella riktningen. Prioritera fungerande flöden framför kosmetiska deljusteringar. Skjut endast upp sådant som kräver separat enhetstestning eller där implementationen riskerar uppspelning, befintliga data eller stabilitet. Inga funktioner som inte uttryckligen efterfrågats får läggas till.
+
+
+## Fast beslut: Inkorgen är enda notis- och avsnittsingången (2026-12-09)
+
+- Den separata notissidan är borttagen och ska inte återinföras. Inkorgen är den enda samlade platsen för nya/olästa avsnitt. En diskret siffra på Inkorg-fliken visar antalet olästa avsnitt.
+- Ett avsnitt som har lagts i Inkorgen ska ligga kvar tills användaren själv väljer att ta bort/arkivera det eller aktivt markerar det som lyssnat.
+- Att öppna, läsa, spela, pausa, uppdatera flöden eller starta om appen får inte i sig ta bort avsnittet ur Inkorgen.
+- Att spela klart ett avsnitt får inte automatiskt tolkas som att användaren aktivt har markerat det som lyssnat. Den nuvarande implementationen i `ContentView.markCurrentEpisodePlayed()` sätter `isPlayed = true` och `isInInbox = false` vid uppspelningsslut; detta måste granskas och ändras så att kravet ovan uppfylls.
+- Den uttryckliga åtgärden “Markera som lyssnat” (inklusive “Markera alla som lyssnade”) får markera avsnittet som lyssnat och ta bort det ur Inkorgen.
+- Den uttryckliga åtgärden “Ta bort/Arkivera” får ta bort avsnittet ur Inkorgen utan att radera avsnittets arkivpost eller ljudfil oavsiktligt.
+- Behåll avsnittets inkorgsstatus över feed-refresh, appomstart, uppspelning och uppgradering. Testa även återställning av inkorgsstatus efter databas-save-fel.
+- Ingen separat notissida, notisflik eller ersättande separat vy får läggas till. Nya avsnittsnotiser och badge ska leda användaren till Inkorgen.
+
+### Testkrav för Inkorgen
+- [ ] Spela ett inkorgsavsnitt till slut: det ska ligga kvar tills användaren aktivt hanterar det.
+- [ ] Pausa eller avbryt uppspelning: avsnittet ligger kvar.
+- [ ] Starta om appen och uppdatera RSS-flöden: avsnittet ligger kvar.
+- [ ] “Markera som lyssnat” tar bort det ur Inkorgen och markerar det som lyssnat.
+- [ ] “Markera alla som lyssnade” hanterar endast de avsnitt som visas i den avsedda inkorgsfiltreringen.
+- [ ] “Ta bort/Arkivera” tar bort det ur Inkorgen men bevarar arkivposten.
+- [ ] Inkorgsbadgen räknar olästa inkorgsavsnitt och uppdateras konsekvent.
