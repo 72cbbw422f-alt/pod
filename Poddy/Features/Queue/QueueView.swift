@@ -11,6 +11,7 @@ struct QueueView: View {
     private var storedEpisodes: [StoredEpisode]
 
     let onPlay: (Episode) -> Void
+    @State private var queueSaveError: String?
 
     private var episodesByID: [String: StoredEpisode] { makeEpisodesByID() }
     private var queuePositionByEpisodeID: [String: Int] { makeQueuePositionByEpisodeID() }
@@ -21,6 +22,14 @@ struct QueueView: View {
             queueContent
                 .background(PoddyTheme.canvas)
                 .task { removeOrphanedQueueItems() }
+                .alert("Kön kunde inte sparas", isPresented: Binding(
+                    get: { queueSaveError != nil },
+                    set: { if !$0 { queueSaveError = nil } }
+                )) {
+                    Button("OK", role: .cancel) { queueSaveError = nil }
+                } message: {
+                    Text(queueSaveError ?? "Försök igen.")
+                }
                 .navigationTitle("")
                 .toolbar { navigationToolbar }
                 .tint(PoddyTheme.accent)
@@ -102,7 +111,7 @@ struct QueueView: View {
                 onDelete: {
                     modelContext.delete(item)
                     normalizePositions()
-                    try? modelContext.save()
+                    saveQueueChanges()
                 }
             )
         } else {
@@ -164,7 +173,7 @@ struct QueueView: View {
             modelContext.delete(item)
         }
         normalizePositions()
-        try? modelContext.save()
+        saveQueueChanges()
     }
 
     private func moveItems(from source: IndexSet, to destination: Int) {
@@ -173,7 +182,7 @@ struct QueueView: View {
         for (index, item) in reordered.enumerated() {
             item.position = index
         }
-        try? modelContext.save()
+        saveQueueChanges()
     }
 
     private func normalizePositions() {
@@ -182,6 +191,17 @@ struct QueueView: View {
         )) ?? queuedItems
         for (index, item) in remaining.enumerated() {
             item.position = index
+        }
+    }
+
+    private func saveQueueChanges() {
+        do {
+            try modelContext.save()
+        } catch {
+            // Revert the in-memory reorder/deletion so the UI does not claim
+            // that a queue change was persisted when SwiftData rejected it.
+            modelContext.rollback()
+            queueSaveError = error.localizedDescription
         }
     }
 
