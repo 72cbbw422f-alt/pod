@@ -84,6 +84,37 @@ final class PodcastLibraryServiceTests: XCTestCase {
         try await first.value
     }
 
+    func testAutomaticDownloadLimitCountsOnlyEligibleEpisodes() throws {
+        let eligibleOne = StoredEpisode(
+            stableID: "one", podcastFeedURL: "feed", podcastTitle: "Test",
+            title: "Ett", audioURL: "https://example.com/one.mp3"
+        )
+        let alreadySaved = StoredEpisode(
+            stableID: "saved", podcastFeedURL: "feed", podcastTitle: "Test",
+            title: "Sparat", audioURL: "https://example.com/saved.mp3", isSaved: true
+        )
+        let alreadyDownloaded = StoredEpisode(
+            stableID: "downloaded", podcastFeedURL: "feed", podcastTitle: "Test",
+            title: "Nedladdat", audioURL: "https://example.com/downloaded.mp3",
+            downloadedAudioPath: "/tmp/downloaded.mp3"
+        )
+        let missingAudioURL = StoredEpisode(
+            stableID: "missing", podcastFeedURL: "feed", podcastTitle: "Test",
+            title: "Saknar ljudadress"
+        )
+        let eligibleTwo = StoredEpisode(
+            stableID: "two", podcastFeedURL: "feed", podcastTitle: "Test",
+            title: "Två", audioURL: "https://example.com/two.mp3"
+        )
+        let episodes = [alreadySaved, alreadyDownloaded, missingAudioURL, eligibleOne, eligibleTwo]
+
+        let limited = PodcastLibraryService.automaticDownloadCandidates(from: episodes, limit: 1)
+        let unlimited = PodcastLibraryService.automaticDownloadCandidates(from: episodes, limit: 0)
+
+        XCTAssertEqual(limited.map(\\.stableID), ["one"])
+        XCTAssertEqual(unlimited.map(\\.stableID), ["one", "two"])
+    }
+
     func testUnsubscribeRemovesFeedStateAndNormalizesRemainingQueue() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/unsubscribe.xml"
