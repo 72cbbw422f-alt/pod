@@ -144,7 +144,7 @@ struct ContentView: View {
     /// Only unread new episodes are counted; the badge belongs to the Inbox tab.
     private var inboxBadgeCount: Int {
         storedEpisodes.reduce(into: 0) { count, episode in
-            if episode.isInInbox && !episode.isPlayed && !episode.isNotificationRead {
+            if episode.isInInbox && !episode.isNotificationRead {
                 count += 1
             }
         }
@@ -317,8 +317,9 @@ struct ContentView: View {
         let previousDownloadPath = stored.downloadedAudioPath
         let previousDownloadDate = stored.downloadedAt
 
+        // Playback completion is not an explicit inbox action. Keep the item
+        // in the inbox until the listener marks it played or archives it.
         stored.isPlayed = true
-        stored.isInInbox = false
         stored.playbackPosition = 0
         if shouldDeleteDownload {
             // Persist the played state and cleared download metadata before
@@ -539,7 +540,7 @@ private struct HomeView: View {
     @State private var isFeaturedDescriptionExpanded = false
     @State private var expandedHomeEpisodeID: String?
     @State private var queuePersistenceError: String?
-    private var inbox: [StoredEpisode] { allEpisodes.filter { $0.isInInbox && !$0.isPlayed } }
+    private var inbox: [StoredEpisode] { allEpisodes.filter(\.isInInbox) }
     private var unreadNotificationCount: Int {
         inbox.filter { !$0.isNotificationRead }.count
     }

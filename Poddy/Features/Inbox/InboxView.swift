@@ -22,7 +22,7 @@ private struct InboxCounts {
 
     init(episodes: [StoredEpisode]) {
         for episode in episodes {
-            if episode.isInInbox && !episode.isPlayed { new += 1 }
+            if episode.isInInbox { new += 1 }
             if episode.isSaved { saved += 1 }
             if !episode.isPlayed && episode.playbackPosition > 5 { inProgress += 1 }
         }
@@ -62,7 +62,7 @@ struct InboxView: View {
 
     private var episodes: [StoredEpisode] {
         switch selectedFilter {
-        case .new: return allEpisodes.filter { $0.isInInbox && !$0.isPlayed }
+        case .new: return allEpisodes.filter(\.isInInbox)
         case .saved: return allEpisodes.filter { $0.isSaved }
         case .inProgress: return allEpisodes.filter { !$0.isPlayed && $0.playbackPosition > 5 }
         }

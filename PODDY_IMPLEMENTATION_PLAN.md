@@ -187,3 +187,5 @@ Användarens senaste prioritering är att få med så mycket som möjligt av den
 - [ ] “Markera alla som lyssnade” hanterar endast de avsnitt som visas i den avsedda inkorgsfiltreringen.
 - [ ] “Ta bort/Arkivera” tar bort det ur Inkorgen men bevarar arkivposten.
 - [ ] Inkorgsbadgen räknar olästa inkorgsavsnitt och uppdateras konsekvent.
+
+- 2026-12-09: Inkorgen korrigerad i koden: uppspelningsslut får markera avsnittet som lyssnat men lämnar kvar dess inkorgsflagga. Inkorgens Nya-lista och badge räknar nu alla inkorgsposter, även automatiskt färdigspelade, tills användaren uttryckligen markerar som lyssnat eller arkiverar. Simulator-/CI-verifiering återstår.
