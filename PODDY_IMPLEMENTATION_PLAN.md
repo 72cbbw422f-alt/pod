@@ -26,7 +26,16 @@ Följande problem rapporterades efter installationen av build 49 och ska betrakt
 - Notiser om nya avsnitt ska vara tydliga och inte skapa en rörig mängdavisering; användarens önskemål var en notis per nytt avsnitt.
 
 ### Krav: globalt och per podd
-En global standard ska kunna styra samtliga prenumerationer. Enskilda poddar ska kunna avvika. Varje relevant poddinställning ska tydligt visa om den följer global standard eller använder ett eget värde och erbjuda “Återställ till gemensam standard”. Ändring av global standard ska inte oavsiktligt skriva över sparade individuella undantag.
+Varje relevant inställning ska ha två likvärdiga och tydliga lägen: **Globalt** eller **Individuellt**.
+
+- Globalt: podden läser och använder det aktuella värdet från Poddys globala inställning. När det globala värdet ändras slår ändringen igenom endast på poddar som uttryckligen följer globalt.
+- Individuellt: podden använder sitt eget sparade värde och påverkas aldrig av ändringar i den globala inställningen.
+- Växling från individuellt till globalt sker endast genom ett uttryckligt val för den aktuella podden. Det individuella värdet lämnas orört i lagringen så att det kan återanvändas om användaren senare väljer individuellt igen.
+- Växling från globalt till individuellt skapar ett eget värde för podden. UI:t ska göra det tydligt vilket värde som används.
+- Nya prenumerationer kan som standard följa globala värden, men befintliga individuella inställningar får aldrig automatiskt ersättas eller masskonverteras.
+- Ingen global ändring får skriva om individuella värden. Ingen automatisk massåtgärd ska ändra läget på befintliga prenumerationer.
+
+Detta är en strikt arv-/override-modell, inte en funktion för att synkronisera eller skriva över alla poddars värden.
 
 Kontrollera och implementera konsekvent för:
 - Tillåt nedladdning via mobildata (global policy; utred om per-podd-undantag behövs innan det läggs till).
@@ -38,7 +47,7 @@ Kontrollera och implementera konsekvent för:
 - Gräns för antal automatiskt nedladdade avsnitt.
 - Eventuella övriga inställningar som finns per podd men saknar motsvarande global standard.
 
-Viktigt: skilj mellan en global standard för nya prenumerationer och en global policy som faktiskt gäller alla befintliga prenumerationer. UI-text och implementation måste säga samma sak. Befintliga individuella värden får inte tyst ändras vid migrering.
+Viktigt: globalt och individuellt är två uttryckliga lägen per inställning och podcast. Globalt värde gäller bara poddar som valt globalt; individuella värden är helt fristående och får aldrig ersättas av en global ändring. UI-text och implementation måste säga samma sak. Befintliga individuella värden och lägen får inte tyst ändras vid migrering.
 
 ## Verifieringsstatus
 - [x] Installerad jämförelsefil identifierad: 1.2 / build 49.
