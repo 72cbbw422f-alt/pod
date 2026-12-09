@@ -831,7 +831,8 @@ private struct DiscoverView: View {
     @State private var popularPodcasts: [ApplePodcastChartItem] = []
     @State private var newPodcasts: [ApplePodcastChartItem] = []
     @State private var isLoadingCharts = false
-    @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var listeningHistory: [StoredEpisode]
+    @State private var listeningHistory: [StoredEpisode] = []
+    @Environment(\.modelContext) private var modelContext
     @Query private var subscriptions: [PodcastSubscription]
 
     private func isSubscribed(_ result: PodcastDirectoryResult) -> Bool {
@@ -1233,7 +1234,7 @@ private struct DiscoverView: View {
         // listeners with large OPML imports.
         var descriptor = FetchDescriptor<StoredEpisode>(
             predicate: #Predicate { $0.isPlayed || $0.playbackPosition > 60 },
-            sortBy: [SortDescriptor(\\.firstSeenAt, order: .reverse)]
+            sortBy: [SortDescriptor(\.firstSeenAt, order: .reverse)]
         )
         descriptor.fetchLimit = 300
         listeningHistory = (try? modelContext.fetch(descriptor)) ?? []
