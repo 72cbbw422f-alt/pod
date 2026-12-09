@@ -11,6 +11,7 @@ struct BackupManagementView: View {
     @State private var isWorking = false
     @State private var isLoadingSnapshots = false
     @State private var restoreQueued = false
+    @State private var backupStatusDescription = "Kontrollerar säkerhetskopior…"
 
     private var storeURL: URL? {
         modelContext.container.configurations.first?.url
@@ -22,6 +23,13 @@ struct BackupManagementView: View {
                 Text("Poddy skapar verifierade säkerhetskopior av biblioteket. En återställning förbereds här och genomförs först när appen startas om, så att databasen aldrig byts medan SwiftData använder den.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+            }
+
+            Section("Senaste säkerhetskopiering") {
+                Text(backupStatusDescription)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
             }
 
             Section("Tillgängliga säkerhetskopior") {
@@ -136,9 +144,14 @@ struct BackupManagementView: View {
         isLoadingSnapshots = true
         Task { @MainActor in
             defer { isLoadingSnapshots = false }
-            snapshots = await Task.detached(priority: .utility) {
-                PodcastStoreBackup.availableSnapshots(storeURL: storeURL)
+            let result = await Task.detached(priority: .utility) {
+                (
+                    snapshots: PodcastStoreBackup.availableSnapshots(storeURL: storeURL),
+                    status: PodcastStoreBackup.statusDescription(storeURL: storeURL)
+                )
             }.value
+            snapshots = result.snapshots
+            backupStatusDescription = result.status
         }
     }
 
