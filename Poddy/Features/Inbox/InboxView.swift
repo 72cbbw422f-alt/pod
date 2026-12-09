@@ -248,23 +248,7 @@ struct InboxView: View {
     }
 
     private func markAllAsPlayed() {
-        // Apply the batch in memory and persist once, rather than issuing one
-        // SwiftData save per row while the query-backed list is changing.
-        let batch = episodes
-        let episodeIDs = Set(batch.map(\.stableID))
-        let subscriptionsByFeedURL = Dictionary(
-            subscriptions.map { ($0.feedURL, $0) },
-            uniquingKeysWith: { first, _ in first }
-        )
-        batch.forEach { stored in
-            stored.isPlayed = true
-            stored.isInInbox = false
-            stored.playbackPosition = 0
-            removeDownloadIfConfigured(for: stored, subscriptionsByFeedURL: subscriptionsByFeedURL)
-        }
-        removeQueuedEpisodes(withIDs: episodeIDs)
-        expandedEpisodeID = nil
-        try? modelContext.save()
+        markEpisodesPlayed(episodes)
     }
 
     private func archiveAll() {
@@ -273,26 +257,69 @@ struct InboxView: View {
         try? modelContext.save()
     }
 
-    private func removeDownloadIfConfigured(
-        for stored: StoredEpisode,
-        subscriptionsByFeedURL: [String: PodcastSubscription]? = nil
-    ) {
-        guard !stored.isSaved else { return }
-        let shouldDelete = subscriptionsByFeedURL?[stored.podcastFeedURL]?.deleteAfterListening
-            ?? subscriptions.first(where: { $0.feedURL == stored.podcastFeedURL })?.deleteAfterListening
-            ?? false
-        guard shouldDelete else { return }
-        EpisodeDownloadService.removeDownload(for: stored)
+    private func markPlayed(_ stored: StoredEpisode) {
+        markEpisodesPlayed([stored])
     }
 
-    private func markPlayed(_ stored: StoredEpisode) {
-        stored.isPlayed = true
-        stored.isInInbox = false
-        stored.playbackPosition = 0
-        removeDownloadIfConfigured(for: stored)
-        removeQueuedEpisodes(withIDs: [stored.stableID])
-        if expandedEpisodeID == stored.stableID { expandedEpisodeID = nil }
-        try? modelContext.save()
+    /// Persist played state and cleared download metadata before deleting files.
+    /// A failed database save must never leave a live record pointing at deleted audio.
+    private func markEpisodesPlayed(_ batch: [StoredEpisode]) {
+        guard !batch.isEmpty else { return }
+        let episodeIDs = Set(batch.map(\\.stableID))
+        let subscriptionsByFeedURL = Dictionary(
+            subscriptions.map { ($0.feedURL, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let downloadsToRemove = batch.compactMap { stored -> (episode: StoredEpisode, path: String, date: Date?)? in
+            guard !stored.isSaved,
+                  subscriptionsByFeedURL[stored.podcastFeedURL]?.deleteAfterListening == true,
+                  let path = stored.downloadedAudioPath else { return nil }
+            return (stored, path, stored.downloadedAt)
+        }
+
+        for stored in batch {
+            stored.isPlayed = true
+            stored.isInInbox = false
+            stored.playbackPosition = 0
+        }
+        for item in downloadsToRemove {
+            item.episode.downloadedAudioPath = nil
+            item.episode.downloadedAt = nil
+        }
+        removeQueuedEpisodes(withIDs: episodeIDs)
+        expandedEpisodeID = nil
+
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            downloadError = "Ändringen kunde inte sparas: \\(error.localizedDescription)"
+            return
+        }
+
+        var failedRemovals: [(episode: StoredEpisode, path: String, date: Date?, message: String)] = []
+        for item in downloadsToRemove {
+            do {
+                if FileManager.default.fileExists(atPath: item.path) {
+                    try FileManager.default.removeItem(at: URL(fileURLWithPath: item.path))
+                }
+            } catch {
+                failedRemovals.append((item.episode, item.path, item.date, error.localizedDescription))
+            }
+        }
+
+        guard !failedRemovals.isEmpty else { return }
+        for item in failedRemovals {
+            item.episode.downloadedAudioPath = item.path
+            item.episode.downloadedAt = item.date
+        }
+        do {
+            try modelContext.save()
+            downloadError = "\\(failedRemovals.count) nedladdad(e) ljudfil(er) kunde inte raderas. Nedladdningsstatus har behållits."
+        } catch {
+            modelContext.rollback()
+            downloadError = "En ljudfil kunde inte raderas och dess status kunde inte återställas: \\(error.localizedDescription)"
+        }
     }
 
     private func removeQueuedEpisodes(withIDs episodeIDs: Set<String>) {
