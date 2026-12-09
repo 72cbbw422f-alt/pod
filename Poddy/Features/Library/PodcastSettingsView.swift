@@ -327,6 +327,7 @@ struct PodcastSettingsView: View {
     private func setNotificationsEnabled(_ enabled: Bool) async {
         guard enabled else {
             subscription.notificationsEnabled = false
+            subscription.usesGlobalNotifications = false
             saveChanges()
             return
         }
