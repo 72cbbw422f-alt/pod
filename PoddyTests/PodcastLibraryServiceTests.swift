@@ -164,6 +164,58 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertEqual(remainingQueue.first?.position, 0)
     }
 
+    func testOPMLParserDeduplicatesFeedsAndAcceptsNestedOutlines() throws {
+        let xml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <opml version="2.0">
+          <body>
+            <outline text="Grupp">
+              <outline text="Första" xmlUrl="https://example.com/feed.xml" />
+              <outline text="Duplicerad" xmlUrl="https://EXAMPLE.com/feed.xml" />
+              <outline text="Ogiltig" xmlUrl="file:///tmp/feed.xml" />
+            </outline>
+          </body>
+        </opml>
+        """
+        let subscriptions = try OPMLParser.parse(data: Data(xml.utf8))
+        XCTAssertEqual(subscriptions.count, 1)
+        XCTAssertEqual(subscriptions.first?.feedURL.absoluteString, "https://example.com/feed.xml")
+    }
+
+    func testOPMLParserRejectsMalformedXML() {
+        let xml = Data("<opml><body><outline".utf8)
+        XCTAssertThrowsError(try OPMLParser.parse(data: xml))
+    }
+
+    func testOPMLParserRejectsDocumentsWithoutFeeds() {
+        let xml = Data("<opml version=\"2.0\"><body><outline text=\"Folder\" /></body></opml>".utf8)
+        XCTAssertThrowsError(try OPMLParser.parse(data: xml)) { error in
+            XCTAssertEqual(error as? OPMLTransferError, .noFeeds)
+        }
+    }
+
+    func testOPMLExporterEscapesSubscriptionMetadataAndRoundTrips() throws {
+        let subscription = PodcastSubscription(
+            feedURL: "https://example.com/feed?a=1&b=2",
+            title: "Rock & Roll <Live>"
+        )
+        let data = try OPMLExporter.data(from: [subscription])
+        let xml = try XCTUnwrap(String(data: data, encoding: .utf8))
+        XCTAssertTrue(xml.contains("Rock &amp; Roll &lt;Live&gt;"))
+        XCTAssertTrue(xml.contains("a=1&amp;b=2"))
+
+        let imported = try OPMLParser.parse(data: data)
+        XCTAssertEqual(imported.count, 1)
+        XCTAssertEqual(imported.first?.title, "Rock & Roll <Live>")
+        XCTAssertEqual(imported.first?.feedURL.absoluteString, "https://example.com/feed?a=1&b=2")
+    }
+
+    func testOPMLExporterRejectsEmptySubscriptions() {
+        XCTAssertThrowsError(try OPMLExporter.data(from: [])) { error in
+            XCTAssertEqual(error as? OPMLTransferError, .noFeeds)
+        }
+    }
+
     private func makeContext() throws -> ModelContext {
         let schema = Schema([PodcastSubscription.self, StoredEpisode.self, QueuedEpisode.self])
         let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
