@@ -1951,6 +1951,10 @@ private struct SettingsView: View {
                     _ = try await PodcastLibraryService.importArchive(from: entry.feedURL.absoluteString, in: modelContext)
                     imported += 1
                 } catch {
+                    // A failed feed may have partially changed the shared SwiftData
+                    // context before its save failed. Discard only that uncommitted
+                    // work so the next feed cannot accidentally persist it.
+                    modelContext.rollback()
                     failed += 1
                 }
             }
