@@ -1068,6 +1068,9 @@ private struct DiscoverView: View {
         return subscriptions.contains { $0.feedURL == feedURL }
     }
     private let topics = ["Populära", "Nyheter", "True Crime", "Historia"]
+    private var subscriptionSignature: String {
+        subscriptions.map(\.feedURL).sorted().joined(separator: "|")
+    }
     private var visibleResults: [PodcastDirectoryResult] { results }
 
     private var personalizedSuggestions: [(title: String, query: String, detail: String)] {
@@ -1446,6 +1449,9 @@ private struct DiscoverView: View {
                 refreshPersonalizedPodcastRecommendations()
             }
             .onChange(of: listeningHistorySignature) { _, _ in
+                refreshPersonalizedPodcastRecommendations()
+            }
+            .onChange(of: subscriptionSignature) { _, _ in
                 refreshPersonalizedPodcastRecommendations()
             }
             .onChange(of: query) { _, value in
