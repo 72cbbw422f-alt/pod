@@ -209,6 +209,8 @@ struct ContentView: View {
         if let stored = storedEpisode(for: episode) {
             // Replaying an item from history makes it active again, but does not
             // put it back in the inbox because playback has already started.
+            let wasPlayed = stored.isPlayed
+            let previousPosition = stored.playbackPosition
             if stored.isPlayed {
                 stored.isPlayed = false
                 stored.playbackPosition = 0
@@ -246,17 +248,31 @@ struct ContentView: View {
     private func removeFromQueue(_ episode: Episode) {
         guard let persistentID = episode.persistentID else { return }
         let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == persistentID })
+        let allQueueItems: [QueuedEpisode]
         do {
-            let queuedItems = try modelContext.fetch(descriptor)
-            guard !queuedItems.isEmpty else { return }
-            // Remove every matching record so an old duplicate can never replay later.
-            for queued in queuedItems {
-                modelContext.delete(queued)
-            }
+            allQueueItems = try modelContext.fetch(
+                FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
+            )
+        } catch {
+            queuePersistenceError = "Kön kunde inte läsas: \\(error.localizedDescription)"
+            return
+        }
+        let queuedItems = allQueueItems.filter { $0.episodeID == persistentID }
+        guard !queuedItems.isEmpty else { return }
+        let previousPositions = allQueueItems.map { ($0, $0.position) }
+        for queued in queuedItems {
+            modelContext.delete(queued)
+        }
+        do {
             try normalizeQueuePositions()
             try modelContext.save()
         } catch {
-            modelContext.rollback()
+            for queued in queuedItems {
+                modelContext.insert(queued)
+            }
+            for (item, position) in previousPositions {
+                item.position = position
+            }
             queuePersistenceError = error.localizedDescription
         }
     }
