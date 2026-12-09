@@ -47,6 +47,8 @@ final class AudioPlaybackController: ObservableObject {
     private var artworkTask: Task<Void, Never>?
     private var artworkTaskRequestID: UUID?
     private var artworkRequestID = UUID()
+    private var onPlaybackRateChange: ((Float) -> Void)?
+    private var onVoiceBoostChange: ((Bool) -> Void)?
 
     init() {
         // UserDefaults may contain stale or malformed values from an older build.
@@ -62,19 +64,21 @@ final class AudioPlaybackController: ObservableObject {
         observeAudioSessionEvents()
     }
 
-    func load(url: URL, title: String, artist: String, artworkURL: String? = nil, startAt: TimeInterval = 0, introSkipSeconds: TimeInterval = 0, outroSkipSeconds: TimeInterval = 0, autoplay: Bool = true) {
+    func load(url: URL, title: String, artist: String, artworkURL: String? = nil, startAt: TimeInterval = 0, introSkipSeconds: TimeInterval = 0, outroSkipSeconds: TimeInterval = 0, playbackRate: Float? = nil, voiceBoostEnabled: Bool? = nil, onPlaybackRateChange: ((Float) -> Void)? = nil, onVoiceBoostChange: ((Bool) -> Void)? = nil, autoplay: Bool = true) {
         // Global playback defaults can be changed in Settings while this
         // long-lived controller is already alive. Refresh them for each new
         // episode so the next selection uses the latest saved preferences.
         let defaults = UserDefaults.standard
-        let savedRate = (defaults.object(forKey: "poddy.playbackRate") as? NSNumber)?.floatValue ?? 1.0
+        self.onPlaybackRateChange = onPlaybackRateChange
+        self.onVoiceBoostChange = onVoiceBoostChange
+        let savedRate = playbackRate ?? ((defaults.object(forKey: "poddy.playbackRate") as? NSNumber)?.floatValue ?? 1.0)
         if savedRate.isFinite && (0.5...3.0).contains(savedRate) {
             playbackRate = savedRate
         } else {
             playbackRate = 1.0
             defaults.set(Double(playbackRate), forKey: "poddy.playbackRate")
         }
-        voiceBoostEnabled = defaults.bool(forKey: "poddy.voiceBoostEnabled")
+        self.voiceBoostEnabled = voiceBoostEnabled ?? defaults.bool(forKey: "poddy.voiceBoostEnabled")
 
         errorMessage = nil
         artworkTask?.cancel()
@@ -210,7 +214,8 @@ final class AudioPlaybackController: ObservableObject {
     func setVoiceBoostEnabled(_ enabled: Bool) {
         voiceBoostEnabled = enabled
         voiceBoostStatus = enabled ? "Kontrollerar…" : "Av"
-        UserDefaults.standard.set(enabled, forKey: "poddy.voiceBoostEnabled")
+        if let onVoiceBoostChange { onVoiceBoostChange(enabled) }
+        else { UserDefaults.standard.set(enabled, forKey: "poddy.voiceBoostEnabled") }
         if let voiceBoostTap {
             voiceBoostTap.setEnabled(enabled)
             if enabled {
@@ -274,7 +279,8 @@ final class AudioPlaybackController: ObservableObject {
 
     func setRate(_ rate: Float) {
         playbackRate = rate.isFinite ? min(max(rate, 0.5), 3.0) : 1.0
-        UserDefaults.standard.set(Double(playbackRate), forKey: "poddy.playbackRate")
+        if let onPlaybackRateChange { onPlaybackRateChange(playbackRate) }
+        else { UserDefaults.standard.set(Double(playbackRate), forKey: "poddy.playbackRate") }
         if isPlaying { player.rate = playbackRate }
         updatePlaybackState()
     }

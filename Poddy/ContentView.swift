@@ -259,7 +259,17 @@ struct ContentView: View {
             artworkURL: episode.artworkURL,
             startAt: startAt,
             introSkipSeconds: subscription.map { $0.usesGlobalIntroSkip ? defaultIntroSkipSeconds : $0.introSkipSeconds } ?? defaultIntroSkipSeconds,
-            outroSkipSeconds: subscription.map { $0.usesGlobalOutroSkip ? defaultOutroSkipSeconds : $0.outroSkipSeconds } ?? defaultOutroSkipSeconds
+            outroSkipSeconds: subscription.map { $0.usesGlobalOutroSkip ? defaultOutroSkipSeconds : $0.outroSkipSeconds } ?? defaultOutroSkipSeconds,
+            playbackRate: Float(subscription?.playbackRateOverride ?? ((UserDefaults.standard.object(forKey: "poddy.playbackRate") as? NSNumber)?.doubleValue ?? 1.0)),
+            voiceBoostEnabled: subscription?.voiceBoostEnabledOverride ?? UserDefaults.standard.bool(forKey: "poddy.voiceBoostEnabled"),
+            onPlaybackRateChange: { rate in
+                if let subscription, subscription.playbackRateOverride != nil { subscription.playbackRateOverride = Double(rate); try? modelContext.save() }
+                else { UserDefaults.standard.set(Double(rate), forKey: "poddy.playbackRate") }
+            },
+            onVoiceBoostChange: { enabled in
+                if let subscription, subscription.voiceBoostEnabledOverride != nil { subscription.voiceBoostEnabledOverride = enabled; try? modelContext.save() }
+                else { UserDefaults.standard.set(enabled, forKey: "poddy.voiceBoostEnabled") }
+            }
         )
     }
 
@@ -527,6 +537,16 @@ struct ContentView: View {
             outroSkipSeconds: subscription.map {
                 $0.usesGlobalOutroSkip ? defaultOutroSkipSeconds : $0.outroSkipSeconds
             } ?? defaultOutroSkipSeconds,
+            playbackRate: Float(subscription?.playbackRateOverride ?? ((UserDefaults.standard.object(forKey: "poddy.playbackRate") as? NSNumber)?.doubleValue ?? 1.0)),
+            voiceBoostEnabled: subscription?.voiceBoostEnabledOverride ?? UserDefaults.standard.bool(forKey: "poddy.voiceBoostEnabled"),
+            onPlaybackRateChange: { rate in
+                if let subscription, subscription.playbackRateOverride != nil { subscription.playbackRateOverride = Double(rate); try? modelContext.save() }
+                else { UserDefaults.standard.set(Double(rate), forKey: "poddy.playbackRate") }
+            },
+            onVoiceBoostChange: { enabled in
+                if let subscription, subscription.voiceBoostEnabledOverride != nil { subscription.voiceBoostEnabledOverride = enabled; try? modelContext.save() }
+                else { UserDefaults.standard.set(enabled, forKey: "poddy.voiceBoostEnabled") }
+            },
             autoplay: false
         )
     }

@@ -15,7 +15,17 @@ struct PodcastSettingsView: View {
     @AppStorage("poddy.defaultOutroSkipSeconds") private var defaultOutroSkipSeconds = 0.0
     @AppStorage("poddy.defaultDeleteAfterListening") private var defaultDeleteAfterListening = false
     @AppStorage("poddy.defaultEpisodeLimit") private var defaultEpisodeLimit = 0
+    @AppStorage("poddy.playbackRate") private var defaultPlaybackRate = 1.0
+    @AppStorage("poddy.voiceBoostEnabled") private var defaultVoiceBoostEnabled = false
     @Bindable var subscription: PodcastSubscription
+
+    private var playbackRateBinding: Binding<Double> {
+        Binding(get: { subscription.playbackRateOverride ?? defaultPlaybackRate }, set: { subscription.playbackRateOverride = $0; saveChanges() })
+    }
+
+    private var voiceBoostBinding: Binding<Bool> {
+        Binding(get: { subscription.voiceBoostEnabledOverride ?? defaultVoiceBoostEnabled }, set: { subscription.voiceBoostEnabledOverride = $0; saveChanges() })
+    }
 
     private var notificationsBinding: Binding<Bool> {
         Binding(
@@ -184,6 +194,28 @@ struct PodcastSettingsView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         settingsHeading("UPPSPELNING")
                         VStack(spacing: 0) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack {
+                                    settingsLabel(symbol: "speedometer", title: "Uppspelningshastighet", subtitle: subscription.playbackRateOverride == nil ? "Följer global standard" : "Egen inställning för denna podd")
+                                    Spacer()
+                                    Picker("Uppspelningshastighet", selection: playbackRateBinding) {
+                                        ForEach([0.8, 1.0, 1.2, 1.5, 1.8, 2.0, 2.5, 3.0], id: \.self) { rate in
+                                            Text(rate == 1.0 ? "1×" : "\(rate, specifier: "%.1g")×").tag(rate)
+                                        }
+                                    }
+                                    .labelsHidden()
+                                    .pickerStyle(.menu)
+                                    .tint(PoddyTheme.accent)
+                                }
+                                .padding(.vertical, 12)
+                                inheritanceButton(isGlobal: subscription.playbackRateOverride == nil) { subscription.playbackRateOverride = nil; saveChanges() }
+                            }
+                            Divider().overlay(PoddyTheme.separator)
+                            VStack(alignment: .leading, spacing: 2) {
+                                preferenceToggle(voiceBoostBinding, symbol: "waveform", title: "Voice Boost", subtitle: subscription.voiceBoostEnabledOverride == nil ? "Följer global standard" : "Egen inställning för denna podd")
+                                inheritanceButton(isGlobal: subscription.voiceBoostEnabledOverride == nil) { subscription.voiceBoostEnabledOverride = nil; saveChanges() }
+                            }
+                            Divider().overlay(PoddyTheme.separator)
                             VStack(alignment: .leading, spacing: 2) {
                                 secondsPicker(title: "Hoppa över intro", value: introSkipBinding)
                                 if !subscription.usesGlobalIntroSkip {

@@ -50,6 +50,8 @@ Kontrollera och implementera konsekvent för:
 
 Viktigt: globalt och individuellt är två uttryckliga lägen per inställning och podcast. Globalt värde gäller bara poddar som valt globalt; individuella värden är helt fristående och får aldrig ersättas av en global ändring. UI-text och implementation måste säga samma sak. Befintliga individuella värden och lägen får inte tyst ändras vid migrering.
 
+- 2026-12-09: Per-podcast override för uppspelningshastighet och Voice Boost tillagd i modell, podcastinställningar och båda spelarens laddningsvägar. Spelarändringar skrivs till poddens override när sådan finns, annars till global standard. SwiftData-migrering, UI-beteende, återupptagen uppspelning och CI behöver verifieras innan funktionen räknas som klar.
+
 ## Verifieringsstatus
 - [x] Installerad jämförelsefil identifierad: 1.2 / build 49.
 - [x] Nuvarande main kan byggas för iOS Simulator.
