@@ -674,9 +674,17 @@ private struct HomeView: View {
                                             homeEpisodeAction("text.line.first.and.arrowtriangle.forward", "Kö") { addToQueue(stored) }
                                             homeEpisodeAction(stored.isSaved ? "bookmark.fill" : "bookmark", stored.isSaved ? "Sparat" : "Spara") { toggleSaved(stored) }
                                             homeEpisodeAction(stored.isPlayed ? "arrow.uturn.backward.circle" : "checkmark.circle", stored.isPlayed ? "Ospelat" : "Spelad") {
+                                                let wasPlayed = stored.isPlayed
                                                 stored.isPlayed.toggle()
-                                                if stored.isPlayed { stored.isInCurrent = false; stored.isInInbox = false; stored.playbackPosition = 0 }
-                                                try? modelContext.save()
+                                                if stored.isPlayed {
+                                                    stored.isInCurrent = false
+                                                    stored.isInInbox = false
+                                                    stored.playbackPosition = 0
+                                                } else if wasPlayed {
+                                                    stored.isInCurrent = true
+                                                    stored.isInInbox = true
+                                                }
+                                                saveHomeChanges("Avsnittets status kunde inte sparas")
                                             }
                                             homeEpisodeAction("archivebox", "Arkivera", destructive: true) { archive(stored) }
                                         }
@@ -874,21 +882,34 @@ private struct HomeView: View {
         guard stored.isInCurrent, !stored.isPlayed else { return }
         let episodeID = stored.stableID
         let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == episodeID })
-        guard (try? modelContext.fetch(descriptor).isEmpty) == true else { return }
-        let queued = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
-        let nextPosition = (queued.map(\.position).max() ?? -1) + 1
-        modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
-        try? modelContext.save()
+        do {
+            guard try modelContext.fetch(descriptor).isEmpty else { return }
+            let queued = try modelContext.fetch(FetchDescriptor<QueuedEpisode>())
+            let nextPosition = (queued.map(\\.position).max() ?? -1) + 1
+            modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
+            saveHomeChanges("Avsnittet kunde inte läggas i kön")
+        } catch {
+            queuePersistenceError = "Kön kunde inte läsas: \\(error.localizedDescription)"
+        }
     }
 
     private func toggleSaved(_ stored: StoredEpisode) {
         stored.isSaved.toggle()
-        try? modelContext.save()
+        saveHomeChanges("Sparstatusen kunde inte uppdateras")
     }
 
     private func archive(_ stored: StoredEpisode) {
         stored.isInInbox = false
-        try? modelContext.save()
+        saveHomeChanges("Avsnittet kunde inte arkiveras")
+    }
+
+    private func saveHomeChanges(_ message: String) {
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            queuePersistenceError = "\\(message): \\(error.localizedDescription)"
+        }
     }
 
     private func localAudioURL(for stored: StoredEpisode) -> URL? {
