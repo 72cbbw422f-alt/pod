@@ -253,16 +253,41 @@ struct ContentView: View {
 
     private func markCurrentEpisodePlayed() {
         guard let episode = selectedEpisode, let stored = storedEpisode(for: episode) else { return }
+        let feedURL = stored.podcastFeedURL
+        let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
+        let shouldDeleteDownload = (try? modelContext.fetch(descriptor).first)?.deleteAfterListening == true
+            && !stored.isSaved
+        let originalDownloadPath = shouldDeleteDownload ? stored.downloadedAudioPath : nil
+        let originalDownloadDate = shouldDeleteDownload ? stored.downloadedAt : nil
+
         stored.isPlayed = true
         stored.isInInbox = false
         stored.playbackPosition = 0
-        let feedURL = stored.podcastFeedURL
-        let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
-        if let subscription = try? modelContext.fetch(descriptor).first,
-           subscription.deleteAfterListening, !stored.isSaved {
-            EpisodeDownloadService.removeDownload(for: stored)
+        if shouldDeleteDownload {
+            // Persist the played state and cleared download metadata before
+            // touching the file. A failed save must leave offline audio intact.
+            stored.downloadedAudioPath = nil
+            stored.downloadedAt = nil
         }
-        try? modelContext.save()
+
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            return
+        }
+
+        guard let path = originalDownloadPath else { return }
+        do {
+            if FileManager.default.fileExists(atPath: path) {
+                try FileManager.default.removeItem(at: URL(fileURLWithPath: path))
+            }
+        } catch {
+            // Preserve a retryable download record if the file could not be removed.
+            stored.downloadedAudioPath = path
+            stored.downloadedAt = originalDownloadDate
+            try? modelContext.save()
+        }
     }
 
     private func playNextQueuedEpisode() {
