@@ -49,7 +49,7 @@ struct ApplePodcastChartItem: Codable, Identifiable {
 /// Small local cache so Discover can render the last successful charts immediately
 /// while a fresh response is fetched in the background.
 enum ApplePodcastChartCache {
-    private static let maximumAge: TimeInterval = 6 * 60 * 60
+    private static let defaultMaximumAge: TimeInterval = 6 * 60 * 60
 
     static func load(_ chart: String, from defaults: UserDefaults = .standard) -> [ApplePodcastChartItem] {
         guard let data = defaults.data(forKey: cacheKey(for: chart)),
@@ -62,7 +62,7 @@ enum ApplePodcastChartCache {
     static func isFresh(
         _ chart: String,
         now: Date = .now,
-        maximumAge: TimeInterval = maximumAge,
+        maximumAge: TimeInterval = defaultMaximumAge,
         from defaults: UserDefaults = .standard
     ) -> Bool {
         guard maximumAge.isFinite, maximumAge >= 0,
