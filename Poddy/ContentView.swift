@@ -222,7 +222,9 @@ struct ContentView: View {
             do {
                 try modelContext.save()
             } catch {
-                modelContext.rollback()
+                stored.isPlayed = wasPlayed
+                stored.playbackPosition = previousPosition
+                stored.isInCurrent = wasInCurrent
                 queuePersistenceError = "Uppspelningsstatusen kunde inte sparas: \(error.localizedDescription)"
             }
         }
@@ -254,7 +256,7 @@ struct ContentView: View {
                 FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
             )
         } catch {
-            queuePersistenceError = "Kön kunde inte läsas: \\(error.localizedDescription)"
+            queuePersistenceError = "Kön kunde inte läsas: \(error.localizedDescription)"
             return
         }
         let queuedItems = allQueueItems.filter { $0.episodeID == persistentID }
@@ -313,7 +315,11 @@ struct ContentView: View {
         do {
             try modelContext.save()
         } catch {
-            modelContext.rollback()
+            stored.isPlayed = previousPlayed
+            stored.isInInbox = previousInbox
+            stored.playbackPosition = previousPosition
+            stored.downloadedAudioPath = previousDownloadPath
+            stored.downloadedAt = previousDownloadDate
             queuePersistenceError = "Avsnittets lyssningsstatus kunde inte sparas: \(error.localizedDescription)"
             return
         }
@@ -330,7 +336,6 @@ struct ContentView: View {
             do {
                 try modelContext.save()
             } catch {
-                modelContext.rollback()
                 queuePersistenceError = "Nedladdningen kunde inte återställas efter filfelet: \(error.localizedDescription)"
             }
         }
@@ -362,6 +367,12 @@ struct ContentView: View {
             } catch {
                 // A failed read is not proof that the episode is stale. Keep the
                 // queue entry intact so a transient store error cannot lose it.
+                for item in discardedItems {
+                    modelContext.insert(item)
+                }
+                for (item, position) in previousPositions {
+                    item.position = position
+                }
                 queuePersistenceError = "Kunde inte läsa avsnittet i uppspelningskön: \(error.localizedDescription)"
                 return
             }
@@ -378,6 +389,7 @@ struct ContentView: View {
             guard episode.audioURL != nil else {
                 // A broken source must not block later playable queue entries.
                 modelContext.delete(queued)
+                discardedItems.append(queued)
                 continue
             }
 
@@ -924,7 +936,7 @@ private struct HomeView: View {
         do {
             guard try modelContext.fetch(descriptor).isEmpty else { return }
             let queued = try modelContext.fetch(FetchDescriptor<QueuedEpisode>())
-            let nextPosition = (queued.map(\\.position).max() ?? -1) + 1
+            let nextPosition = (queued.map(\.position).max() ?? -1) + 1
             let newQueueItem = QueuedEpisode(episodeID: episodeID, position: nextPosition)
             modelContext.insert(newQueueItem)
             saveHomeChanges("Avsnittet kunde inte läggas i kön") {
