@@ -125,7 +125,7 @@ final class ApplePodcastChartCacheTests: XCTestCase {
         XCTAssertEqual(ApplePodcastChartCache.load("new-releases", from: defaults).first?.id, item.id)
     }
     func testFreshChartCacheRemainsFreshUntilMaximumAgeExpires() throws {
-        let suiteName = "ApplePodcastChartCacheFreshnessTests.\\(UUID().uuidString)"
+        let suiteName = "ApplePodcastChartCacheFreshnessTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
@@ -152,7 +152,7 @@ final class ApplePodcastChartCacheTests: XCTestCase {
     }
 
     func testChartWithoutTimestampIsNotConsideredFresh() throws {
-        let suiteName = "ApplePodcastChartCacheMissingTimestampTests.\\(UUID().uuidString)"
+        let suiteName = "ApplePodcastChartCacheMissingTimestampTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
