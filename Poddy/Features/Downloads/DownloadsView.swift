@@ -153,11 +153,6 @@ struct DownloadsView: View {
         } message: {
             Text(downloadSaveError ?? "Försök igen.")
         }
-        .onAppear {
-            // Remove stale download records automatically; they should not appear
-            // as playable offline episodes when their local file is gone.
-            removeMissingFiles()
-        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
                 ToolbarItem(placement: .principal) {
