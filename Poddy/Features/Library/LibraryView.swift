@@ -894,12 +894,16 @@ private struct PodcastDetailView: View {
     /// rejects the save, restore the last durable model state before deleting the
     /// new file so the store can never point at an audio file that was discarded.
     private func persistDownloadedFile(_ localURL: URL, for stored: StoredEpisode) throws {
+        let previousPath = stored.downloadedAudioPath
+        let previousDate = stored.downloadedAt
         stored.downloadedAudioPath = localURL.path
         stored.downloadedAt = .now
         do {
             try modelContext.save()
         } catch {
-            modelContext.rollback()
+            // Preserve unrelated pending changes in the shared model context.
+            stored.downloadedAudioPath = previousPath
+            stored.downloadedAt = previousDate
             try? FileManager.default.removeItem(at: localURL)
             throw error
         }
