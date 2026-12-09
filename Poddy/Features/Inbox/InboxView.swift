@@ -372,9 +372,13 @@ struct InboxView: View {
         let descriptor = FetchDescriptor<PlaylistEpisode>(predicate: #Predicate {
             $0.playlistID == playlistID && $0.episodeID == episodeID
         })
-        if (try? modelContext.fetch(descriptor).isEmpty) == true {
-            modelContext.insert(PlaylistEpisode(playlistID: playlistID, episodeID: episodeID))
-            saveChanges()
+        do {
+            if try modelContext.fetch(descriptor).isEmpty {
+                modelContext.insert(PlaylistEpisode(playlistID: playlistID, episodeID: episodeID))
+                saveChanges()
+            }
+        } catch {
+            persistenceError = "Spellistan kunde inte uppdateras: \(error.localizedDescription)"
         }
         playlistEpisodeID = nil
     }
@@ -426,11 +430,15 @@ struct InboxView: View {
         guard stored.isInCurrent, !stored.isPlayed else { return }
         let episodeID = stored.stableID
         let descriptor = FetchDescriptor<QueuedEpisode>(predicate: #Predicate { $0.episodeID == episodeID })
-        guard (try? modelContext.fetch(descriptor).isEmpty) == true else { return }
-        let allItems = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
-        let nextPosition = (allItems.map(\.position).max() ?? -1) + 1
-        modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
-        saveChanges()
+        do {
+            guard try modelContext.fetch(descriptor).isEmpty else { return }
+            let allItems = try modelContext.fetch(FetchDescriptor<QueuedEpisode>())
+            let nextPosition = (allItems.map(\.position).max() ?? -1) + 1
+            modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
+            saveChanges()
+        } catch {
+            persistenceError = "Avsnittet kunde inte läggas i kön: \(error.localizedDescription)"
+        }
     }
 
     private func localAudioURL(for stored: StoredEpisode) -> URL? {
