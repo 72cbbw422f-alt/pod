@@ -166,12 +166,18 @@ enum PodcastLibraryService {
     }
 
     /// Applies the configured cap to eligible downloads, not to the raw feed order.
-    /// Saved, already-downloaded, or URL-less episodes must not consume the limit.
+    /// Saved episodes and episodes with a real local file do not consume the limit.
+    /// A persisted path alone is not proof of a download: app updates, restores,
+    /// or older storage locations can leave metadata pointing at a missing file.
     static func automaticDownloadCandidates(from episodes: [StoredEpisode], limit: Int) -> [StoredEpisode] {
-        let eligible = episodes.filter {
-            !$0.isSaved &&
-            $0.downloadedAudioPath == nil &&
-            $0.audioURL.flatMap(URL.init(string:)) != nil
+        let fileManager = FileManager.default
+        let eligible = episodes.filter { episode in
+            let hasExistingLocalFile = episode.downloadedAudioPath.map {
+                fileManager.fileExists(atPath: $0)
+            } ?? false
+            return !episode.isSaved &&
+                !hasExistingLocalFile &&
+                episode.audioURL.flatMap(URL.init(string:)) != nil
         }
         return limit > 0 ? Array(eligible.prefix(limit)) : eligible
     }
