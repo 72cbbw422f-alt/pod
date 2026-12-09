@@ -5,6 +5,7 @@ struct SavedEpisodesView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var expandedEpisodeID: String?
     @State private var playlistEpisodeID: String?
+    @State private var saveError: String?
     @Query(sort: \PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
 
     @Query(
@@ -61,14 +62,14 @@ struct SavedEpisodesView: View {
                                 onMarkPlayed: { markPlayed(stored) },
                                 onSave: {
                                     stored.isSaved.toggle()
-                                    try? modelContext.save()
+                                    saveChanges()
                                 },
                                 onAddToPlaylist: { playlistEpisodeID = stored.stableID },
                                 canQueue: stored.isInCurrent && !stored.isPlayed,
                                 canDownload: false,
                                 onRemove: {
                                     stored.isSaved = false
-                                    try? modelContext.save()
+                                    saveChanges()
                                 }
                             )
                             .listRowSeparator(.hidden)
@@ -93,7 +94,7 @@ struct SavedEpisodesView: View {
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 Button(role: .destructive) {
                                     stored.isSaved = false
-                                    try? modelContext.save()
+                                    saveChanges()
                                 } label: {
                                     Label("Ta bort från sparat", systemImage: "bookmark.slash")
                                 }
@@ -106,6 +107,14 @@ struct SavedEpisodesView: View {
                 }
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
+            .alert("Ändringen kunde inte sparas", isPresented: Binding(
+                get: { saveError != nil },
+                set: { if !$0 { saveError = nil } }
+            )) {
+                Button("OK", role: .cancel) { saveError = nil }
+            } message: {
+                Text(saveError ?? "Försök igen.")
+            }
             .navigationTitle("Sparat")
             .toolbar {
                 if episodes.isEmpty {
@@ -139,6 +148,15 @@ struct SavedEpisodesView: View {
         }
     }
 
+    private func saveChanges() {
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            saveError = error.localizedDescription
+        }
+    }
+
     private func markPlayed(_ stored: StoredEpisode) {
         stored.isPlayed = true
         stored.isInInbox = false
@@ -152,7 +170,7 @@ struct SavedEpisodesView: View {
             queued.forEach { modelContext.delete($0) }
         }
         normalizeQueuePositions()
-        try? modelContext.save()
+        saveChanges()
     }
 
     private func normalizeQueuePositions() {
@@ -172,7 +190,7 @@ struct SavedEpisodesView: View {
         })
         if (try? modelContext.fetch(descriptor).isEmpty) == true {
             modelContext.insert(PlaylistEpisode(playlistID: playlistID, episodeID: episodeID))
-            try? modelContext.save()
+            saveChanges()
         }
         playlistEpisodeID = nil
     }
@@ -210,6 +228,6 @@ struct SavedEpisodesView: View {
         let allItems = (try? modelContext.fetch(FetchDescriptor<QueuedEpisode>())) ?? []
         let nextPosition = (allItems.map(\.position).max() ?? -1) + 1
         modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
-        try? modelContext.save()
+        saveChanges()
     }
 }
