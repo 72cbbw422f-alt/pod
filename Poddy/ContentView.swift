@@ -211,6 +211,7 @@ struct ContentView: View {
             // put it back in the inbox because playback has already started.
             let wasPlayed = stored.isPlayed
             let previousPosition = stored.playbackPosition
+            let wasInCurrent = stored.isInCurrent
             if stored.isPlayed {
                 stored.isPlayed = false
                 stored.playbackPosition = 0
@@ -296,6 +297,8 @@ struct ContentView: View {
         let previousPlayed = stored.isPlayed
         let previousInbox = stored.isInInbox
         let previousPosition = stored.playbackPosition
+        let previousDownloadPath = stored.downloadedAudioPath
+        let previousDownloadDate = stored.downloadedAt
 
         stored.isPlayed = true
         stored.isInInbox = false
@@ -345,6 +348,9 @@ struct ContentView: View {
             return
         }
 
+        let previousPositions = queuedItems.map { ($0, $0.position) }
+        var discardedItems: [QueuedEpisode] = []
+
         for queued in queuedItems {
             let episodeID = queued.episodeID
             let episodeDescriptor = FetchDescriptor<StoredEpisode>(
@@ -364,6 +370,7 @@ struct ContentView: View {
             // that confirms stale state is allowed to discard the queue entry.
             guard let stored, stored.isInCurrent, !stored.isPlayed else {
                 modelContext.delete(queued)
+                discardedItems.append(queued)
                 continue
             }
 
@@ -383,7 +390,12 @@ struct ContentView: View {
             try normalizeQueuePositions()
             try modelContext.save()
         } catch {
-            modelContext.rollback()
+            for item in discardedItems {
+                modelContext.insert(item)
+            }
+            for (item, position) in previousPositions {
+                item.position = position
+            }
             queuePersistenceError = error.localizedDescription
         }
     }
@@ -914,27 +926,33 @@ private struct HomeView: View {
             let queued = try modelContext.fetch(FetchDescriptor<QueuedEpisode>())
             let nextPosition = (queued.map(\.position).max() ?? -1) + 1
             modelContext.insert(QueuedEpisode(episodeID: episodeID, position: nextPosition))
-            saveHomeChanges("Avsnittet kunde inte läggas i kön")
+            saveHomeChanges("Avsnittet kunde inte läggas i kön") {\n                modelContext.delete(queued.last!)\n            }
         } catch {
             queuePersistenceError = "Kön kunde inte läsas: \(error.localizedDescription)"
         }
     }
 
     private func toggleSaved(_ stored: StoredEpisode) {
+        let previousValue = stored.isSaved
         stored.isSaved.toggle()
-        saveHomeChanges("Sparstatusen kunde inte uppdateras")
+        saveHomeChanges("Sparstatusen kunde inte uppdateras") {
+            stored.isSaved = previousValue
+        }
     }
 
     private func archive(_ stored: StoredEpisode) {
+        let previousValue = stored.isInInbox
         stored.isInInbox = false
-        saveHomeChanges("Avsnittet kunde inte arkiveras")
+        saveHomeChanges("Avsnittet kunde inte arkiveras") {
+            stored.isInInbox = previousValue
+        }
     }
 
-    private func saveHomeChanges(_ message: String) {
+    private func saveHomeChanges(_ message: String, onFailure restoreChange: () -> Void) {
         do {
             try modelContext.save()
         } catch {
-            modelContext.rollback()
+            restoreChange()
             queuePersistenceError = "\(message): \(error.localizedDescription)"
         }
     }
