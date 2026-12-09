@@ -240,4 +240,4 @@ struct SavedEpisodesView: View {
         } catch {
             saveError = "Avsnittet kunde inte läggas i kön: \(error.localizedDescription)"
         }
-    }}
+    }
