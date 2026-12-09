@@ -1956,14 +1956,17 @@ private struct SettingsView: View {
             var imported = 0
             var failed = 0
             for entry in entries {
+                // Use a dedicated context for each feed. A failed import must not
+                // roll back unrelated unsaved edits in the visible library context.
+                let importContext = ModelContext(modelContext.container)
                 do {
-                    _ = try await PodcastLibraryService.importArchive(from: entry.feedURL.absoluteString, in: modelContext)
+                    _ = try await PodcastLibraryService.importArchive(
+                        from: entry.feedURL.absoluteString,
+                        in: importContext
+                    )
                     imported += 1
                 } catch {
-                    // A failed feed may have partially changed the shared SwiftData
-                    // context before its save failed. Discard only that uncommitted
-                    // work so the next feed cannot accidentally persist it.
-                    modelContext.rollback()
+                    importContext.rollback()
                     failed += 1
                 }
             }
