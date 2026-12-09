@@ -308,7 +308,7 @@ struct InboxView: View {
             try removeQueuedEpisodes(withIDs: episodeIDs)
         } catch {
             modelContext.rollback()
-            persistenceError = "Kön kunde inte uppdateras: \\(error.localizedDescription)"
+            persistenceError = "Kön kunde inte uppdateras: \(error.localizedDescription)"
             return
         }
         expandedEpisodeID = nil
@@ -400,8 +400,17 @@ struct InboxView: View {
             do {
                 let localURL = try await EpisodeDownloadService.download(from: url)
                 let descriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == episodeID })
-                guard let refreshed = try? modelContext.fetch(descriptor).first else {
+                let refreshed: StoredEpisode
+                do {
+                    guard let fetched = try modelContext.fetch(descriptor).first else {
+                        try? FileManager.default.removeItem(at: localURL)
+                        downloadError = "Avsnittet finns inte längre i biblioteket."
+                        return
+                    }
+                    refreshed = fetched
+                } catch {
                     try? FileManager.default.removeItem(at: localURL)
+                    downloadError = "Biblioteket kunde inte läsas: \(error.localizedDescription)"
                     return
                 }
 
