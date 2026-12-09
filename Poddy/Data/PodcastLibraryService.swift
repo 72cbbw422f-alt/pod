@@ -90,11 +90,11 @@ enum PodcastLibraryService {
     /// Imports a feed archive without triggering refresh side effects such as
     /// notifications or automatic episode downloads. OPML import should only
     /// populate the library; downloads remain an explicit listener action.
-    static func importArchive(from rawValue: String, in context: ModelContext) async throws -> String {
+    static func importArchive(from rawValue: String, in context: ModelContext, saveChanges: Bool = true) async throws -> String {
         let feedURL = try validatedFeedURL(from: rawValue)
         return try await withFeedGate(for: feedURL) {
             let feed = try await loadFeed(from: feedURL)
-            try await saveUnlocked(feed, in: context)
+            try await saveUnlocked(feed, in: context, saveChanges: saveChanges)
             return feed.id
         }
     }
@@ -272,7 +272,7 @@ enum PodcastLibraryService {
     }
 
     @discardableResult
-    private static func saveUnlocked(_ feed: ParsedPodcastFeed, in context: ModelContext) async throws -> [String] {
+    private static func saveUnlocked(_ feed: ParsedPodcastFeed, in context: ModelContext, saveChanges: Bool = true) async throws -> [String] {
         let feedURL = feed.id
         let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
         let existingSubscription = try context.fetch(descriptor).first
@@ -427,7 +427,7 @@ enum PodcastLibraryService {
         }
 
         subscription.lastRefreshedAt = .now
-        try context.save()
+        if saveChanges { try context.save() }
         return newReleaseIDs
     }
 
