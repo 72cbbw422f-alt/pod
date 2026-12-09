@@ -1,7 +1,7 @@
 import Foundation
 import UniformTypeIdentifiers
 
-struct OPMLSubscription: Equatable {
+struct OPMLSubscription: Equatable, Sendable {
     let title: String
     let feedURL: URL
 }
