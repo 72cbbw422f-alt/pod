@@ -149,10 +149,10 @@ struct QueueView: View {
         let sortedItems: [QueuedEpisode]
         do {
             sortedItems = try modelContext.fetch(
-                FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
+                FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
             )
         } catch {
-            queueSaveError = "Kön kunde inte läsas: \\(error.localizedDescription)"
+            queueSaveError = "Kön kunde inte läsas: \(error.localizedDescription)"
             return
         }
 
@@ -186,7 +186,7 @@ struct QueueView: View {
 
         do {
             let remaining = try modelContext.fetch(
-                FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
+                FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
             )
             for (index, item) in remaining.enumerated() {
                 item.position = index
