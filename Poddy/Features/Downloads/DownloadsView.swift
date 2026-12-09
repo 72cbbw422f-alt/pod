@@ -5,6 +5,7 @@ struct DownloadsView: View {
     let onPlay: (Episode) -> Void
     @Environment(\.modelContext) private var modelContext
     @State private var showingDeleteAllConfirmation = false
+    @State private var downloadSaveError: String?
 
     @Query(
         filter: #Predicate<StoredEpisode> { $0.downloadedAudioPath != nil },
@@ -144,6 +145,14 @@ struct DownloadsView: View {
         .scrollContentBackground(.hidden)
         .background(PoddyTheme.canvas.ignoresSafeArea())
         .tint(PoddyTheme.accent)
+        .alert("Nedladdningar kunde inte sparas", isPresented: Binding(
+            get: { downloadSaveError != nil },
+            set: { if !$0 { downloadSaveError = nil } }
+        )) {
+            Button("OK", role: .cancel) { downloadSaveError = nil }
+        } message: {
+            Text(downloadSaveError ?? "Försök igen.")
+        }
         .onAppear {
             // Remove stale download records automatically; they should not appear
             // as playable offline episodes when their local file is gone.
@@ -209,21 +218,32 @@ struct DownloadsView: View {
 
     private func deleteDownload(for episode: StoredEpisode) {
         EpisodeDownloadService.removeDownload(for: episode)
-        try? modelContext.save()
+        saveDownloadChanges()
     }
 
     private func removeMissingFiles() {
-        for episode in episodes where !fileExists(for: episode) {
+        let missingEpisodes = episodes.filter { !fileExists(for: $0) }
+        guard !missingEpisodes.isEmpty else { return }
+        for episode in missingEpisodes {
             episode.downloadedAudioPath = nil
             episode.downloadedAt = nil
         }
-        try? modelContext.save()
+        saveDownloadChanges()
     }
 
     private func deleteAllDownloads() {
         for episode in episodes {
             EpisodeDownloadService.removeDownload(for: episode)
         }
-        try? modelContext.save()
+        saveDownloadChanges()
+    }
+
+    private func saveDownloadChanges() {
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            downloadSaveError = error.localizedDescription
+        }
     }
 }
