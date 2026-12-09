@@ -184,7 +184,7 @@ enum PodcastLibraryService {
                 predicate: #Predicate { $0.podcastFeedURL == feedURL }
             )
             let episodes = try context.fetch(episodeDescriptor)
-            let episodeIDs = Set(episodes.map(\\.stableID))
+            let episodeIDs = Set(episodes.map(\.stableID))
 
             for episode in episodes {
                 episode.isInInbox = false
@@ -203,7 +203,7 @@ enum PodcastLibraryService {
             }
 
             let remainingQueue = try context.fetch(
-                FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\\.position, order: .forward)])
+                FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
             )
             for (index, item) in remainingQueue.enumerated() {
                 item.position = index
