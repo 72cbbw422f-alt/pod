@@ -117,13 +117,13 @@ final class PodcastLibraryServiceTests: XCTestCase {
             stableID: "two", podcastFeedURL: "feed", podcastTitle: "Test",
             title: "Två", audioURL: "https://example.com/two.mp3"
         )
-        let episodes = [alreadySaved, alreadyDownloaded, staleDownloadPath, missingAudioURL, eligibleOne, eligibleTwo]
+        let episodes = [alreadySaved, alreadyDownloaded, missingAudioURL, eligibleOne, staleDownloadPath, eligibleTwo]
 
         let limited = PodcastLibraryService.automaticDownloadCandidates(from: episodes, limit: 1)
         let unlimited = PodcastLibraryService.automaticDownloadCandidates(from: episodes, limit: 0)
 
         XCTAssertEqual(limited.map(\\.stableID), ["one"])
-        XCTAssertEqual(unlimited.map(\\.stableID), ["one", "two"])
+        XCTAssertEqual(unlimited.map(\\.stableID), ["one", "stale", "two"])
     }
 
     func testUnsubscribeRemovesFeedStateAndNormalizesRemainingQueue() async throws {
