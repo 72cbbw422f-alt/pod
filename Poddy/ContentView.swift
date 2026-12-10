@@ -1135,7 +1135,7 @@ private struct HomeView: View {
             stored.playbackPosition = previousPosition
             stored.downloadedAudioPath = previousPath
             stored.downloadedAt = previousDate
-            queuePersistenceError = "Avsnittets status kunde inte sparas: \\(error.localizedDescription)"
+            queuePersistenceError = "Avsnittets status kunde inte sparas: \(error.localizedDescription)"
             return
         }
 
@@ -1151,10 +1151,10 @@ private struct HomeView: View {
             do {
                 try modelContext.save()
             } catch {
-                queuePersistenceError = "Nedladdningen kunde inte återställas efter filfelet: \\(error.localizedDescription)"
+                queuePersistenceError = "Nedladdningen kunde inte återställas efter filfelet: \(error.localizedDescription)"
                 return
             }
-            queuePersistenceError = "Den lokala ljudfilen kunde inte raderas: \\(error.localizedDescription)"
+            queuePersistenceError = "Den lokala ljudfilen kunde inte raderas: \(error.localizedDescription)"
         }
     }
 
