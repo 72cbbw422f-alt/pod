@@ -137,9 +137,37 @@ final class PlaylistEpisode {
 
 
 extension PodcastSubscription {
-    /// Resolves the effective delete-after-listening preference consistently
-    /// for playback, Inbox actions, and any future episode-management flow.
+    /// Resolves shared defaults without changing the saved per-podcast override.
+    /// These helpers are the single source of truth for settings UI and runtime behavior.
+    func effectiveNotificationsEnabled(globalDefault: Bool) -> Bool {
+        usesGlobalNotifications ? globalDefault : notificationsEnabled
+    }
+
+    func effectiveAutomaticDownloadsEnabled(globalDefault: Bool) -> Bool {
+        usesGlobalAutomaticDownloads ? globalDefault : automaticDownloadsEnabled
+    }
+
     func effectiveDeleteAfterListening(globalDefault: Bool) -> Bool {
         usesGlobalDeleteAfterListening ? globalDefault : deleteAfterListening
+    }
+
+    func effectiveEpisodeLimit(globalDefault: Int) -> Int {
+        usesGlobalEpisodeLimit ? globalDefault : episodeLimit
+    }
+
+    func effectiveIntroSkipSeconds(globalDefault: Double) -> Double {
+        usesGlobalIntroSkip ? globalDefault : introSkipSeconds
+    }
+
+    func effectiveOutroSkipSeconds(globalDefault: Double) -> Double {
+        usesGlobalOutroSkip ? globalDefault : outroSkipSeconds
+    }
+
+    func effectivePlaybackRate(globalDefault: Double) -> Double {
+        usesGlobalPlaybackRate ? globalDefault : podcastPlaybackRate
+    }
+
+    func effectiveVoiceBoostEnabled(globalDefault: Bool) -> Bool {
+        usesGlobalVoiceBoost ? globalDefault : podcastVoiceBoostEnabled
     }
 }
