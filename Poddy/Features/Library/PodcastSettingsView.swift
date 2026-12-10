@@ -195,16 +195,18 @@ struct PodcastSettingsView: View {
                         settingsHeading("UPPSPELNING")
                         VStack(spacing: 0) {
                             VStack(alignment: .leading, spacing: 2) {
-                                HStack {
+                                HStack(alignment: .center, spacing: 10) {
                                     settingsLabel(symbol: "speedometer", title: "Uppspelningshastighet", subtitle: subscription.usesGlobalPlaybackRate ? "Följer global standard" : "Egen inställning för denna podd")
-                                    Spacer()
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .layoutPriority(1)
                                     Picker("Uppspelningshastighet", selection: playbackRateBinding) {
-                                        ForEach([0.8, 1.0, 1.2, 1.5, 1.8, 2.0, 2.5, 3.0], id: \.self) { rate in
-                                            Text(rate == 1.0 ? "1×" : "\(rate, specifier: "%.1g")×").tag(rate)
+                                        ForEach([0.5, 0.8, 1.0, 1.2, 1.5, 1.8, 2.0, 2.5, 3.0], id: \.self) { rate in
+                                            Text("\(rate.formatted(.number.precision(.fractionLength(0...2))) )×").tag(rate)
                                         }
                                     }
                                     .labelsHidden()
                                     .pickerStyle(.menu)
+                                    .fixedSize()
                                     .tint(PoddyTheme.accent)
                                 }
                                 .padding(.vertical, 12)
@@ -368,9 +370,10 @@ struct PodcastSettingsView: View {
     }
 
     private func secondsPicker(title: String, value: Binding<Double>) -> some View {
-        HStack {
+        HStack(alignment: .center, spacing: 10) {
             settingsLabel(symbol: "timer", title: title, subtitle: "Sekunder")
-            Spacer()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .layoutPriority(1)
             Picker(title, selection: value) {
                 ForEach([0.0, 5.0, 10.0, 15.0, 20.0, 30.0, 45.0, 60.0], id: \.self) { seconds in
                     Text("\(Int(seconds)) s").tag(seconds)
@@ -378,6 +381,7 @@ struct PodcastSettingsView: View {
             }
             .labelsHidden()
             .pickerStyle(.menu)
+            .fixedSize()
             .tint(PoddyTheme.accent)
         }
         .padding(.vertical, 12)
@@ -402,10 +406,13 @@ struct PodcastSettingsView: View {
                 Text(title)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(PoddyTheme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(subtitle)
                     .font(.system(size: 11))
                     .foregroundStyle(PoddyTheme.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
