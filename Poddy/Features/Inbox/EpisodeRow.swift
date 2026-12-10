@@ -165,6 +165,7 @@ struct EpisodeRow: View {
 private actor PodcastArtworkDiskCache {
     static let shared = PodcastArtworkDiskCache()
     private let directory: URL
+    private var inFlight: [String: Task<Data, Error>] = [:]
 
     private init() {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
@@ -179,15 +180,44 @@ private actor PodcastArtworkDiskCache {
         return directory.appendingPathComponent(digest).appendingPathExtension("image")
     }
 
-    func data(for url: URL) -> Data? {
-        try? Data(contentsOf: fileURL(for: url))
-    }
+    /// Shares one network request between every visible artwork view using the
+    /// same URL. Successful responses are persisted for later view recreation.
+    func data(for url: URL) async throws -> Data {
+        if let cached = try? Data(contentsOf: fileURL(for: url)), !cached.isEmpty {
+            return cached
+        }
 
-    func store(_ data: Data, for url: URL) {
+        let key = url.absoluteString
+        if let existing = inFlight[key] {
+            return try await existing.value
+        }
+
+        var request = URLRequest(url: url)
+        request.cachePolicy = .returnCacheDataElseLoad
+        request.timeoutInterval = 30
+        request.setValue("image/avif,image/webp,image/apng,image/*,*/*;q=0.8", forHTTPHeaderField: "Accept")
+
+        let task = Task.detached(priority: .utility) {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            let maximumArtworkSize = 8 * 1_024 * 1_024
+            guard let http = response as? HTTPURLResponse,
+                  (200...299).contains(http.statusCode),
+                  let mimeType = response.mimeType?.lowercased(),
+                  mimeType.hasPrefix("image/"),
+                  !data.isEmpty,
+                  data.count <= maximumArtworkSize else {
+                throw URLError(.cannotDecodeContentData)
+            }
+            return data
+        }
+        inFlight[key] = task
+        defer { inFlight[key] = nil }
+
+        let data = try await task.value
         try? data.write(to: fileURL(for: url), options: .atomic)
+        return data
     }
 }
-
 struct PodcastArtwork: View {
     private static let imageCache: NSCache<NSURL, UIImage> = {
         let cache = NSCache<NSURL, UIImage>()
@@ -246,37 +276,11 @@ struct PodcastArtwork: View {
                 return
             }
 
-            // NSCache may be purged by iOS; disk cache survives view recreation
-            // and memory pressure, avoiding repeated artwork downloads.
-            if let data = await PodcastArtworkDiskCache.shared.data(for: url),
-               let image = Self.decodeArtwork(data) {
-                Self.imageCache.setObject(image, forKey: key)
-                guard !Task.isCancelled else { return }
-                cachedImage = image
-                loadedArtworkURL = artworkURL
-                return
-            }
+            // A shared loader coalesces duplicate requests and keeps a durable
+            // disk copy, so repeated row creation cannot trigger a download storm.
             do {
-                var request = URLRequest(url: url)
-                request.cachePolicy = .returnCacheDataElseLoad
-                request.timeoutInterval = 15
-                request.networkServiceType = .responsiveData
-                request.setValue("image/avif,image/webp,image/apng,image/*,*/*;q=0.8", forHTTPHeaderField: "Accept")
-                let (bytes, response) = try await URLSession.shared.bytes(for: request)
-                let maximumArtworkSize = 8 * 1_024 * 1_024
-                let expectedSize = response.expectedContentLength
+                let data = try await PodcastArtworkDiskCache.shared.data(for: url)
                 guard !Task.isCancelled,
-                      (response as? HTTPURLResponse).map({ (200...299).contains($0.statusCode) }) == true,
-                      response.mimeType?.lowercased() != "text/html",
-                      expectedSize <= 0 || expectedSize <= Int64(maximumArtworkSize) else { return }
-                var data = Data()
-                data.reserveCapacity(expectedSize > 0 ? Int(expectedSize) : 128 * 1_024)
-                for try await byte in bytes {
-                    try Task.checkCancellation()
-                    guard data.count < maximumArtworkSize else { return }
-                    data.append(byte)
-                }
-                guard !data.isEmpty,
                       let source = CGImageSourceCreateWithData(data as CFData, nil),
                       let cgImage = CGImageSourceCreateThumbnailAtIndex(
                         source,
@@ -290,12 +294,10 @@ struct PodcastArtwork: View {
                 let image = UIImage(cgImage: cgImage)
                 let cost = cgImage.bytesPerRow * cgImage.height
                 Self.imageCache.setObject(image, forKey: key, cost: cost)
-                await PodcastArtworkDiskCache.shared.store(data, for: url)
-                guard !Task.isCancelled else { return }
                 cachedImage = image
                 loadedArtworkURL = artworkURL
             } catch {
-                // Keep the lightweight placeholder; a later appearance can retry.
+                // Keep the placeholder. A later view appearance can retry.
             }
         }
     }
