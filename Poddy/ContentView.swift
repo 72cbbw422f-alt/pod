@@ -10,6 +10,8 @@ struct ContentView: View {
     @State private var selectedEpisode: Episode?
     @State private var selectedTab = 0
     @State private var hasVisitedDiscover = false
+    @State private var hasVisitedLibrary = false
+    @State private var hasVisitedQueue = false
     @State private var discoverResetToken = 0
     @State private var showingPlayer = false
     @State private var isMiniPlayerHidden = false
@@ -36,9 +38,14 @@ struct ContentView: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
-                // Keep Discover mounted after its first visit. Recreating the
-                // view on every tab switch repeatedly decodes its local category
-                // artwork and restarts directory loading, causing visible flashes.
+                // Keep visited tabs mounted. Rebuilding large SwiftData-backed
+                // lists on every switch loses scroll state and adds avoidable
+                // layout/database work to the interaction.
+                InboxView(onPlay: play)
+                    .opacity(selectedTab == 0 ? 1 : 0)
+                    .allowsHitTesting(selectedTab == 0)
+                    .accessibilityHidden(selectedTab != 0)
+
                 if hasVisitedDiscover {
                     DiscoverView(
                         onAddPodcast: addPodcastFromDirectory,
@@ -51,26 +58,30 @@ struct ContentView: View {
                     .accessibilityHidden(selectedTab != 1)
                 }
 
-                if selectedTab != 1 {
-                    Group {
-                        switch selectedTab {
-                        case 0: InboxView(onPlay: play)
-                        case 2: LibraryView(
-                            onPlay: play,
-                            isPlayingEpisode: { episode in
-                                selectedEpisode?.persistentID == episode.persistentID && playback.isPlaying
-                            },
-                            onTogglePlayback: { episode in
-                                if selectedEpisode?.persistentID == episode.persistentID {
-                                    playback.togglePlayback()
-                                } else {
-                                    play(episode)
-                                }
+                if hasVisitedLibrary {
+                    LibraryView(
+                        onPlay: play,
+                        isPlayingEpisode: { episode in
+                            selectedEpisode?.persistentID == episode.persistentID && playback.isPlaying
+                        },
+                        onTogglePlayback: { episode in
+                            if selectedEpisode?.persistentID == episode.persistentID {
+                                playback.togglePlayback()
+                            } else {
+                                play(episode)
                             }
-                        )
-                        default: QueueView(onPlay: play)
                         }
-                    }
+                    )
+                    .opacity(selectedTab == 2 ? 1 : 0)
+                    .allowsHitTesting(selectedTab == 2)
+                    .accessibilityHidden(selectedTab != 2)
+                }
+
+                if hasVisitedQueue {
+                    QueueView(onPlay: play)
+                        .opacity(selectedTab == 3 ? 1 : 0)
+                        .allowsHitTesting(selectedTab == 3)
+                        .accessibilityHidden(selectedTab != 3)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -186,11 +197,14 @@ struct ContentView: View {
     private func tabButton(_ title: String, symbol: String, index: Int) -> some View {
         Button {
             if selectedTab == index {
+                // Tapping the already-selected Discover tab returns to its
+                // home shelf; switching back to it preserves the current scroll.
                 if index == 1 { discoverResetToken += 1 }
             } else {
                 if index == 1 { hasVisitedDiscover = true }
+                if index == 2 { hasVisitedLibrary = true }
+                if index == 3 { hasVisitedQueue = true }
                 selectedTab = index
-                if index == 1 { discoverResetToken += 1 }
             }
         } label: {
             VStack(spacing: 4) {
