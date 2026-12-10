@@ -222,3 +222,16 @@ Användarens senaste prioritering är att få med så mycket som möjligt av den
 - Verifierade ändringar i denna commit: gemensam effektiv global/per-podd-inställningshantering och begränsade SwiftData-frågor för oläst inkorgsbadge samt Upptäck-historik (max 300 poster i historikfrågan).
 - Kvar: fysisk enhetstestning, fullständig regression mot build 49 och användarens funktionskrav. CI-varningar finns kvar i säkerhetskopieringskod och byggkonfiguration; de ska granskas separat och får inte döljas genom att bara undertrycka varningar.
 - Nästa tekniska fokus: ge automatisk nedladdning diagnostik och en begriplig återförsöksväg. Nuvarande `addOrRefresh` fångar individuella nedladdningsfel och fortsätter utan att exponera orsaken i gränssnittet. Undvik SwiftData-schemaändring tills migrationspåverkan är utredd.
+
+
+## Verifiering – 10 december 2026 (build 75, commit 7253792)
+
+- GitHub Actions-run 48621471187 slutfördes med `success` på commit `7253792a884c90c3f764a2209fab6c96348eee49`.
+- Simulatorbygge, enhetstester, arkivering, unsigned IPA-paketering och artefaktuppladdning passerade.
+- Enhetstester: 74 tester, 0 fel.
+- Artefakt skapad: `Poddy-1.3-build75-unsigned`, artefakt-ID 16443827169. Detta är en CI-artefakt, inte ett praktiskt testat eller slutligt godkänt bygge.
+- Denna ändringsserie innehåller diagnostik för misslyckade automatiska nedladdningar: felorsak sparas per avsnitt utan SwiftData-schemaändring, visas i Nedladdningar och kan återförsökas manuellt. Felstatus rensas efter lyckad automatisk eller manuell nedladdning.
+- Tester för lagring och rensning av nedladdningsfel ingår i de 74 godkända testerna.
+- Fortfarande ej verifierat på fysisk iPhone: faktisk automatisk nedladdning, bakgrundsbehandling, nätverksbegränsningar och återförsöksflödet i UI.
+- Omslagsproblemet och rapporterad scroll-/trycklagg är fortfarande öppna. Ingen osäker omslagscache-omskrivning har gjorts; nästa steg är att hitta reproducerbar orsak och mäta prestanda innan ändringar.
+- Build 75 skickas inte som testklar enbart på grund av grön CI. Full regressionskontroll och samlad praktisk verifiering återstår.
