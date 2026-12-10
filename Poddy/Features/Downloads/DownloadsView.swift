@@ -6,6 +6,15 @@ struct DownloadsView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var showingDeleteAllConfirmation = false
     @State private var downloadSaveError: String?
+    @State private var retryingDownloadIDs: Set<String> = []
+    @AppStorage("poddy.automaticDownloadFailures") private var automaticDownloadFailuresJSON = "{}"
+
+    @Query(
+        filter: #Predicate<StoredEpisode> { $0.isAutomaticInboxEpisode && $0.isInInbox },
+        sort: \\StoredEpisode.firstSeenAt,
+        order: .reverse
+    )
+    private var automaticInboxEpisodes: [StoredEpisode]
 
     @Query(
         filter: #Predicate<StoredEpisode> { $0.downloadedAudioPath != nil },
@@ -13,6 +22,18 @@ struct DownloadsView: View {
         order: .reverse
     )
     private var episodes: [StoredEpisode]
+
+    private var automaticDownloadFailures: [String: String] {
+        guard let data = automaticDownloadFailuresJSON.data(using: .utf8),
+              let decoded = try? JSONDecoder().decode([String: String].self, from: data) else { return [:] }
+        return decoded
+    }
+
+    private var failedAutomaticEpisodes: [StoredEpisode] {
+        automaticInboxEpisodes.filter { episode in
+            episode.downloadedAudioPath == nil && automaticDownloadFailures[episode.stableID] != nil
+        }
+    }
 
     private var totalBytes: Int64 {
         episodes.reduce(Int64(0)) { $0 + fileSize(for: $1) }
@@ -24,6 +45,53 @@ struct DownloadsView: View {
 
     var body: some View {
         List {
+            if !failedAutomaticEpisodes.isEmpty {
+                Section {
+                    ForEach(failedAutomaticEpisodes) { episode in
+                        VStack(alignment: .leading, spacing: 7) {
+                            HStack(alignment: .top, spacing: 10) {
+                                PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: episode.artworkURL, size: 44)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(episode.title)
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(PoddyTheme.ink)
+                                        .lineLimit(2)
+                                    Text(episode.podcastTitle)
+                                        .font(.caption)
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                    Text(automaticDownloadFailures[episode.stableID] ?? "Nedladdningen misslyckades.")
+                                        .font(.caption2)
+                                        .foregroundStyle(.orange)
+                                        .lineLimit(3)
+                                }
+                                Spacer(minLength: 4)
+                                Button {
+                                    retryAutomaticDownload(for: episode)
+                                } label: {
+                                    if retryingDownloadIDs.contains(episode.stableID) {
+                                        ProgressView()
+                                    } else {
+                                        Image(systemName: "arrow.clockwise")
+                                            .font(.system(size: 13, weight: .semibold))
+                                    }
+                                }
+                                .disabled(retryingDownloadIDs.contains(episode.stableID))
+                                .accessibilityLabel("Försök ladda ned igen")
+                            }
+                        }
+                        .padding(.vertical, 7)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                    }
+                } header: {
+                    Text("NEDLADDNINGAR SOM MISSLYCKATS")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.2)
+                        .foregroundStyle(.orange)
+                        .textCase(nil)
+                }
+            }
+
             if !episodes.isEmpty {
                 Section {
                     VStack(alignment: .leading, spacing: 12) {
@@ -130,7 +198,7 @@ struct DownloadsView: View {
                         Label("Radera alla nedladdningar", systemImage: "trash")
                     }
                 }
-            } else {
+            } else if failedAutomaticEpisodes.isEmpty {
                 PoddyEmptyState(
                     symbol: "arrow.down.circle",
                     title: "Inga nedladdningar",
@@ -173,6 +241,37 @@ struct DownloadsView: View {
             Button("Avbryt", role: .cancel) {}
         } message: {
             Text("Ljudfilerna tas bort från enheten. Avsnitten finns kvar i poddbiblioteket.")
+        }
+    }
+
+    private func retryAutomaticDownload(for episode: StoredEpisode) {
+        guard let audioURL = episode.audioURL.flatMap(URL.init(string:)) else {
+            downloadSaveError = "Det finns ingen giltig ljudadress för det här avsnittet."
+            return
+        }
+        let stableID = episode.stableID
+        retryingDownloadIDs.insert(stableID)
+        Task { @MainActor in
+            defer { retryingDownloadIDs.remove(stableID) }
+            do {
+                let localURL = try await EpisodeDownloadService.download(from: audioURL)
+                let previousPath = episode.downloadedAudioPath
+                let previousDate = episode.downloadedAt
+                episode.downloadedAudioPath = localURL.path
+                episode.downloadedAt = .now
+                do {
+                    try modelContext.save()
+                    AutomaticDownloadFailureStore.clear(for: stableID)
+                } catch {
+                    episode.downloadedAudioPath = previousPath
+                    episode.downloadedAt = previousDate
+                    try? FileManager.default.removeItem(at: localURL)
+                    throw error
+                }
+            } catch {
+                AutomaticDownloadFailureStore.record(error, for: stableID)
+                downloadSaveError = "Kunde inte ladda ned avsnittet: \\(error.localizedDescription)"
+            }
         }
     }
 
