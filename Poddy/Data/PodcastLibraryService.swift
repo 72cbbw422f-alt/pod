@@ -270,7 +270,10 @@ enum PodcastLibraryService {
         }
 
         let activeEpisodes = episodes.filter { episode in
-            !episode.isSaved && (!deleteAfterListening || !episode.isPlayed)
+            episode.isInInbox &&
+            episode.isAutomaticInboxEpisode &&
+            !episode.isSaved &&
+            (!deleteAfterListening || !episode.isPlayed)
         }
         let activeDownloadCount = activeEpisodes.filter(hasExistingLocalFile).count
         let eligible = activeEpisodes.filter { episode in
