@@ -198,6 +198,67 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertTrue(deleteAfterListening.isEmpty)
     }
 
+    func testEffectivePodcastPreferencesRespectGlobalAndIndividualModes() {
+        let subscription = PodcastSubscription(feedURL: "https://example.com/feed.xml", title: "Test")
+
+        // Existing subscriptions in individual mode must keep their own values,
+        // even when the shared defaults change.
+        subscription.usesGlobalNotifications = false
+        subscription.notificationsEnabled = false
+        subscription.usesGlobalAutomaticDownloads = false
+        subscription.automaticDownloadsEnabled = true
+        subscription.usesGlobalDeleteAfterListening = false
+        subscription.deleteAfterListening = true
+        subscription.usesGlobalEpisodeLimit = false
+        subscription.episodeLimit = 5
+        subscription.usesGlobalIntroSkip = false
+        subscription.introSkipSeconds = 15
+        subscription.usesGlobalOutroSkip = false
+        subscription.outroSkipSeconds = 30
+        subscription.usesGlobalPlaybackRate = false
+        subscription.podcastPlaybackRate = 1.5
+        subscription.usesGlobalVoiceBoost = false
+        subscription.podcastVoiceBoostEnabled = true
+
+        XCTAssertFalse(subscription.effectiveNotificationsEnabled(globalDefault: true))
+        XCTAssertTrue(subscription.effectiveAutomaticDownloadsEnabled(globalDefault: false))
+        XCTAssertTrue(subscription.effectiveDeleteAfterListening(globalDefault: false))
+        XCTAssertEqual(subscription.effectiveEpisodeLimit(globalDefault: 20), 5)
+        XCTAssertEqual(subscription.effectiveIntroSkipSeconds(globalDefault: 45), 15)
+        XCTAssertEqual(subscription.effectiveOutroSkipSeconds(globalDefault: 60), 30)
+        XCTAssertEqual(subscription.effectivePlaybackRate(globalDefault: 2.0), 1.5)
+        XCTAssertTrue(subscription.effectiveVoiceBoostEnabled(globalDefault: false))
+
+        // Switching to global mode changes only the mode flag; the saved
+        // individual values remain available if the listener switches back.
+        subscription.usesGlobalNotifications = true
+        subscription.usesGlobalAutomaticDownloads = true
+        subscription.usesGlobalDeleteAfterListening = true
+        subscription.usesGlobalEpisodeLimit = true
+        subscription.usesGlobalIntroSkip = true
+        subscription.usesGlobalOutroSkip = true
+        subscription.usesGlobalPlaybackRate = true
+        subscription.usesGlobalVoiceBoost = true
+
+        XCTAssertTrue(subscription.effectiveNotificationsEnabled(globalDefault: true))
+        XCTAssertFalse(subscription.effectiveAutomaticDownloadsEnabled(globalDefault: false))
+        XCTAssertFalse(subscription.effectiveDeleteAfterListening(globalDefault: false))
+        XCTAssertEqual(subscription.effectiveEpisodeLimit(globalDefault: 20), 20)
+        XCTAssertEqual(subscription.effectiveIntroSkipSeconds(globalDefault: 45), 45)
+        XCTAssertEqual(subscription.effectiveOutroSkipSeconds(globalDefault: 60), 60)
+        XCTAssertEqual(subscription.effectivePlaybackRate(globalDefault: 2.0), 2.0)
+        XCTAssertFalse(subscription.effectiveVoiceBoostEnabled(globalDefault: false))
+
+        XCTAssertFalse(subscription.notificationsEnabled)
+        XCTAssertTrue(subscription.automaticDownloadsEnabled)
+        XCTAssertTrue(subscription.deleteAfterListening)
+        XCTAssertEqual(subscription.episodeLimit, 5)
+        XCTAssertEqual(subscription.introSkipSeconds, 15)
+        XCTAssertEqual(subscription.outroSkipSeconds, 30)
+        XCTAssertEqual(subscription.podcastPlaybackRate, 1.5)
+        XCTAssertTrue(subscription.podcastVoiceBoostEnabled)
+    }
+
     func testUnsubscribeRemovesFeedStateAndNormalizesRemainingQueue() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/unsubscribe.xml"
