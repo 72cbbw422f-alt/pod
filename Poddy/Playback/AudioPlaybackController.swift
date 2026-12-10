@@ -585,12 +585,14 @@ final class AudioPlaybackController: ObservableObject {
             Task { @MainActor in self?.togglePlayback() }
             return .success
         }
-        center.skipForwardCommand.preferredIntervals = [30]
+        let forwardInterval = UserDefaults.standard.integer(forKey: "poddy.skipForwardSeconds")
+        let backwardInterval = UserDefaults.standard.integer(forKey: "poddy.skipBackwardSeconds")
+        center.skipForwardCommand.preferredIntervals = [NSNumber(value: forwardInterval > 0 ? forwardInterval : 30)]
         center.skipForwardCommand.addTarget { [weak self] _ in
             Task { @MainActor in self?.skip(by: 30) }
             return .success
         }
-        center.skipBackwardCommand.preferredIntervals = [15]
+        center.skipBackwardCommand.preferredIntervals = [NSNumber(value: backwardInterval > 0 ? backwardInterval : 15)]
         center.skipBackwardCommand.addTarget { [weak self] _ in
             Task { @MainActor in self?.skip(by: -15) }
             return .success
