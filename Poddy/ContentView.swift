@@ -1518,6 +1518,18 @@ private struct DiscoverView: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 34)
             }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 35)
+                    .onEnded { value in
+                        let horizontal = value.translation.width
+                        let vertical = value.translation.height
+                        guard activeCategoryTitle != nil,
+                              value.startLocation.x < 34,
+                              horizontal > 75,
+                              horizontal > abs(vertical) * 1.35 else { return }
+                        resetToDiscoverHome()
+                    }
+            )
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $selectedResult) { result in
@@ -2387,7 +2399,7 @@ private struct SettingsView: View {
             let summary = try await OPMLImportService.importSubscriptions(
                 entries,
                 into: modelContext,
-                concurrencyLimit: 4
+                concurrencyLimit: 8
             )
             if summary.imported == 0 {
                 transferMessage = "Importen kunde inte lägga till någon podd. Kontrollera nätverket och att RSS-adresserna fortfarande fungerar. Försök igen."
