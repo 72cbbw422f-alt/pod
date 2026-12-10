@@ -380,11 +380,9 @@ struct ContentView: View {
         let feedURL = stored.podcastFeedURL
         let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
         let subscription = try? modelContext.fetch(descriptor).first
-        let deleteAfterListening = subscription.map {
-            $0.usesGlobalDeleteAfterListening
-                ? UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
-                : $0.deleteAfterListening
-        } ?? false
+        let deleteAfterListening = subscription?.effectiveDeleteAfterListening(
+            globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
+        ) ?? false
         let shouldDeleteDownload = deleteAfterListening && !stored.isSaved
         let originalDownloadPath = shouldDeleteDownload ? stored.downloadedAudioPath : nil
         let originalDownloadDate = shouldDeleteDownload ? stored.downloadedAt : nil
@@ -1092,11 +1090,9 @@ private struct HomeView: View {
             predicate: #Predicate { $0.feedURL == feedURL }
         )
         let subscription = try? modelContext.fetch(descriptor).first
-        let deleteAfterListening = subscription.map {
-            $0.usesGlobalDeleteAfterListening
-                ? UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
-                : $0.deleteAfterListening
-        } ?? false
+        let deleteAfterListening = subscription?.effectiveDeleteAfterListening(
+            globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
+        ) ?? false
         let shouldDeleteDownload = played && deleteAfterListening && !stored.isSaved
         let previousPlayed = stored.isPlayed
         let previousCurrent = stored.isInCurrent
