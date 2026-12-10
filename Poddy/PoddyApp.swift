@@ -59,6 +59,7 @@ struct PoddyApp: App {
         }
 
         BackgroundFeedRefresh.register(modelContainer: modelContainer)
+        BackgroundEpisodeDownloads.register(modelContainer: modelContainer)
 
         // Keep a rolling, integrity-checked snapshot of Poddy's private store.
         // This never selects an App Group or another app's database.
@@ -192,5 +193,74 @@ final class PoddyNotificationDelegate: NSObject, UNUserNotificationCenterDelegat
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
         completionHandler([.banner, .sound, .badge])
+    }
+}
+
+
+/// Gives pending offline-audio downloads a processing task separate from the
+/// short RSS refresh window. iOS still chooses when this task runs.
+enum BackgroundEpisodeDownloads {
+    static let taskIdentifier = "se.poddy.app.downloads"
+
+    static func register(modelContainer: ModelContainer) {
+        BGTaskScheduler.shared.register(
+            forTaskWithIdentifier: taskIdentifier,
+            using: nil
+        ) { task in
+            guard let processingTask = task as? BGProcessingTask else {
+                task.setTaskCompleted(success: false)
+                return
+            }
+            handle(processingTask, modelContainer: modelContainer)
+        }
+        scheduleNextProcessing()
+    }
+
+    static func scheduleNextProcessing() {
+        let request = BGProcessingTaskRequest(identifier: taskIdentifier)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 60 * 60)
+        request.requiresNetworkConnectivity = true
+        request.requiresExternalPower = false
+        do {
+            try BGTaskScheduler.shared.submit(request)
+        } catch {
+            // Retry on next launch/background transition if iOS rejects it.
+        }
+    }
+
+    private static func handle(_ task: BGProcessingTask, modelContainer: ModelContainer) {
+        scheduleNextProcessing()
+        let operation = Task { @MainActor in
+            let context = ModelContext(modelContainer)
+            let subscriptions: [PodcastSubscription]
+            do {
+                subscriptions = try context.fetch(FetchDescriptor<PodcastSubscription>())
+            } catch {
+                return false
+            }
+
+            var hadSuccessfulWork = subscriptions.isEmpty
+            for feedURL in subscriptions.map(\\.feedURL) {
+                guard !Task.isCancelled else { break }
+                do {
+                    _ = try await PodcastLibraryService.addOrRefresh(
+                        from: feedURL,
+                        in: context,
+                        performAutomaticDownloads: true
+                    )
+                    hadSuccessfulWork = true
+                } catch {
+                    if Task.isCancelled { break }
+                    continue
+                }
+            }
+            return !Task.isCancelled && hadSuccessfulWork
+        }
+
+        task.expirationHandler = { operation.cancel() }
+        Task {
+            let success = await operation.value
+            task.setTaskCompleted(success: success)
+        }
     }
 }
