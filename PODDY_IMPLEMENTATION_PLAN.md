@@ -211,3 +211,14 @@ Användarens senaste prioritering är att få med så mycket som möjligt av den
 - 2026-12-10: Hittade och rättade en inställningsmiss i Inkorgen: åtgärden ”Markera som lyssnat” använde tidigare bara poddens lokala värde för ”Radera efter lyssning” och ignorerade global standard när podden följde gemensamma inställningar. Inkorgen använder nu samma effektiva globala/per-podd-värde som uppspelningsvyn. Detta påverkar endast hanteringen av lokala ljudfiler; inkorgs- och avsnittsdata bevaras. CI-verifiering återstår.
 
 - 2026-12-10: Samlat beräkningen av effektiv inställning för ”Radera efter lyssning” i `PodcastSubscription.effectiveDeleteAfterListening(globalDefault:)`. Uppspelning och Inkorg använder nu samma funktion. Regressionstest täcker både global standard och individuella poddöverstyrningar. Korrigerade även en föråldrad kravrad i planen som felaktigt beskrev uppspelningsslutets Inkorgsbeteende. CI-verifiering återstår.
+
+
+## Verifiering – 10 december 2026 (build 75, commit 9a35109)
+
+- GitHub Actions-run 48608165396, försök 2, slutfördes med `success` på commit `9a35109edf494bf73197764b4caffe0119eb4d4f`.
+- Simulatorbygge, enhetstester, arkivering, unsigned IPA-paketering och artefaktuppladdning passerade.
+- Enhetstester: 72 tester, 0 fel.
+- Artefakt skapad: `Poddy-1.3-build75-unsigned` (artefakt-ID 16438817196). Den är en CI-artefakt och inte ett användartestat eller slutligt godkänt testbygge.
+- Verifierade ändringar i denna commit: gemensam effektiv global/per-podd-inställningshantering och begränsade SwiftData-frågor för oläst inkorgsbadge samt Upptäck-historik (max 300 poster i historikfrågan).
+- Kvar: fysisk enhetstestning, fullständig regression mot build 49 och användarens funktionskrav. CI-varningar finns kvar i säkerhetskopieringskod och byggkonfiguration; de ska granskas separat och får inte döljas genom att bara undertrycka varningar.
+- Nästa tekniska fokus: ge automatisk nedladdning diagnostik och en begriplig återförsöksväg. Nuvarande `addOrRefresh` fångar individuella nedladdningsfel och fortsätter utan att exponera orsaken i gränssnittet. Undvik SwiftData-schemaändring tills migrationspåverkan är utredd.
