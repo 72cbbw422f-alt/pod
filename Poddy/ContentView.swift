@@ -1243,15 +1243,27 @@ private struct DiscoverView: View {
                             Text("Utforska kategorier")
                                 .font(PoddyTheme.sectionFont())
                                 .foregroundStyle(PoddyTheme.ink)
-                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                                categoryTile("True Crime", searchTerm: "true crime", symbol: "eye.fill", color: Color(red: 0.62, green: 0.25, blue: 0.22))
-                                categoryTile("Historia", searchTerm: "historia", symbol: "hourglass", color: Color(red: 0.48, green: 0.34, blue: 0.24))
-                                categoryTile("Samhälle", searchTerm: "samhälle", symbol: "building.2.fill", color: Color(red: 0.45, green: 0.38, blue: 0.59))
-                                categoryTile("Vetenskap", searchTerm: "vetenskap", symbol: "atom", color: Color(red: 0.22, green: 0.43, blue: 0.62))
-                                categoryTile("Teknik", searchTerm: "teknik", symbol: "cpu.fill", color: Color(red: 0.20, green: 0.48, blue: 0.52))
-                                categoryTile("Hälsa", searchTerm: "hälsa", symbol: "heart.fill", color: Color(red: 0.30, green: 0.47, blue: 0.28))
-                                categoryTile("Sport", searchTerm: "sport", symbol: "figure.run", color: Color(red: 0.62, green: 0.40, blue: 0.18))
-                                categoryTile("Humor", searchTerm: "humor", symbol: "face.smiling.fill", color: Color(red: 0.58, green: 0.38, blue: 0.58))
+                            // These eight local illustration tiles are intentionally kept in a
+                            // regular stack rather than a lazy grid. The small fixed set does not
+                            // need lazy creation, and keeping every image mounted avoids visible
+                            // re-creation when the scroll view recalculates its visible cells.
+                            VStack(spacing: 10) {
+                                HStack(spacing: 10) {
+                                    categoryTile("True Crime", searchTerm: "true crime", symbol: "eye.fill", color: Color(red: 0.62, green: 0.25, blue: 0.22))
+                                    categoryTile("Historia", searchTerm: "historia", symbol: "hourglass", color: Color(red: 0.48, green: 0.34, blue: 0.24))
+                                }
+                                HStack(spacing: 10) {
+                                    categoryTile("Samhälle", searchTerm: "samhälle", symbol: "building.2.fill", color: Color(red: 0.45, green: 0.38, blue: 0.59))
+                                    categoryTile("Vetenskap", searchTerm: "vetenskap", symbol: "atom", color: Color(red: 0.22, green: 0.43, blue: 0.62))
+                                }
+                                HStack(spacing: 10) {
+                                    categoryTile("Teknik", searchTerm: "teknik", symbol: "cpu.fill", color: Color(red: 0.20, green: 0.48, blue: 0.52))
+                                    categoryTile("Hälsa", searchTerm: "hälsa", symbol: "heart.fill", color: Color(red: 0.30, green: 0.47, blue: 0.28))
+                                }
+                                HStack(spacing: 10) {
+                                    categoryTile("Sport", searchTerm: "sport", symbol: "figure.run", color: Color(red: 0.62, green: 0.40, blue: 0.18))
+                                    categoryTile("Humor", searchTerm: "humor", symbol: "face.smiling.fill", color: Color(red: 0.58, green: 0.38, blue: 0.58))
+                                }
                             }
                         }
                     }
