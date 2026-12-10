@@ -83,6 +83,11 @@ struct PoddyApp: App {
             // app actually enters the background to give iOS a fresh request.
             if phase == .background {
                 BackgroundFeedRefresh.scheduleNextRefresh()
+                // Re-submit both background opportunities when the user leaves
+                // Poddy. The processing request is responsible for retrying
+                // automatic audio downloads; scheduling only at launch can
+                // leave it without a fresh request after iOS consumes one.
+                BackgroundEpisodeDownloads.scheduleNextProcessing()
             }
         }
     }
