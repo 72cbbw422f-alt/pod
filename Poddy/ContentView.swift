@@ -1098,6 +1098,7 @@ private struct DiscoverView: View {
     let resetToken: Int
     let listeningHistorySignature: String
     @State private var query = ""
+    @FocusState private var isSearchFieldFocused: Bool
     @State private var shouldSearchImmediately = false
     @State private var activeCategoryTitle: String?
     @State private var results: [PodcastDirectoryResult] = []
@@ -1212,7 +1213,14 @@ private struct DiscoverView: View {
                         TextField("Sök poddar och avsnitt", text: $query)
                             .font(.system(size: 14)).foregroundStyle(PoddyTheme.ink)
                             .tint(PoddyTheme.accent).textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .submitLabel(.search).onSubmit { Task { await search() } }
+                            .focused($isSearchFieldFocused)
+                            .submitLabel(.search)
+                            .onSubmit {
+                                Task {
+                                    await search()
+                                    isSearchFieldFocused = false
+                                }
+                            }
                         if !query.isEmpty {
                             Button {
                                 // Invalidate any in-flight request so clearing the field
@@ -1220,6 +1228,7 @@ private struct DiscoverView: View {
                                 activeSearchID = UUID()
                                 isSearching = false
                                 query = ""
+                                isSearchFieldFocused = false
                                 results = []
                                 message = nil
                             } label: {
@@ -1227,7 +1236,12 @@ private struct DiscoverView: View {
                             }
                             .accessibilityLabel("Rensa sökning")
                         }
-                        Button { Task { await search() } } label: {
+                        Button {
+                            Task {
+                                await search()
+                                isSearchFieldFocused = false
+                            }
+                        } label: {
                             if isSearching { ProgressView().tint(PoddyTheme.accent) }
                             else { Text("Sök").font(.system(size: 13, weight: .bold)).foregroundStyle(PoddyTheme.accent) }
                         }
@@ -1511,6 +1525,7 @@ private struct DiscoverView: View {
             .sheet(item: $selectedResult) { result in
                 PodcastDirectoryDetailView(result: result, isAlreadySubscribed: isSubscribed(result), onAddPodcast: onAddPodcast, onPlay: onPlay)
             }
+            .scrollDismissesKeyboard(.interactively)
             .task {
                 loadListeningHistory()
                 lastPersonalizedListeningSignature = personalizedListeningSignature
@@ -2169,6 +2184,9 @@ private struct DiscoverView: View {
             }
             results = found
             if results.isEmpty { message = "Inga poddar hittades. Prova ett annat sökord." }
+            // The live search is debounced while typing. Once the request
+            // completes, release focus so the keyboard no longer covers results.
+            isSearchFieldFocused = false
         } catch is CancellationError { return }
         catch {
             guard activeSearchID == searchID else { return }
