@@ -171,13 +171,15 @@ enum PodcastLibraryService {
                     let podcastTitle = subscription.title
                     let notificationFeedURL = subscription.feedURL
                     let episodeTitles = newEpisodes.map(\.title)
-                    Task {
-                        await notifyNewEpisodes(
-                            podcastTitle: podcastTitle,
-                            feedURL: notificationFeedURL,
-                            episodeTitles: episodeTitles
-                        )
-                    }
+                    // Await scheduling before the refresh returns. Background
+                    // refresh tasks may be marked complete immediately afterward;
+                    // an unstructured Task here could be suspended before the
+                    // notification is handed to UserNotifications.
+                    await notifyNewEpisodes(
+                        podcastTitle: podcastTitle,
+                        feedURL: notificationFeedURL,
+                        episodeTitles: episodeTitles
+                    )
                 }
                 let automaticDownloadsEnabled = subscription.usesGlobalAutomaticDownloads
                     ? UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")
