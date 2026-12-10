@@ -63,7 +63,7 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath build/Poddy.xcarchive \
             MARKETING_VERSION=1.3 \
-            CURRENT_PROJECT_VERSION=73 \
+            CURRENT_PROJECT_VERSION=74 \
             CODE_SIGNING_ALLOWED=NO \
             archive
       - name: Package unsigned iOS app
@@ -89,7 +89,7 @@ jobs:
           set_plist_value UIStatusBarHidden bool true
           set_plist_value UIUserInterfaceStyle string Light
           /usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 1.3' "$APP_INFO"
-          /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 73' "$APP_INFO"
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 74' "$APP_INFO"
           /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' "$APP_INFO"
           /usr/libexec/PlistBuddy -c 'Print :BGTaskSchedulerPermittedIdentifiers' "$APP_INFO"
           VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_INFO")
