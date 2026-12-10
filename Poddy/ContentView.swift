@@ -2318,29 +2318,20 @@ private struct SettingsView: View {
             if let readError { throw readError }
             guard let data = fileData else { throw OPMLTransferError.invalidDocument }
             let entries = try OPMLParser.parse(data: data)
-            var imported = 0
-            var failed = 0
-            for (index, entry) in entries.enumerated() {
-                do {
-                    try await PodcastLibraryService.importArchive(
-                        from: entry.feedURL.absoluteString,
-                        in: modelContext,
-                        saveChanges: false
-                    )
-                    imported += 1
-                } catch {
-                    failed += 1
-                }
-                // Let the interface process progress during large OPML imports.
-                if index > 0 && index.isMultiple(of: 8) {
-                    await Task.yield()
-                }
+            let summary = try await OPMLImportService.importSubscriptions(
+                entries,
+                into: modelContext,
+                concurrencyLimit: 4
+            )
+            if summary.failedTitles.isEmpty {
+                transferMessage = "Import klar. \(summary.imported) poddar har lagts till eller uppdaterats."
+            } else {
+                let failedList = summary.failedTitles.prefix(5).joined(separator: ", ")
+                let remaining = summary.failedTitles.count > 5
+                    ? " och \(summary.failedTitles.count - 5) till"
+                    : ""
+                transferMessage = "Importen är klar: \(summary.imported) poddar tillagda eller uppdaterade. \(summary.failedTitles.count) kunde inte hämtas: \(failedList)\(remaining)."
             }
-            // Commit the imported library once instead of saving every feed.
-            try modelContext.save()
-            transferMessage = failed == 0
-                ? "Import klar. \(imported) poddar har lagts till eller uppdaterats."
-                : "Importen är klar: \(imported) poddar tillagda eller uppdaterade, \(failed) kunde inte hämtas."
         } catch {
             transferMessage = error.localizedDescription
         }
