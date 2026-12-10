@@ -165,9 +165,9 @@ enum PodcastLibraryService {
                 let newEpisodes = newReleaseIDs.compactMap { episodesByID[$0] }
 
                 if !newReleaseIDs.isEmpty {
-                    let notificationsEnabled = subscription.usesGlobalNotifications
-                        ? UserDefaults.standard.bool(forKey: "poddy.defaultNotificationsEnabled")
-                        : subscription.notificationsEnabled
+                    let notificationsEnabled = subscription.effectiveNotificationsEnabled(
+                        globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultNotificationsEnabled")
+                    )
                     if notificationsEnabled {
                         let podcastTitle = subscription.title
                         let notificationFeedURL = subscription.feedURL
@@ -184,16 +184,16 @@ enum PodcastLibraryService {
                     }
     
                 }
-                let automaticDownloadsEnabled = subscription.usesGlobalAutomaticDownloads
-                    ? UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")
-                    : subscription.automaticDownloadsEnabled
+                let automaticDownloadsEnabled = subscription.effectiveAutomaticDownloadsEnabled(
+                    globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")
+                )
                 // Background app refresh has a short, system-controlled execution window.
                 // Prioritize discovering and notifying about new episodes; defer audio
                 // downloads to a foreground/manual refresh where they can finish reliably.
                 if performAutomaticDownloads && automaticDownloadsEnabled {
-                    let downloadLimit = subscription.usesGlobalEpisodeLimit
-                        ? UserDefaults.standard.integer(forKey: "poddy.defaultEpisodeLimit")
-                        : subscription.episodeLimit
+                    let downloadLimit = subscription.effectiveEpisodeLimit(
+                        globalDefault: UserDefaults.standard.integer(forKey: "poddy.defaultEpisodeLimit")
+                    )
                     // Retry every unread automatic inbox episode, not only episodes
                     // first discovered in this refresh. Background execution can expire
                     // before a large audio file finishes; the next refresh must resume
@@ -206,9 +206,9 @@ enum PodcastLibraryService {
                         sortBy: [SortDescriptor(\.publishedAt, order: .reverse)]
                     )
                     let automaticInboxEpisodes = try context.fetch(automaticInboxDescriptor)
-                    let deleteAfterListening = subscription.usesGlobalDeleteAfterListening
-                        ? UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
-                        : subscription.deleteAfterListening
+                    let deleteAfterListening = subscription.effectiveDeleteAfterListening(
+                        globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
+                    )
                     let candidates = automaticDownloadCandidates(
                         from: automaticInboxEpisodes,
                         limit: downloadLimit,
