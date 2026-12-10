@@ -84,48 +84,113 @@ final class PodcastLibraryServiceTests: XCTestCase {
         try await first.value
     }
 
-    func testAutomaticDownloadLimitCountsOnlyEligibleEpisodes() throws {
+    func testAutomaticDownloadLimitCountsExistingAutomaticDownloads() throws {
         let eligibleOne = StoredEpisode(
             stableID: "one", podcastFeedURL: "feed", podcastTitle: "Test",
-            title: "Ett", audioURL: "https://example.com/one.mp3"
+            title: "Ett", audioURL: "https://example.com/one.mp3",
+            isAutomaticInboxEpisode: true
         )
+        let alreadySavedFile = FileManager.default.temporaryDirectory
+            .appendingPathComponent("poddy-saved-\\(UUID().uuidString).mp3")
+        let downloadedFile = FileManager.default.temporaryDirectory
+            .appendingPathComponent("poddy-download-\\(UUID().uuidString).mp3")
+        let playedDownloadedFile = FileManager.default.temporaryDirectory
+            .appendingPathComponent("poddy-played-\\(UUID().uuidString).mp3")
+        for file in [alreadySavedFile, downloadedFile, playedDownloadedFile] {
+            XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data([1, 2, 3])))
+        }
+        defer {
+            for file in [alreadySavedFile, downloadedFile, playedDownloadedFile] {
+                try? FileManager.default.removeItem(at: file)
+            }
+        }
+
         let alreadySaved = StoredEpisode(
             stableID: "saved", podcastFeedURL: "feed", podcastTitle: "Test",
-            title: "Sparat", audioURL: "https://example.com/saved.mp3", isSaved: true
+            title: "Manuellt sparat", audioURL: "https://example.com/saved.mp3",
+            isSaved: true, isAutomaticInboxEpisode: true,
+            downloadedAudioPath: alreadySavedFile.path
         )
-        let downloadedFile = FileManager.default.temporaryDirectory
-            .appendingPathComponent("poddy-download-\(UUID().uuidString).mp3")
-        XCTAssertTrue(FileManager.default.createFile(atPath: downloadedFile.path, contents: Data([1, 2, 3])))
-        defer { try? FileManager.default.removeItem(at: downloadedFile) }
-
         let alreadyDownloaded = StoredEpisode(
             stableID: "downloaded", podcastFeedURL: "feed", podcastTitle: "Test",
             title: "Nedladdat", audioURL: "https://example.com/downloaded.mp3",
-            downloadedAudioPath: downloadedFile.path
+            isAutomaticInboxEpisode: true, downloadedAudioPath: downloadedFile.path
+        )
+        let playedButRetained = StoredEpisode(
+            stableID: "played-retained", podcastFeedURL: "feed", podcastTitle: "Test",
+            title: "Lyssnat men behållet", audioURL: "https://example.com/played.mp3",
+            isPlayed: true, isAutomaticInboxEpisode: true,
+            downloadedAudioPath: playedDownloadedFile.path
         )
         let staleDownloadPath = StoredEpisode(
             stableID: "stale", podcastFeedURL: "feed", podcastTitle: "Test",
-            title: "Gammal nedladdningssökväg",
+            title: "Saknad fil med gammal sökväg",
             audioURL: "https://example.com/recover.mp3",
+            isAutomaticInboxEpisode: true,
             downloadedAudioPath: downloadedFile.appendingPathExtension("missing").path
         )
         let missingAudioURL = StoredEpisode(
             stableID: "missing", podcastFeedURL: "feed", podcastTitle: "Test",
-            title: "Saknar ljudadress"
+            title: "Saknar ljudadress", isAutomaticInboxEpisode: true
         )
         let eligibleTwo = StoredEpisode(
             stableID: "two", podcastFeedURL: "feed", podcastTitle: "Test",
-            title: "Två", audioURL: "https://example.com/two.mp3"
+            title: "Två", audioURL: "https://example.com/two.mp3",
+            isAutomaticInboxEpisode: true
         )
-        let episodes = [alreadySaved, alreadyDownloaded, missingAudioURL, eligibleOne, staleDownloadPath, eligibleTwo]
+        let episodes = [
+            alreadySaved, alreadyDownloaded, playedButRetained,
+            missingAudioURL, eligibleOne, staleDownloadPath, eligibleTwo
+        ]
 
-        let limited = PodcastLibraryService.automaticDownloadCandidates(from: episodes, limit: 1)
-        let limitedToTwo = PodcastLibraryService.automaticDownloadCandidates(from: episodes, limit: 2)
-        let unlimited = PodcastLibraryService.automaticDownloadCandidates(from: episodes, limit: 0)
+        let limited = PodcastLibraryService.automaticDownloadCandidates(
+            from: episodes, limit: 3, deleteAfterListening: false
+        )
+        let limitedToFour = PodcastLibraryService.automaticDownloadCandidates(
+            from: episodes, limit: 4, deleteAfterListening: false
+        )
+        let unlimited = PodcastLibraryService.automaticDownloadCandidates(
+            from: episodes, limit: 0, deleteAfterListening: false
+        )
 
-        XCTAssertEqual(limited.map(\.stableID), ["one"])
-        XCTAssertEqual(limitedToTwo.map(\.stableID), ["one", "stale"])
-        XCTAssertEqual(unlimited.map(\.stableID), ["one", "stale", "two"])
+        // Two active automatic files occupy two of the three/four slots.
+        // The manually saved file is deliberately excluded from the quota.
+        XCTAssertEqual(limited.map(\\.stableID), ["one"])
+        XCTAssertEqual(limitedToFour.map(\\.stableID), ["one", "stale"])
+        XCTAssertEqual(unlimited.map(\\.stableID), ["one", "stale", "two"])
+    }
+
+    func testPlayedAutomaticEpisodesFollowDeleteAfterListeningSetting() throws {
+        let retainedFile = FileManager.default.temporaryDirectory
+            .appendingPathComponent("poddy-played-\\(UUID().uuidString).mp3")
+        XCTAssertTrue(FileManager.default.createFile(atPath: retainedFile.path, contents: Data([1, 2, 3])))
+        defer { try? FileManager.default.removeItem(at: retainedFile) }
+
+        let playedAndDownloaded = StoredEpisode(
+            stableID: "played-downloaded", podcastFeedURL: "feed", podcastTitle: "Test",
+            title: "Lyssnat och nedladdat", audioURL: "https://example.com/played.mp3",
+            isPlayed: true, isAutomaticInboxEpisode: true,
+            downloadedAudioPath: retainedFile.path
+        )
+        let playedButMissing = StoredEpisode(
+            stableID: "played-missing", podcastFeedURL: "feed", podcastTitle: "Test",
+            title: "Lyssnat men fil saknas", audioURL: "https://example.com/missing.mp3",
+            isPlayed: true, isAutomaticInboxEpisode: true,
+            downloadedAudioPath: retainedFile.appendingPathExtension("missing").path
+        )
+        let episodes = [playedAndDownloaded, playedButMissing]
+
+        let keepAfterListening = PodcastLibraryService.automaticDownloadCandidates(
+            from: episodes, limit: 1, deleteAfterListening: false
+        )
+        let deleteAfterListening = PodcastLibraryService.automaticDownloadCandidates(
+            from: episodes, limit: 1, deleteAfterListening: true
+        )
+
+        // Retained played audio consumes the cap when deletion is disabled;
+        // with deletion enabled, played episodes are not downloaded again.
+        XCTAssertEqual(keepAfterListening.map(\\.stableID), ["played-missing"])
+        XCTAssertTrue(deleteAfterListening.isEmpty)
     }
 
     func testUnsubscribeRemovesFeedStateAndNormalizesRemainingQueue() async throws {
