@@ -638,12 +638,12 @@ private struct HomeView: View {
     let onTogglePlayback: (Episode) -> Void
     @Query(
         filter: #Predicate<StoredEpisode> { $0.isInInbox },
-        sort: [SortDescriptor(\\StoredEpisode.firstSeenAt, order: .reverse)]
+        sort: [SortDescriptor(\StoredEpisode.firstSeenAt, order: .reverse)]
     )
     private var inboxEpisodes: [StoredEpisode]
     @Query(
         filter: #Predicate<StoredEpisode> { $0.isInCurrent },
-        sort: [SortDescriptor(\\StoredEpisode.firstSeenAt, order: .reverse)]
+        sort: [SortDescriptor(\StoredEpisode.firstSeenAt, order: .reverse)]
     )
     private var currentEpisodes: [StoredEpisode]
     @Query(sort: \\PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
