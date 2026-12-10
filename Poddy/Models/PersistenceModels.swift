@@ -134,3 +134,12 @@ final class PlaylistEpisode {
         self.addedAt = addedAt
     }
 }
+
+
+extension PodcastSubscription {
+    /// Resolves the effective delete-after-listening preference consistently
+    /// for playback, Inbox actions, and any future episode-management flow.
+    func effectiveDeleteAfterListening(globalDefault: Bool) -> Bool {
+        usesGlobalDeleteAfterListening ? globalDefault : deleteAfterListening
+    }
+}
