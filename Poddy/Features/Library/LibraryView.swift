@@ -456,9 +456,6 @@ private struct PodcastDetailView: View {
         }
     }
 
-    private var hasActiveEpisodes: Bool {
-        allEpisodes.contains(where: \.isInCurrent)
-    }
 
     var body: some View {
         ScrollView {
@@ -619,7 +616,7 @@ private struct PodcastDetailView: View {
                         if allEpisodes.isEmpty {
                             PoddyEmptyState(symbol: "waveform", title: "Inga avsnitt ännu",
                                             message: "Uppdatera podcasten för att hämta de senaste avsnitten.")
-                        } else if selectedSection == "current" && !hasActiveEpisodes {
+                        } else if selectedSection == "current" && activeEpisodeCount == 0 {
                             PoddyEmptyState(symbol: "tray", title: "Inga aktiva avsnitt",
                                             message: "Välj ett avsnitt under Alla med plusknappen för att lägga det bland dina aktiva avsnitt och i inkorgen.")
                         } else {
