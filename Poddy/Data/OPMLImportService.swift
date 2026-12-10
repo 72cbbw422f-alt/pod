@@ -28,14 +28,18 @@ enum OPMLImportService {
             let end = min(start + batchSize, entries.count)
             let batch = Array(entries[start..<end])
 
-            let results = await withTaskGroup(of: (String, ParsedPodcastFeed?).self) { group in
+            let results = try await withThrowingTaskGroup(of: (String, ParsedPodcastFeed?).self) { group in
                 for entry in batch {
                     group.addTask {
+                        try Task.checkCancellation()
                         do {
                             let feed = try await PodcastLibraryService.preview(
                                 from: entry.feedURL.absoluteString
                             )
+                            try Task.checkCancellation()
                             return (entry.title, feed)
+                        } catch is CancellationError {
+                            throw CancellationError()
                         } catch {
                             return (entry.title, nil)
                         }
@@ -43,7 +47,7 @@ enum OPMLImportService {
                 }
 
                 var completed: [(String, ParsedPodcastFeed?)] = []
-                for await result in group {
+                for try await result in group {
                     completed.append(result)
                 }
                 return completed
