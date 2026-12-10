@@ -636,28 +636,37 @@ private struct HomeView: View {
     let onPlay: (Episode) -> Void
     let isPlayingEpisode: (Episode) -> Bool
     let onTogglePlayback: (Episode) -> Void
-    @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var allEpisodes: [StoredEpisode]
-    @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
-    @Query(sort: \QueuedEpisode.position, order: .forward) private var queue: [QueuedEpisode]
+    @Query(
+        filter: #Predicate<StoredEpisode> { $0.isInInbox },
+        sort: [SortDescriptor(\\StoredEpisode.firstSeenAt, order: .reverse)]
+    )
+    private var inboxEpisodes: [StoredEpisode]
+    @Query(
+        filter: #Predicate<StoredEpisode> { $0.isInCurrent },
+        sort: [SortDescriptor(\\StoredEpisode.firstSeenAt, order: .reverse)]
+    )
+    private var currentEpisodes: [StoredEpisode]
+    @Query(sort: \\PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
+    @Query(sort: \\QueuedEpisode.position, order: .forward) private var queue: [QueuedEpisode]
     @State private var isFeaturedDescriptionExpanded = false
     @State private var expandedHomeEpisodeID: String?
     @State private var queuePersistenceError: String?
-    private var inbox: [StoredEpisode] { allEpisodes.filter(\.isInInbox) }
+    private var inbox: [StoredEpisode] { inboxEpisodes }
     private var unreadNotificationCount: Int {
         inbox.filter { !$0.isNotificationRead }.count
     }
     private var inProgress: [StoredEpisode] {
-        allEpisodes.filter { $0.isInCurrent && !$0.isPlayed && $0.playbackPosition > 5 }
+        currentEpisodes.filter { !$0.isPlayed && $0.playbackPosition > 5 }
             .sorted { $0.firstSeenAt > $1.firstSeenAt }
     }
     private var featured: StoredEpisode? {
-        inbox.first ?? inProgress.first ?? allEpisodes.first(where: { $0.isInCurrent && !$0.isPlayed })
+        inbox.first ?? inProgress.first ?? currentEpisodes.first(where: { !$0.isPlayed })
     }
     private var upcomingQueue: [StoredEpisode] {
         // Build one index instead of scanning the full episode collection for
         // every queued item. Large libraries otherwise make this O(queue × episodes).
         let episodesByID = Dictionary(
-            allEpisodes.map { ($0.stableID, $0) },
+            currentEpisodes.map { ($0.stableID, $0) },
             uniquingKeysWith: { first, _ in first }
         )
         return queue.compactMap { queued in
