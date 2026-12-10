@@ -24,10 +24,12 @@
     <array>
         <string>audio</string>
         <string>fetch</string>
+        <string>processing</string>
     </array>
     <key>BGTaskSchedulerPermittedIdentifiers</key>
     <array>
         <string>se.poddy.app.refresh</string>
+        <string>se.poddy.app.downloads</string>
     </array>
 </dict>
 </plist>
