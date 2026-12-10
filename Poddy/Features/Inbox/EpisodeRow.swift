@@ -201,6 +201,7 @@ struct PodcastArtwork: View {
     let size: CGFloat
     var cornerRadius: CGFloat = 12
     @State private var cachedImage: UIImage?
+    @State private var loadedArtworkURL: String?
 
     private var color: Color {
         switch tint {
@@ -214,7 +215,7 @@ struct PodcastArtwork: View {
 
     var body: some View {
         Group {
-            if let cachedImage {
+            if let cachedImage, loadedArtworkURL == artworkURL {
                 Image(uiImage: cachedImage)
                     .resizable()
                     .scaledToFill()
@@ -230,17 +231,18 @@ struct PodcastArtwork: View {
         }
         .accessibilityHidden(true)
         .task(id: artworkURL) {
-            // Clear the previous podcast's cover immediately; otherwise a failed
-            // request can leave stale artwork visible beside the new episode.
-            cachedImage = nil
+            // Keep the current image during a same-URL task restart. A changed URL
+            // is hidden by the loadedArtworkURL check in body, without flashing the
+            // placeholder while a valid cached copy is restored.
             guard let artworkURL, let url = URL(string: artworkURL),
                   let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
-                cachedImage = nil
+                loadedArtworkURL = nil
                 return
             }
             let key = url as NSURL
             if let image = Self.imageCache.object(forKey: key) {
                 cachedImage = image
+                loadedArtworkURL = artworkURL
                 return
             }
 
@@ -251,6 +253,7 @@ struct PodcastArtwork: View {
                 Self.imageCache.setObject(image, forKey: key)
                 guard !Task.isCancelled else { return }
                 cachedImage = image
+                loadedArtworkURL = artworkURL
                 return
             }
             do {
@@ -290,6 +293,7 @@ struct PodcastArtwork: View {
                 await PodcastArtworkDiskCache.shared.store(data, for: url)
                 guard !Task.isCancelled else { return }
                 cachedImage = image
+                loadedArtworkURL = artworkURL
             } catch {
                 // Keep the lightweight placeholder; a later appearance can retry.
             }
