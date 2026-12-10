@@ -2323,7 +2323,9 @@ private struct SettingsView: View {
                 into: modelContext,
                 concurrencyLimit: 4
             )
-            if summary.failedTitles.isEmpty {
+            if summary.imported == 0 {
+                transferMessage = "Importen kunde inte lägga till någon podd. Kontrollera nätverket och att RSS-adresserna fortfarande fungerar. Försök igen."
+            } else if summary.failedTitles.isEmpty {
                 transferMessage = "Import klar. \(summary.imported) poddar har lagts till eller uppdaterats."
             } else {
                 let failedList = summary.failedTitles.prefix(5).joined(separator: ", ")
