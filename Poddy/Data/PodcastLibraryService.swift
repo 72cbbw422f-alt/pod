@@ -77,14 +77,44 @@ enum PodcastLibraryService {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        configuration.timeoutIntervalForRequest = 20
-        configuration.timeoutIntervalForResource = 45
+        configuration.timeoutIntervalForRequest = 15
+        configuration.timeoutIntervalForResource = 35
         configuration.httpMaximumConnectionsPerHost = 4
         configuration.waitsForConnectivity = false
         return URLSession(configuration: configuration)
     }()
+
+    private struct CachedFeed {
+        let feed: ParsedPodcastFeed
+        let fetchedAt: Date
+    }
+    private static var previewCache: [String: CachedFeed] = [:]
+    private static let previewCacheLifetime: TimeInterval = 5 * 60
+    private static let previewCacheLimit = 8
+
+    /// A preview and the subsequent subscribe action often target the same
+    /// RSS URL. Reuse the parsed feed briefly instead of downloading and parsing
+    /// the complete archive twice. Keep the cache small and avoid retaining
+    /// unusually large feeds in memory.
+    private static func cachedOrLoadFeed(from feedURL: String) async throws -> ParsedPodcastFeed {
+        if let cached = previewCache[feedURL],
+           Date().timeIntervalSince(cached.fetchedAt) < previewCacheLifetime {
+            return cached.feed
+        }
+        let feed = try await loadFeed(from: feedURL)
+        if feed.episodes.count <= 2_000 {
+            if previewCache.count >= previewCacheLimit,
+               let oldestKey = previewCache.min(by: { $0.value.fetchedAt < $1.value.fetchedAt })?.key {
+                previewCache.removeValue(forKey: oldestKey)
+            }
+            previewCache[feedURL] = CachedFeed(feed: feed, fetchedAt: .now)
+        }
+        return feed
+    }
+
     static func preview(from rawValue: String) async throws -> ParsedPodcastFeed {
-        try await loadFeed(from: rawValue)
+        let feedURL = try validatedFeedURL(from: rawValue)
+        return try await cachedOrLoadFeed(from: feedURL)
     }
 
     /// Imports a feed archive without triggering refresh side effects such as
@@ -93,7 +123,7 @@ enum PodcastLibraryService {
     static func importArchive(from rawValue: String, in context: ModelContext, saveChanges: Bool = true) async throws -> String {
         let feedURL = try validatedFeedURL(from: rawValue)
         return try await withFeedGate(for: feedURL) {
-            let feed = try await loadFeed(from: feedURL)
+            let feed = try await cachedOrLoadFeed(from: feedURL)
             try await saveUnlocked(feed, in: context, saveChanges: saveChanges)
             return feed.id
         }
@@ -105,7 +135,7 @@ enum PodcastLibraryService {
             // Acquire the feed gate before the network request. Otherwise an
             // unsubscribe could complete while this refresh is downloading,
             // only for the older refresh to recreate the subscription afterward.
-            let feed = try await loadFeed(from: feedURL)
+            let feed = try await cachedOrLoadFeed(from: feedURL)
             let newReleaseIDs = try await saveUnlocked(feed, in: context)
             let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
             if let subscription = try context.fetch(descriptor).first, !newReleaseIDs.isEmpty {
@@ -518,7 +548,7 @@ enum PodcastLibraryService {
         )
         // Identify the client consistently; some podcast hosts throttle or
         // reject requests that arrive with a generic/empty user agent.
-        request.setValue("Poddy/1.2 (iOS; podcast app)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Poddy/1.3 (iOS; podcast app)", forHTTPHeaderField: "User-Agent")
         // Stream the response instead of using data(for:), which buffers an
         // entire publisher response before we can enforce the feed-size limit.
         // Some directory and tracking URLs accidentally return very large pages.
