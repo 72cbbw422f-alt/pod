@@ -46,7 +46,10 @@ struct ContentView: View {
             .map { episode in
                 let duration = max(episode.duration ?? 0, 1)
                 let progress = min(4, max(0, Int((episode.playbackPosition / duration * 4).rounded(.down))))
-                return "\(episode.stableID):\(episode.isPlayed ? 1 : 0):\(progress):\(episode.podcastTitle):\(episode.title):\(episode.summary)"
+                // Recommendation invalidation needs identity and listening progress only.
+                // Long titles/summaries made this signature expensive to rebuild whenever
+                // SwiftData published unrelated episode or playback changes.
+                return "\(episode.stableID):\(episode.isPlayed ? 1 : 0):\(progress)"
             }
             .joined(separator: "|")
     }
