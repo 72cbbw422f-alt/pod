@@ -145,7 +145,7 @@ enum PodcastLibraryService {
         }
     }
 
-    static func addOrRefresh(from rawValue: String, in context: ModelContext) async throws -> String {
+    static func addOrRefresh(from rawValue: String, in context: ModelContext, performAutomaticDownloads: Bool = true) async throws -> String {
         let feedURL = try validatedFeedURL(from: rawValue)
         return try await withFeedGate(for: feedURL) {
             // Acquire the feed gate before the network request. Otherwise an
@@ -184,7 +184,10 @@ enum PodcastLibraryService {
                 let automaticDownloadsEnabled = subscription.usesGlobalAutomaticDownloads
                     ? UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")
                     : subscription.automaticDownloadsEnabled
-                if automaticDownloadsEnabled {
+                // Background app refresh has a short, system-controlled execution window.
+                // Prioritize discovering and notifying about new episodes; defer audio
+                // downloads to a foreground/manual refresh where they can finish reliably.
+                if performAutomaticDownloads && automaticDownloadsEnabled {
                     let downloadLimit = subscription.usesGlobalEpisodeLimit
                         ? UserDefaults.standard.integer(forKey: "poddy.defaultEpisodeLimit")
                         : subscription.episodeLimit
