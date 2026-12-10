@@ -2234,10 +2234,12 @@ private struct PodcastDirectoryDetailView: View {
                         .disabled(isAdding || result.feedURL == nil)
                     }
                     if let previewFeed {
-                        Text(previewFeed.summary)
-                            .font(.system(size: 13))
-                            .foregroundStyle(PoddyTheme.secondaryInk)
-                            .fixedSize(horizontal: false, vertical: true)
+                        if !previewFeed.summary.isEmpty {
+                            Text(previewFeed.summary)
+                                .font(.system(size: 13))
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                         HStack {
                             Text("AVSNITT")
                                 .font(.system(size: 10, weight: .bold)).tracking(1.1)
@@ -2290,9 +2292,25 @@ private struct PodcastDirectoryDetailView: View {
                         }
                     } else if isLoadingPreview {
                         ProgressView("Hämtar avsnitt…").frame(maxWidth: .infinity).padding()
+                    } else if result.feedURL != nil {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Avsnitten kunde inte visas ännu.")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                            Button("Försök hämta igen") {
+                                Task { await loadPreview() }
+                            }
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(PoddyTheme.accent)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 8)
                     }
                     if let errorMessage {
-                        Text(errorMessage).font(.footnote).foregroundStyle(.red)
+                        Text(errorMessage)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     if result.feedURL == nil {
                         Text("Den här podden har ingen tillgänglig RSS-adress.")
@@ -2321,12 +2339,18 @@ private struct PodcastDirectoryDetailView: View {
     }
 
     @MainActor private func loadPreview() async {
-        guard let feedURL = result.feedURL else { return }
+        guard let feedURL = result.feedURL, !isLoadingPreview else { return }
         isLoadingPreview = true
+        errorMessage = nil
         defer { isLoadingPreview = false }
         do {
-            previewFeed = try await PodcastLibraryService.preview(from: feedURL)
+            let feed = try await PodcastLibraryService.preview(from: feedURL)
+            try Task.checkCancellation()
+            previewFeed = feed
+        } catch is CancellationError {
+            return
         } catch {
+            previewFeed = nil
             errorMessage = "Kunde inte hämta avsnitten: \(error.localizedDescription)"
         }
     }
