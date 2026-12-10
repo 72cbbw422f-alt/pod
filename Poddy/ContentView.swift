@@ -320,10 +320,10 @@ struct ContentView: View {
             artist: episode.podcast,
             artworkURL: episode.artworkURL,
             startAt: startAt,
-            introSkipSeconds: subscription.map { $0.usesGlobalIntroSkip ? defaultIntroSkipSeconds : $0.introSkipSeconds } ?? defaultIntroSkipSeconds,
-            outroSkipSeconds: subscription.map { $0.usesGlobalOutroSkip ? defaultOutroSkipSeconds : $0.outroSkipSeconds } ?? defaultOutroSkipSeconds,
-            playbackRate: Float(((subscription?.usesGlobalPlaybackRate ?? true) ? ((UserDefaults.standard.object(forKey: "poddy.playbackRate") as? NSNumber)?.doubleValue ?? 1.0) : (subscription?.podcastPlaybackRate ?? 1.0))),
-            voiceBoostEnabled: ((subscription?.usesGlobalVoiceBoost ?? true) ? UserDefaults.standard.bool(forKey: "poddy.voiceBoostEnabled") : (subscription?.podcastVoiceBoostEnabled ?? false)),
+            introSkipSeconds: subscription.map { $0.effectiveIntroSkipSeconds(globalDefault: defaultIntroSkipSeconds) } ?? defaultIntroSkipSeconds,
+            outroSkipSeconds: subscription.map { $0.effectiveOutroSkipSeconds(globalDefault: defaultOutroSkipSeconds) } ?? defaultOutroSkipSeconds,
+            playbackRate: Float(subscription?.effectivePlaybackRate(globalDefault: (UserDefaults.standard.object(forKey: "poddy.playbackRate") as? NSNumber)?.doubleValue ?? 1.0) ?? ((UserDefaults.standard.object(forKey: "poddy.playbackRate") as? NSNumber)?.doubleValue ?? 1.0)),
+            voiceBoostEnabled: subscription?.effectiveVoiceBoostEnabled(globalDefault: UserDefaults.standard.bool(forKey: "poddy.voiceBoostEnabled")) ?? UserDefaults.standard.bool(forKey: "poddy.voiceBoostEnabled"),
             onPlaybackRateChange: { rate in
                 if let subscription, !subscription.usesGlobalPlaybackRate { subscription.podcastPlaybackRate = Double(rate); try? modelContext.save() }
                 else { UserDefaults.standard.set(Double(rate), forKey: "poddy.playbackRate") }
@@ -600,8 +600,8 @@ struct ContentView: View {
             outroSkipSeconds: subscription.map {
                 $0.usesGlobalOutroSkip ? defaultOutroSkipSeconds : $0.outroSkipSeconds
             } ?? defaultOutroSkipSeconds,
-            playbackRate: Float(((subscription?.usesGlobalPlaybackRate ?? true) ? ((UserDefaults.standard.object(forKey: "poddy.playbackRate") as? NSNumber)?.doubleValue ?? 1.0) : (subscription?.podcastPlaybackRate ?? 1.0))),
-            voiceBoostEnabled: ((subscription?.usesGlobalVoiceBoost ?? true) ? UserDefaults.standard.bool(forKey: "poddy.voiceBoostEnabled") : (subscription?.podcastVoiceBoostEnabled ?? false)),
+            playbackRate: Float(subscription?.effectivePlaybackRate(globalDefault: (UserDefaults.standard.object(forKey: "poddy.playbackRate") as? NSNumber)?.doubleValue ?? 1.0) ?? ((UserDefaults.standard.object(forKey: "poddy.playbackRate") as? NSNumber)?.doubleValue ?? 1.0)),
+            voiceBoostEnabled: subscription?.effectiveVoiceBoostEnabled(globalDefault: UserDefaults.standard.bool(forKey: "poddy.voiceBoostEnabled")) ?? UserDefaults.standard.bool(forKey: "poddy.voiceBoostEnabled"),
             onPlaybackRateChange: { rate in
                 if let subscription, !subscription.usesGlobalPlaybackRate { subscription.podcastPlaybackRate = Double(rate); try? modelContext.save() }
                 else { UserDefaults.standard.set(Double(rate), forKey: "poddy.playbackRate") }
