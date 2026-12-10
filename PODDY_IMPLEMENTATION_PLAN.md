@@ -69,6 +69,8 @@ Viktigt: globalt och individuellt är två uttryckliga lägen per inställning o
 
 ## Ändringslogg
 
+- 2026-12-10: CI-bygget för commit `c8ac9bba` stoppade i Swift-kompileringen på grund av en kvarvarande del av den gamla manuella "markera som lyssnat"-åtgärden. Den felaktiga restkoden är borttagen i commit `08ef66c`; nytt bygge och tester måste bekräfta rättningen innan leverans.
+
 - 2026-12-10: Manuell åtgärd för att markera avsnitt som lyssnat använder nu samma podcastspecifika princip för radering efter lyssning som uppspelningsslut: ljudfilens metadata sparas först, filen raderas därefter, och metadata återställs om filraderingen misslyckas. Manuellt sparade avsnitt skyddas. CI-verifiering återstår.
 - 2026-12-10: Automatisk nedladdningsgräns korrigerad i `PodcastLibraryService`. Gränsen räknar nu befintliga, giltiga automatiska nedladdningar per podcast innan nya kandidater väljs. Manuellt sparade avsnitt räknas inte. Saknade filer med gammal sökvägsmetadata blir åter nedladdningsbara. Lyssnade avsnitt följer podcastens inställning: när radering efter lyssning är avstängd ligger befintliga filer kvar och räknas i kvoten; när den är på laddas lyssnade avsnitt inte ned igen. Obegränsat (`0`) ger fortsatt ingen gräns. Regressionstesterna är uppdaterade för dessa fall. Simulatorbygge och tester måste passera innan ändringen betraktas som verifierad.
 - 2026-12-09: Datamodell och funktionell koppling för globala standarder för radering efter lyssning och avsnittsgräns tillagda. Nya prenumerationer följer globalt; befintliga prenumerationer behåller individuella lägen och värden. Individuella inställningar påverkas inte av globala ändringar. CI och migrering med befintligt bibliotek måste verifieras innan detta betraktas som klart.
