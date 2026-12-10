@@ -14,51 +14,87 @@ enum OPMLImportService {
     static func importSubscriptions(
         _ entries: [OPMLSubscription],
         into context: ModelContext,
-        concurrencyLimit: Int = 4
+        concurrencyLimit: Int = 6
     ) async throws -> ResultSummary {
         guard !entries.isEmpty else { throw OPMLTransferError.noFeeds }
 
         var parsedFeeds: [ParsedPodcastFeed] = []
         parsedFeeds.reserveCapacity(entries.count)
         var failures: [String] = []
-        let batchSize = max(1, min(concurrencyLimit, 4))
+        let workerCount = max(1, min(concurrencyLimit, 6))
 
-        for start in stride(from: 0, to: entries.count, by: batchSize) {
-            try Task.checkCancellation()
-            let end = min(start + batchSize, entries.count)
-            let batch = Array(entries[start..<end])
+        // Keep all feeds in one bounded work queue. A slow publisher no longer
+        // blocks the next group of feeds from starting.
+        let results = await withTaskGroup(of: (Int, String, ParsedPodcastFeed?).self) { group in
+            var nextIndex = 0
+            let initialCount = min(workerCount, entries.count)
 
-            let results = try await withThrowingTaskGroup(of: (String, ParsedPodcastFeed?).self) { group in
-                for entry in batch {
-                    group.addTask {
-                        try Task.checkCancellation()
+            for _ in 0..<initialCount {
+                let index = nextIndex
+                nextIndex += 1
+                let entry = entries[index]
+                group.addTask {
+                    for attempt in 0..<2 {
                         do {
+                            try Task.checkCancellation()
                             let feed = try await PodcastLibraryService.preview(
                                 from: entry.feedURL.absoluteString
                             )
                             try Task.checkCancellation()
-                            return (entry.title, feed)
+                            return (index, entry.title, feed)
                         } catch is CancellationError {
-                            throw CancellationError()
+                            return (index, entry.title, nil)
                         } catch {
-                            return (entry.title, nil)
+                            guard attempt == 0 else {
+                                return (index, entry.title, nil)
+                            }
+                            // One short retry helps transient publisher/network
+                            // failures without allowing a single feed to stall
+                            // the rest of the import queue.
+                            try? await Task.sleep(nanoseconds: 350_000_000)
                         }
                     }
+                    return (index, entry.title, nil)
                 }
-
-                var completed: [(String, ParsedPodcastFeed?)] = []
-                for try await result in group {
-                    completed.append(result)
-                }
-                return completed
             }
 
-            for (title, feed) in results {
-                if let feed {
-                    parsedFeeds.append(feed)
-                } else {
-                    failures.append(title)
+            var completed: [(Int, String, ParsedPodcastFeed?)] = []
+            for await result in group {
+                completed.append(result)
+                if nextIndex < entries.count {
+                    let index = nextIndex
+                    nextIndex += 1
+                    let entry = entries[index]
+                    group.addTask {
+                        for attempt in 0..<2 {
+                            do {
+                                try Task.checkCancellation()
+                                let feed = try await PodcastLibraryService.preview(
+                                    from: entry.feedURL.absoluteString
+                                )
+                                try Task.checkCancellation()
+                                return (index, entry.title, feed)
+                            } catch is CancellationError {
+                                return (index, entry.title, nil)
+                            } catch {
+                                guard attempt == 0 else {
+                                    return (index, entry.title, nil)
+                                }
+                                try? await Task.sleep(nanoseconds: 350_000_000)
+                            }
+                        }
+                        return (index, entry.title, nil)
+                    }
                 }
+            }
+            return completed.sorted { $0.0 < $1.0 }
+        }
+
+        for (_, title, feed) in results {
+            if let feed {
+                parsedFeeds.append(feed)
+            } else {
+                failures.append(title)
             }
         }
 
