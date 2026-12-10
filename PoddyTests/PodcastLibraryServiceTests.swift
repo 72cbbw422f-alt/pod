@@ -183,13 +183,18 @@ final class PodcastLibraryServiceTests: XCTestCase {
         let keepAfterListening = PodcastLibraryService.automaticDownloadCandidates(
             from: episodes, limit: 1, deleteAfterListening: false
         )
+        let keepWithAvailableSlot = PodcastLibraryService.automaticDownloadCandidates(
+            from: episodes, limit: 2, deleteAfterListening: false
+        )
         let deleteAfterListening = PodcastLibraryService.automaticDownloadCandidates(
             from: episodes, limit: 1, deleteAfterListening: true
         )
 
-        // Retained played audio consumes the cap when deletion is disabled;
-        // with deletion enabled, played episodes are not downloaded again.
-        XCTAssertEqual(keepAfterListening.map(\.stableID), ["played-missing"])
+        // A retained played download consumes one slot. A missing played file
+        // is eligible again when capacity is available. With deletion enabled,
+        // played episodes are not downloaded again.
+        XCTAssertTrue(keepAfterListening.isEmpty)
+        XCTAssertEqual(keepWithAvailableSlot.map(\.stableID), ["played-missing"])
         XCTAssertTrue(deleteAfterListening.isEmpty)
     }
 
