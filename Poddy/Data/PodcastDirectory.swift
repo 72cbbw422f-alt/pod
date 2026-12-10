@@ -11,6 +11,7 @@ struct PodcastDirectoryResult: Decodable, Identifiable {
     let feedURL: String?
     let artworkURL: URL?
     let genre: String?
+    let releaseDate: String?
 
     enum CodingKeys: String, CodingKey {
         case id = "collectionId"
@@ -19,6 +20,7 @@ struct PodcastDirectoryResult: Decodable, Identifiable {
         case feedURL = "feedUrl"
         case artworkURL = "artworkUrl600"
         case genre = "primaryGenreName"
+        case releaseDate
     }
 }
 
