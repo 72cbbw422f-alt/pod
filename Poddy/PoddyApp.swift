@@ -155,7 +155,8 @@ enum BackgroundFeedRefresh {
                 do {
                     _ = try await PodcastLibraryService.addOrRefresh(
                         from: feedURL,
-                        in: context
+                        in: context,
+                        performAutomaticDownloads: false
                     )
                     hadSuccessfulRefresh = true
                 } catch {
