@@ -77,8 +77,8 @@ enum PodcastLibraryService {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        configuration.timeoutIntervalForRequest = 15
-        configuration.timeoutIntervalForResource = 35
+        configuration.timeoutIntervalForRequest = 30
+        configuration.timeoutIntervalForResource = 60
         configuration.httpMaximumConnectionsPerHost = 4
         configuration.waitsForConnectivity = false
         return URLSession(configuration: configuration)
@@ -556,7 +556,7 @@ enum PodcastLibraryService {
         var request = URLRequest(
             url: url,
             cachePolicy: .reloadIgnoringLocalCacheData,
-            timeoutInterval: 20
+            timeoutInterval: 45
         )
         request.setValue(
             "application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.8",
@@ -565,10 +565,11 @@ enum PodcastLibraryService {
         // Identify the client consistently; some podcast hosts throttle or
         // reject requests that arrive with a generic/empty user agent.
         request.setValue("Poddy/1.3 (iOS; podcast app)", forHTTPHeaderField: "User-Agent")
-        // Stream the response instead of using data(for:), which buffers an
-        // entire publisher response before we can enforce the feed-size limit.
-        // Some directory and tracking URLs accidentally return very large pages.
-        let (bytes, response) = try await feedSession.bytes(for: request)
+        // Read the response as one asynchronous transfer. URLSession.AsyncBytes
+        // yields one byte at a time; iterating that sequence from this
+        // MainActor-isolated service made large feeds monopolize the UI executor.
+        // That delayed both OPML progress and the directory preview spinner.
+        let (data, response) = try await feedSession.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse,
               (200..<300).contains(httpResponse.statusCode) else {
             throw RSSFeedError.invalidResponse
@@ -576,24 +577,9 @@ enum PodcastLibraryService {
 
         let maximumFeedSize = 20 * 1_024 * 1_024
         let mimeType = response.mimeType?.lowercased()
-        let expectedSize = response.expectedContentLength
         guard mimeType != "text/html",
-              expectedSize <= 0 || expectedSize <= Int64(maximumFeedSize) else {
+              data.count <= maximumFeedSize else {
             throw RSSFeedError.invalidResponse
-        }
-
-        var data = Data()
-        if expectedSize > 0 {
-            data.reserveCapacity(Int(expectedSize))
-        } else {
-            data.reserveCapacity(256 * 1_024)
-        }
-        for try await byte in bytes {
-            try Task.checkCancellation()
-            guard data.count < maximumFeedSize else {
-                throw RSSFeedError.invalidResponse
-            }
-            data.append(byte)
         }
         guard !data.isEmpty else {
             throw RSSFeedError.invalidResponse
