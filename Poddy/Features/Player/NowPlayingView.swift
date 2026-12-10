@@ -9,6 +9,8 @@ struct NowPlayingView: View {
     @Query private var allStoredEpisodes: [StoredEpisode]
     @Query private var queuedEpisodes: [QueuedEpisode]
     @State private var chapters: [PlayerChapter] = []
+    @AppStorage("poddy.skipBackwardSeconds") private var skipBackwardSeconds = 15
+    @AppStorage("poddy.skipForwardSeconds") private var skipForwardSeconds = 30
 
     private let speeds: [Float] = [0.5, 0.8, 1.0, 1.2, 1.5, 1.8, 2.0, 2.5, 3.0]
 
@@ -94,11 +96,11 @@ struct NowPlayingView: View {
             }
 
             HStack(spacing: 38) {
-                Button { playback.skip(by: -15) } label: {
-                    Image(systemName: "gobackward.15").font(.system(size: 30))
+                Button { playback.skip(by: -TimeInterval(skipBackwardSeconds)) } label: {
+                    Image(systemName: "gobackward").font(.system(size: 30))
                 }
                 .disabled(playback.duration <= 0)
-                .accessibilityLabel("Spola tillbaka 15 sekunder")
+                .accessibilityLabel("Spola tillbaka \(skipBackwardSeconds) sekunder")
                 Button { playback.togglePlayback() } label: {
                     Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 25, weight: .bold))
@@ -107,11 +109,11 @@ struct NowPlayingView: View {
                         .background(PoddyTheme.accent, in: Circle())
                 }
                 .accessibilityLabel(playback.isPlaying ? "Pausa" : "Spela")
-                Button { playback.skip(by: 30) } label: {
-                    Image(systemName: "goforward.30").font(.system(size: 30))
+                Button { playback.skip(by: TimeInterval(skipForwardSeconds)) } label: {
+                    Image(systemName: "goforward").font(.system(size: 30))
                 }
                 .disabled(playback.duration <= 0)
-                .accessibilityLabel("Spola fram 30 sekunder")
+                .accessibilityLabel("Spola fram \(skipForwardSeconds) sekunder")
             }
             .buttonStyle(.plain)
             .foregroundStyle(PoddyTheme.playerInk)
