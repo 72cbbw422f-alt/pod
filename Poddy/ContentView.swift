@@ -1123,7 +1123,6 @@ private struct DiscoverView: View {
         guard let feedURL = result.feedURL else { return false }
         return subscriptions.contains { $0.feedURL == feedURL }
     }
-    private let topics = ["Populära", "Nyheter", "True Crime", "Historia"]
     private var subscriptionSignature: String {
         subscriptions.map(\.feedURL).sorted().joined(separator: "|")
     }
@@ -1389,34 +1388,7 @@ private struct DiscoverView: View {
                         chartSection("Populära poddar", subtitle: "Sveriges topplista just nu", podcasts: popularPodcasts, style: .ranked)
                         chartSection("Aktuella poddar", subtitle: "Poddar med färska avsnitt", podcasts: newPodcasts, style: .new)
 
-                        VStack(alignment: .leading, spacing: 11) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Bläddra efter ämne")
-                                    .font(PoddyTheme.sectionFont())
-                                    .foregroundStyle(PoddyTheme.ink)
-                                Text("Välj ett spår och hitta något nytt att lyssna på")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(PoddyTheme.secondaryInk)
-                            }
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 9) {
-                                    ForEach(topics, id: \.self) { topic in
-                                        Button {
-                                            openCategory(title: topic, searchTerm: topic)
-                                        } label: {
-                                            Text(topic)
-                                                .font(.system(size: 12, weight: .semibold))
-                                                .foregroundStyle(PoddyTheme.ink)
-                                                .padding(.horizontal, 15)
-                                                .padding(.vertical, 10)
-                                                .background(PoddyTheme.surface, in: Capsule())
-                                                .overlay(Capsule().stroke(PoddyTheme.separator, lineWidth: 1))
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
-                            }
-                        }
+                        topChartsSection
 
                     } else {
                         VStack(alignment: .leading, spacing: 14) {
@@ -1579,6 +1551,75 @@ private struct DiscoverView: View {
                 }
             }
         }
+    }
+
+    private var topChartsSection: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Topplistor")
+                    .font(PoddyTheme.sectionFont())
+                    .foregroundStyle(PoddyTheme.ink)
+                Text("Upptäck vad som trendar på olika plattformar")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(PoddyTheme.secondaryInk)
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 9) {
+                    topChartLink(
+                        title: "Apple Podcasts",
+                        subtitle: "Officiell topplista",
+                        symbol: "apple.logo",
+                        url: "https://podcasts.apple.com/se/charts"
+                    )
+                    topChartLink(
+                        title: "Spotify",
+                        subtitle: "Sveriges topplista",
+                        symbol: "waveform",
+                        url: "https://podcastcharts.byspotify.com/se/top-podcasts"
+                    )
+                    topChartLink(
+                        title: "Sverige – samlat",
+                        subtitle: "Apple, Spotify m.fl.",
+                        symbol: "chart.bar.xaxis",
+                        url: "https://chart.haus/en/country/se.html"
+                    )
+                }
+            }
+
+            Text("Den samlade listan bygger på offentliga topplistor från flera plattformar. Data: Charthaus, chart.haus.")
+                .font(.system(size: 9, weight: .medium))
+                .foregroundStyle(PoddyTheme.secondaryInk)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func topChartLink(title: String, subtitle: String, symbol: String, url: String) -> some View {
+        Link(destination: URL(string: url)!) {
+            HStack(spacing: 8) {
+                Image(systemName: symbol)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(PoddyTheme.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(PoddyTheme.ink)
+                        .lineLimit(1)
+                    Text(subtitle)
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                        .lineLimit(1)
+                }
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(PoddyTheme.secondaryInk)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(PoddyTheme.surface, in: Capsule())
+            .overlay(Capsule().stroke(PoddyTheme.separator, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
     }
 
     private func openCategory(title: String, searchTerm: String) {
