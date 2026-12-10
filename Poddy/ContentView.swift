@@ -1,6 +1,22 @@
 import SwiftUI
 import SwiftData
 
+private struct PlaybackEventObserver: View {
+    @ObservedObject var playback: AudioPlaybackController
+    let onTimeChange: (TimeInterval) -> Void
+    let onStopped: () -> Void
+    let onFinished: () -> Void
+
+    var body: some View {
+        Color.clear
+            .onChange(of: playback.currentTime) { _, time in onTimeChange(time) }
+            .onChange(of: playback.isPlaying) { _, isPlaying in
+                if !isPlaying { onStopped() }
+            }
+            .onChange(of: playback.playbackFinishedCount) { _, _ in onFinished() }
+    }
+}
+
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
@@ -21,7 +37,7 @@ struct ContentView: View {
     @AppStorage("poddy.lastPlaybackPosition") private var persistedPlaybackPosition = 0.0
     @AppStorage("poddy.defaultIntroSkipSeconds") private var defaultIntroSkipSeconds = 0.0
     @AppStorage("poddy.defaultOutroSkipSeconds") private var defaultOutroSkipSeconds = 0.0
-    @StateObject private var playback = AudioPlaybackController()
+    @State private var playback = AudioPlaybackController()
 
     private var discoverListeningHistorySignature: String {
         storedEpisodes
@@ -88,6 +104,26 @@ struct ContentView: View {
             customTabBar
         }
         .tint(PoddyTheme.accent)
+        // Playback time updates once per second. Observe them in a tiny child
+        // view so the entire tab hierarchy is not invalidated on every tick.
+        .background {
+            PlaybackEventObserver(
+                playback: playback,
+                onTimeChange: { time in persistPlaybackPosition(time, force: false) },
+                onStopped: {
+                    persistPlaybackPosition(playback.currentTime, force: true)
+                },
+                onFinished: {
+                    persistPlaybackPosition(playback.currentTime, force: true)
+                    markCurrentEpisodePlayed()
+                    persistedActiveEpisodeID = ""
+                    persistedPlaybackPosition = 0
+                    let stopAfterEpisode = playback.consumeQueueStopAfterCurrentEpisode()
+                    if !stopAfterEpisode { playNextQueuedEpisode() }
+                }
+            )
+            .frame(width: 0, height: 0)
+        }
         .alert("Köändringen kunde inte sparas", isPresented: Binding(
             get: { queuePersistenceError != nil },
             set: { if !$0 { queuePersistenceError = nil } }
@@ -115,18 +151,6 @@ struct ContentView: View {
                 NowPlayingView(episode: selectedEpisode, playback: playback)
                     .preferredColorScheme(.dark)
             }
-        }
-        .onChange(of: playback.currentTime) { _, time in persistPlaybackPosition(time, force: false) }
-        .onChange(of: playback.isPlaying) { _, isPlaying in
-            if !isPlaying { persistPlaybackPosition(playback.currentTime, force: true) }
-        }
-        .onChange(of: playback.playbackFinishedCount) { _, _ in
-            persistPlaybackPosition(playback.currentTime, force: true)
-            markCurrentEpisodePlayed()
-            persistedActiveEpisodeID = ""
-            persistedPlaybackPosition = 0
-            let stopAfterEpisode = playback.consumeQueueStopAfterCurrentEpisode()
-            if !stopAfterEpisode { playNextQueuedEpisode() }
         }
         .task {
             restorePlaybackSessionIfNeeded()
