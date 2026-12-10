@@ -207,3 +207,5 @@ Användarens senaste prioritering är att få med så mycket som möjligt av den
 - [ ] Inkorgsbadgen räknar olästa inkorgsavsnitt och uppdateras konsekvent.
 
 - 2026-12-09: Inkorgen korrigerad i koden: uppspelningsslut får markera avsnittet som lyssnat men lämnar kvar dess inkorgsflagga. Inkorgens Nya-lista och badge räknar nu alla inkorgsposter, även automatiskt färdigspelade, tills användaren uttryckligen markerar som lyssnat eller arkiverar. Simulator-/CI-verifiering återstår.
+
+- 2026-12-10: Hittade och rättade en inställningsmiss i Inkorgen: åtgärden ”Markera som lyssnat” använde tidigare bara poddens lokala värde för ”Radera efter lyssning” och ignorerade global standard när podden följde gemensamma inställningar. Inkorgen använder nu samma effektiva globala/per-podd-värde som uppspelningsvyn. Detta påverkar endast hanteringen av lokala ljudfiler; inkorgs- och avsnittsdata bevaras. CI-verifiering återstår.
