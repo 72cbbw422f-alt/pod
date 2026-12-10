@@ -191,7 +191,7 @@ Användarens senaste prioritering är att få med så mycket som möjligt av den
 - Den separata notissidan är borttagen och ska inte återinföras. Inkorgen är den enda samlade platsen för nya/olästa avsnitt. En diskret siffra på Inkorg-fliken visar antalet olästa avsnitt.
 - Ett avsnitt som har lagts i Inkorgen ska ligga kvar tills användaren själv väljer att ta bort/arkivera det eller aktivt markerar det som lyssnat.
 - Att öppna, läsa, spela, pausa, uppdatera flöden eller starta om appen får inte i sig ta bort avsnittet ur Inkorgen.
-- Att spela klart ett avsnitt får inte automatiskt tolkas som att användaren aktivt har markerat det som lyssnat. Den nuvarande implementationen i `ContentView.markCurrentEpisodePlayed()` sätter `isPlayed = true` och `isInInbox = false` vid uppspelningsslut; detta måste granskas och ändras så att kravet ovan uppfylls.
+- Att spela klart ett avsnitt får inte automatiskt tolkas som att användaren aktivt har markerat det som lyssnat. `ContentView.markCurrentEpisodePlayed()` sätter `isPlayed = true` men lämnar `isInInbox` oförändrad. Den uttryckliga åtgärden ”Markera som lyssnat” är det som tar bort avsnittet ur Inkorgen.
 - Den uttryckliga åtgärden “Markera som lyssnat” (inklusive “Markera alla som lyssnade”) får markera avsnittet som lyssnat och ta bort det ur Inkorgen.
 - Den uttryckliga åtgärden “Ta bort/Arkivera” får ta bort avsnittet ur Inkorgen utan att radera avsnittets arkivpost eller ljudfil oavsiktligt.
 - Behåll avsnittets inkorgsstatus över feed-refresh, appomstart, uppspelning och uppgradering. Testa även återställning av inkorgsstatus efter databas-save-fel.
@@ -209,3 +209,5 @@ Användarens senaste prioritering är att få med så mycket som möjligt av den
 - 2026-12-09: Inkorgen korrigerad i koden: uppspelningsslut får markera avsnittet som lyssnat men lämnar kvar dess inkorgsflagga. Inkorgens Nya-lista och badge räknar nu alla inkorgsposter, även automatiskt färdigspelade, tills användaren uttryckligen markerar som lyssnat eller arkiverar. Simulator-/CI-verifiering återstår.
 
 - 2026-12-10: Hittade och rättade en inställningsmiss i Inkorgen: åtgärden ”Markera som lyssnat” använde tidigare bara poddens lokala värde för ”Radera efter lyssning” och ignorerade global standard när podden följde gemensamma inställningar. Inkorgen använder nu samma effektiva globala/per-podd-värde som uppspelningsvyn. Detta påverkar endast hanteringen av lokala ljudfiler; inkorgs- och avsnittsdata bevaras. CI-verifiering återstår.
+
+- 2026-12-10: Samlat beräkningen av effektiv inställning för ”Radera efter lyssning” i `PodcastSubscription.effectiveDeleteAfterListening(globalDefault:)`. Uppspelning och Inkorg använder nu samma funktion. Regressionstest täcker både global standard och individuella poddöverstyrningar. Korrigerade även en föråldrad kravrad i planen som felaktigt beskrev uppspelningsslutets Inkorgsbeteende. CI-verifiering återstår.
