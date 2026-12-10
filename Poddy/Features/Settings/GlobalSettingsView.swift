@@ -29,6 +29,8 @@ struct GlobalSettingsView: View {
     @Query(sort: \PodcastSubscription.addedAt, order: .forward)
     private var subscriptions: [PodcastSubscription]
 
+    @AppStorage("poddy.skipBackwardSeconds") private var skipBackwardSeconds = 15
+    @AppStorage("poddy.skipForwardSeconds") private var skipForwardSeconds = 30
     @AppStorage("poddy.playbackRate") private var playbackRate: Double = 1.0
     @AppStorage("poddy.voiceBoostEnabled") private var voiceBoostEnabled = false
     @AppStorage("poddy.defaultIntroSkipSeconds") private var defaultIntroSkipSeconds = 0.0
@@ -182,6 +184,69 @@ struct GlobalSettingsView: View {
                     }
                     .buttonStyle(.plain)
                     .padding(.horizontal, 15)
+                    .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous)
+                        .stroke(PoddyTheme.separator, lineWidth: 0.8))
+                }
+
+                VStack(alignment: .leading, spacing: 13) {
+                    Text("UPPSPELNING")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.2)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                    VStack(spacing: 0) {
+                        HStack(spacing: 13) {
+                            Image(systemName: "gobackward")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(PoddyTheme.accent)
+                                .frame(width: 42, height: 42)
+                                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Hoppa bakåt")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Text("Sekunder per tryck i spelaren")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                            }
+                            Spacer(minLength: 4)
+                            Picker("Hoppa bakåt", selection: $skipBackwardSeconds) {
+                                ForEach([5, 10, 15, 20, 30, 45, 60], id: \.self) { value in
+                                    Text("\(value) sek").tag(value)
+                                }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .tint(PoddyTheme.accent)
+                        }
+                        .padding(15)
+                        Rectangle().fill(PoddyTheme.separator).frame(height: 1).padding(.leading, 70)
+                        HStack(spacing: 13) {
+                            Image(systemName: "goforward")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(PoddyTheme.accent)
+                                .frame(width: 42, height: 42)
+                                .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Hoppa framåt")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Text("Sekunder per tryck i spelaren")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                            }
+                            Spacer(minLength: 4)
+                            Picker("Hoppa framåt", selection: $skipForwardSeconds) {
+                                ForEach([5, 10, 15, 20, 30, 45, 60], id: \.self) { value in
+                                    Text("\(value) sek").tag(value)
+                                }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .tint(PoddyTheme.accent)
+                        }
+                        .padding(15)
+                    }
                     .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous)
                         .stroke(PoddyTheme.separator, lineWidth: 0.8))
