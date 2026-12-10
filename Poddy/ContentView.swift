@@ -873,13 +873,6 @@ private struct HomeView: View {
                                                     homeEpisodeAction(stored.isPlayed ? "arrow.uturn.backward.circle" : "checkmark.circle", stored.isPlayed ? "Ospelat" : "Spelad") {
                                                         setPlayedManually(stored, played: !stored.isPlayed)
                                                     }
-                                                        saveHomeChanges("Avsnittets status kunde inte sparas") {
-                                                            stored.isPlayed = wasPlayed
-                                                            stored.isInCurrent = wasInCurrent
-                                                            stored.isInInbox = wasInInbox
-                                                            stored.playbackPosition = previousPlaybackPosition
-                                                        }
-                                                    }
                                                     homeEpisodeAction("archivebox", "Arkivera", destructive: true) { archive(stored) }
                                                 }
                                                 .padding(.vertical, 9)
