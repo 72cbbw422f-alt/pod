@@ -20,16 +20,16 @@ struct PodcastSettingsView: View {
     @Bindable var subscription: PodcastSubscription
 
     private var playbackRateBinding: Binding<Double> {
-        Binding(get: { subscription.usesGlobalPlaybackRate ? defaultPlaybackRate : subscription.podcastPlaybackRate }, set: { subscription.usesGlobalPlaybackRate = false; subscription.podcastPlaybackRate = $0; saveChanges() })
+        Binding(get: { subscription.effectivePlaybackRate(globalDefault: defaultPlaybackRate) }, set: { subscription.usesGlobalPlaybackRate = false; subscription.podcastPlaybackRate = $0; saveChanges() })
     }
 
     private var voiceBoostBinding: Binding<Bool> {
-        Binding(get: { subscription.usesGlobalVoiceBoost ? defaultVoiceBoostEnabled : subscription.podcastVoiceBoostEnabled }, set: { subscription.usesGlobalVoiceBoost = false; subscription.podcastVoiceBoostEnabled = $0; saveChanges() })
+        Binding(get: { subscription.effectiveVoiceBoostEnabled(globalDefault: defaultVoiceBoostEnabled) }, set: { subscription.usesGlobalVoiceBoost = false; subscription.podcastVoiceBoostEnabled = $0; saveChanges() })
     }
 
     private var notificationsBinding: Binding<Bool> {
         Binding(
-            get: { subscription.usesGlobalNotifications ? defaultNotificationsEnabled : subscription.notificationsEnabled },
+            get: { subscription.effectiveNotificationsEnabled(globalDefault: defaultNotificationsEnabled) },
             set: { enabled in
                 Task { await setNotificationsEnabled(enabled) }
             }
@@ -38,7 +38,7 @@ struct PodcastSettingsView: View {
 
     private var introSkipBinding: Binding<Double> {
         Binding(
-            get: { subscription.usesGlobalIntroSkip ? defaultIntroSkipSeconds : subscription.introSkipSeconds },
+            get: { subscription.effectiveIntroSkipSeconds(globalDefault: defaultIntroSkipSeconds) },
             set: { value in
                 subscription.usesGlobalIntroSkip = false
                 subscription.introSkipSeconds = value
@@ -49,7 +49,7 @@ struct PodcastSettingsView: View {
 
     private var outroSkipBinding: Binding<Double> {
         Binding(
-            get: { subscription.usesGlobalOutroSkip ? defaultOutroSkipSeconds : subscription.outroSkipSeconds },
+            get: { subscription.effectiveOutroSkipSeconds(globalDefault: defaultOutroSkipSeconds) },
             set: { value in
                 subscription.usesGlobalOutroSkip = false
                 subscription.outroSkipSeconds = value
@@ -60,7 +60,7 @@ struct PodcastSettingsView: View {
 
     private var deleteAfterListeningBinding: Binding<Bool> {
         Binding(
-            get: { subscription.usesGlobalDeleteAfterListening ? defaultDeleteAfterListening : subscription.deleteAfterListening },
+            get: { subscription.effectiveDeleteAfterListening(globalDefault: defaultDeleteAfterListening) },
             set: { value in
                 subscription.usesGlobalDeleteAfterListening = false
                 subscription.deleteAfterListening = value
@@ -71,7 +71,7 @@ struct PodcastSettingsView: View {
 
     private var episodeLimitBinding: Binding<Int> {
         Binding(
-            get: { subscription.usesGlobalEpisodeLimit ? defaultEpisodeLimit : subscription.episodeLimit },
+            get: { subscription.effectiveEpisodeLimit(globalDefault: defaultEpisodeLimit) },
             set: { value in
                 subscription.usesGlobalEpisodeLimit = false
                 subscription.episodeLimit = value
@@ -82,7 +82,7 @@ struct PodcastSettingsView: View {
 
     private var automaticDownloadsBinding: Binding<Bool> {
         Binding(
-            get: { subscription.usesGlobalAutomaticDownloads ? defaultAutomaticDownloadsEnabled : subscription.automaticDownloadsEnabled },
+            get: { subscription.effectiveAutomaticDownloadsEnabled(globalDefault: defaultAutomaticDownloadsEnabled) },
             set: { enabled in
                 subscription.usesGlobalAutomaticDownloads = false
                 subscription.automaticDownloadsEnabled = enabled
