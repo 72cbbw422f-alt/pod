@@ -1379,7 +1379,7 @@ private struct DiscoverView: View {
                         }
                     } else if results.isEmpty {
                         chartSection("Populära poddar", subtitle: "Sveriges topplista just nu", podcasts: popularPodcasts, style: .ranked)
-                        chartSection("Nya poddar", subtitle: "Nya röster att upptäcka", podcasts: newPodcasts, style: .new)
+                        chartSection("Aktuella poddar", subtitle: "Poddar med färska avsnitt", podcasts: newPodcasts, style: .new)
 
                         VStack(alignment: .leading, spacing: 11) {
                             VStack(alignment: .leading, spacing: 3) {
@@ -1726,7 +1726,7 @@ private struct DiscoverView: View {
                 group.addTask { ("top", await fetchAppleChart("top")) }
             }
             if refreshNew {
-                group.addTask { ("new-releases", await fetchAppleChart("new-releases")) }
+                group.addTask { ("new-releases", await fetchRecentlyUpdatedPodcasts()) }
             }
 
             for await (chart, values) in group {
@@ -1738,6 +1738,49 @@ private struct DiscoverView: View {
                 }
                 ApplePodcastChartCache.save(values, for: chart)
             }
+        }
+    }
+
+    /// Apple's RSS chart API exposes ranked charts, not a new-releases chart.
+    /// Use the public iTunes Search API and order returned shows by their latest
+    /// catalog release date instead of requesting a non-existent RSS chart.
+    private func fetchRecentlyUpdatedPodcasts() async -> [ApplePodcastChartItem] {
+        guard var components = URLComponents(string: "https://itunes.apple.com/search") else { return [] }
+        components.queryItems = [
+            URLQueryItem(name: "term", value: "podcast"),
+            URLQueryItem(name: "media", value: "podcast"),
+            URLQueryItem(name: "entity", value: "podcast"),
+            URLQueryItem(name: "country", value: "se"),
+            URLQueryItem(name: "limit", value: "100")
+        ]
+        guard let url = components.url else { return [] }
+
+        do {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 20
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return [] }
+            let decoded = try JSONDecoder().decode(PodcastDirectoryResponse.self, from: data)
+            let formatter = ISO8601DateFormatter()
+            let sorted = decoded.results
+                .filter { $0.artworkURL != nil }
+                .sorted {
+                    let lhs = $0.releaseDate.flatMap { formatter.date(from: $0) } ?? .distantPast
+                    let rhs = $1.releaseDate.flatMap { formatter.date(from: $0) } ?? .distantPast
+                    return lhs > rhs
+                }
+            return sorted.map {
+                ApplePodcastChartItem(
+                    id: String($0.id),
+                    name: $0.title,
+                    artistName: $0.artist,
+                    artworkUrl100: $0.artworkURL,
+                    url: nil
+                )
+            }
+        } catch {
+            return []
         }
     }
 
