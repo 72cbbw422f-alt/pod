@@ -91,11 +91,11 @@ final class PodcastLibraryServiceTests: XCTestCase {
             isAutomaticInboxEpisode: true
         )
         let alreadySavedFile = FileManager.default.temporaryDirectory
-            .appendingPathComponent("poddy-saved-\\(UUID().uuidString).mp3")
+            .appendingPathComponent("poddy-saved-\(UUID().uuidString).mp3")
         let downloadedFile = FileManager.default.temporaryDirectory
-            .appendingPathComponent("poddy-download-\\(UUID().uuidString).mp3")
+            .appendingPathComponent("poddy-download-\(UUID().uuidString).mp3")
         let playedDownloadedFile = FileManager.default.temporaryDirectory
-            .appendingPathComponent("poddy-played-\\(UUID().uuidString).mp3")
+            .appendingPathComponent("poddy-played-\(UUID().uuidString).mp3")
         for file in [alreadySavedFile, downloadedFile, playedDownloadedFile] {
             XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data([1, 2, 3])))
         }
@@ -155,14 +155,14 @@ final class PodcastLibraryServiceTests: XCTestCase {
 
         // Two active automatic files occupy two of the three/four slots.
         // The manually saved file is deliberately excluded from the quota.
-        XCTAssertEqual(limited.map(\\.stableID), ["one"])
-        XCTAssertEqual(limitedToFour.map(\\.stableID), ["one", "stale"])
-        XCTAssertEqual(unlimited.map(\\.stableID), ["one", "stale", "two"])
+        XCTAssertEqual(limited.map(\.stableID), ["one"])
+        XCTAssertEqual(limitedToFour.map(\.stableID), ["one", "stale"])
+        XCTAssertEqual(unlimited.map(\.stableID), ["one", "stale", "two"])
     }
 
     func testPlayedAutomaticEpisodesFollowDeleteAfterListeningSetting() throws {
         let retainedFile = FileManager.default.temporaryDirectory
-            .appendingPathComponent("poddy-played-\\(UUID().uuidString).mp3")
+            .appendingPathComponent("poddy-played-\(UUID().uuidString).mp3")
         XCTAssertTrue(FileManager.default.createFile(atPath: retainedFile.path, contents: Data([1, 2, 3])))
         defer { try? FileManager.default.removeItem(at: retainedFile) }
 
@@ -189,7 +189,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
 
         // Retained played audio consumes the cap when deletion is disabled;
         // with deletion enabled, played episodes are not downloaded again.
-        XCTAssertEqual(keepAfterListening.map(\\.stableID), ["played-missing"])
+        XCTAssertEqual(keepAfterListening.map(\.stableID), ["played-missing"])
         XCTAssertTrue(deleteAfterListening.isEmpty)
     }
 
