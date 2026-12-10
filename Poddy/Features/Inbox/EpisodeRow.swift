@@ -223,6 +223,17 @@ private actor PodcastArtworkDiskCache {
         return data
     }
 }
+private struct PodcastArtworkLoadingEnabledKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
+extension EnvironmentValues {
+    var podcastArtworkLoadingEnabled: Bool {
+        get { self[PodcastArtworkLoadingEnabledKey.self] }
+        set { self[PodcastArtworkLoadingEnabledKey.self] = newValue }
+    }
+}
+
 struct PodcastArtwork: View {
     private static let imageCache: NSCache<NSURL, UIImage> = {
         let cache = NSCache<NSURL, UIImage>()
@@ -237,6 +248,7 @@ struct PodcastArtwork: View {
     var cornerRadius: CGFloat = 12
     @State private var cachedImage: UIImage?
     @State private var loadedArtworkURL: String?
+    @Environment(\.podcastArtworkLoadingEnabled) private var artworkLoadingEnabled
 
     private var color: Color {
         switch tint {
@@ -265,7 +277,10 @@ struct PodcastArtwork: View {
                 .stroke(PoddyTheme.separator, lineWidth: 0.8)
         }
         .accessibilityHidden(true)
-        .task(id: artworkURL) {
+        .task(id: ArtworkLoadingTaskKey(url: artworkURL, enabled: artworkLoadingEnabled)) {
+            // Inactive tabs stay mounted to preserve scroll position, but must not
+            // start fresh artwork work until the user opens that tab.
+            guard artworkLoadingEnabled else { return }
             // Keep the current image during a same-URL task restart. A changed URL
             // is hidden by the loadedArtworkURL check in body, without flashing the
             // placeholder while a valid cached copy is restored.
@@ -305,6 +320,11 @@ struct PodcastArtwork: View {
                 // Keep the placeholder. A later view appearance can retry.
             }
         }
+    }
+
+    private struct ArtworkLoadingTaskKey: Hashable {
+        let url: String?
+        let enabled: Bool
     }
 
     private static func decodeArtwork(_ data: Data) -> UIImage? {
