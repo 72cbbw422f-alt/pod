@@ -532,7 +532,10 @@ struct ContentView: View {
         let safeTime = playback.duration.isFinite && playback.duration > 0
             ? min(nonNegativeTime, playback.duration)
             : nonNegativeTime
-        guard force || abs(safeTime - lastSavedPosition) >= 5 else { return }
+        // Persist progress often enough for crash recovery without forcing
+        // every SwiftData-backed screen to refresh several times per minute.
+        // Pauses, episode changes and completion still force an immediate save.
+        guard force || abs(safeTime - lastSavedPosition) >= 15 else { return }
         guard let episode = selectedEpisode, let stored = storedEpisode(for: episode) else { return }
         stored.playbackPosition = safeTime
         do {
