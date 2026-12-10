@@ -138,9 +138,17 @@ final class PodcastLibraryServiceTests: XCTestCase {
             title: "Två", audioURL: "https://example.com/two.mp3",
             isAutomaticInboxEpisode: true
         )
+        let archivedAutomaticEpisode = StoredEpisode(
+            stableID: "archived-auto", podcastFeedURL: "feed", podcastTitle: "Test",
+            title: "Arkiverat automatiskt avsnitt",
+            audioURL: "https://example.com/archived.mp3",
+            isInInbox: false,
+            isAutomaticInboxEpisode: true
+        )
         let episodes = [
             alreadySaved, alreadyDownloaded, playedButRetained,
-            missingAudioURL, eligibleOne, staleDownloadPath, eligibleTwo
+            missingAudioURL, eligibleOne, staleDownloadPath, eligibleTwo,
+            archivedAutomaticEpisode
         ]
 
         let limited = PodcastLibraryService.automaticDownloadCandidates(
@@ -158,6 +166,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertEqual(limited.map(\.stableID), ["one"])
         XCTAssertEqual(limitedToFour.map(\.stableID), ["one", "stale"])
         XCTAssertEqual(unlimited.map(\.stableID), ["one", "stale", "two"])
+        XCTAssertFalse(unlimited.contains { $0.stableID == "archived-auto" })
     }
 
     func testPlayedAutomaticEpisodesFollowDeleteAfterListeningSetting() throws {
