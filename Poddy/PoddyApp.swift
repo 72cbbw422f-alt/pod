@@ -239,8 +239,24 @@ enum BackgroundEpisodeDownloads {
                 return false
             }
 
-            var hadSuccessfulWork = subscriptions.isEmpty
-            for feedURL in subscriptions.map(\.feedURL) {
+            let now = Date()
+            let refreshInterval: TimeInterval = 30 * 60
+            // BGAppRefreshTask and BGProcessingTask can both be granted around
+            // the same time. Do not fetch every feed twice: process only feeds
+            // that have actually become stale, oldest first. The longer
+            // processing window can then finish automatic audio downloads.
+            let feedURLsToProcess = subscriptions
+                .filter { subscription in
+                    guard let lastRefresh = subscription.lastRefreshedAt else { return true }
+                    return now.timeIntervalSince(lastRefresh) >= refreshInterval
+                }
+                .sorted {
+                    ($0.lastRefreshedAt ?? .distantPast) < ($1.lastRefreshedAt ?? .distantPast)
+                }
+                .map(\.feedURL)
+
+            var hadSuccessfulWork = feedURLsToProcess.isEmpty
+            for feedURL in feedURLsToProcess {
                 guard !Task.isCancelled else { break }
                 do {
                     _ = try await PodcastLibraryService.addOrRefresh(
