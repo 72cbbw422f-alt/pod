@@ -183,8 +183,14 @@ private actor PodcastArtworkDiskCache {
     /// Shares one network request between every visible artwork view using the
     /// same URL. Successful responses are persisted for later view recreation.
     func data(for url: URL) async throws -> Data {
-        if let cached = try? Data(contentsOf: fileURL(for: url)), !cached.isEmpty {
-            return cached
+        let cachedURL = fileURL(for: url)
+        if let cached = try? Data(contentsOf: cachedURL), !cached.isEmpty {
+            if CGImageSourceCreateWithData(cached as CFData, nil) != nil {
+                return cached
+            }
+            // Discard damaged cache entries instead of showing a permanent
+            // placeholder on every subsequent appearance.
+            try? FileManager.default.removeItem(at: cachedURL)
         }
 
         let key = url.absoluteString
@@ -202,8 +208,7 @@ private actor PodcastArtworkDiskCache {
             let maximumArtworkSize = 8 * 1_024 * 1_024
             guard let http = response as? HTTPURLResponse,
                   (200...299).contains(http.statusCode),
-                  let mimeType = response.mimeType?.lowercased(),
-                  mimeType.hasPrefix("image/"),
+                  response.mimeType?.lowercased() != "text/html",
                   !data.isEmpty,
                   data.count <= maximumArtworkSize else {
                 throw URLError(.cannotDecodeContentData)
