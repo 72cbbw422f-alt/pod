@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import BackgroundTasks
+import UserNotifications
 
 @main
 struct PoddyApp: App {
@@ -8,6 +9,10 @@ struct PoddyApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        // iOS suppresses normal notification banners while the app is in the
+        // foreground unless the app explicitly opts in to presentation.
+        UNUserNotificationCenter.current().delegate = PoddyNotificationDelegate.shared
+
         let schema = Schema([
             PodcastSubscription.self,
             StoredEpisode.self,
@@ -171,5 +176,20 @@ enum BackgroundFeedRefresh {
             let success = await refreshOperation.value
             task.setTaskCompleted(success: success)
         }
+    }
+}
+
+
+/// Presents episode alerts even while Poddy is open. Without willPresent,
+/// iOS delivers the notification to the app but shows no banner or sound.
+final class PoddyNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = PoddyNotificationDelegate()
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .sound, .badge])
     }
 }
