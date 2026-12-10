@@ -1110,6 +1110,7 @@ private struct DiscoverView: View {
     @State private var selectedResult: PodcastDirectoryResult?
     @State private var popularPodcasts: [ApplePodcastChartItem] = []
     @State private var newPodcasts: [ApplePodcastChartItem] = []
+    @State private var englishNewPodcasts: [ApplePodcastChartItem] = []
     @State private var isLoadingCharts = false
     @State private var selectedTopChartSource = "combined"
     @State private var combinedTopPodcasts: [ApplePodcastChartItem] = []
@@ -1405,7 +1406,8 @@ private struct DiscoverView: View {
                         }
                     } else if results.isEmpty {
                         chartSection("Populära poddar", subtitle: "Sveriges topplista just nu", podcasts: popularPodcasts, style: .ranked)
-                        chartSection("Aktuella poddar", subtitle: "Poddar med färska avsnitt", podcasts: newPodcasts, style: .new)
+                        chartSection("Nya svenska poddar", subtitle: "Nyligen uppdaterade poddar i svenska katalogen", podcasts: newPodcasts, style: .new)
+                        chartSection("Nya engelskspråkiga poddar", subtitle: "Nyligen uppdaterade poddar i den amerikanska katalogen", podcasts: englishNewPodcasts, style: .new)
 
                         topChartsSection
 
@@ -1872,55 +1874,57 @@ private struct DiscoverView: View {
     @MainActor private func loadDiscoverCharts() async {
         guard !isLoadingCharts else { return }
 
-        // Paint cached content before waiting on the network. Refresh only after
-        // the cache expires so tab switching never waits on Apple's chart service.
         if popularPodcasts.isEmpty {
             popularPodcasts = ApplePodcastChartCache.load("top")
         }
         if newPodcasts.isEmpty {
-            newPodcasts = ApplePodcastChartCache.load("new-releases")
+            newPodcasts = ApplePodcastChartCache.load("new-releases-se")
+        }
+        if englishNewPodcasts.isEmpty {
+            englishNewPodcasts = ApplePodcastChartCache.load("new-releases-en")
         }
 
-        // Refresh each chart independently. If only one cache has expired,
-        // do not redownload the other list as well.
         let refreshPopular = !ApplePodcastChartCache.isFresh("top")
-        let refreshNew = !ApplePodcastChartCache.isFresh("new-releases")
-        guard refreshPopular || refreshNew else { return }
+        let refreshSwedish = !ApplePodcastChartCache.isFresh("new-releases-se")
+        let refreshEnglish = !ApplePodcastChartCache.isFresh("new-releases-en")
+        guard refreshPopular || refreshSwedish || refreshEnglish else { return }
 
         isLoadingCharts = true
         defer { isLoadingCharts = false }
-        // Fetch both lists concurrently, but publish each result as soon as
-        // it arrives. The slower endpoint must not delay the healthy shelf.
         await withTaskGroup(of: (String, [ApplePodcastChartItem]).self) { group in
             if refreshPopular {
                 group.addTask { ("top", await fetchAppleChart("top")) }
             }
-            if refreshNew {
-                group.addTask { ("new-releases", await fetchRecentlyUpdatedPodcasts()) }
+            if refreshSwedish {
+                group.addTask { ("new-releases-se", await fetchRecentlyUpdatedPodcasts(country: "se")) }
+            }
+            if refreshEnglish {
+                group.addTask { ("new-releases-en", await fetchRecentlyUpdatedPodcasts(country: "us")) }
             }
 
             for await (chart, values) in group {
                 guard !values.isEmpty else { continue }
-                if chart == "top" {
-                    popularPodcasts = values
-                } else {
-                    newPodcasts = values
+                switch chart {
+                case "top": popularPodcasts = values
+                case "new-releases-se": newPodcasts = values
+                case "new-releases-en": englishNewPodcasts = values
+                default: continue
                 }
                 ApplePodcastChartCache.save(values, for: chart)
             }
         }
     }
 
-    /// Apple's RSS chart API exposes ranked charts, not a new-releases chart.
-    /// Use the public iTunes Search API and order returned shows by their latest
-    /// catalog release date instead of requesting a non-existent RSS chart.
-    private func fetchRecentlyUpdatedPodcasts() async -> [ApplePodcastChartItem] {
+    /// The iTunes Search API returns catalog shows with their latest release date.
+    /// The US storefront is used as a broad English-language discovery source;
+    /// it is not a strict language filter, so the shelf is labeled accordingly.
+    private func fetchRecentlyUpdatedPodcasts(country: String) async -> [ApplePodcastChartItem] {
         guard var components = URLComponents(string: "https://itunes.apple.com/search") else { return [] }
         components.queryItems = [
             URLQueryItem(name: "term", value: "podcast"),
             URLQueryItem(name: "media", value: "podcast"),
             URLQueryItem(name: "entity", value: "podcast"),
-            URLQueryItem(name: "country", value: "se"),
+            URLQueryItem(name: "country", value: country),
             URLQueryItem(name: "limit", value: "100")
         ]
         guard let url = components.url else { return [] }
