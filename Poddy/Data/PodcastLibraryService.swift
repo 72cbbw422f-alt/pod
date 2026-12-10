@@ -89,6 +89,7 @@ enum PodcastLibraryService {
         let fetchedAt: Date
     }
     private static var previewCache: [String: CachedFeed] = [:]
+    private static var inFlightLoads: [String: Task<ParsedPodcastFeed, Error>] = [:]
     private static let previewCacheLifetime: TimeInterval = 5 * 60
     private static let previewCacheLimit = 8
 
@@ -101,15 +102,30 @@ enum PodcastLibraryService {
            Date().timeIntervalSince(cached.fetchedAt) < previewCacheLifetime {
             return cached.feed
         }
-        let feed = try await loadFeed(from: feedURL)
-        if feed.episodes.count <= 2_000 {
-            if previewCache.count >= previewCacheLimit,
-               let oldestKey = previewCache.min(by: { $0.value.fetchedAt < $1.value.fetchedAt })?.key {
-                previewCache.removeValue(forKey: oldestKey)
-            }
-            previewCache[feedURL] = CachedFeed(feed: feed, fetchedAt: .now)
+        let loadTask: Task<ParsedPodcastFeed, Error>
+        if let existingTask = inFlightLoads[feedURL] {
+            loadTask = existingTask
+        } else {
+            let newTask = Task { try await loadFeed(from: feedURL) }
+            inFlightLoads[feedURL] = newTask
+            loadTask = newTask
         }
-        return feed
+
+        do {
+            let feed = try await loadTask.value
+            inFlightLoads.removeValue(forKey: feedURL)
+            if feed.episodes.count <= 2_000 {
+                if previewCache.count >= previewCacheLimit,
+                   let oldestKey = previewCache.min(by: { $0.value.fetchedAt < $1.value.fetchedAt })?.key {
+                    previewCache.removeValue(forKey: oldestKey)
+                }
+                previewCache[feedURL] = CachedFeed(feed: feed, fetchedAt: .now)
+            }
+            return feed
+        } catch {
+            inFlightLoads.removeValue(forKey: feedURL)
+            throw error
+        }
     }
 
     static func preview(from rawValue: String) async throws -> ParsedPodcastFeed {
