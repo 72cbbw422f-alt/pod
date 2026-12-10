@@ -256,3 +256,14 @@ Användarens senaste prioritering är att få med så mycket som möjligt av den
 - Ändringen pausar nya omslagsladdningsuppgifter i inaktiva, redan monterade flikar och aktiverar dem när respektive flik blir aktiv. Den begränsar därmed konkurrerande bildarbete men bevisar inte att hela omslagsproblemet är löst.
 - Kvar: fysisk iPhone-kontroll av omslagsladdning, scroll-/tryckrespons, faktisk automatisk nedladdning/bakgrundsarbete och full regression mot build 49.
 - Kvarstående byggvarningar: oanvänd URL i `BackupManagementView.swift:166`, kod som aldrig körs i `PodcastStoreBackup.swift:192`, AppIntents-metadata utan AppIntents-beroende samt orienterings-/launch-konfigurationsvarningar. De ska granskas separat.
+
+
+## Verifiering – 10 december 2026 (build 75, bakgrundsdeklaration)
+
+- GitHub Actions-run 48649824173 slutfördes med `success` på commit `f0c2b260837f66648a56a2252e2d3ebdaaf765eb`.
+- Simulatorbygge, enhetstester, arkivering, unsigned IPA-paketering och artefaktuppladdning passerade.
+- Enhetstester: 74 tester, 0 fel.
+- Den arkiverade appens `Info.plist` verifierades i CI: `UIBackgroundModes` innehåller `audio`, `fetch`, `processing`; `BGTaskSchedulerPermittedIdentifiers` innehåller `se.poddy.app.refresh` och `se.poddy.app.downloads`.
+- Artefakt: `Poddy-1.3-build75-unsigned`, ID 16458343414, SHA-256 `fde52d1c909812fee166456a4660e0b348e9e9588dd2a702f2b9d42e19c32fc8`. Detta är en CI-artefakt, inte en praktiskt testad eller användargodkänd IPA.
+- Kvar: faktisk bakgrundskörning och automatiska nedladdningar måste verifieras på fysisk iPhone; iOS bestämmer när BGTask får köras.
+- Omslagsproblemet, scroll-/trycklagg och full regression mot build 49 är fortfarande öppna.
