@@ -1,9 +1,9 @@
 # PODDY – EN SAMLAD ARBETSPLAN OCH REGRESSIONSLOGG
 
-Senast uppdaterad: 2026-12-09
+Senast uppdaterad: 2026-12-10
 Aktiv utvecklingsgren: `main`
 Jämförelseinstallation: Poddy 1.2 (build 49), uppladdad IPA `Poddy_1.2_signed.ipa`.
-Aktuellt CI-bygge: Poddy 1.3 (build 52), unsigned artifact från run 1831. Simulatorbygge, enhetstester, arkivering, paketering och uppladdning är godkända. Detta är inte samma sak som praktiskt godkänd enhetstestning.
+Aktuellt CI-bygge: Poddy 1.3 (build 75), unsigned artifact från run 48656341381 på commit `870aa550924a29e8b9787453192241b9ac3c4a89`. Simulatorbygge, 74 enhetstester, arkivering, paketering och uppladdning är godkända. Detta är inte samma sak som praktiskt godkänd enhetstestning.
 
 ## Arbetsregler – gäller hela projektet
 1. Allt arbete och alla godkända ändringar samlas på `main`. Inga parallella utvecklingsspår eller sidogrenar används som källa för nya ändringar utan uttryckligt beslut.
@@ -267,3 +267,14 @@ Användarens senaste prioritering är att få med så mycket som möjligt av den
 - Artefakt: `Poddy-1.3-build75-unsigned`, ID 16458343414, SHA-256 `fde52d1c909812fee166456a4660e0b348e9e9588dd2a702f2b9d42e19c32fc8`. Detta är en CI-artefakt, inte en praktiskt testad eller användargodkänd IPA.
 - Kvar: faktisk bakgrundskörning och automatiska nedladdningar måste verifieras på fysisk iPhone; iOS bestämmer när BGTask får köras.
 - Omslagsproblemet, scroll-/trycklagg och full regression mot build 49 är fortfarande öppna.
+
+
+## Verifiering – 10 december 2026 (build 75, aktiv flik och detaljräkning)
+
+- GitHub Actions-run 48656341381, försök 3, slutfördes med `success` på commit `870aa550924a29e8b9787453192241b9ac3c4a89`.
+- Simulatorbygge, samtliga enhetstester, arkivering, unsigned IPA-paketering och artefaktuppladdning passerade.
+- Enhetstester: 74 tester, 0 fel.
+- Artefakt: `Poddy-1.3-build75-unsigned`, ID 16462707078. CI-artefakt; inte praktiskt testad eller användargodkänd IPA.
+- Denna commit minskar upprepad beräkning av aktiva avsnitt i podcastdetaljens vy genom att beräkna antalet en gång i `body` och återanvända värdet i rubrik/väljare och avsnittsinnehåll. Standardvalet Aktiva och sorteringsbeteendet är oförändrade.
+- CI-körningen verifierade 74 tester utan fel. Kvarstående varningar: oanvänd URL i `BackupManagementView.swift:166`, kod som aldrig körs i `PodcastStoreBackup.swift:192`, AppIntents-metadata utan AppIntents-beroende samt orienterings-/launch-konfiguration. Dessa ska granskas utan att dölja varningarna.
+- Fortfarande öppet: fysisk iPhone-kontroll av omslagsladdning, scroll-/tryckrespons, automatisk bakgrundsnedladdning, notiser och full regression mot build 49.
