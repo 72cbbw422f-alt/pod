@@ -337,9 +337,14 @@ struct LibraryView: View {
                 || RSSFeedParser.cleanHTML(subscription.summary).localizedCaseInsensitiveContains(query)
                 || subscription.feedURL.localizedCaseInsensitiveContains(query)
         }
+        // Swift's sort is not stable. When subscriptions share the same
+        // addedAt timestamp, comparing only that date can produce a different
+        // row order after unrelated SwiftData updates. Use the feed URL as a
+        // deterministic final key so scrolling rows keep their positions.
         return matching.sorted { lhs, rhs in
             if lhs.isPinned != rhs.isPinned { return lhs.isPinned && !rhs.isPinned }
-            return lhs.addedAt > rhs.addedAt
+            if lhs.addedAt != rhs.addedAt { return lhs.addedAt > rhs.addedAt }
+            return lhs.feedURL.localizedStandardCompare(rhs.feedURL) == .orderedAscending
         }
     }
 
