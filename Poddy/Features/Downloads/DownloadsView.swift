@@ -11,7 +11,7 @@ struct DownloadsView: View {
 
     @Query(
         filter: #Predicate<StoredEpisode> { $0.isAutomaticInboxEpisode && $0.isInInbox },
-        sort: \\StoredEpisode.firstSeenAt,
+        sort: \StoredEpisode.firstSeenAt,
         order: .reverse
     )
     private var automaticInboxEpisodes: [StoredEpisode]
