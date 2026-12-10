@@ -1018,4 +1018,23 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertFalse(subscription.usesGlobalOutroSkip)
     }
 
+    func testEffectiveDeleteAfterListeningRespectsGlobalAndPodcastOverrides() {
+        let subscription = PodcastSubscription(
+            feedURL: "https://example.com/delete-preference.xml",
+            title: "Inställningstest"
+        )
+
+        subscription.usesGlobalDeleteAfterListening = true
+        subscription.deleteAfterListening = false
+        XCTAssertTrue(subscription.effectiveDeleteAfterListening(globalDefault: true))
+        XCTAssertFalse(subscription.effectiveDeleteAfterListening(globalDefault: false))
+
+        subscription.usesGlobalDeleteAfterListening = false
+        subscription.deleteAfterListening = true
+        XCTAssertTrue(subscription.effectiveDeleteAfterListening(globalDefault: false))
+
+        subscription.deleteAfterListening = false
+        XCTAssertFalse(subscription.effectiveDeleteAfterListening(globalDefault: true))
+    }
+
 }
