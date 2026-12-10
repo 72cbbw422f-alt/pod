@@ -13,6 +13,7 @@ struct LibraryView: View {
         var saved = 0
         var history = 0
         var downloads = 0
+        var newByFeed: [String: Int] = [:]
     }
 
     let onPlay: (Episode) -> Void
@@ -43,7 +44,7 @@ struct LibraryView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
-                    let counts = episodeCounts
+                    let snapshot = episodeCounts
                     HStack(alignment: .center, spacing: 11) {
                         PoddyMascotView(pose: .library, size: 82)
                         VStack(alignment: .leading, spacing: 5) {
@@ -78,7 +79,7 @@ struct LibraryView: View {
                     if let refreshMessage {
                         Text(refreshMessage).font(.footnote.weight(.medium)).foregroundStyle(PoddyTheme.secondaryInk)
                     }
-                    libraryShortcuts(counts: counts)
+                    libraryShortcuts(counts: snapshot)
 
                     Text("PODDAR I DITT BIBLIOTEK")
                         .font(.system(size: 10, weight: .bold))
@@ -143,10 +144,9 @@ struct LibraryView: View {
                                 }
                                 .padding(.bottom, 4)
                             }
-                        let unreadCounts = newEpisodeCounts
                         LazyVStack(spacing: 0) {
                             ForEach(filteredSubscriptions, id: \.feedURL) { subscription in
-                                let newCount = unreadCounts[subscription.feedURL, default: 0]
+                                let newCount = snapshot.newByFeed[subscription.feedURL, default: 0]
                                 NavigationLink {
                                     PodcastDetailView(subscription: subscription, onPlay: onPlay, isPlayingEpisode: isPlayingEpisode, onTogglePlayback: onTogglePlayback, onUnsubscribe: { unsubscribe(subscription) })
                                 } label: {
@@ -258,10 +258,16 @@ struct LibraryView: View {
 
     /// Calculate all shortcut totals in one pass. Separate filter calls caused
     /// repeated full-library scans every time the overview body was recomputed.
+    /// Calculate overview totals and per-podcast unread counts together.
+    /// Two independent scans made every SwiftUI body refresh traverse the
+    /// entire active episode set twice, including while typing or navigating.
     private var episodeCounts: EpisodeCounts {
         var counts = EpisodeCounts()
         for episode in allEpisodes {
-            if episode.isInInbox && !episode.isPlayed { counts.inbox += 1 }
+            if episode.isInInbox && !episode.isPlayed {
+                counts.inbox += 1
+                counts.newByFeed[episode.podcastFeedURL, default: 0] += 1
+            }
             if !episode.isPlayed && episode.playbackPosition > 5 { counts.inProgress += 1 }
             if episode.isSaved { counts.saved += 1 }
             if episode.isPlayed { counts.history += 1 }
@@ -311,17 +317,6 @@ struct LibraryView: View {
             }
             .buttonStyle(.plain)
         }
-    }
-
-    /// Build the per-podcast unread count in one pass. Filtering the entire
-    /// episode collection once for every visible subscription made library
-    /// rendering scale as podcasts × episodes for large imported OPML libraries.
-    private var newEpisodeCounts: [String: Int] {
-        var counts: [String: Int] = [:]
-        for episode in allEpisodes where episode.isInInbox && !episode.isPlayed {
-            counts[episode.podcastFeedURL, default: 0] += 1
-        }
-        return counts
     }
 
     private func episodeCount(for subscription: PodcastSubscription) -> Int {
