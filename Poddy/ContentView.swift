@@ -646,8 +646,8 @@ private struct HomeView: View {
         sort: [SortDescriptor(\StoredEpisode.firstSeenAt, order: .reverse)]
     )
     private var currentEpisodes: [StoredEpisode]
-    @Query(sort: \\PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
-    @Query(sort: \\QueuedEpisode.position, order: .forward) private var queue: [QueuedEpisode]
+    @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
+    @Query(sort: \QueuedEpisode.position, order: .forward) private var queue: [QueuedEpisode]
     @State private var isFeaturedDescriptionExpanded = false
     @State private var expandedHomeEpisodeID: String?
     @State private var queuePersistenceError: String?
