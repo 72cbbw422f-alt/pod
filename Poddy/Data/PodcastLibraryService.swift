@@ -201,15 +201,18 @@ enum PodcastLibraryService {
                     let automaticInboxDescriptor = FetchDescriptor<StoredEpisode>(
                         predicate: #Predicate {
                             $0.podcastFeedURL == feedURL &&
-                            $0.isAutomaticInboxEpisode &&
-                            !$0.isPlayed
+                            $0.isAutomaticInboxEpisode
                         },
                         sortBy: [SortDescriptor(\.publishedAt, order: .reverse)]
                     )
                     let automaticInboxEpisodes = try context.fetch(automaticInboxDescriptor)
+                    let deleteAfterListening = subscription.usesGlobalDeleteAfterListening
+                        ? UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
+                        : subscription.deleteAfterListening
                     let candidates = automaticDownloadCandidates(
                         from: automaticInboxEpisodes,
-                        limit: downloadLimit
+                        limit: downloadLimit,
+                        deleteAfterListening: deleteAfterListening
                     )
                     for episode in candidates {
                         guard let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
@@ -247,21 +250,33 @@ enum PodcastLibraryService {
         }
     }
 
-    /// Applies the configured cap to eligible downloads, not to the raw feed order.
-    /// Saved episodes and episodes with a real local file do not consume the limit.
-    /// A persisted path alone is not proof of a download: app updates, restores,
-    /// or older storage locations can leave metadata pointing at a missing file.
-    static func automaticDownloadCandidates(from episodes: [StoredEpisode], limit: Int) -> [StoredEpisode] {
+    /// Applies the per-podcast cap to the total active automatic-download set.
+    /// Existing automatic downloads consume slots; manually saved episodes do not.
+    /// Missing files are eligible again even when stale download metadata remains.
+    /// When delete-after-listening is enabled, played episodes are neither retained
+    /// in the active set nor downloaded again. Otherwise played downloads remain active
+    /// and a missing played file can be recovered like any other automatic download.
+    static func automaticDownloadCandidates(
+        from episodes: [StoredEpisode],
+        limit: Int,
+        deleteAfterListening: Bool
+    ) -> [StoredEpisode] {
         let fileManager = FileManager.default
-        let eligible = episodes.filter { episode in
-            let hasExistingLocalFile = episode.downloadedAudioPath.map {
-                fileManager.fileExists(atPath: $0)
-            } ?? false
-            return !episode.isSaved &&
-                !hasExistingLocalFile &&
+        func hasExistingLocalFile(_ episode: StoredEpisode) -> Bool {
+            guard let path = episode.downloadedAudioPath else { return false }
+            return fileManager.fileExists(atPath: path)
+        }
+
+        let activeEpisodes = episodes.filter { episode in
+            !episode.isSaved && (!deleteAfterListening || !episode.isPlayed)
+        }
+        let activeDownloadCount = activeEpisodes.filter(hasExistingLocalFile).count
+        let eligible = activeEpisodes.filter { episode in
+            !hasExistingLocalFile(episode) &&
                 episode.audioURL.flatMap(URL.init(string:)) != nil
         }
-        return limit > 0 ? Array(eligible.prefix(limit)) : eligible
+        let remainingSlots = limit > 0 ? max(0, limit - activeDownloadCount) : eligible.count
+        return Array(eligible.prefix(remainingSlots))
     }
 
     /// Removes a subscription under the same per-feed gate used by refreshes.
