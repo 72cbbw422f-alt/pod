@@ -14,17 +14,18 @@ enum OPMLImportService {
     static func importSubscriptions(
         _ entries: [OPMLSubscription],
         into context: ModelContext,
-        concurrencyLimit: Int = 6
+        concurrencyLimit: Int = 8
     ) async throws -> ResultSummary {
         guard !entries.isEmpty else { throw OPMLTransferError.noFeeds }
 
         var parsedFeeds: [ParsedPodcastFeed] = []
         parsedFeeds.reserveCapacity(entries.count)
         var failures: [String] = []
-        let workerCount = max(1, min(concurrencyLimit, 6))
+        let workerCount = max(1, min(concurrencyLimit, 8))
 
         // Keep all feeds in one bounded work queue. A slow publisher no longer
-        // blocks the next group of feeds from starting.
+        // blocks the next group of feeds from starting. Keep concurrency bounded
+        // to avoid overwhelming shared podcast-host infrastructure.
         let results = await withTaskGroup(of: (Int, String, ParsedPodcastFeed?).self) { group in
             var nextIndex = 0
             let initialCount = min(workerCount, entries.count)
