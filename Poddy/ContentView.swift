@@ -871,19 +871,8 @@ private struct HomeView: View {
                                                     homeEpisodeAction("text.line.first.and.arrowtriangle.forward", "Kö") { addToQueue(stored) }
                                                     homeEpisodeAction(stored.isSaved ? "bookmark.fill" : "bookmark", stored.isSaved ? "Sparat" : "Spara") { toggleSaved(stored) }
                                                     homeEpisodeAction(stored.isPlayed ? "arrow.uturn.backward.circle" : "checkmark.circle", stored.isPlayed ? "Ospelat" : "Spelad") {
-                                                        let wasPlayed = stored.isPlayed
-                                                        let wasInCurrent = stored.isInCurrent
-                                                        let wasInInbox = stored.isInInbox
-                                                        let previousPlaybackPosition = stored.playbackPosition
-                                                        stored.isPlayed.toggle()
-                                                        if stored.isPlayed {
-                                                            stored.isInCurrent = false
-                                                            stored.isInInbox = false
-                                                            stored.playbackPosition = 0
-                                                        } else if wasPlayed {
-                                                            stored.isInCurrent = true
-                                                            stored.isInInbox = true
-                                                        }
+                                                        setPlayedManually(stored, played: !stored.isPlayed)
+                                                    }
                                                         saveHomeChanges("Avsnittets status kunde inte sparas") {
                                                             stored.isPlayed = wasPlayed
                                                             stored.isInCurrent = wasInCurrent
@@ -1098,6 +1087,74 @@ private struct HomeView: View {
         stored.isSaved.toggle()
         saveHomeChanges("Sparstatusen kunde inte uppdateras") {
             stored.isSaved = previousValue
+        }
+    }
+
+    /// Handles the explicit "played" action, including the podcast-specific
+    /// delete-after-listening preference. Persist metadata before deleting audio
+    /// so a failed database write never destroys an otherwise valid download.
+    private func setPlayedManually(_ stored: StoredEpisode, played: Bool) {
+        let feedURL = stored.podcastFeedURL
+        let descriptor = FetchDescriptor<PodcastSubscription>(
+            predicate: #Predicate { $0.feedURL == feedURL }
+        )
+        let subscription = try? modelContext.fetch(descriptor).first
+        let deleteAfterListening = subscription.map {
+            $0.usesGlobalDeleteAfterListening
+                ? UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
+                : $0.deleteAfterListening
+        } ?? false
+        let shouldDeleteDownload = played && deleteAfterListening && !stored.isSaved
+        let previousPlayed = stored.isPlayed
+        let previousCurrent = stored.isInCurrent
+        let previousInbox = stored.isInInbox
+        let previousPosition = stored.playbackPosition
+        let previousPath = stored.downloadedAudioPath
+        let previousDate = stored.downloadedAt
+
+        stored.isPlayed = played
+        if played {
+            stored.isInCurrent = false
+            stored.isInInbox = false
+            stored.playbackPosition = 0
+            if shouldDeleteDownload {
+                stored.downloadedAudioPath = nil
+                stored.downloadedAt = nil
+            }
+        } else {
+            stored.isInCurrent = true
+            stored.isInInbox = true
+        }
+
+        do {
+            try modelContext.save()
+        } catch {
+            stored.isPlayed = previousPlayed
+            stored.isInCurrent = previousCurrent
+            stored.isInInbox = previousInbox
+            stored.playbackPosition = previousPosition
+            stored.downloadedAudioPath = previousPath
+            stored.downloadedAt = previousDate
+            queuePersistenceError = "Avsnittets status kunde inte sparas: \\(error.localizedDescription)"
+            return
+        }
+
+        guard shouldDeleteDownload, let path = previousPath else { return }
+        do {
+            if FileManager.default.fileExists(atPath: path) {
+                try FileManager.default.removeItem(at: URL(fileURLWithPath: path))
+            }
+        } catch {
+            // Restore retryable download metadata if the file could not be removed.
+            stored.downloadedAudioPath = path
+            stored.downloadedAt = previousDate
+            do {
+                try modelContext.save()
+            } catch {
+                queuePersistenceError = "Nedladdningen kunde inte återställas efter filfelet: \\(error.localizedDescription)"
+                return
+            }
+            queuePersistenceError = "Den lokala ljudfilen kunde inte raderas: \\(error.localizedDescription)"
         }
     }
 
