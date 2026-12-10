@@ -1109,6 +1109,10 @@ private struct DiscoverView: View {
     @State private var popularPodcasts: [ApplePodcastChartItem] = []
     @State private var newPodcasts: [ApplePodcastChartItem] = []
     @State private var isLoadingCharts = false
+    @State private var selectedTopChartSource = "combined"
+    @State private var combinedTopPodcasts: [ApplePodcastChartItem] = []
+    @State private var isLoadingCombinedTopChart = false
+    @State private var combinedTopChartError: String?
     @State private var listeningHistory: [StoredEpisode] = []
     @State private var personalizedPodcastRecommendations: [PodcastDirectoryResult] = []
     @State private var personalizedPodcastReasons: [Int: String] = [:]
@@ -1554,72 +1558,151 @@ private struct DiscoverView: View {
     }
 
     private var topChartsSection: some View {
-        VStack(alignment: .leading, spacing: 11) {
+        VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Topplistor")
                     .font(PoddyTheme.sectionFont())
                     .foregroundStyle(PoddyTheme.ink)
-                Text("Upptäck vad som trendar på olika plattformar")
+                Text("Se vilka poddar som toppar listorna just nu")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(PoddyTheme.secondaryInk)
             }
 
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 9) {
-                    topChartLink(
-                        title: "Apple Podcasts",
-                        subtitle: "Officiell topplista",
-                        symbol: "apple.logo",
-                        url: "https://podcasts.apple.com/se/charts"
-                    )
-                    topChartLink(
-                        title: "Spotify",
-                        subtitle: "Sveriges topplista",
-                        symbol: "waveform",
-                        url: "https://podcastcharts.byspotify.com/se/top-podcasts"
-                    )
-                    topChartLink(
-                        title: "Sverige – samlat",
-                        subtitle: "Apple, Spotify m.fl.",
-                        symbol: "chart.bar.xaxis",
-                        url: "https://chart.haus/en/country/se.html"
-                    )
+                HStack(spacing: 8) {
+                    topChartSourceButton("Sverige totalt", id: "combined", symbol: "chart.bar.fill")
+                    topChartSourceButton("Apple Podcasts", id: "apple", symbol: "apple.logo")
                 }
             }
 
-            Text("Den samlade listan bygger på offentliga topplistor från flera plattformar. Data: Charthaus, chart.haus.")
-                .font(.system(size: 9, weight: .medium))
-                .foregroundStyle(PoddyTheme.secondaryInk)
-                .fixedSize(horizontal: false, vertical: true)
+            if selectedTopChartSource == "combined" {
+                if !combinedTopPodcasts.isEmpty {
+                    chartSection(
+                        "Sverige totalt",
+                        subtitle: "Sammanvägd lista från Apple, Spotify och svenska mätkällor",
+                        podcasts: combinedTopPodcasts,
+                        style: .ranked
+                    )
+                } else if isLoadingCombinedTopChart {
+                    ProgressView("Hämtar svenska topplistan…")
+                        .tint(PoddyTheme.accent)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    VStack(alignment: .leading, spacing: 7) {
+                        Text(combinedTopChartError ?? "Topplistan kunde inte hämtas just nu.")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                        Button("Försök igen") { Task { await loadCombinedTopChart(force: true) } }
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(PoddyTheme.accent)
+                    }
+                }
+                Text("Data: Charthaus, chart.haus. Listan sammanväger offentliga topplistor från bland annat Apple Podcasts, Spotify och Poddindex.")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(PoddyTheme.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                chartSection(
+                    "Apple Podcasts Sverige",
+                    subtitle: "Apples officiella topplista",
+                    podcasts: popularPodcasts,
+                    style: .ranked
+                )
+            }
+        }
+        .task {
+            await loadCombinedTopChart()
+            if popularPodcasts.isEmpty { await loadDiscoverCharts() }
         }
     }
 
-    private func topChartLink(title: String, subtitle: String, symbol: String, url: String) -> some View {
-        Link(destination: URL(string: url)!) {
-            HStack(spacing: 8) {
-                Image(systemName: symbol)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(PoddyTheme.accent)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(PoddyTheme.ink)
-                        .lineLimit(1)
-                    Text(subtitle)
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(PoddyTheme.secondaryInk)
-                        .lineLimit(1)
-                }
-                Image(systemName: "arrow.up.right")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(PoddyTheme.secondaryInk)
+    private func topChartSourceButton(_ title: String, id: String, symbol: String) -> some View {
+        Button {
+            selectedTopChartSource = id
+            if id == "combined" && combinedTopPodcasts.isEmpty {
+                Task { await loadCombinedTopChart() }
+            } else if id == "apple" && popularPodcasts.isEmpty {
+                Task { await loadDiscoverCharts() }
             }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
+                Text(title).font(.system(size: 11, weight: .semibold))
+            }
+            .foregroundStyle(selectedTopChartSource == id ? .white : PoddyTheme.ink)
             .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(PoddyTheme.surface, in: Capsule())
-            .overlay(Capsule().stroke(PoddyTheme.separator, lineWidth: 1))
+            .padding(.vertical, 9)
+            .background(selectedTopChartSource == id ? PoddyTheme.accent : PoddyTheme.surface, in: Capsule())
+            .overlay(Capsule().stroke(PoddyTheme.separator, lineWidth: selectedTopChartSource == id ? 0 : 1))
         }
         .buttonStyle(.plain)
+    }
+
+    @MainActor private func loadCombinedTopChart(force: Bool = false) async {
+        guard !isLoadingCombinedTopChart else { return }
+        if !force, !combinedTopPodcasts.isEmpty { return }
+        isLoadingCombinedTopChart = true
+        combinedTopChartError = nil
+        defer { isLoadingCombinedTopChart = false }
+
+        guard let url = URL(string: "https://api.chart.haus/language-charts/sv?limit=25") else {
+            combinedTopChartError = "Ogiltig adress till topplistan."
+            return
+        }
+        do {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 18
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+                combinedTopChartError = "Topplistan svarade inte som förväntat."
+                return
+            }
+            let root = try JSONSerialization.jsonObject(with: data)
+            let dictionaries = Self.chartDictionaries(in: root)
+            let parsed = dictionaries.compactMap { item -> ApplePodcastChartItem? in
+                func string(_ keys: [String]) -> String? {
+                    for key in keys {
+                        if let value = item[key] as? String, !value.isEmpty { return value }
+                    }
+                    return nil
+                }
+                guard let name = string(["title", "name", "podcast_name", "podcastTitle"]) else { return nil }
+                let publisher = string(["publisher", "publisher_name", "artist", "author", "creator"]) ?? ""
+                let id = string(["id", "uuid", "podcast_id", "slug"]) ?? name
+                let artwork = string(["artwork_url", "artwork", "image_url", "image", "cover_url", "thumbnail"])
+                    .flatMap(URL.init(string:))
+                let page = string(["url", "link", "web_url"]).flatMap(URL.init(string:))
+                return ApplePodcastChartItem(
+                    id: id,
+                    name: name,
+                    artistName: publisher,
+                    artworkUrl100: artwork,
+                    url: page
+                )
+            }
+            var seen = Set<String>()
+            let unique = parsed.filter { seen.insert($0.name.lowercased()).inserted }
+            guard !unique.isEmpty else {
+                combinedTopChartError = "Topplistan hämtades, men formatet kunde inte läsas."
+                return
+            }
+            combinedTopPodcasts = Array(unique.prefix(25))
+        } catch {
+            combinedTopChartError = "Kunde inte hämta topplistan. Kontrollera anslutningen och försök igen."
+        }
+    }
+
+    private static func chartDictionaries(in value: Any) -> [[String: Any]] {
+        if let array = value as? [Any] {
+            return array.flatMap { chartDictionaries(in: $0) }
+        }
+        guard let dictionary = value as? [String: Any] else { return [] }
+        let keys = Set(dictionary.keys)
+        if keys.contains("title") || keys.contains("name") || keys.contains("podcast_name") || keys.contains("podcastTitle") {
+            return [dictionary]
+        }
+        return dictionary.values.flatMap { chartDictionaries(in: $0) }
     }
 
     private func openCategory(title: String, searchTerm: String) {
