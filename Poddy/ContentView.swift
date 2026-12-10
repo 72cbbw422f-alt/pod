@@ -1265,6 +1265,14 @@ private struct DiscoverView: View {
                                     categoryTile("Humor", searchTerm: "humor", symbol: "face.smiling.fill", color: Color(red: 0.58, green: 0.38, blue: 0.58))
                                 }
                             }
+                            // Category artwork is static UI. Do not animate it when
+                            // unrelated Discover state (charts, search, recommendations)
+                            // changes, and render the illustration stack as one stable layer.
+                            .transaction { transaction in
+                                transaction.animation = nil
+                                transaction.disablesAnimations = true
+                            }
+                            .drawingGroup()
                         }
                     }
 
