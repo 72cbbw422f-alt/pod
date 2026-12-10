@@ -235,3 +235,13 @@ Användarens senaste prioritering är att få med så mycket som möjligt av den
 - Fortfarande ej verifierat på fysisk iPhone: faktisk automatisk nedladdning, bakgrundsbehandling, nätverksbegränsningar och återförsöksflödet i UI.
 - Omslagsproblemet och rapporterad scroll-/trycklagg är fortfarande öppna. Ingen osäker omslagscache-omskrivning har gjorts; nästa steg är att hitta reproducerbar orsak och mäta prestanda innan ändringar.
 - Build 75 skickas inte som testklar enbart på grund av grön CI. Full regressionskontroll och samlad praktisk verifiering återstår.
+
+## Verifiering – 10 december 2026 (build 75, commit 7b0dac1)
+
+- GitHub Actions-run 48629755535, försök 2, slutfördes med `success` på commit `7b0dac15e6bb03e8e6b0376491a59015fef16425`.
+- Simulatorbygge, enhetstester, arkivering, unsigned IPA-paketering och artefaktuppladdning passerade.
+- Enhetstester: 74 tester, 0 fel.
+- Artefakt: `Poddy-1.3-build75-unsigned`, artefakt-ID 16450009196, SHA-256 `edbe8553cfb25c92306486bb1ac513855631bc486bc23c09d620a253c124f291`. CI-artefakt, inte praktiskt testad eller godkänd för användartest.
+- Regressionstest tillagt för att arkiverade automatiska Inbox-avsnitt (`isInInbox == false`) inte ska väljas för automatisk nedladdning igen.
+- Kvarstående CI-varningar: oanvänd URL i `BackupManagementView.swift:166`, kod som aldrig körs i `PodcastStoreBackup.swift:192`, AppIntents-metadata utan AppIntents-beroende samt gränssnittsorientering/launch-konfiguration. Dessa är inte bevis på att funktionerna är fel, men ska granskas separat.
+- Omslagsladdning, scroll-/trycklagg, automatisk nedladdning på fysisk iPhone och full regression mot build 49 är fortfarande öppna. Grön CI ersätter inte dessa tester.
