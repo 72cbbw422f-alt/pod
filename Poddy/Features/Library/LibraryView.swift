@@ -656,26 +656,26 @@ private struct PodcastDetailView: View {
                                         .buttonStyle(.plain)
                                         .accessibilityLabel("Information om \(stored.title)")
                                         Spacer(minLength: 2)
-                                        if selectedSection == "current" || stored.isInCurrent {
-                                            let episode = makeEpisode(stored)
-                                            let isPlaying = isPlayingEpisode(episode)
-                                            Button { onTogglePlayback(episode) } label: {
-                                                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                                                    .font(.system(size: 13, weight: .bold))
-                                                    .foregroundStyle(.white).frame(width: 36, height: 36)
-                                                    .background(PoddyTheme.accent, in: Circle())
-                                            }
-                                            .buttonStyle(.plain)
-                                            .disabled(episode.audioURL == nil)
-                                            .accessibilityLabel(isPlaying ? "Pausa \(stored.title)" : "Spela \(stored.title)")
+                                        // Keep playback available for every feed episode, including
+                                        // older episodes that have not yet been added to the active library.
+                                        let episode = makeEpisode(stored)
+                                        let isPlaying = isPlayingEpisode(episode)
+                                        Button { onTogglePlayback(episode) } label: {
+                                            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                                                .font(.system(size: 13, weight: .bold))
+                                                .foregroundStyle(.white).frame(width: 36, height: 36)
+                                                .background(PoddyTheme.accent, in: Circle())
                                         }
+                                        .buttonStyle(.plain)
+                                        .disabled(episode.audioURL == nil)
+                                        .accessibilityLabel(isPlaying ? "Pausa \(stored.title)" : "Spela \(stored.title)")
+
                                         if selectedSection == "all" && stored.isInCurrent {
                                             Image(systemName: "checkmark.circle.fill")
                                                 .font(.system(size: 19, weight: .semibold))
                                                 .foregroundStyle(PoddyTheme.turquoise)
                                                 .accessibilityLabel("Finns bland aktiva avsnitt")
-                                        }
-                                        if selectedSection == "all" && !stored.isInCurrent {
+                                        } else if selectedSection == "all" && !stored.isInCurrent {
                                             Button { Task { await addToCurrent(stored) } } label: {
                                                 Image(systemName: "plus.circle.fill")
                                                     .font(.system(size: 22, weight: .semibold))
