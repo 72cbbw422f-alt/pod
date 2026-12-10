@@ -450,20 +450,17 @@ private struct PodcastDetailView: View {
     @State private var infoEpisode: StoredEpisode?
     @State private var showingUnsubscribeConfirmation = false
 
-    private var activeEpisodeCount: Int {
-        allEpisodes.reduce(into: 0) { count, episode in
+    var body: some View {
+        let activeEpisodeCount = allEpisodes.reduce(into: 0) { count, episode in
             if episode.isInCurrent { count += 1 }
         }
-    }
 
-
-    var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 podcastHeader
                 podcastDescription
-                libraryHeadingAndPicker
-                episodeContent
+                libraryHeadingAndPicker(activeEpisodeCount: activeEpisodeCount)
+                episodeContent(activeEpisodeCount: activeEpisodeCount)
                 refreshStatus
             }
             .padding(18)
@@ -576,7 +573,7 @@ private struct PodcastDetailView: View {
     }
 
     @ViewBuilder
-    private var libraryHeadingAndPicker: some View {
+    private func libraryHeadingAndPicker(activeEpisodeCount: Int) -> some View {
                         Text("AVSNITTSBIBLIOTEK")
                             .font(.system(size: 10, weight: .bold))
                             .tracking(1.2)
@@ -610,7 +607,7 @@ private struct PodcastDetailView: View {
     }
 
     @ViewBuilder
-    private var episodeContent: some View {
+    private func episodeContent(activeEpisodeCount: Int) -> some View {
                         // Index queue membership once instead of scanning the queue per row.
                         let queuedEpisodeIDs = Set(queuedItems.map(\.episodeID))
                         if allEpisodes.isEmpty {
