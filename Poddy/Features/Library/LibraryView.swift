@@ -265,8 +265,10 @@ struct LibraryView: View {
             if !episode.isPlayed && episode.playbackPosition > 5 { counts.inProgress += 1 }
             if episode.isSaved { counts.saved += 1 }
             if episode.isPlayed { counts.history += 1 }
-            if let path = episode.downloadedAudioPath,
-               FileManager.default.fileExists(atPath: path) {
+            // Avoid synchronous filesystem checks while SwiftUI recomputes
+            // the library overview. The downloads screen verifies file existence
+            // when it actually needs to open or play a local file.
+            if episode.downloadedAudioPath != nil {
                 counts.downloads += 1
             }
         }
