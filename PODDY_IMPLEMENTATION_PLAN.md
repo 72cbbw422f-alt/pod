@@ -245,3 +245,14 @@ Användarens senaste prioritering är att få med så mycket som möjligt av den
 - Regressionstest tillagt för att arkiverade automatiska Inbox-avsnitt (`isInInbox == false`) inte ska väljas för automatisk nedladdning igen.
 - Kvarstående CI-varningar: oanvänd URL i `BackupManagementView.swift:166`, kod som aldrig körs i `PodcastStoreBackup.swift:192`, AppIntents-metadata utan AppIntents-beroende samt gränssnittsorientering/launch-konfiguration. Dessa är inte bevis på att funktionerna är fel, men ska granskas separat.
 - Omslagsladdning, scroll-/trycklagg, automatisk nedladdning på fysisk iPhone och full regression mot build 49 är fortfarande öppna. Grön CI ersätter inte dessa tester.
+
+
+## Verifiering – 10 december 2026 (build 75, omslagsbelastning per aktiv flik)
+
+- GitHub Actions-run 48641252687 slutfördes med `success` på commit `40cf12fcd9fc4d7607acca706cbf8a23e429cb3f`.
+- Simulatorbygge, enhetstester, arkivering, unsigned IPA-paketering och artefaktuppladdning passerade.
+- Enhetstester: 74 tester, 0 fel.
+- Artefakt: `Poddy-1.3-build75-unsigned`, artefakt-ID 16453384639, SHA-256 `df271568e49a04b2a187676243a9845a2fde6d29a88c3acf00748508208fd268`. Detta är en CI-artefakt, inte en praktiskt testad eller användargodkänd IPA.
+- Ändringen pausar nya omslagsladdningsuppgifter i inaktiva, redan monterade flikar och aktiverar dem när respektive flik blir aktiv. Den begränsar därmed konkurrerande bildarbete men bevisar inte att hela omslagsproblemet är löst.
+- Kvar: fysisk iPhone-kontroll av omslagsladdning, scroll-/tryckrespons, faktisk automatisk nedladdning/bakgrundsarbete och full regression mot build 49.
+- Kvarstående byggvarningar: oanvänd URL i `BackupManagementView.swift:166`, kod som aldrig körs i `PodcastStoreBackup.swift:192`, AppIntents-metadata utan AppIntents-beroende samt orienterings-/launch-konfigurationsvarningar. De ska granskas separat.
