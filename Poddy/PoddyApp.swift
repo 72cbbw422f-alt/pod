@@ -240,7 +240,7 @@ enum BackgroundEpisodeDownloads {
             }
 
             var hadSuccessfulWork = subscriptions.isEmpty
-            for feedURL in subscriptions.map(\\.feedURL) {
+            for feedURL in subscriptions.map(\.feedURL) {
                 guard !Task.isCancelled else { break }
                 do {
                     _ = try await PodcastLibraryService.addOrRefresh(
