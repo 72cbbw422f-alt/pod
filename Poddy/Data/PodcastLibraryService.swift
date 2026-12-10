@@ -154,7 +154,7 @@ enum PodcastLibraryService {
             let feed = try await cachedOrLoadFeed(from: feedURL)
             let newReleaseIDs = try await saveUnlocked(feed, in: context)
             let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
-            if let subscription = try context.fetch(descriptor).first, !newReleaseIDs.isEmpty {
+            if let subscription = try context.fetch(descriptor).first {
                 let archiveDescriptor = FetchDescriptor<StoredEpisode>(
                     predicate: #Predicate { $0.podcastFeedURL == feedURL }
                 )
@@ -164,22 +164,25 @@ enum PodcastLibraryService {
                 )
                 let newEpisodes = newReleaseIDs.compactMap { episodesByID[$0] }
 
-                let notificationsEnabled = subscription.usesGlobalNotifications
-                    ? UserDefaults.standard.bool(forKey: "poddy.defaultNotificationsEnabled")
-                    : subscription.notificationsEnabled
-                if notificationsEnabled {
-                    let podcastTitle = subscription.title
-                    let notificationFeedURL = subscription.feedURL
-                    let episodeTitles = newEpisodes.map(\.title)
-                    // Await scheduling before the refresh returns. Background
-                    // refresh tasks may be marked complete immediately afterward;
-                    // an unstructured Task here could be suspended before the
-                    // notification is handed to UserNotifications.
-                    await notifyNewEpisodes(
-                        podcastTitle: podcastTitle,
-                        feedURL: notificationFeedURL,
-                        episodeTitles: episodeTitles
-                    )
+                if !newReleaseIDs.isEmpty {
+                    let notificationsEnabled = subscription.usesGlobalNotifications
+                        ? UserDefaults.standard.bool(forKey: "poddy.defaultNotificationsEnabled")
+                        : subscription.notificationsEnabled
+                    if notificationsEnabled {
+                        let podcastTitle = subscription.title
+                        let notificationFeedURL = subscription.feedURL
+                        let episodeTitles = newEpisodes.map(\.title)
+                        // Await scheduling before the refresh returns. Background
+                        // refresh tasks may be marked complete immediately afterward;
+                        // an unstructured Task here could be suspended before the
+                        // notification is handed to UserNotifications.
+                        await notifyNewEpisodes(
+                            podcastTitle: podcastTitle,
+                            feedURL: notificationFeedURL,
+                            episodeTitles: episodeTitles
+                        )
+                    }
+    
                 }
                 let automaticDownloadsEnabled = subscription.usesGlobalAutomaticDownloads
                     ? UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")
