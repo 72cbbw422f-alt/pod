@@ -191,8 +191,21 @@ enum PodcastLibraryService {
                     let downloadLimit = subscription.usesGlobalEpisodeLimit
                         ? UserDefaults.standard.integer(forKey: "poddy.defaultEpisodeLimit")
                         : subscription.episodeLimit
+                    // Retry every unread automatic inbox episode, not only episodes
+                    // first discovered in this refresh. Background execution can expire
+                    // before a large audio file finishes; the next refresh must resume
+                    // with any episode that still has no valid local file.
+                    let automaticInboxDescriptor = FetchDescriptor<StoredEpisode>(
+                        predicate: #Predicate {
+                            $0.podcastFeedURL == feedURL &&
+                            $0.isAutomaticInboxEpisode &&
+                            !$0.isPlayed
+                        },
+                        sortBy: [SortDescriptor(\.publishedAt, order: .reverse)]
+                    )
+                    let automaticInboxEpisodes = try context.fetch(automaticInboxDescriptor)
                     let candidates = automaticDownloadCandidates(
-                        from: newEpisodes,
+                        from: automaticInboxEpisodes,
                         limit: downloadLimit
                     )
                     for episode in candidates {
