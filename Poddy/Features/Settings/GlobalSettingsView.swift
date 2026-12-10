@@ -403,8 +403,8 @@ struct GlobalSettingsView: View {
                             }
                             Spacer(minLength: 4)
                             Picker("Hastighet", selection: $playbackRate) {
-                                ForEach([0.8, 1.0, 1.1, 1.2, 1.25, 1.5, 1.75, 2.0], id: \.self) { rate in
-                                    Text(String(format: "%.2g×", rate)).tag(rate)
+                                ForEach([0.5, 0.8, 1.0, 1.2, 1.5, 1.8, 2.0, 2.5, 3.0], id: \.self) { rate in
+                                    Text("\(rate.formatted(.number.precision(.fractionLength(0...2))) )×").tag(rate)
                                 }
                             }
                             .labelsHidden()
