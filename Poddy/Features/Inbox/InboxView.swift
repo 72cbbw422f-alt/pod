@@ -315,8 +315,14 @@ struct InboxView: View {
             uniquingKeysWith: { first, _ in first }
         )
         let downloadsToRemove = batch.compactMap { stored -> (episode: StoredEpisode, path: String, date: Date?)? in
+            let subscription = subscriptionsByFeedURL[stored.podcastFeedURL]
+            let deleteAfterListening = subscription.map {
+                $0.usesGlobalDeleteAfterListening
+                    ? UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
+                    : $0.deleteAfterListening
+            } ?? false
             guard !stored.isSaved,
-                  subscriptionsByFeedURL[stored.podcastFeedURL]?.deleteAfterListening == true,
+                  deleteAfterListening,
                   let path = stored.downloadedAudioPath else { return nil }
             return (stored, path, stored.downloadedAt)
         }
