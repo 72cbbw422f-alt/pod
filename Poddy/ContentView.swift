@@ -21,7 +21,23 @@ struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
-    @Query(sort: \StoredEpisode.firstSeenAt, order: .reverse) private var storedEpisodes: [StoredEpisode]
+    // Keep root-level observation bounded: the previous unfiltered query loaded
+    // the entire episode archive just to calculate a badge and Discover signature.
+    @Query(
+        filter: #Predicate<StoredEpisode> { $0.isInInbox && !$0.isNotificationRead }
+    )
+    private var unreadInboxEpisodes: [StoredEpisode]
+    @Query private var discoverHistoryEpisodes: [StoredEpisode]
+
+    init() {
+        var descriptor = FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.isPlayed || $0.playbackPosition > 60 },
+            sortBy: [SortDescriptor(\StoredEpisode.firstSeenAt, order: .reverse)]
+        )
+        descriptor.fetchLimit = 300
+        _discoverHistoryEpisodes = Query(descriptor)
+    }
+
     @State private var isRefreshingFeeds = false
     @State private var selectedEpisode: Episode?
     @State private var selectedTab = 0
@@ -40,9 +56,7 @@ struct ContentView: View {
     @State private var playback = AudioPlaybackController()
 
     private var discoverListeningHistorySignature: String {
-        storedEpisodes
-            .filter { $0.isPlayed || $0.playbackPosition > 60 }
-            .prefix(300)
+        discoverHistoryEpisodes
             .map { episode in
                 let duration = max(episode.duration ?? 0, 1)
                 let progress = min(4, max(0, Int((episode.playbackPosition / duration * 4).rounded(.down))))
@@ -201,11 +215,7 @@ struct ContentView: View {
 
     /// Only unread new episodes are counted; the badge belongs to the Inbox tab.
     private var inboxBadgeCount: Int {
-        storedEpisodes.reduce(into: 0) { count, episode in
-            if episode.isInInbox && !episode.isNotificationRead {
-                count += 1
-            }
-        }
+        unreadInboxEpisodes.count
     }
 
     private var customTabBar: some View {
