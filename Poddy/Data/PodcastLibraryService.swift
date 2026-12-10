@@ -239,8 +239,10 @@ enum PodcastLibraryService {
                                 try? FileManager.default.removeItem(at: localURL)
                                 throw error
                             }
+                            AutomaticDownloadFailureStore.clear(for: episode.stableID)
                         } catch {
                             if Task.isCancelled { throw CancellationError() }
+                            AutomaticDownloadFailureStore.record(error, for: episode.stableID)
                             continue
                         }
                     }
