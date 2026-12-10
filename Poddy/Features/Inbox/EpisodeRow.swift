@@ -223,13 +223,30 @@ private actor PodcastArtworkDiskCache {
         return data
     }
 }
+private struct PodcastArtworkLoadingEnabledKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
+extension EnvironmentValues {
+    var podcastArtworkLoadingEnabled: Bool {
+        get { self[PodcastArtworkLoadingEnabledKey.self] }
+        set { self[PodcastArtworkLoadingEnabledKey.self] = newValue }
+    }
+}
+
 struct PodcastArtwork: View {
+    private struct LoadingTaskKey: Hashable {
+        let artworkURL: String?
+        let isEnabled: Bool
+    }
+
     private static let imageCache: NSCache<NSURL, UIImage> = {
         let cache = NSCache<NSURL, UIImage>()
         cache.countLimit = 300
         cache.totalCostLimit = 64 * 1024 * 1024
         return cache
     }()
+    @Environment(\.podcastArtworkLoadingEnabled) private var artworkLoadingEnabled
     let symbol: String
     let tint: String
     var artworkURL: String? = nil
@@ -259,16 +276,16 @@ struct PodcastArtwork: View {
             }
         }
         .frame(width: size, height: size)
-         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .stroke(PoddyTheme.separator, lineWidth: 0.8)
         }
         .accessibilityHidden(true)
-        .task(id: artworkURL) {
-            // Keep the current image during a same-URL task restart. A changed URL
-            // is hidden by the loadedArtworkURL check in body, without flashing the
-            // placeholder while a valid cached copy is restored.
+        .task(id: LoadingTaskKey(artworkURL: artworkURL, isEnabled: artworkLoadingEnabled)) {
+            // Hidden, pre-mounted tabs retain their current artwork but do not
+            // start additional network or disk work until the tab becomes active.
+            guard artworkLoadingEnabled else { return }
             guard let artworkURL, let url = URL(string: artworkURL),
                   let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
                 loadedArtworkURL = nil
@@ -281,8 +298,6 @@ struct PodcastArtwork: View {
                 return
             }
 
-            // A shared loader coalesces duplicate requests and keeps a durable
-            // disk copy, so repeated row creation cannot trigger a download storm.
             do {
                 let data = try await PodcastArtworkDiskCache.shared.data(for: url)
                 guard !Task.isCancelled,
@@ -302,7 +317,7 @@ struct PodcastArtwork: View {
                 cachedImage = image
                 loadedArtworkURL = artworkURL
             } catch {
-                // Keep the placeholder. A later view appearance can retry.
+                // Keep the placeholder. A later activation can retry.
             }
         }
     }
