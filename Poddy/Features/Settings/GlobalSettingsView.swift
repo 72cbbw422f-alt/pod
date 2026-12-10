@@ -49,6 +49,7 @@ struct GlobalSettingsView: View {
     @State private var statusIsError = false
     @State private var importProgress = ""
     @State private var showingNotificationSettingsAlert = false
+    @State private var notificationPermissionSummary = "Kontrollerar iOS-tillstånd…"
 
     private var defaultNotificationsBinding: Binding<Bool> {
         Binding(
@@ -374,6 +375,13 @@ struct GlobalSettingsView: View {
                         }
                         .tint(PoddyTheme.accent)
                         .padding(15)
+
+                        Text(notificationPermissionSummary)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 70)
+                            .padding(.bottom, 13)
                     }
                     .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous)
@@ -472,6 +480,7 @@ struct GlobalSettingsView: View {
         .tint(PoddyTheme.accent)
         .navigationTitle("Inställningar")
         .navigationBarTitleDisplayMode(.inline)
+        .task { await refreshNotificationPermissionSummary() }
         .sheet(isPresented: $showingImporter) {
             OPMLDocumentPicker { result in
                 showingImporter = false
@@ -688,6 +697,30 @@ struct GlobalSettingsView: View {
             showStatus("OPML-filen har exporterats.", isError: false)
         case .failure(let error):
             showStatus(error.localizedDescription, isError: true)
+        }
+    }
+
+    private func refreshNotificationPermissionSummary() async {
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        switch settings.authorizationStatus {
+        case .authorized:
+            if settings.alertSetting == .enabled && settings.soundSetting == .enabled {
+                notificationPermissionSummary = "iOS tillåter notiser med banner och ljud."
+            } else if settings.alertSetting == .enabled {
+                notificationPermissionSummary = "Banners är tillåtna, men ljud är avstängt i iOS."
+            } else {
+                notificationPermissionSummary = "Notiser är tillåtna, men visning är begränsad i iOS."
+            }
+        case .provisional:
+            notificationPermissionSummary = "Tillfälliga notiser är aktiverade. De kan levereras tyst i Notiscenter."
+        case .ephemeral:
+            notificationPermissionSummary = "Tillfälligt notistillstånd är aktivt."
+        case .denied:
+            notificationPermissionSummary = "Notiser är blockerade i iOS. Aktivera dem under Inställningar."
+        case .notDetermined:
+            notificationPermissionSummary = "Notistillstånd har inte begärts ännu."
+        @unknown default:
+            notificationPermissionSummary = "Kunde inte läsa iOS-inställningen för notiser."
         }
     }
 
