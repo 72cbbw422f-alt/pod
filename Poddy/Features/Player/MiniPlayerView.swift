@@ -7,6 +7,8 @@ struct MiniPlayerView: View {
     let onDismiss: () -> Void
 
     @GestureState private var dragOffset: CGFloat = 0
+    @AppStorage("poddy.skipBackwardSeconds") private var skipBackwardSeconds = 15
+    @AppStorage("poddy.skipForwardSeconds") private var skipForwardSeconds = 30
 
     private var progress: CGFloat {
         guard playback.currentTime.isFinite,
@@ -40,15 +42,15 @@ struct MiniPlayerView: View {
             }
             .buttonStyle(.plain)
 
-            Button { playback.skip(by: -15) } label: {
-                Image(systemName: "gobackward.15")
+            Button { playback.skip(by: -TimeInterval(skipBackwardSeconds)) } label: {
+                Image(systemName: "gobackward")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(PoddyTheme.ink)
                     .frame(width: 34, height: 40)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Spola tillbaka 15 sekunder")
+            .accessibilityLabel("Spola tillbaka \(skipBackwardSeconds) sekunder")
 
             Button { playback.togglePlayback() } label: {
                 Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
@@ -70,15 +72,15 @@ struct MiniPlayerView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Stäng minispelaren")
 
-            Button { playback.skip(by: 30) } label: {
-                Image(systemName: "goforward.30")
+            Button { playback.skip(by: TimeInterval(skipForwardSeconds)) } label: {
+                Image(systemName: "goforward")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(PoddyTheme.ink)
                     .frame(width: 34, height: 40)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Spola fram 30 sekunder")
+            .accessibilityLabel("Spola fram \(skipForwardSeconds) sekunder")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
