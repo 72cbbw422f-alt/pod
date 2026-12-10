@@ -75,6 +75,7 @@ struct ContentView: View {
                 // lists on every switch loses scroll state and adds avoidable
                 // layout/database work to the interaction.
                 InboxView(onPlay: play)
+                    .environment(\.podcastArtworkLoadingEnabled, selectedTab == 0)
                     .opacity(selectedTab == 0 ? 1 : 0)
                     .allowsHitTesting(selectedTab == 0)
                     .accessibilityHidden(selectedTab != 0)
@@ -86,6 +87,7 @@ struct ContentView: View {
                         resetToken: discoverResetToken,
                         listeningHistorySignature: discoverListeningHistorySignature
                     )
+                    .environment(\.podcastArtworkLoadingEnabled, selectedTab == 1)
                     .opacity(selectedTab == 1 ? 1 : 0)
                     .allowsHitTesting(selectedTab == 1)
                     .accessibilityHidden(selectedTab != 1)
@@ -105,6 +107,7 @@ struct ContentView: View {
                             }
                         }
                     )
+                    .environment(\.podcastArtworkLoadingEnabled, selectedTab == 2)
                     .opacity(selectedTab == 2 ? 1 : 0)
                     .allowsHitTesting(selectedTab == 2)
                     .accessibilityHidden(selectedTab != 2)
@@ -112,6 +115,7 @@ struct ContentView: View {
 
                 if hasVisitedQueue {
                     QueueView(onPlay: play)
+                        .environment(\.podcastArtworkLoadingEnabled, selectedTab == 3)
                         .opacity(selectedTab == 3 ? 1 : 0)
                         .allowsHitTesting(selectedTab == 3)
                         .accessibilityHidden(selectedTab != 3)
