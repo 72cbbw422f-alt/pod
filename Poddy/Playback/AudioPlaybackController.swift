@@ -124,8 +124,17 @@ final class AudioPlaybackController: ObservableObject {
                     let seconds = item.duration.seconds
                     self.duration = seconds.isFinite && seconds > 0 ? seconds : 0
                     let resumePosition = requestedStart <= 2 && self.introSkipSeconds > 0 ? max(requestedStart, self.introSkipSeconds) : requestedStart
-                    let safeStart = self.duration > 0 ? min(resumePosition, self.duration) : resumePosition
+                    // A persisted position at (or effectively at) the end can be
+                    // left behind by an interrupted completion/save cycle. Treat
+                    // that as a completed stale position and start the newly
+                    // selected episode from the beginning instead of displaying
+                    // e.g. 3:59 / -0:00 immediately after pressing Play.
+                    let hasValidDuration = self.duration.isFinite && self.duration > 0
+                    let isAtOrPastEnd = hasValidDuration && resumePosition >= max(0, self.duration - 1.0)
+                    let safeStart = isAtOrPastEnd ? 0 : (hasValidDuration ? min(resumePosition, self.duration) : resumePosition)
+                    self.currentTime = safeStart
                     self.didApplyIntroSkip = self.introSkipSeconds <= 0 || requestedStart > 2 || safeStart >= self.duration
+                    self.didApplyOutroSkip = false
                     self.updateNowPlaying(title: title, artist: artist, artworkURL: artworkURL, requestID: artworkID)
                     if safeStart > 0 {
                         self.player.seek(
