@@ -278,3 +278,13 @@ Användarens senaste prioritering är att få med så mycket som möjligt av den
 - Denna commit minskar upprepad beräkning av aktiva avsnitt i podcastdetaljens vy genom att beräkna antalet en gång i `body` och återanvända värdet i rubrik/väljare och avsnittsinnehåll. Standardvalet Aktiva och sorteringsbeteendet är oförändrade.
 - CI-körningen verifierade 74 tester utan fel. Kvarstående varningar: oanvänd URL i `BackupManagementView.swift:166`, kod som aldrig körs i `PodcastStoreBackup.swift:192`, AppIntents-metadata utan AppIntents-beroende samt orienterings-/launch-konfiguration. Dessa ska granskas utan att dölja varningarna.
 - Fortfarande öppet: fysisk iPhone-kontroll av omslagsladdning, scroll-/tryckrespons, automatisk bakgrundsnedladdning, notiser och full regression mot build 49.
+
+
+## Verifiering – 11 december 2026 (build 75, avgränsade HomeView-frågor)
+
+- GitHub Actions-run 48670722283 slutfördes med `success` på commit `e51b483979e43d66c93ecbd1445b3e9df1afc4ef`.
+- Simulatorbygge, enhetstester, arkivering, unsigned IPA-paketering och artefaktuppladdning passerade.
+- Artefakt: `Poddy-1.3-build75-unsigned`, ID 16468345277, storlek 36 877 822 byte, SHA-256 `f1d537f46695ff930c35b9893c489f49b15778503daa3e756994455809d5c86d`. CI-artefakt; inte praktiskt testad eller användargodkänd IPA.
+- HomeView använder separata SwiftData-frågor för Inkorg och aktiva avsnitt i stället för att läsa hela avsnittsarkivet för dessa vyer. Kö-uppslag bygger nu på den begränsade mängden aktiva avsnitt.
+- En tidigare kompileringsmiss med dubbla omvända snedstreck i två sorteringsnycklar rättades i commiten ovan; den slutliga källan kompilerar.
+- Fysisk iPhone-verifiering av scroll-/tryckrespons, omslagsstabilitet och faktisk bakgrundsnedladdning återstår. Grön CI bekräftar inte dessa beteenden.
