@@ -7,6 +7,8 @@ import CryptoKit
 struct EpisodeRow: View {
     let episode: Episode
     let isExpanded: Bool
+    var isCurrentEpisode: Bool = false
+    var isPlaying: Bool = false
     let isSaved: Bool
     let isDownloaded: Bool
     let isDownloading: Bool
@@ -37,11 +39,19 @@ struct EpisodeRow: View {
 
                 Button(action: onToggle) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(episode.title)
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(PoddyTheme.ink)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(episode.title)
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(PoddyTheme.ink)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                            if isCurrentEpisode {
+                                Image(systemName: isPlaying ? "waveform" : "pause.fill")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(PoddyTheme.accent)
+                                    .accessibilityLabel(isPlaying ? "Spelas nu" : "Nuvarande avsnitt")
+                            }
+                        }
                         Text(episode.podcast)
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(PoddyTheme.secondaryInk)
@@ -63,14 +73,14 @@ struct EpisodeRow: View {
                 .buttonStyle(.plain)
 
                 Button(action: onPlay) {
-                    Image(systemName: "play.fill")
+                    Image(systemName: isCurrentEpisode && isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(width: 40, height: 40)
                         .background(PoddyTheme.accent, in: Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Spela \(episode.title)")
+                .accessibilityLabel(isCurrentEpisode && isPlaying ? "Pausa \(episode.title)" : "Spela \(episode.title)")
 
                 Button(action: onToggle) {
                     Image(systemName: isExpanded ? "chevron.up" : "ellipsis")
@@ -119,7 +129,15 @@ struct EpisodeRow: View {
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .background(PoddyTheme.canvas)
+        .background(isCurrentEpisode ? PoddyTheme.accentSoft.opacity(0.42) : PoddyTheme.canvas)
+        .overlay(alignment: .leading) {
+            if isCurrentEpisode {
+                Capsule()
+                    .fill(PoddyTheme.accent)
+                    .frame(width: 3)
+                    .padding(.vertical, 9)
+            }
+        }
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(PoddyTheme.separator)
