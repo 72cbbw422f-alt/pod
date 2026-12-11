@@ -306,7 +306,7 @@ struct ContentView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(title)
+        .accessibilityLabel(Text(LocalizedStringKey(title)))
         .accessibilityAddTraits(selectedTab == index ? .isSelected : [])
     }
 
@@ -1103,7 +1103,7 @@ private struct HomeView: View {
             VStack(spacing: 5) {
                 Image(systemName: symbol).font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(destructive ? Color.red : PoddyTheme.accent)
-                Text(title).font(.system(size: 10, weight: .medium))
+                Text(LocalizedStringKey(title)).font(.system(size: 10, weight: .medium))
                     .foregroundStyle(destructive ? Color.red : PoddyTheme.secondaryInk)
                     .lineLimit(1).minimumScaleFactor(0.75)
             }
@@ -1849,7 +1849,7 @@ private struct DiscoverView: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
-                Text(title).font(.system(size: 11, weight: .semibold))
+                Text(LocalizedStringKey(title)).font(.system(size: 11, weight: .semibold))
             }
             .foregroundStyle(selectedTopChartSource == id ? .white : PoddyTheme.ink)
             .padding(.horizontal, 12)
@@ -2175,8 +2175,8 @@ private struct DiscoverView: View {
         VStack(alignment: .leading, spacing: 13) {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(PoddyTheme.sectionFont()).foregroundStyle(PoddyTheme.ink)
-                    Text(subtitle).font(.system(size: 11, weight: .medium)).foregroundStyle(PoddyTheme.secondaryInk)
+                    Text(LocalizedStringKey(title)).font(PoddyTheme.sectionFont()).foregroundStyle(PoddyTheme.ink)
+                    Text(LocalizedStringKey(subtitle)).font(.system(size: 11, weight: .medium)).foregroundStyle(PoddyTheme.secondaryInk)
                 }
                 Spacer()
                 if podcasts.isEmpty && isLoadingCharts {
@@ -2309,7 +2309,7 @@ private struct DiscoverView: View {
                     .background(.white.opacity(0.17), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                     .fixedSize()
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
+                    Text(LocalizedStringKey(title))
                         .font(.system(size: 12, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                         .lineLimit(2)
@@ -2839,7 +2839,7 @@ private struct SettingsView: View {
     }
 
     private func sectionHeader(_ title: String) -> some View {
-        Text(title).font(.caption.weight(.bold)).tracking(1.1).foregroundStyle(PoddyTheme.secondaryInk)
+        Text(LocalizedStringKey(title)).font(.caption.weight(.bold)).tracking(1.1).foregroundStyle(PoddyTheme.secondaryInk)
     }
 
     private func settingsRow(_ title: String, detail: String, symbol: String, isComingSoon: Bool = false) -> some View {
@@ -2850,8 +2850,8 @@ private struct SettingsView: View {
                 .frame(width: 34, height: 34)
                 .background(PoddyTheme.turquoiseSoft, in: RoundedRectangle(cornerRadius: 10))
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.subheadline.weight(.medium)).foregroundStyle(PoddyTheme.ink)
-                Text(detail).font(.caption).foregroundStyle(PoddyTheme.secondaryInk)
+                Text(LocalizedStringKey(title)).font(.subheadline.weight(.medium)).foregroundStyle(PoddyTheme.ink)
+                Text(LocalizedStringKey(detail)).font(.caption).foregroundStyle(PoddyTheme.secondaryInk)
             }
             Spacer()
             if isComingSoon {
