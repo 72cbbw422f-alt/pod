@@ -321,3 +321,28 @@
 "Den här podden har ingen tillgänglig RSS-adress." = "This podcast has no available RSS feed URL.";
 "OPML flyttar podcastprenumerationer. Egna spellistor, kö och lyssningshistorik från andra appar följer inte med om de inte finns i exportfilen." = "OPML transfers podcast subscriptions. Custom playlists, queues, and listening history from other apps are not included unless they are present in the export file.";
 "SNART" = "COMING SOON";
+
+// Additional library, diagnostics, and player translations
+"Ta bort från Påbörjade" = "Remove from In Progress";
+"Fler alternativ för avsnittet" = "More episode options";
+"Ta bort" = "Remove";
+"Ta bort från Påbörjade?" = "Remove from In Progress?";
+"Avsnittet finns kvar i biblioteket. Lyssningspositionen nollställs så att det försvinner från Påbörjade." = "The episode remains in your library. Its playback position is reset so it no longer appears in In Progress.";
+"Spara" = "Save";
+"Skapa" = "Create";
+"Lyssnat" = "Played";
+"Sparat" = "Saved";
+"Lyssningshistorik" = "Listening history";
+"Status" = "Status";
+"LAGRINGSDIAGNOSTIK" = "STORAGE DIAGNOSTICS";
+"Kontroll av biblioteket" = "Library integrity check";
+"Kontrollen läser databasen och kontrollerar kopplingar mellan kö, spellistor och avsnitt. Den ändrar eller flyttar inga data." = "The check reads the database and verifies links between the queue, playlists, and episodes. It does not modify or move any data.";
+"DATABASENS PLATS" = "DATABASE LOCATION";
+"MÖJLIGA DATALAGER" = "POSSIBLE DATA STORES";
+"LÄSFEL" = "READ ERRORS";
+"Kontrollera databasen igen" = "Check database again";
+"Kopiera diagnostik" = "Copy diagnostics";
+"Lagringsdiagnostik" = "Storage diagnostics";
+"Öppna spelaren" = "Open player";
+"Stäng minispelaren" = "Close mini player";
+"Dölj minispelaren" = "Hide mini player";

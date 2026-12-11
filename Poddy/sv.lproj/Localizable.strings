@@ -321,3 +321,28 @@
 "Den här podden har ingen tillgänglig RSS-adress." = "Den här podden har ingen tillgänglig RSS-adress.";
 "OPML flyttar podcastprenumerationer. Egna spellistor, kö och lyssningshistorik från andra appar följer inte med om de inte finns i exportfilen." = "OPML flyttar podcastprenumerationer. Egna spellistor, kö och lyssningshistorik från andra appar följer inte med om de inte finns i exportfilen.";
 "SNART" = "SNART";
+
+// Additional library, diagnostics, and player translations
+"Ta bort från Påbörjade" = "Ta bort från Påbörjade";
+"Fler alternativ för avsnittet" = "Fler alternativ för avsnittet";
+"Ta bort" = "Ta bort";
+"Ta bort från Påbörjade?" = "Ta bort från Påbörjade?";
+"Avsnittet finns kvar i biblioteket. Lyssningspositionen nollställs så att det försvinner från Påbörjade." = "Avsnittet finns kvar i biblioteket. Lyssningspositionen nollställs så att det försvinner från Påbörjade.";
+"Spara" = "Spara";
+"Skapa" = "Skapa";
+"Lyssnat" = "Lyssnat";
+"Sparat" = "Sparat";
+"Lyssningshistorik" = "Lyssningshistorik";
+"Status" = "Status";
+"LAGRINGSDIAGNOSTIK" = "LAGRINGSDIAGNOSTIK";
+"Kontroll av biblioteket" = "Kontroll av biblioteket";
+"Kontrollen läser databasen och kontrollerar kopplingar mellan kö, spellistor och avsnitt. Den ändrar eller flyttar inga data." = "Kontrollen läser databasen och kontrollerar kopplingar mellan kö, spellistor och avsnitt. Den ändrar eller flyttar inga data.";
+"DATABASENS PLATS" = "DATABASENS PLATS";
+"MÖJLIGA DATALAGER" = "MÖJLIGA DATALAGER";
+"LÄSFEL" = "LÄSFEL";
+"Kontrollera databasen igen" = "Kontrollera databasen igen";
+"Kopiera diagnostik" = "Kopiera diagnostik";
+"Lagringsdiagnostik" = "Lagringsdiagnostik";
+"Öppna spelaren" = "Öppna spelaren";
+"Stäng minispelaren" = "Stäng minispelaren";
+"Dölj minispelaren" = "Dölj minispelaren";
