@@ -49,7 +49,7 @@ struct EpisodeRow: View {
                                 Image(systemName: isPlaying ? "waveform" : "pause.fill")
                                     .font(.system(size: 11, weight: .bold))
                                     .foregroundStyle(PoddyTheme.accent)
-                                    .accessibilityLabel(isPlaying ? "Spelas nu" : "Nuvarande avsnitt")
+                                    .accessibilityLabel(Text(LocalizedStringKey(isPlaying ? "Spelas nu" : "Nuvarande avsnitt")))
                             }
                         }
                         Text(episode.podcast)
@@ -80,7 +80,7 @@ struct EpisodeRow: View {
                         .background(PoddyTheme.accent, in: Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isCurrentEpisode && isPlaying ? "Pausa \(episode.title)" : "Spela \(episode.title)")
+                .accessibilityLabel(Text(LocalizedStringKey(isCurrentEpisode && isPlaying ? "Pausa \(episode.title)" : "Spela \(episode.title)")))
 
                 Button(action: onToggle) {
                     Image(systemName: isExpanded ? "chevron.up" : "ellipsis")
@@ -90,7 +90,7 @@ struct EpisodeRow: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isExpanded ? "Dölj åtgärder" : "Visa åtgärder för \(episode.title)")
+                .accessibilityLabel(Text(LocalizedStringKey(isExpanded ? "Dölj åtgärder" : "Visa åtgärder för \(episode.title)")))
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 15)
@@ -167,7 +167,7 @@ struct EpisodeRow: View {
                 Image(systemName: symbol)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(destructive ? Color.red : PoddyTheme.accent)
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(destructive ? Color.red : PoddyTheme.secondaryInk)
                     .lineLimit(1)

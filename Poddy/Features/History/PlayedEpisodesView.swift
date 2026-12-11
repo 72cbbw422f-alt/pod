@@ -119,7 +119,7 @@ struct PlayedEpisodesView: View {
                 stored.isSaved.toggle()
                 saveChanges()
             } label: {
-                Label(stored.isSaved ? "Sparat" : "Spara", systemImage: "bookmark")
+                Label(LocalizedStringKey(stored.isSaved ? "Sparat" : "Spara"), systemImage: "bookmark")
             }
             .tint(PoddyTheme.accent)
         }
