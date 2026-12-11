@@ -53,14 +53,14 @@ struct MiniPlayerView: View {
             .accessibilityLabel("Spola tillbaka \(skipBackwardSeconds) sekunder")
 
             Button { playback.togglePlayback() } label: {
-                Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
+                Image(systemName: playback.isPlaybackRequested ? "pause.fill" : "play.fill")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 40, height: 40)
                     .background(PoddyTheme.accent, in: Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(playback.isPlaying ? "Pausa" : "Spela")
+            .accessibilityLabel(playback.isPlaybackRequested ? "Pausa" : "Spela")
 
             Button(action: onDismiss) {
                 Image(systemName: "xmark")
