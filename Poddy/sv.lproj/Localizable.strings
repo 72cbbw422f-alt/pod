@@ -262,7 +262,6 @@
 "Avsnitt kan laddas ner via Wi-Fi och mobildata." = "Avsnitt kan laddas ner via Wi-Fi och mobildata.";
 "Nedladdningar sker endast via Wi-Fi." = "Nedladdningar sker endast via Wi-Fi.";
 "När mobildata är avstängt startar nedladdningar bara när Wi-Fi är anslutet. Om du saknar Wi-Fi kan du slå på mobildata här." = "När mobildata är avstängt startar nedladdningar bara när Wi-Fi är anslutet. Om du saknar Wi-Fi kan du slå på mobildata här.";
-"Poddinformation" = "Poddinformation";
 "När du lägger till podden hämtar Poddy dess RSS-flöde och visar avsnitten i ditt bibliotek." = "När du lägger till podden hämtar Poddy dess RSS-flöde och visar avsnitten i ditt bibliotek.";
 
 // Additional interface coverage
@@ -298,26 +297,17 @@
 "Hej Niklas 👋" = "Hej Niklas 👋";
 "Dags för något riktigt bra att lyssna på." = "Dags för något riktigt bra att lyssna på.";
 "Inställningar och mer" = "Inställningar och mer";
-"Hitta nästa favorit att lyssna på" = "Hitta nästa favorit att lyssna på";
 "Utforska kategorier" = "Utforska kategorier";
-"Rekommenderat för dig" = "Rekommenderat för dig";
-"Poddar valda utifrån det du brukar lyssna på" = "Poddar valda utifrån det du brukar lyssna på";
-"Hittar poddar som passar din lyssning…" = "Hittar poddar som passar din lyssning…";
 "Kunde inte hämta personliga tips just nu." = "Kunde inte hämta personliga tips just nu.";
 "Vi behöver lite mer lyssningshistorik för att hitta fler poddar." = "Vi behöver lite mer lyssningshistorik för att hitta fler poddar.";
-"Tillbaka till Upptäck" = "Tillbaka till Upptäck";
 "I ditt bibliotek" = "I ditt bibliotek";
-"Visa podd och avsnitt" = "Visa podd och avsnitt";
 "PODDY CHARTS" = "PODDY CHARTS";
 "Topplistor" = "Topplistor";
 "Upptäck poddarna som trendar just nu" = "Upptäck poddarna som trendar just nu";
 "UTFORSKA LISTORNA" = "UTFORSKA LISTORNA";
-"Hitta podd och avsnitt" = "Hitta podd och avsnitt";
 "Listan kunde inte hämtas just nu." = "Listan kunde inte hämtas just nu.";
-"Redan i biblioteket" = "Redan i biblioteket";
 "AVSNITT" = "AVSNITT";
 "Avsnitten kunde inte visas ännu." = "Avsnitten kunde inte visas ännu.";
-"Försök hämta igen" = "Försök hämta igen";
 "Den här podden har ingen tillgänglig RSS-adress." = "Den här podden har ingen tillgänglig RSS-adress.";
 "OPML flyttar podcastprenumerationer. Egna spellistor, kö och lyssningshistorik från andra appar följer inte med om de inte finns i exportfilen." = "OPML flyttar podcastprenumerationer. Egna spellistor, kö och lyssningshistorik från andra appar följer inte med om de inte finns i exportfilen.";
 "SNART" = "SNART";

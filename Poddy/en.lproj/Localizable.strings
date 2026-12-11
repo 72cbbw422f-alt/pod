@@ -262,7 +262,6 @@
 "Avsnitt kan laddas ner via Wi-Fi och mobildata." = "Episodes can be downloaded over Wi-Fi and mobile data.";
 "Nedladdningar sker endast via Wi-Fi." = "Downloads only happen over Wi-Fi.";
 "När mobildata är avstängt startar nedladdningar bara när Wi-Fi är anslutet. Om du saknar Wi-Fi kan du slå på mobildata här." = "When mobile data is off, downloads start only when Wi-Fi is connected. If Wi-Fi is unavailable, you can enable mobile data here.";
-"Poddinformation" = "Podcast information";
 "När du lägger till podden hämtar Poddy dess RSS-flöde och visar avsnitten i ditt bibliotek." = "When you add the podcast, Poddy fetches its RSS feed and displays the episodes in your library.";
 
 // Additional interface coverage
@@ -298,26 +297,17 @@
 "Hej Niklas 👋" = "Hello 👋";
 "Dags för något riktigt bra att lyssna på." = "Time for something great to listen to.";
 "Inställningar och mer" = "Settings and more";
-"Hitta nästa favorit att lyssna på" = "Find your next favorite podcast";
 "Utforska kategorier" = "Explore categories";
-"Rekommenderat för dig" = "Recommended for you";
-"Poddar valda utifrån det du brukar lyssna på" = "Podcasts picked based on what you listen to";
-"Hittar poddar som passar din lyssning…" = "Finding podcasts that match your listening…";
 "Kunde inte hämta personliga tips just nu." = "Personal recommendations are unavailable right now.";
 "Vi behöver lite mer lyssningshistorik för att hitta fler poddar." = "We need a little more listening history to find more podcasts.";
-"Tillbaka till Upptäck" = "Back to Discover";
 "I ditt bibliotek" = "In your library";
-"Visa podd och avsnitt" = "Show podcast and episodes";
 "PODDY CHARTS" = "PODDY CHARTS";
 "Topplistor" = "Charts";
 "Upptäck poddarna som trendar just nu" = "Discover the podcasts trending right now";
 "UTFORSKA LISTORNA" = "EXPLORE THE CHARTS";
-"Hitta podd och avsnitt" = "Find podcasts and episodes";
 "Listan kunde inte hämtas just nu." = "The list is unavailable right now.";
-"Redan i biblioteket" = "Already in library";
 "AVSNITT" = "EPISODES";
 "Avsnitten kunde inte visas ännu." = "Episodes aren't available yet.";
-"Försök hämta igen" = "Try loading again";
 "Den här podden har ingen tillgänglig RSS-adress." = "This podcast has no available RSS feed URL.";
 "OPML flyttar podcastprenumerationer. Egna spellistor, kö och lyssningshistorik från andra appar följer inte med om de inte finns i exportfilen." = "OPML transfers podcast subscriptions. Custom playlists, queues, and listening history from other apps are not included unless they are present in the export file.";
 "SNART" = "COMING SOON";
