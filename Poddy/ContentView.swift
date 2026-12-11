@@ -1783,15 +1783,6 @@ private struct DiscoverView: View {
 
     private var topChartsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Topplistor")
-                    .font(PoddyTheme.sectionFont())
-                    .foregroundStyle(PoddyTheme.ink)
-                Text("Se vilka poddar som toppar listorna just nu")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(PoddyTheme.secondaryInk)
-            }
-
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     topChartSourceButton("Sverige totalt", id: "combined", symbol: "chart.bar.fill")
