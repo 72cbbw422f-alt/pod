@@ -58,8 +58,10 @@ struct ContentView: View {
     @AppStorage("poddy.defaultOutroSkipSeconds") private var defaultOutroSkipSeconds = 0.0
     @State private var playback = AudioPlaybackController()
 
+    @AppStorage(PoddyLanguage.preferenceKey) private var languagePreference = PoddyLanguage.system
+
     private var appLocale: Locale {
-        PoddyLanguage.locale(for: UserDefaults.standard.string(forKey: PoddyLanguage.preferenceKey) ?? PoddyLanguage.system)
+        PoddyLanguage.locale(for: languagePreference)
     }
 
     private var discoverListeningHistorySignature: String {

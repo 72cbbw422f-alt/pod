@@ -29,6 +29,7 @@ struct GlobalSettingsView: View {
     @Query(sort: \PodcastSubscription.addedAt, order: .forward)
     private var subscriptions: [PodcastSubscription]
 
+    @AppStorage(PoddyLanguage.preferenceKey) private var languagePreference = PoddyLanguage.system
     @AppStorage("poddy.skipBackwardSeconds") private var skipBackwardSeconds = 15
     @AppStorage("poddy.skipForwardSeconds") private var skipForwardSeconds = 30
     @AppStorage("poddy.playbackRate") private var playbackRate: Double = 1.0
@@ -81,6 +82,41 @@ struct GlobalSettingsView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 10)
+
+                VStack(alignment: .leading, spacing: 13) {
+                    Text("SPRÅK")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.2)
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                    HStack(spacing: 13) {
+                        Image(systemName: "globe")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(PoddyTheme.accent)
+                            .frame(width: 42, height: 42)
+                            .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Appens språk")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(PoddyTheme.ink)
+                            Text("Välj språk eller följ iPhones inställning")
+                                .font(.system(size: 11))
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                        }
+                        Spacer(minLength: 4)
+                        Picker("Appens språk", selection: $languagePreference) {
+                            Text("Följ iPhone").tag(PoddyLanguage.system)
+                            Text("Svenska").tag(PoddyLanguage.swedish)
+                            Text("English").tag(PoddyLanguage.english)
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .tint(PoddyTheme.accent)
+                    }
+                    .padding(15)
+                    .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous)
+                        .stroke(PoddyTheme.separator, lineWidth: 0.8))
+                }
 
                 VStack(alignment: .leading, spacing: 13) {
                     Text("BIBLIOTEK")
