@@ -173,7 +173,6 @@ enum PodcastStoreBackup {
         }
 
         var originalMoved = false
-        var restoredStoreInstalled = false
         var parkedSidecars: [(URL, URL)] = []
         do {
             if manager.fileExists(atPath: destination.path) {
@@ -185,12 +184,8 @@ enum PodcastStoreBackup {
                 parkedSidecars.append((original, parked))
             }
             try manager.moveItem(at: stagingURL, to: destination)
-            restoredStoreInstalled = true
         } catch {
             // Never remove the original if moving it to the rollback path failed.
-            if restoredStoreInstalled {
-                try? manager.removeItem(at: destination)
-            }
             if originalMoved {
                 try? manager.moveItem(at: rollbackURL, to: destination)
             }
