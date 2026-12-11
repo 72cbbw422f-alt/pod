@@ -1558,9 +1558,9 @@ private struct DiscoverView: View {
                             .frame(maxWidth: .infinity)
                         }
                     } else if results.isEmpty {
-                        chartSection("Populära poddar", subtitle: "Sveriges topplista just nu", podcasts: popularPodcasts, style: .ranked)
-                        chartSection("Nya svenska poddar", subtitle: "Nyligen uppdaterade poddar i svenska katalogen", podcasts: newPodcasts, style: .new)
-                        chartSection("Nya engelskspråkiga poddar", subtitle: "Nyligen uppdaterade poddar i den amerikanska katalogen", podcasts: englishNewPodcasts, style: .new)
+                        chartSection("Populära poddar", subtitle: "Sveriges topplista just nu", podcasts: popularPodcasts, style: .ranked, layout: .horizontal)
+                        chartSection("Nya svenska poddar", subtitle: "Nyligen uppdaterade poddar i svenska katalogen", podcasts: newPodcasts, style: .new, layout: .horizontal)
+                        chartSection("Nya engelskspråkiga poddar", subtitle: "Nyligen uppdaterade poddar i den amerikanska katalogen", podcasts: englishNewPodcasts, style: .new, layout: .horizontal)
 
                     } else {
                         VStack(alignment: .leading, spacing: 14) {
@@ -2171,7 +2171,18 @@ private struct DiscoverView: View {
         case new
     }
 
-    private func chartSection(_ title: String, subtitle: String, podcasts: [ApplePodcastChartItem], style: DiscoverChartStyle) -> some View {
+    private enum DiscoverChartLayout {
+        case vertical
+        case horizontal
+    }
+
+    private func chartSection(
+        _ title: String,
+        subtitle: String,
+        podcasts: [ApplePodcastChartItem],
+        style: DiscoverChartStyle,
+        layout: DiscoverChartLayout = .vertical
+    ) -> some View {
         VStack(alignment: .leading, spacing: 13) {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -2185,90 +2196,47 @@ private struct DiscoverView: View {
             }
 
             if !podcasts.isEmpty {
-                LazyVStack(spacing: 10) {
-                    ForEach(Array(podcasts.prefix(25).enumerated()), id: \.element.id) { index, podcast in
-                        Button {
-                            showingTopCharts = false
-                            searchImmediately(for: podcast.name)
-                        } label: {
-                            HStack(spacing: 13) {
-                                ZStack(alignment: .topLeading) {
-                                    PodcastArtwork(
-                                        symbol: "waveform",
-                                        tint: "orange",
-                                        artworkURL: podcast.artworkURL?.absoluteString,
-                                        size: 82,
-                                        cornerRadius: 15
-                                    )
-                                    if style == .ranked {
-                                        Text("#\(index + 1)")
-                                            .font(.system(size: 11, weight: .heavy, design: .rounded))
-                                            .monospacedDigit()
-                                            .foregroundStyle(.white)
-                                            .padding(.horizontal, 8)
-                                            .padding(.vertical, 5)
-                                            .background(PoddyTheme.accent, in: Capsule())
-                                            .padding(5)
-                                    } else {
-                                        Text("NY")
-                                            .font(.system(size: 9, weight: .heavy))
-                                            .tracking(0.7)
-                                            .foregroundStyle(.white)
-                                            .padding(.horizontal, 8)
-                                            .padding(.vertical, 5)
-                                            .background(PoddyTheme.turquoise, in: Capsule())
-                                            .padding(5)
-                                    }
-                                }
-
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text(podcast.name)
-                                        .font(.system(size: 14, weight: .bold))
-                                        .foregroundStyle(PoddyTheme.ink)
-                                        .lineLimit(2)
-                                        .multilineTextAlignment(.leading)
-                                    Text(podcast.artistName.isEmpty ? "Podcast" : podcast.artistName)
-                                        .font(.system(size: 11, weight: .medium))
-                                        .foregroundStyle(PoddyTheme.secondaryInk)
-                                        .lineLimit(1)
-                                    Text(style == .ranked ? "På topplistan i Sverige · plats #\(index + 1)" : "Nyligen tillagd i katalogen")
-                                        .font(.system(size: 10, weight: .medium))
-                                        .foregroundStyle(PoddyTheme.accent)
-                                        .lineLimit(2)
-                                    HStack(spacing: 5) {
-                                        Text("Hitta podd och avsnitt")
-                                        Image(systemName: "arrow.right")
-                                    }
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(PoddyTheme.secondaryInk)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                if layout == .horizontal {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(alignment: .top, spacing: 12) {
+                            ForEach(Array(podcasts.prefix(25).enumerated()), id: \\.element.id) { index, podcast in
+                                chartPodcastCard(podcast, index: index, style: style, layout: .horizontal)
+                                    .frame(width: 174)
                             }
-                            .padding(11)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(PoddyTheme.separator, lineWidth: 0.8))
-                            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Sök efter \(podcast.name), plats \(index + 1)")
+                        .padding(.vertical, 2)
+                    }
+                    .contentMargins(.trailing, 2, for: .scrollContent)
+                } else {
+                    LazyVStack(spacing: 10) {
+                        ForEach(Array(podcasts.prefix(25).enumerated()), id: \\.element.id) { index, podcast in
+                            chartPodcastCard(podcast, index: index, style: style, layout: .vertical)
+                        }
                     }
                 }
             } else if isLoadingCharts {
-                VStack(spacing: 10) {
-                    ForEach(0..<4, id: \.self) { _ in
+                if layout == .horizontal {
+                    ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 12) {
-                            RoundedRectangle(cornerRadius: 15).fill(PoddyTheme.subtleSurface).frame(width: 82, height: 82)
-                            VStack(alignment: .leading, spacing: 8) {
-                                RoundedRectangle(cornerRadius: 4).fill(PoddyTheme.subtleSurface).frame(width: 170, height: 11)
-                                RoundedRectangle(cornerRadius: 4).fill(PoddyTheme.subtleSurface).frame(width: 110, height: 8)
-                                RoundedRectangle(cornerRadius: 4).fill(PoddyTheme.subtleSurface).frame(width: 145, height: 8)
+                            ForEach(0..<4, id: \\.self) { _ in
+                                RoundedRectangle(cornerRadius: 16)
+                                    .fill(PoddyTheme.subtleSurface)
+                                    .frame(width: 174, height: 218)
                             }
-                            Spacer(minLength: 0)
+                        }
+                    }
+                } else {
+                    VStack(spacing: 10) {
+                        ForEach(0..<4, id: \\.self) { _ in
+                            HStack(spacing: 12) {
+                                RoundedRectangle(cornerRadius: 15).fill(PoddyTheme.subtleSurface).frame(width: 82, height: 82)
+                                VStack(alignment: .leading, spacing: 8) {
+                                    RoundedRectangle(cornerRadius: 4).fill(PoddyTheme.subtleSurface).frame(width: 170, height: 11)
+                                    RoundedRectangle(cornerRadius: 4).fill(PoddyTheme.subtleSurface).frame(width: 110, height: 8)
+                                    RoundedRectangle(cornerRadius: 4).fill(PoddyTheme.subtleSurface).frame(width: 145, height: 8)
+                                }
+                                Spacer(minLength: 0)
+                            }
                         }
                     }
                 }
@@ -2282,6 +2250,124 @@ private struct DiscoverView: View {
         }
     }
 
+    @ViewBuilder
+    private func chartPodcastCard(
+        _ podcast: ApplePodcastChartItem,
+        index: Int,
+        style: DiscoverChartStyle,
+        layout: DiscoverChartLayout
+    ) -> some View {
+        Button {
+            showingTopCharts = false
+            searchImmediately(for: podcast.name)
+        } label: {
+            if layout == .horizontal {
+                VStack(alignment: .leading, spacing: 9) {
+                    ZStack(alignment: .topLeading) {
+                        PodcastArtwork(
+                            symbol: "waveform",
+                            tint: "orange",
+                            artworkURL: podcast.artworkURL?.absoluteString,
+                            size: 148,
+                            cornerRadius: 17
+                        )
+                        chartRankBadge(index: index, style: style)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    Text(podcast.name)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(PoddyTheme.ink)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(podcast.artistName.isEmpty ? "Podcast" : podcast.artistName)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                        .lineLimit(1)
+                    Text(style == .ranked ? "Plats #\\(index + 1) i Sverige" : "Nyligen tillagd")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(PoddyTheme.accent)
+                        .lineLimit(1)
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(PoddyTheme.separator, lineWidth: 0.8))
+                .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            } else {
+                HStack(spacing: 13) {
+                    ZStack(alignment: .topLeading) {
+                        PodcastArtwork(
+                            symbol: "waveform",
+                            tint: "orange",
+                            artworkURL: podcast.artworkURL?.absoluteString,
+                            size: 82,
+                            cornerRadius: 15
+                        )
+                        chartRankBadge(index: index, style: style)
+                    }
+
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(podcast.name)
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(PoddyTheme.ink)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                        Text(podcast.artistName.isEmpty ? "Podcast" : podcast.artistName)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                            .lineLimit(1)
+                        Text(style == .ranked ? "På topplistan i Sverige · plats #\\(index + 1)" : "Nyligen tillagd i katalogen")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(PoddyTheme.accent)
+                            .lineLimit(2)
+                        HStack(spacing: 5) {
+                            Text("Hitta podd och avsnitt")
+                            Image(systemName: "arrow.right")
+                        }
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                }
+                .padding(11)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(PoddyTheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(PoddyTheme.separator, lineWidth: 0.8))
+                .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Sök efter \\(podcast.name), plats \\(index + 1)")
+    }
+
+    @ViewBuilder
+    private func chartRankBadge(index: Int, style: DiscoverChartStyle) -> some View {
+        if style == .ranked {
+            Text("#\\(index + 1)")
+                .font(.system(size: 11, weight: .heavy, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(PoddyTheme.accent, in: Capsule())
+                .padding(5)
+        } else {
+            Text("NY")
+                .font(.system(size: 9, weight: .heavy))
+                .tracking(0.7)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(PoddyTheme.turquoise, in: Capsule())
+                .padding(5)
+        }
+    }
 
     private func categoryArtworkName(_ title: String) -> String {
         switch title {
