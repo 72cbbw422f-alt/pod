@@ -417,9 +417,11 @@ struct ContentView: View {
         let previousDownloadPath = stored.downloadedAudioPath
         let previousDownloadDate = stored.downloadedAt
 
-        // Playback completion is not an explicit inbox action. Keep the item
-        // in the inbox until the listener marks it played or archives it.
+        // Reaching the end is the listener's "marked as played" action.
+        // Remove it from the new-episode Inbox in the same transaction so the
+        // list and its unread badge update immediately after completion.
         stored.isPlayed = true
+        stored.isInInbox = false
         stored.playbackPosition = 0
         if shouldDeleteDownload {
             // Persist the played state and cleared download metadata before
