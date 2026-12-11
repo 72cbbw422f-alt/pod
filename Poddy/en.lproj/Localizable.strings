@@ -259,7 +259,6 @@
 "Exportera OPML" = "Export OPML";
 "Dela OPML-filen" = "Share OPML file";
 "Dina poddar. Ditt tempo." = "Your podcasts. Your pace.";
-"Tillåt mobildata" = "Allow mobile data";
 "Avsnitt kan laddas ner via Wi-Fi och mobildata." = "Episodes can be downloaded over Wi-Fi and mobile data.";
 "Nedladdningar sker endast via Wi-Fi." = "Downloads only happen over Wi-Fi.";
 "När mobildata är avstängt startar nedladdningar bara när Wi-Fi är anslutet. Om du saknar Wi-Fi kan du slå på mobildata här." = "When mobile data is off, downloads start only when Wi-Fi is connected. If Wi-Fi is unavailable, you can enable mobile data here.";
