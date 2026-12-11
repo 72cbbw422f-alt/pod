@@ -212,3 +212,8 @@
 "Poddy ersätter biblioteket med den valda säkerhetskopian vid nästa appstart. En separat kopia av det nuvarande biblioteket sparas först." = "Poddy will replace the library with the selected backup on the next app launch. A separate copy of the current library will be saved first.";
 "En ny säkerhetskopia har skapats och verifierats." = "A new backup has been created and verified.";
 "Den planerade återställningen har avbrutits. Ditt nuvarande bibliotek är oförändrat." = "The scheduled restore has been cancelled. Your current library is unchanged.";
+"Försök ladda ned igen" = "Try downloading again";
+"saknas" = "missing";
+"Radera alla" = "Delete all";
+"Kontrollerar iOS-tillstånd…" = "Checking iOS permissions…";
+"Aktivera notiser under Inställningar för Poddy." = "Enable notifications in Poddy’s iOS settings.";

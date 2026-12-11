@@ -212,3 +212,8 @@
 "Poddy ersätter biblioteket med den valda säkerhetskopian vid nästa appstart. En separat kopia av det nuvarande biblioteket sparas först." = "Poddy ersätter biblioteket med den valda säkerhetskopian vid nästa appstart. En separat kopia av det nuvarande biblioteket sparas först.";
 "En ny säkerhetskopia har skapats och verifierats." = "En ny säkerhetskopia har skapats och verifierats.";
 "Den planerade återställningen har avbrutits. Ditt nuvarande bibliotek är oförändrat." = "Den planerade återställningen har avbrutits. Ditt nuvarande bibliotek är oförändrat.";
+"Försök ladda ned igen" = "Försök ladda ned igen";
+"saknas" = "saknas";
+"Radera alla" = "Radera alla";
+"Kontrollerar iOS-tillstånd…" = "Kontrollerar iOS-tillstånd…";
+"Aktivera notiser under Inställningar för Poddy." = "Aktivera notiser under Inställningar för Poddy.";
