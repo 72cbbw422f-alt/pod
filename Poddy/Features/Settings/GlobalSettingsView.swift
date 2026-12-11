@@ -549,10 +549,10 @@ struct GlobalSettingsView: View {
                 .frame(width: 42, height: 42)
                 .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
             VStack(alignment: .leading, spacing: 3) {
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(PoddyTheme.ink)
-                Text(subtitle)
+                Text(LocalizedStringKey(subtitle))
                     .font(.system(size: 10))
                     .foregroundStyle(PoddyTheme.secondaryInk)
             }
@@ -576,10 +576,10 @@ struct GlobalSettingsView: View {
                 .frame(width: 42, height: 42)
                 .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 14))
             VStack(alignment: .leading, spacing: 3) {
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(PoddyTheme.ink)
-                Text(subtitle)
+                Text(LocalizedStringKey(subtitle))
                     .font(.system(size: 11))
                     .foregroundStyle(PoddyTheme.secondaryInk)
             }

@@ -92,12 +92,12 @@ struct MoreView: View {
 
     private func sectionHeading(_ title: String, detail: String?) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .font(PoddyTheme.sectionFont())
                 .foregroundStyle(PoddyTheme.ink)
             Spacer()
             if let detail {
-                Text(detail.uppercased())
+                Text(LocalizedStringKey(detail)).textCase(.uppercase)
                     .font(.system(size: 9, weight: .bold))
                     .tracking(0.8)
                     .foregroundStyle(PoddyTheme.secondaryInk)
@@ -120,10 +120,10 @@ struct MoreView: View {
                             .foregroundStyle(PoddyTheme.accent)
                     }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title)
+                    Text(LocalizedStringKey(title))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(PoddyTheme.ink)
-                    Text(subtitle)
+                    Text(LocalizedStringKey(subtitle))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(PoddyTheme.secondaryInk)
                         .lineLimit(1)

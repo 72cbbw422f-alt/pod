@@ -388,7 +388,7 @@ struct PodcastSettingsView: View {
     }
 
     private func settingsHeading(_ title: String) -> some View {
-        Text(title)
+        Text(LocalizedStringKey(title))
             .font(.system(size: 10, weight: .bold))
             .tracking(1.2)
             .foregroundStyle(PoddyTheme.secondaryInk)
@@ -403,11 +403,11 @@ struct PodcastSettingsView: View {
                 .frame(width: 40, height: 40)
                 .background(PoddyTheme.accentSoft, in: RoundedRectangle(cornerRadius: 13))
             VStack(alignment: .leading, spacing: 3) {
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(PoddyTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(subtitle)
+                Text(LocalizedStringKey(subtitle))
                     .font(.system(size: 11))
                     .foregroundStyle(PoddyTheme.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)

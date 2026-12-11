@@ -289,7 +289,7 @@ struct NowPlayingView: View {
                 .foregroundStyle(PoddyTheme.playerInk)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(PoddyTheme.playerSecondaryInk)
                 .lineLimit(1)

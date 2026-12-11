@@ -291,7 +291,7 @@ struct LibraryView: View {
         let label = HStack(spacing: 6) {
             Image(systemName: symbol)
                 .font(.system(size: 14, weight: .semibold))
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .font(.system(size: 13, weight: .semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.88)
@@ -848,7 +848,7 @@ private struct PodcastDetailView: View {
                 Image(systemName: symbol)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(destructive ? Color.red : PoddyTheme.accent)
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(destructive ? Color.red : PoddyTheme.secondaryInk)
                     .lineLimit(1)
