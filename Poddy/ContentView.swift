@@ -298,7 +298,7 @@ struct ContentView: View {
                     }
                 }
                 .frame(height: 25)
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.system(size: 10, weight: selectedTab == index ? .semibold : .medium))
             }
             .foregroundStyle(selectedTab == index ? PoddyTheme.accent : PoddyTheme.secondaryInk)
