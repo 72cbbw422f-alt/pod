@@ -74,7 +74,18 @@ struct ContentView: View {
                 // Keep visited tabs mounted. Rebuilding large SwiftData-backed
                 // lists on every switch loses scroll state and adds avoidable
                 // layout/database work to the interaction.
-                InboxView(onPlay: play)
+                InboxView(
+                    onPlay: play,
+                    isCurrentEpisode: { selectedEpisode?.persistentID == $0.persistentID },
+                    isPlayingEpisode: { selectedEpisode?.persistentID == $0.persistentID && playback.isPlaying },
+                    onTogglePlayback: { episode in
+                        if selectedEpisode?.persistentID == episode.persistentID {
+                            playback.togglePlayback()
+                        } else {
+                            play(episode)
+                        }
+                    }
+                )
                     .environment(\.podcastArtworkLoadingEnabled, selectedTab == 0)
                     .opacity(selectedTab == 0 ? 1 : 0)
                     .allowsHitTesting(selectedTab == 0)
