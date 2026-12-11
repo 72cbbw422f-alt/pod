@@ -288,3 +288,15 @@ Användarens senaste prioritering är att få med så mycket som möjligt av den
 - HomeView använder separata SwiftData-frågor för Inkorg och aktiva avsnitt i stället för att läsa hela avsnittsarkivet för dessa vyer. Kö-uppslag bygger nu på den begränsade mängden aktiva avsnitt.
 - En tidigare kompileringsmiss med dubbla omvända snedstreck i två sorteringsnycklar rättades i commiten ovan; den slutliga källan kompilerar.
 - Fysisk iPhone-verifiering av scroll-/tryckrespons, omslagsstabilitet och faktisk bakgrundsnedladdning återstår. Grön CI bekräftar inte dessa beteenden.
+
+
+## Verifiering – 11 december 2026 (build 75, bildavkodning i bakgrundsuppgift)
+
+- GitHub Actions-run 48725283059 slutfördes med `success` på commit `93027c2f9898ae440aa473f02124a84ebe37dd32`.
+- Simulatorbygge, samtliga enhetstester, arkivering, unsigned IPA-paketering och artefaktuppladdning passerade.
+- Enhetstester: 74 tester, 0 fel.
+- Artefakt: `Poddy-1.3-build75-unsigned`, ID 16493270085, storlek 36 877 839 byte, SHA-256 `670efa8212ece171338854bdfd56b9a144fb7eeec055daaf89e4a03fb82b8605`. CI-artefakt; inte praktiskt testad eller användargodkänd IPA.
+- Podcastomslagets bildavkodning flyttades från vyernas laddningsflöde till en separat bakgrundsuppgift. Avsikten är att minska CPU-arbete på huvudtråden när flera omslag laddas.
+- Detta är en kod- och byggverifiering, inte ett bevis på att omslagen är stabila eller att scroll-/trycklagg är löst på fysisk iPhone.
+- Kvar: fysisk kontroll av omslagsstabilitet, scroll-/tryckrespons, faktisk automatisk bakgrundsnedladdning och full regression mot build 49.
+- Kvarstående byggvarningar: oanvänd URL i `BackupManagementView.swift:166`, kod som aldrig körs i `PodcastStoreBackup.swift:192`, AppIntents-metadata utan AppIntents-beroende samt orienterings-/launch-konfigurationsvarningar.
