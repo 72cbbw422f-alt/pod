@@ -346,3 +346,10 @@
 "Öppna spelaren" = "Open player";
 "Stäng minispelaren" = "Close mini player";
 "Dölj minispelaren" = "Hide mini player";
+
+// Remaining settings labels
+"Avsnittsnotiser" = "Episode notifications";
+"Standardhastighet" = "Default playback speed";
+"Återställ till gemensam standard" = "Reset to global default";
+"Följer gemensam standard" = "Following global default";
+"Egen inställning för denna podd" = "Custom setting for this podcast";

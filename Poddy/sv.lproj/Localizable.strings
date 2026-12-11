@@ -346,3 +346,10 @@
 "Öppna spelaren" = "Öppna spelaren";
 "Stäng minispelaren" = "Stäng minispelaren";
 "Dölj minispelaren" = "Dölj minispelaren";
+
+// Remaining settings labels
+"Avsnittsnotiser" = "Avsnittsnotiser";
+"Standardhastighet" = "Standardhastighet";
+"Återställ till gemensam standard" = "Återställ till gemensam standard";
+"Följer gemensam standard" = "Följer gemensam standard";
+"Egen inställning för denna podd" = "Egen inställning för denna podd";
