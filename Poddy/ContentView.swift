@@ -41,6 +41,8 @@ struct ContentView: View {
     @State private var isRefreshingFeeds = false
     @State private var selectedEpisode: Episode?
     @State private var selectedTab = 0
+    @State private var inboxNavigationResetToken = 0
+    @State private var queueNavigationResetToken = 0
     @State private var hasVisitedDiscover = false
     @State private var hasVisitedLibrary = false
     @State private var libraryNavigationResetToken = 0
@@ -91,6 +93,7 @@ struct ContentView: View {
                     .opacity(selectedTab == 0 ? 1 : 0)
                     .allowsHitTesting(selectedTab == 0)
                     .accessibilityHidden(selectedTab != 0)
+                    .id(inboxNavigationResetToken)
 
                 if hasVisitedDiscover {
                     DiscoverView(
@@ -135,6 +138,7 @@ struct ContentView: View {
                         .opacity(selectedTab == 3 ? 1 : 0)
                         .allowsHitTesting(selectedTab == 3)
                         .accessibilityHidden(selectedTab != 3)
+                        .id(queueNavigationResetToken)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -255,11 +259,14 @@ struct ContentView: View {
         Button {
             // A tab tap always returns that section to its root. In particular,
             // this pops a pushed podcast detail when the user selects Library.
-            if index == 2 { libraryNavigationResetToken += 1 }
+            switch index {
+            case 0: inboxNavigationResetToken += 1
+            case 1: discoverResetToken += 1
+            case 2: libraryNavigationResetToken += 1
+            case 3: queueNavigationResetToken += 1
+            default: break
+            }
             if selectedTab == index {
-                // Tapping the already-selected Discover tab returns to its
-                // home shelf; switching back to it preserves the current scroll.
-                if index == 1 { discoverResetToken += 1 }
             } else {
                 if index == 1 { hasVisitedDiscover = true }
                 if index == 2 { hasVisitedLibrary = true }
