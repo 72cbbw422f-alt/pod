@@ -72,6 +72,9 @@ struct InboxView: View {
     private var counts: InboxCounts { InboxCounts(episodes: allEpisodes) }
 
     let onPlay: (Episode) -> Void
+    var isCurrentEpisode: (Episode) -> Bool = { _ in false }
+    var isPlayingEpisode: (Episode) -> Bool = { _ in false }
+    var onTogglePlayback: (Episode) -> Void = { _ in }
 
     var body: some View {
         NavigationStack {
@@ -137,9 +140,13 @@ struct InboxView: View {
     }
 
     private func inboxRow(for stored: StoredEpisode) -> some View {
-        EpisodeRow(
-            episode: makeEpisode(stored),
+        let episode = makeEpisode(stored)
+        let isCurrent = isCurrentEpisode(episode)
+        return EpisodeRow(
+            episode: episode,
             isExpanded: expandedEpisodeID == stored.stableID,
+            isCurrentEpisode: isCurrent,
+            isPlaying: isCurrent && isPlayingEpisode(episode),
             isSaved: stored.isSaved,
             isDownloaded: hasDownload(stored),
             isDownloading: downloadingEpisodeIDs.contains(stored.stableID),
@@ -148,7 +155,10 @@ struct InboxView: View {
                     expandedEpisodeID = expandedEpisodeID == stored.stableID ? nil : stored.stableID
                 }
             },
-            onPlay: { onPlay(makeEpisode(stored)) },
+            onPlay: {
+                if isCurrent { onTogglePlayback(episode) }
+                else { onPlay(episode) }
+            },
             onQueue: { addToQueue(stored) },
             onDownload: { download(stored) },
             onMarkPlayed: { markPlayed(stored) },
