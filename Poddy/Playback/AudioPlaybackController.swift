@@ -35,7 +35,10 @@ final class AudioPlaybackController: ObservableObject {
     private var shouldResumeAfterInterruption = false
     // Tracks listener intent separately from AVPlayer transport state. iOS may
     // pause AVPlayer before delivering the interruption notification.
-    private var wantsPlayback = false
+    @Published private(set) var isPlaybackRequested = false
+    private var wantsPlayback = false {
+        didSet { isPlaybackRequested = wantsPlayback }
+    }
     private var shouldAutoplayWhenReady = false
     private var voiceBoostTap: VoiceBoostAudioTap?
     private var voiceBoostFormatSupported: Bool?
@@ -161,7 +164,10 @@ final class AudioPlaybackController: ObservableObject {
     }
 
     func togglePlayback() {
-        isPlaying ? pause() : play()
+        // Toggle the listener's requested state, not the AVPlayer's transient
+        // transport state. During buffering isPlaying is false even though a
+        // play request is active; using it here makes repeated taps ineffective.
+        wantsPlayback ? pause() : play()
     }
 
     func play() {
