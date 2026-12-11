@@ -221,7 +221,12 @@ struct LibraryView: View {
             .sheet(item: $destination) { route in
                 switch route {
                 case .inbox:
-                    InboxView(onPlay: onPlay)
+                    InboxView(
+                        onPlay: onPlay,
+                        isCurrentEpisode: isPlayingEpisode,
+                        isPlayingEpisode: isPlayingEpisode,
+                        onTogglePlayback: onTogglePlayback
+                    )
                 case .inProgress:
                     StartedEpisodesView(onPlay: onPlay, isPlayingEpisode: isPlayingEpisode, onTogglePlayback: onTogglePlayback)
                 case .saved:
