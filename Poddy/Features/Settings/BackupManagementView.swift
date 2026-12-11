@@ -162,7 +162,7 @@ struct BackupManagementView: View {
             defer { isWorking = false }
             do {
                 try await Task.detached(priority: .utility) {
-                    try PodcastStoreBackup.createSnapshot(storeURL: storeURL)
+                    _ = try PodcastStoreBackup.createSnapshot(storeURL: storeURL)
                 }.value
                 statusMessage = "En ny säkerhetskopia har skapats och verifierats."
                 statusIsError = false
