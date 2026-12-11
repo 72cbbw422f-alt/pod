@@ -2199,7 +2199,7 @@ private struct DiscoverView: View {
                 if layout == .horizontal {
                     ScrollView(.horizontal, showsIndicators: false) {
                         LazyHStack(alignment: .top, spacing: 12) {
-                            ForEach(Array(podcasts.prefix(25).enumerated()), id: \\.element.id) { index, podcast in
+                            ForEach(Array(podcasts.prefix(25).enumerated()), id: \.element.id) { index, podcast in
                                 chartPodcastCard(podcast, index: index, style: style, layout: .horizontal)
                                     .frame(width: 174)
                             }
@@ -2209,7 +2209,7 @@ private struct DiscoverView: View {
                     .contentMargins(.trailing, 2, for: .scrollContent)
                 } else {
                     LazyVStack(spacing: 10) {
-                        ForEach(Array(podcasts.prefix(25).enumerated()), id: \\.element.id) { index, podcast in
+                        ForEach(Array(podcasts.prefix(25).enumerated()), id: \.element.id) { index, podcast in
                             chartPodcastCard(podcast, index: index, style: style, layout: .vertical)
                         }
                     }
@@ -2218,7 +2218,7 @@ private struct DiscoverView: View {
                 if layout == .horizontal {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 12) {
-                            ForEach(0..<4, id: \\.self) { _ in
+                            ForEach(0..<4, id: \.self) { _ in
                                 RoundedRectangle(cornerRadius: 16)
                                     .fill(PoddyTheme.subtleSurface)
                                     .frame(width: 174, height: 218)
@@ -2227,7 +2227,7 @@ private struct DiscoverView: View {
                     }
                 } else {
                     VStack(spacing: 10) {
-                        ForEach(0..<4, id: \\.self) { _ in
+                        ForEach(0..<4, id: \.self) { _ in
                             HStack(spacing: 12) {
                                 RoundedRectangle(cornerRadius: 15).fill(PoddyTheme.subtleSurface).frame(width: 82, height: 82)
                                 VStack(alignment: .leading, spacing: 8) {
@@ -2285,7 +2285,7 @@ private struct DiscoverView: View {
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(PoddyTheme.secondaryInk)
                         .lineLimit(1)
-                    Text(style == .ranked ? "Plats #\\(index + 1) i Sverige" : "Nyligen tillagd")
+                    Text(style == .ranked ? "Plats #\(index + 1) i Sverige" : "Nyligen tillagd")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(PoddyTheme.accent)
                         .lineLimit(1)
@@ -2318,7 +2318,7 @@ private struct DiscoverView: View {
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(PoddyTheme.secondaryInk)
                             .lineLimit(1)
-                        Text(style == .ranked ? "På topplistan i Sverige · plats #\\(index + 1)" : "Nyligen tillagd i katalogen")
+                        Text(style == .ranked ? "På topplistan i Sverige · plats #\(index + 1)" : "Nyligen tillagd i katalogen")
                             .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(PoddyTheme.accent)
                             .lineLimit(2)
@@ -2343,13 +2343,13 @@ private struct DiscoverView: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Sök efter \\(podcast.name), plats \\(index + 1)")
+        .accessibilityLabel("Sök efter \(podcast.name), plats \(index + 1)")
     }
 
     @ViewBuilder
     private func chartRankBadge(index: Int, style: DiscoverChartStyle) -> some View {
         if style == .ranked {
-            Text("#\\(index + 1)")
+            Text("#\(index + 1)")
                 .font(.system(size: 11, weight: .heavy, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(.white)
