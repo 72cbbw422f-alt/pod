@@ -58,6 +58,10 @@ struct ContentView: View {
     @AppStorage("poddy.defaultOutroSkipSeconds") private var defaultOutroSkipSeconds = 0.0
     @State private var playback = AudioPlaybackController()
 
+    private var appLocale: Locale {
+        PoddyLanguage.locale(for: UserDefaults.standard.string(forKey: PoddyLanguage.preferenceKey) ?? PoddyLanguage.system)
+    }
+
     private var discoverListeningHistorySignature: String {
         discoverHistoryEpisodes
             .map { episode in
@@ -145,6 +149,7 @@ struct ContentView: View {
             customTabBar
         }
         .tint(PoddyTheme.accent)
+        .environment(\.locale, appLocale)
         // Playback time updates once per second. Observe them in a tiny child
         // view so the entire tab hierarchy is not invalidated on every tick.
         .background {
