@@ -102,13 +102,13 @@ struct NowPlayingView: View {
                 .disabled(playback.duration <= 0)
                 .accessibilityLabel("Spola tillbaka \(skipBackwardSeconds) sekunder")
                 Button { playback.togglePlayback() } label: {
-                    Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
+                    Image(systemName: playback.isPlaybackRequested ? "pause.fill" : "play.fill")
                         .font(.system(size: 25, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(width: 78, height: 78)
                         .background(PoddyTheme.accent, in: Circle())
                 }
-                .accessibilityLabel(playback.isPlaying ? "Pausa" : "Spela")
+                .accessibilityLabel(playback.isPlaybackRequested ? "Pausa" : "Spela")
                 Button { playback.skip(by: TimeInterval(skipForwardSeconds)) } label: {
                     Image(systemName: "goforward").font(.system(size: 30))
                 }
