@@ -1254,6 +1254,7 @@ private struct DiscoverView: View {
     @State private var englishNewPodcasts: [ApplePodcastChartItem] = []
     @State private var isLoadingCharts = false
     @State private var selectedTopChartSource = "combined"
+    @State private var showingTopCharts = false
     @State private var combinedTopPodcasts: [ApplePodcastChartItem] = []
     @State private var isLoadingCombinedTopChart = false
     @State private var combinedTopChartError: String?
@@ -1393,6 +1394,10 @@ private struct DiscoverView: View {
                     .padding(.horizontal, 15).padding(.vertical, 15)
                     .background(PoddyTheme.surface, in: Capsule())
                     .overlay(Capsule().stroke(PoddyTheme.separator, lineWidth: 1))
+
+                    if results.isEmpty && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        topChartsEntryCard
+                    }
 
                     if let message {
                         Text(message).font(.system(size: 12)).foregroundStyle(PoddyTheme.secondaryInk)
@@ -1550,8 +1555,6 @@ private struct DiscoverView: View {
                         chartSection("Nya svenska poddar", subtitle: "Nyligen uppdaterade poddar i svenska katalogen", podcasts: newPodcasts, style: .new)
                         chartSection("Nya engelskspråkiga poddar", subtitle: "Nyligen uppdaterade poddar i den amerikanska katalogen", podcasts: englishNewPodcasts, style: .new)
 
-                        topChartsSection
-
                     } else {
                         VStack(alignment: .leading, spacing: 14) {
                             HStack(alignment: .center) {
@@ -1669,6 +1672,24 @@ private struct DiscoverView: View {
             .sheet(item: $selectedResult) { result in
                 PodcastDirectoryDetailView(result: result, isAlreadySubscribed: isSubscribed(result), onAddPodcast: onAddPodcast, onPlay: onPlay)
             }
+            .sheet(isPresented: $showingTopCharts) {
+                NavigationStack {
+                    ScrollView(showsIndicators: false) {
+                        topChartsSection.padding(18)
+                    }
+                    .background(PoddyTheme.canvas.ignoresSafeArea())
+                    .navigationTitle("Topplistor")
+                    .navigationBarTitleDisplayMode(.large)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Stäng") { showingTopCharts = false }
+                                .foregroundStyle(PoddyTheme.accent)
+                        }
+                    }
+                }
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+            }
             .scrollDismissesKeyboard(.interactively)
             .task {
                 loadListeningHistory()
@@ -1724,6 +1745,40 @@ private struct DiscoverView: View {
                 }
             }
         }
+    }
+
+    private var topChartsEntryCard: some View {
+        Button { showingTopCharts = true } label: {
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("PODDY CHARTS").font(.system(size: 9, weight: .heavy)).tracking(1.6).foregroundStyle(Color.white.opacity(0.78))
+                    Text("Topplistor").font(.system(size: 21, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                    Text("Upptäck poddarna som trendar just nu").font(.system(size: 11, weight: .medium)).foregroundStyle(Color.white.opacity(0.82)).multilineTextAlignment(.leading)
+                    HStack(spacing: 5) {
+                        Text("UTFORSKA LISTORNA")
+                        Image(systemName: "arrow.right")
+                    }
+                    .font(.system(size: 9, weight: .heavy)).tracking(0.7).foregroundStyle(.white).padding(.top, 5)
+                }
+                Spacer(minLength: 0)
+                ZStack {
+                    Circle().fill(LinearGradient(colors: [Color(red: 1.0, green: 0.70, blue: 0.12), Color(red: 0.94, green: 0.30, blue: 0.16)], startPoint: .topLeading, endPoint: .bottomTrailing)).frame(width: 76, height: 76)
+                    Image(systemName: "chart.bar.xaxis").font(.system(size: 34, weight: .bold)).foregroundStyle(Color(red: 0.16, green: 0.10, blue: 0.08))
+                    Image(systemName: "sparkle").font(.system(size: 16, weight: .bold)).foregroundStyle(.white).offset(x: 31, y: -30)
+                }
+            }
+            .padding(17).frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(LinearGradient(colors: [Color(red: 0.12, green: 0.10, blue: 0.11), Color(red: 0.31, green: 0.13, blue: 0.09)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .overlay(alignment: .bottomTrailing) { Circle().stroke(Color.white.opacity(0.08), lineWidth: 1).frame(width: 150, height: 150).offset(x: 42, y: 58) }
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            }
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.white.opacity(0.09), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Öppna Poddy topplistor")
+        .accessibilityHint("Visar svenska poddtopplistor från tillgängliga listkällor")
     }
 
     private var topChartsSection: some View {
@@ -2135,6 +2190,7 @@ private struct DiscoverView: View {
                     HStack(alignment: .top, spacing: 14) {
                         ForEach(Array(podcasts.prefix(15).enumerated()), id: \.element.id) { index, podcast in
                             Button {
+                                showingTopCharts = false
                                 searchImmediately(for: podcast.name)
                             } label: {
                                 VStack(alignment: .leading, spacing: 8) {
