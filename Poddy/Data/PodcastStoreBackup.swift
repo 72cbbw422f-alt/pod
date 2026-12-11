@@ -196,9 +196,7 @@ enum PodcastStoreBackup {
         }
 
         guard isIntegrityVerifiedSnapshot(at: destination) else {
-            if restoredStoreInstalled {
-                try? manager.removeItem(at: destination)
-            }
+            try? manager.removeItem(at: destination)
             if originalMoved {
                 do {
                     try manager.moveItem(at: rollbackURL, to: destination)
