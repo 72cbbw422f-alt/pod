@@ -385,9 +385,6 @@ struct LibraryView: View {
 
     @MainActor private func refreshAllFeeds() async {
         guard !isRefreshing else { return }
-        // Preserve the established refresh pipeline: stale feeds first, one
-        // feed at a time. Feed parsing and SwiftData writes stay predictable;
-        // the service already batches archive lookups to keep this responsive.
         let feedURLs = subscriptions
             .sorted {
                 ($0.lastRefreshedAt ?? .distantPast) < ($1.lastRefreshedAt ?? .distantPast)
@@ -400,19 +397,58 @@ struct LibraryView: View {
             isRefreshing = false
             refreshProgress = nil
         }
+
         var updated = 0
         var failed = 0
-        for (index, feedURL) in feedURLs.enumerated() {
+        let batchSize = 4
+
+        // Fetch and parse a small batch of RSS feeds concurrently. The parser
+        // runs off-main-thread and preview() caches each parsed result, so the
+        // following SwiftData updates can remain serial and deterministic
+        // without repeating the network request. Small batches stay within
+        // the feed cache limit and avoid overwhelming podcast hosts.
+        for batchStart in stride(from: 0, to: feedURLs.count, by: batchSize) {
             if Task.isCancelled { break }
-            do {
-                _ = try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
-                updated += 1
-            } catch {
-                if Task.isCancelled { break }
-                failed += 1
+            let batchEnd = min(batchStart + batchSize, feedURLs.count)
+            let batch = Array(feedURLs[batchStart..<batchEnd])
+            var preparedFeeds = Set<String>()
+
+            await withTaskGroup(of: (String, Bool).self) { group in
+                for feedURL in batch {
+                    group.addTask {
+                        do {
+                            _ = try await PodcastLibraryService.preview(from: feedURL)
+                            return (feedURL, true)
+                        } catch {
+                            return (feedURL, false)
+                        }
+                    }
+                }
+
+                for await (feedURL, succeeded) in group {
+                    if succeeded { preparedFeeds.insert(feedURL) }
+                }
             }
-            refreshProgress = (completed: index + 1, total: feedURLs.count)
+
+            // Keep all SwiftData mutations and automatic-download bookkeeping
+            // on this actor, in the same predictable order as before.
+            for feedURL in batch {
+                if Task.isCancelled { break }
+                if preparedFeeds.contains(feedURL) {
+                    do {
+                        _ = try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
+                        updated += 1
+                    } catch {
+                        if Task.isCancelled { break }
+                        failed += 1
+                    }
+                } else {
+                    failed += 1
+                }
+                refreshProgress = (completed: updated + failed, total: feedURLs.count)
+            }
         }
+
         if Task.isCancelled {
             refreshMessage = "Uppdateringen avbröts · \(updated) poddar uppdaterade"
         } else {
