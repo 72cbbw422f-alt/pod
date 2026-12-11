@@ -43,6 +43,7 @@ struct ContentView: View {
     @State private var selectedTab = 0
     @State private var hasVisitedDiscover = false
     @State private var hasVisitedLibrary = false
+    @State private var libraryNavigationResetToken = 0
     @State private var hasVisitedQueue = false
     @State private var discoverResetToken = 0
     @State private var showingPlayer = false
@@ -122,6 +123,10 @@ struct ContentView: View {
                     .opacity(selectedTab == 2 ? 1 : 0)
                     .allowsHitTesting(selectedTab == 2)
                     .accessibilityHidden(selectedTab != 2)
+                    // Recreate the library navigation stack when its tab is
+                    // selected so a pushed podcast detail never traps the user
+                    // below the persistent global tab bar.
+                    .id(libraryNavigationResetToken)
                 }
 
                 if hasVisitedQueue {
@@ -248,6 +253,9 @@ struct ContentView: View {
 
     private func tabButton(_ title: String, symbol: String, index: Int) -> some View {
         Button {
+            // A tab tap always returns that section to its root. In particular,
+            // this pops a pushed podcast detail when the user selects Library.
+            if index == 2 { libraryNavigationResetToken += 1 }
             if selectedTab == index {
                 // Tapping the already-selected Discover tab returns to its
                 // home shelf; switching back to it preserves the current scroll.
