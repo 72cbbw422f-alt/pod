@@ -242,7 +242,7 @@ struct InboxView: View {
                     }
                 } label: {
                     HStack(spacing: 6) {
-                        Text(filter.title)
+                        Text(LocalizedStringKey(filter.title))
                         Text("\(counts[filter])")
                             .font(.system(size: 10, weight: .bold, design: .rounded))
                     }
