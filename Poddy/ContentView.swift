@@ -89,6 +89,9 @@ struct ContentView: View {
                     isPlayingEpisode: { selectedEpisode?.persistentID == $0.persistentID && playback.isPlaying },
                     onTogglePlayback: { episode in
                         if selectedEpisode?.persistentID == episode.persistentID {
+                            // Re-selecting the active episode from a list must
+                            // also restore the mini-player if it was dismissed.
+                            isMiniPlayerHidden = false
                             playback.togglePlayback()
                         } else {
                             play(episode)
@@ -122,6 +125,9 @@ struct ContentView: View {
                         },
                         onTogglePlayback: { episode in
                             if selectedEpisode?.persistentID == episode.persistentID {
+                                // Keep list playback controls and the mini-player
+                                // in sync after the listener has dismissed the bar.
+                                isMiniPlayerHidden = false
                                 playback.togglePlayback()
                             } else {
                                 play(episode)
