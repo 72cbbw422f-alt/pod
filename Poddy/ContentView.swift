@@ -163,11 +163,19 @@ struct ContentView: View {
                 },
                 onFinished: {
                     persistPlaybackPosition(playback.currentTime, force: true)
+                    let finishedEpisodeID = selectedEpisode?.persistentID
                     markCurrentEpisodePlayed()
                     persistedActiveEpisodeID = ""
                     persistedPlaybackPosition = 0
                     let stopAfterEpisode = playback.consumeQueueStopAfterCurrentEpisode()
                     if !stopAfterEpisode { playNextQueuedEpisode() }
+
+                    // A completed episode should not leave a stale mini player
+                    // on screen. Keep the newly selected episode if queue
+                    // playback successfully advanced to another item.
+                    if selectedEpisode?.persistentID == finishedEpisodeID {
+                        selectedEpisode = nil
+                    }
                 }
             )
             .frame(width: 0, height: 0)
