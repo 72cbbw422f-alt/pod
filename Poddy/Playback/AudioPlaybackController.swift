@@ -524,7 +524,7 @@ final class AudioPlaybackController: ObservableObject {
                        self.wantsPlayback,
                        self.player.currentItem != nil {
                         self.shouldResumeAfterInterruption = false
-                        self.play()
+                        await self.resumeAfterSystemInterruption()
                     } else if context.recommendation == .shouldNotResume {
                         self.shouldResumeAfterInterruption = false
                         self.wantsPlayback = false
@@ -582,6 +582,22 @@ final class AudioPlaybackController: ObservableObject {
                     self.pause()
                 }
             }
+        }
+    }
+
+    @available(iOS 27.0, *)
+    private func resumeAfterSystemInterruption() async {
+        let session = AVAudioSession.sharedInstance()
+        do {
+            _ = try await session.activate()
+            guard wantsPlayback, player.currentItem != nil else { return }
+            player.playImmediately(atRate: playbackRate)
+            isPlaying = true
+            updatePlaybackState()
+        } catch {
+            isPlaying = false
+            errorMessage = "Poddy kunde inte återuppta ljudet: \\(error.localizedDescription)"
+            updatePlaybackState()
         }
     }
 
