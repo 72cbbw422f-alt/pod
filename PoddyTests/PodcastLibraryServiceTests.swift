@@ -49,14 +49,22 @@ final class PodcastLibraryServiceTests: XCTestCase {
 
     func testFeedOperationGateReportsIdleOnlyAfterAllWaitersFinish() async throws {
         let gate = PodcastFeedOperationGate()
+        var firstStarted = false
         let releaseFirst = Task { @MainActor in
             try await gate.withLock {
+                firstStarted = true
                 try await Task.sleep(for: .milliseconds(40))
             }
+        }
+        while !firstStarted {
+            await Task.yield()
         }
 
         let waiting = Task { @MainActor in
             try await gate.withLock {}
+        }
+        while gate.pendingWaiterCount == 0 {
+            await Task.yield()
         }
 
         XCTAssertFalse(gate.isIdle)
