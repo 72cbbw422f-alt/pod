@@ -263,7 +263,7 @@ struct DownloadsView: View {
                 let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(
                     predicate: #Predicate { $0.feedURL == feedURL }
                 )
-                let subscription = try modelContext.fetch(subscriptionDescriptor).first
+                let subscription = (try? modelContext.fetch(subscriptionDescriptor))?.first
                 let deleteAfterListening = subscription?.effectiveDeleteAfterListening(
                     globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
                 ) ?? UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
