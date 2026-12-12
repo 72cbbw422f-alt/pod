@@ -175,6 +175,7 @@ struct ContentView: View {
                     // playback successfully advanced to another item.
                     if selectedEpisode?.persistentID == finishedEpisodeID {
                         selectedEpisode = nil
+                        playback.clearCompletedItem()
                     }
                 }
             )
