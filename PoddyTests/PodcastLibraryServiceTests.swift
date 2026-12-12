@@ -111,6 +111,41 @@ final class PodcastLibraryServiceTests: XCTestCase {
         try await first.value
     }
 
+    func testAutomaticDownloadEligibilityRechecksInboxSaveAndPlayedState() throws {
+        let eligible = StoredEpisode(
+            stableID: "eligible", podcastFeedURL: "feed", podcastTitle: "Test",
+            title: "Eligible", isInInbox: true, isAutomaticInboxEpisode: true
+        )
+        let archived = StoredEpisode(
+            stableID: "archived", podcastFeedURL: "feed", podcastTitle: "Test",
+            title: "Archived", isInInbox: false, isAutomaticInboxEpisode: true
+        )
+        let manuallySaved = StoredEpisode(
+            stableID: "saved", podcastFeedURL: "feed", podcastTitle: "Test",
+            title: "Saved", isInInbox: true, isSaved: true, isAutomaticInboxEpisode: true
+        )
+        let played = StoredEpisode(
+            stableID: "played", podcastFeedURL: "feed", podcastTitle: "Test",
+            title: "Played", isInInbox: true, isPlayed: true, isAutomaticInboxEpisode: true
+        )
+
+        XCTAssertTrue(PodcastLibraryService.isEligibleForAutomaticDownload(
+            eligible, deleteAfterListening: false
+        ))
+        XCTAssertFalse(PodcastLibraryService.isEligibleForAutomaticDownload(
+            archived, deleteAfterListening: false
+        ))
+        XCTAssertFalse(PodcastLibraryService.isEligibleForAutomaticDownload(
+            manuallySaved, deleteAfterListening: false
+        ))
+        XCTAssertTrue(PodcastLibraryService.isEligibleForAutomaticDownload(
+            played, deleteAfterListening: false
+        ))
+        XCTAssertFalse(PodcastLibraryService.isEligibleForAutomaticDownload(
+            played, deleteAfterListening: true
+        ))
+    }
+
     func testAutomaticDownloadLimitCountsExistingAutomaticDownloads() throws {
         let eligibleOne = StoredEpisode(
             stableID: "one", podcastFeedURL: "feed", podcastTitle: "Test",
