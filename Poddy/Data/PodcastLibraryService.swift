@@ -12,6 +12,7 @@ final class PodcastFeedOperationGate {
     private var isOccupied = false
     private var waiters: [Waiter] = []
     var pendingWaiterCount: Int { waiters.count }
+    var isIdle: Bool { !isOccupied && waiters.isEmpty }
 
     func withLock<T>(_ operation: () async throws -> T) async throws -> T {
         try await acquire()
@@ -68,7 +69,19 @@ enum PodcastLibraryService {
     ) async throws -> T {
         let gate = operationGates[feedURL] ?? PodcastFeedOperationGate()
         operationGates[feedURL] = gate
-        return try await gate.withLock(operation)
+
+        do {
+            let result = try await gate.withLock(operation)
+            if gate.isIdle, operationGates[feedURL] === gate {
+                operationGates.removeValue(forKey: feedURL)
+            }
+            return result
+        } catch {
+            if gate.isIdle, operationGates[feedURL] === gate {
+                operationGates.removeValue(forKey: feedURL)
+            }
+            throw error
+        }
     }
 
     // Reuse one lightweight session across feed requests so connections can be
