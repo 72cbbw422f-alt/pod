@@ -215,6 +215,32 @@ final class AudioPlaybackController: ObservableObject {
         updatePlaybackState()
     }
 
+    /// Fully releases a completed item when there is no next episode to play.
+    /// Pausing intentionally does not call this: paused sessions remain resumable.
+    func clearCompletedItem() {
+        wantsPlayback = false
+        shouldAutoplayWhenReady = false
+        shouldResumeAfterInterruption = false
+        isPlaying = false
+        player.pause()
+        player.replaceCurrentItem(with: nil)
+        statusObservation = nil
+        clearItemNotificationObservers()
+        voiceBoostInstallGeneration += 1
+        voiceBoostTap = nil
+        voiceBoostFormatSupported = nil
+        artworkTask?.cancel()
+        artworkTask = nil
+        artworkTaskRequestID = nil
+        artworkRequestID = UUID()
+        currentTime = 0
+        duration = 0
+        errorMessage = nil
+        deactivateAudioSession()
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        MPNowPlayingInfoCenter.default().playbackState = .stopped
+    }
+
     /// Release the playback audio session after an explicit pause or completion
     /// so other audio apps can resume promptly. play() reactivates it on demand.
     private func deactivateAudioSession() {
