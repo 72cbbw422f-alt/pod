@@ -11,25 +11,25 @@ struct DownloadsView: View {
 
     @Query(
         filter: #Predicate<StoredEpisode> { $0.isAutomaticInboxEpisode && $0.isInInbox },
-        sort: \\StoredEpisode.firstSeenAt,
+        sort: \StoredEpisode.firstSeenAt,
         order: .reverse
     )
     private var automaticInboxEpisodes: [StoredEpisode]
 
     @Query(
         filter: #Predicate<StoredEpisode> { $0.downloadedAudioPath != nil },
-        sort: \\StoredEpisode.downloadedAt,
+        sort: \StoredEpisode.downloadedAt,
         order: .reverse
     )
     private var episodes: [StoredEpisode]
-
-    @Query private var subscriptions: [PodcastSubscription]
 
     private var automaticDownloadFailures: [String: String] {
         guard let data = automaticDownloadFailuresJSON.data(using: .utf8),
               let decoded = try? JSONDecoder().decode([String: String].self, from: data) else { return [:] }
         return decoded
     }
+
+    @Query private var subscriptions: [PodcastSubscription]
 
     private var failedAutomaticEpisodes: [StoredEpisode] {
         let globalDeleteAfterListening = UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
@@ -237,13 +237,13 @@ struct DownloadsView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                HStack(spacing: 8) {
-                    PoddyMascotView(pose: .downloads, size: 58)
-                    Text("Nedladdningar").font(.headline)
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 8) {
+                        PoddyMascotView(pose: .downloads, size: 58)
+                        Text("Nedladdningar").font(.headline)
+                    }
                 }
             }
-        }
         .confirmationDialog(
             "Radera alla nedladdningar?",
             isPresented: $showingDeleteAllConfirmation,
@@ -371,7 +371,7 @@ struct DownloadsView: View {
             if !saveDownloadChanges() {
                 downloadSaveError = "Ljudfilen kunde inte raderas och avsnittets nedladdningsstatus kunde inte återställas. Kontrollera lagringsutrymmet och försök igen."
             } else {
-                downloadSaveError = "Ljudfilen kunde inte raderas: \\(error.localizedDescription)"
+                downloadSaveError = "Ljudfilen kunde inte raderas: \(error.localizedDescription)"
             }
         }
     }
@@ -430,25 +430,28 @@ struct DownloadsView: View {
             item.episode.downloadedAudioPath = item.path
             item.episode.downloadedAt = item.date
         }
-        if !saveDownloadChanges() {
-            downloadSaveError = "Några ljudfiler kunde inte raderas och deras nedladdningsstatus kunde inte återställas."
+        if saveDownloadChanges() {
+            downloadSaveError = "\(failedRemovals.count) ljudfil(er) kunde inte raderas. De har behållits i biblioteket så att du kan försöka igen."
         } else {
-            downloadSaveError = "Några ljudfiler kunde inte raderas. Kontrollera lagringsutrymmet och försök igen."
-        }
-    }
-
-    private func saveDownloadChanges() -> Bool {
-        do {
-            try modelContext.save()
-            return true
-        } catch {
-            downloadSaveError = "Kunde inte spara nedladdningsbiblioteket: \\(error.localizedDescription)"
-            return false
+            downloadSaveError = "Några ljudfiler kunde inte raderas och deras status kunde inte återställas i biblioteket. Kontrollera lagringsutrymmet."
         }
     }
 
     private func removeAudioFile(at path: String) throws {
         guard FileManager.default.fileExists(atPath: path) else { return }
-        try FileManager.default.removeItem(atPath: path)
+        try FileManager.default.removeItem(at: URL(fileURLWithPath: path))
+    }
+
+    @discardableResult
+    private func saveDownloadChanges() -> Bool {
+        do {
+            try modelContext.save()
+            return true
+        } catch {
+            // This is a shared SwiftData context. Callers restore only the
+            // fields they changed so unrelated pending edits are preserved.
+            downloadSaveError = error.localizedDescription
+            return false
+        }
     }
 }
