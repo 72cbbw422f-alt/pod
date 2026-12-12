@@ -259,7 +259,18 @@ struct DownloadsView: View {
                 // The listener may archive or unsubscribe while the network
                 // request is running. Do not attach a completed file to an
                 // episode that is no longer eligible for automatic downloads.
-                guard episode.isInInbox, episode.isAutomaticInboxEpisode else {
+                let feedURL = episode.podcastFeedURL
+                let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(
+                    predicate: #Predicate { $0.feedURL == feedURL }
+                )
+                let subscription = try modelContext.fetch(subscriptionDescriptor).first
+                let deleteAfterListening = subscription?.effectiveDeleteAfterListening(
+                    globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
+                ) ?? UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
+                guard PodcastLibraryService.isEligibleForAutomaticDownload(
+                    episode,
+                    deleteAfterListening: deleteAfterListening
+                ) else {
                     try? FileManager.default.removeItem(at: localURL)
                     AutomaticDownloadFailureStore.clear(for: stableID)
                     return
