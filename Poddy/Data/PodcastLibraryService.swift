@@ -252,10 +252,10 @@ enum PodcastLibraryService {
                             // The listener can change an episode's inbox or download
                             // status while the audio transfer is suspended. Re-check
                             // eligibility before attaching the completed file.
-                            guard episode.isInInbox,
-                                  episode.isAutomaticInboxEpisode,
-                                  !episode.isSaved,
-                                  (!deleteAfterListening || !episode.isPlayed) else {
+                            guard isEligibleForAutomaticDownload(
+                                episode,
+                                deleteAfterListening: deleteAfterListening
+                            ) else {
                                 try? FileManager.default.removeItem(at: localURL)
                                 continue
                             }
@@ -288,6 +288,18 @@ enum PodcastLibraryService {
         }
     }
 
+    /// Returns whether an episode is still eligible for an automatic download.
+    /// Keep this check shared by candidate selection and post-transfer validation.
+    static func isEligibleForAutomaticDownload(
+        _ episode: StoredEpisode,
+        deleteAfterListening: Bool
+    ) -> Bool {
+        episode.isInInbox &&
+        episode.isAutomaticInboxEpisode &&
+        !episode.isSaved &&
+        (!deleteAfterListening || !episode.isPlayed)
+    }
+
     /// Applies the per-podcast cap to the total active automatic-download set.
     /// Existing automatic downloads consume slots; manually saved episodes do not.
     /// Missing files are eligible again even when stale download metadata remains.
@@ -305,11 +317,8 @@ enum PodcastLibraryService {
             return fileManager.fileExists(atPath: path)
         }
 
-        let activeEpisodes = episodes.filter { episode in
-            episode.isInInbox &&
-            episode.isAutomaticInboxEpisode &&
-            !episode.isSaved &&
-            (!deleteAfterListening || !episode.isPlayed)
+        let activeEpisodes = episodes.filter {
+            isEligibleForAutomaticDownload($0, deleteAfterListening: deleteAfterListening)
         }
         let activeDownloadCount = activeEpisodes.filter(hasExistingLocalFile).count
         let eligible = activeEpisodes.filter { episode in
