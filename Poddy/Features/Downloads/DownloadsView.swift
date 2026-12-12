@@ -255,6 +255,16 @@ struct DownloadsView: View {
             defer { retryingDownloadIDs.remove(stableID) }
             do {
                 let localURL = try await EpisodeDownloadService.download(from: audioURL)
+
+                // The listener may archive or unsubscribe while the network
+                // request is running. Do not attach a completed file to an
+                // episode that is no longer eligible for automatic downloads.
+                guard episode.isInInbox, episode.isAutomaticInboxEpisode else {
+                    try? FileManager.default.removeItem(at: localURL)
+                    AutomaticDownloadFailureStore.clear(for: stableID)
+                    return
+                }
+
                 let previousPath = episode.downloadedAudioPath
                 let previousDate = episode.downloadedAt
                 episode.downloadedAudioPath = localURL.path
