@@ -101,8 +101,12 @@ enum PodcastLibraryService {
         let feed: ParsedPodcastFeed
         let fetchedAt: Date
     }
+    private struct InFlightFeedLoad {
+        let id: UUID
+        let task: Task<ParsedPodcastFeed, Error>
+    }
     private static var previewCache: [String: CachedFeed] = [:]
-    private static var inFlightLoads: [String: Task<ParsedPodcastFeed, Error>] = [:]
+    private static var inFlightLoads: [String: InFlightFeedLoad] = [:]
     private static let previewCacheLifetime: TimeInterval = 5 * 60
     private static let previewCacheLimit = 8
 
@@ -115,18 +119,23 @@ enum PodcastLibraryService {
            Date().timeIntervalSince(cached.fetchedAt) < previewCacheLifetime {
             return cached.feed
         }
-        let loadTask: Task<ParsedPodcastFeed, Error>
-        if let existingTask = inFlightLoads[feedURL] {
-            loadTask = existingTask
+        let load: InFlightFeedLoad
+        if let existingLoad = inFlightLoads[feedURL] {
+            load = existingLoad
         } else {
-            let newTask = Task { try await loadFeed(from: feedURL) }
-            inFlightLoads[feedURL] = newTask
-            loadTask = newTask
+            let newLoad = InFlightFeedLoad(
+                id: UUID(),
+                task: Task { try await loadFeed(from: feedURL) }
+            )
+            inFlightLoads[feedURL] = newLoad
+            load = newLoad
         }
 
         do {
-            let feed = try await loadTask.value
-            inFlightLoads.removeValue(forKey: feedURL)
+            let feed = try await load.task.value
+            if inFlightLoads[feedURL]?.id == load.id {
+                inFlightLoads.removeValue(forKey: feedURL)
+            }
             if feed.episodes.count <= 2_000 {
                 if previewCache.count >= previewCacheLimit,
                    let oldestKey = previewCache.min(by: { $0.value.fetchedAt < $1.value.fetchedAt })?.key {
@@ -136,7 +145,9 @@ enum PodcastLibraryService {
             }
             return feed
         } catch {
-            inFlightLoads.removeValue(forKey: feedURL)
+            if inFlightLoads[feedURL]?.id == load.id {
+                inFlightLoads.removeValue(forKey: feedURL)
+            }
             throw error
         }
     }
