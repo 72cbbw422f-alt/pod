@@ -122,11 +122,11 @@ final class PodcastLibraryServiceTests: XCTestCase {
         )
         let manuallySaved = StoredEpisode(
             stableID: "saved", podcastFeedURL: "feed", podcastTitle: "Test",
-            title: "Saved", isInInbox: true, isSaved: true, isAutomaticInboxEpisode: true
+            title: "Saved", isSaved: true, isInInbox: true, isAutomaticInboxEpisode: true
         )
         let played = StoredEpisode(
             stableID: "played", podcastFeedURL: "feed", podcastTitle: "Test",
-            title: "Played", isInInbox: true, isPlayed: true, isAutomaticInboxEpisode: true
+            title: "Played", isPlayed: true, isInInbox: true, isAutomaticInboxEpisode: true
         )
 
         XCTAssertTrue(PodcastLibraryService.isEligibleForAutomaticDownload(
