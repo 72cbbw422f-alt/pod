@@ -248,6 +248,18 @@ enum PodcastLibraryService {
                                 try? FileManager.default.removeItem(at: localURL)
                                 throw error
                             }
+
+                            // The listener can change an episode's inbox or download
+                            // status while the audio transfer is suspended. Re-check
+                            // eligibility before attaching the completed file.
+                            guard episode.isInInbox,
+                                  episode.isAutomaticInboxEpisode,
+                                  !episode.isSaved,
+                                  (!deleteAfterListening || !episode.isPlayed) else {
+                                try? FileManager.default.removeItem(at: localURL)
+                                continue
+                            }
+
                             let previousPath = episode.downloadedAudioPath
                             let previousDate = episode.downloadedAt
                             episode.downloadedAudioPath = localURL.path
