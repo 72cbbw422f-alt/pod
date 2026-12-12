@@ -527,6 +527,8 @@ final class AudioPlaybackController: ObservableObject {
                         self.play()
                     } else if context.recommendation == .shouldNotResume {
                         self.shouldResumeAfterInterruption = false
+                        self.wantsPlayback = false
+                        self.shouldAutoplayWhenReady = false
                         // Keep the listener's selected episode and position.
                         // A later explicit Play action can reactivate the session.
                         self.isPlaying = false
