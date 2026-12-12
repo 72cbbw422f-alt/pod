@@ -267,10 +267,11 @@ struct DownloadsView: View {
                 let deleteAfterListening = subscription?.effectiveDeleteAfterListening(
                     globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
                 ) ?? UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
-                guard PodcastLibraryService.isEligibleForAutomaticDownload(
-                    episode,
-                    deleteAfterListening: deleteAfterListening
-                ) else {
+                guard subscription != nil,
+                      PodcastLibraryService.isEligibleForAutomaticDownload(
+                        episode,
+                        deleteAfterListening: deleteAfterListening
+                      ) else {
                     try? FileManager.default.removeItem(at: localURL)
                     AutomaticDownloadFailureStore.clear(for: stableID)
                     return
