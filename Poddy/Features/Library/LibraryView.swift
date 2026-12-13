@@ -485,6 +485,7 @@ private struct PodcastDetailView: View {
     @State private var downloadingIDs: Set<String> = []
     @State private var showingPodcastSettings = false
     @State private var selectedSection = "current"
+    @State private var episodeSearchText = ""
     @State private var expandedEpisodeID: String?
     @State private var playlistEpisodeID: String?
     @State private var isDescriptionExpanded = false
@@ -625,6 +626,29 @@ private struct PodcastDetailView: View {
                             Text("Alla (\(allEpisodes.count))").tag("all")
                         }
                         .pickerStyle(.segmented)
+                        HStack(spacing: 10) {
+                            Image(systemName: "magnifyingglass")
+                                .foregroundStyle(PoddyTheme.secondaryInk)
+                            TextField("Sök avsnitt i podden", text: $episodeSearchText)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .submitLabel(.search)
+                            if !episodeSearchText.isEmpty {
+                                Button {
+                                    episodeSearchText = ""
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Rensa sökning")
+                            }
+                        }
+                        .font(.subheadline)
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 11)
+                        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 13))
+                        .overlay(RoundedRectangle(cornerRadius: 13).stroke(PoddyTheme.separator, lineWidth: 0.8))
     }
 
     private var orderedEpisodes: [StoredEpisode] {
@@ -637,13 +661,19 @@ private struct PodcastDetailView: View {
             source = allEpisodes
             sortOrder = subscription.allSortOrder
         }
-        return source.sorted { leftEpisode, rightEpisode in
+        let sorted = source.sorted { leftEpisode, rightEpisode in
             let leftDate = leftEpisode.publishedAt ?? leftEpisode.firstSeenAt
             let rightDate = rightEpisode.publishedAt ?? rightEpisode.firstSeenAt
             if sortOrder == "oldest" {
                 return leftDate < rightDate
             }
             return leftDate > rightDate
+        }
+        let query = episodeSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return sorted }
+        return sorted.filter { episode in
+            episode.title.localizedCaseInsensitiveContains(query) ||
+            RSSFeedParser.cleanHTML(episode.summary).localizedCaseInsensitiveContains(query)
         }
     }
 
@@ -657,6 +687,9 @@ private struct PodcastDetailView: View {
                         } else if selectedSection == "current" && activeEpisodeCount == 0 {
                             PoddyEmptyState(symbol: "tray", title: "Inga aktiva avsnitt",
                                             message: "Välj ett avsnitt under Alla med plusknappen för att lägga det bland dina aktiva avsnitt och i inkorgen.")
+                        } else if orderedEpisodes.isEmpty {
+                            PoddyEmptyState(symbol: "magnifyingglass", title: "Inga träffar",
+                                            message: "Prova ett annat sökord eller byt till Alla avsnitt.")
                         } else {
                             LazyVStack(spacing: 0) {
                                 ForEach(orderedEpisodes, id: \.stableID) { stored in
