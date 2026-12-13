@@ -1262,7 +1262,6 @@ private struct DiscoverView: View {
     let listeningHistorySignature: String
     @State private var query = ""
     @FocusState private var isSearchFieldFocused: Bool
-    @State private var keyboardDismissTask: Task<Void, Never>?
     @State private var shouldSearchImmediately = false
     @State private var activeCategoryTitle: String?
     @State private var results: [PodcastDirectoryResult] = []
@@ -1733,16 +1732,6 @@ private struct DiscoverView: View {
                 refreshPersonalizedPodcastRecommendations()
             }
             .onChange(of: query) { _, value in
-                // Restart the idle timer on every edit. Dismiss only the keyboard;
-                // the debounced directory request continues independently.
-                keyboardDismissTask?.cancel()
-                if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    keyboardDismissTask = Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(1800))
-                        guard !Task.isCancelled, query == value else { return }
-                        isSearchFieldFocused = false
-                    }
-                }
                 activeSearchID = UUID()
                 let debounceID = activeSearchID
                 isSearching = false
@@ -2527,9 +2516,8 @@ private struct DiscoverView: View {
             }
             results = found
             if results.isEmpty { message = "Inga poddar hittades. Prova ett annat sökord." }
-            // The live search is debounced while typing. Once the request
-            // completes, release focus so the keyboard no longer covers results.
-            isSearchFieldFocused = false
+            // Keep the search field focused while live results update.
+            // The listener dismisses the keyboard explicitly with Search or Done.
         } catch is CancellationError { return }
         catch {
             guard activeSearchID == searchID else { return }
