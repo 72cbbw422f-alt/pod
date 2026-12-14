@@ -477,7 +477,7 @@ enum PodcastLibraryService {
         // Cancellation can happen while a large feed is being examined; keeping
         // this phase read-only prevents half-applied model changes from leaking
         // into the shared view context and being saved by an unrelated action.
-        var episodePlan: [(episode: ParsedPodcastEpisode, stableID: String, isNewRelease: Bool, existing: StoredEpisode?)] = []
+        var episodePlan: [(episode: ParsedPodcastEpisode, stableID: String, isNewRelease: Bool, shouldEnterInbox: Bool, existing: StoredEpisode?)] = []
         episodePlan.reserveCapacity(feed.episodes.count)
         var newReleaseIDs: [String] = []
         newReleaseIDs.reserveCapacity(min(feed.episodes.count, 16))
@@ -517,10 +517,16 @@ enum PodcastLibraryService {
                 && (hasNewPublicationDate || isBeyondKnownBoundary
                     || (episode.publishedAt == nil && existingFeedEpisodes.isEmpty))
             if isNewRelease { newReleaseIDs.append(stableID) }
+            // On the first subscription, seed the Inbox with the entire
+            // unplayed back catalogue, not only releases published since a
+            // previous refresh. Later refreshes continue to add only genuine
+            // new releases, preserving manually archived episodes.
+            let shouldEnterInbox = isNewRelease || (existingSubscription == nil && existingEpisode == nil)
             episodePlan.append((
                 episode: episode,
                 stableID: stableID,
                 isNewRelease: isNewRelease,
+                shouldEnterInbox: shouldEnterInbox,
                 existing: existingEpisode
             ))
         }
@@ -554,9 +560,9 @@ enum PodcastLibraryService {
                 podcastTitle: feed.title,
                 artworkURL: feed.artworkURL?.absoluteString,
                 title: episode.title,
-                isInInbox: item.isNewRelease,
-                isInCurrent: item.isNewRelease,
-                isAutomaticInboxEpisode: item.isNewRelease
+                isInInbox: item.shouldEnterInbox,
+                isInCurrent: item.shouldEnterInbox,
+                isAutomaticInboxEpisode: item.shouldEnterInbox
             )
             stored.podcastFeedURL = feed.id
             stored.podcastTitle = feed.title
