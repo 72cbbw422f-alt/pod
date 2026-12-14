@@ -619,7 +619,7 @@ final class AudioPlaybackController: ObservableObject {
             guard wantsPlayback, player.currentItem === expectedItem else { return }
             wantsPlayback = false
             isPlaying = false
-            errorMessage = "Poddy kunde inte återuppta ljudet: \\(error.localizedDescription)"
+            errorMessage = "Poddy kunde inte återuppta ljudet: \(error.localizedDescription)"
             updatePlaybackState()
         }
     }
