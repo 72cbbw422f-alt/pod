@@ -391,3 +391,5 @@
 "Sök avsnitt i podden" = "Search episodes in this podcast";
 "Inga träffar" = "No results";
 "Prova ett annat sökord eller byt till Alla avsnitt." = "Try another search term or switch to All episodes.";
+
+"%d min kvar" = "%d min left";
