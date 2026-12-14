@@ -708,8 +708,18 @@ private struct PodcastDetailView: View {
                                                 Text(stored.publishedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Datum saknas")
                                                     .font(.caption).foregroundStyle(PoddyTheme.secondaryInk)
                                                 if let duration = stored.duration, duration > 0 {
-                                                    Text(Int(duration / 60) > 0 ? "\(Int(duration / 60)) min" : "<1 min")
+                                                    if stored.playbackPosition > 5,
+                                                       stored.playbackPosition < duration - 5 {
+                                                        let remainingMinutes = max(1, Int(ceil((duration - stored.playbackPosition) / 60)))
+                                                        Text(String.localizedStringWithFormat(
+                                                            NSLocalizedString("%d min kvar", comment: "Remaining listening time in an episode row"),
+                                                            remainingMinutes
+                                                        ))
                                                         .font(.caption2).foregroundStyle(PoddyTheme.secondaryInk)
+                                                    } else {
+                                                        Text(Int(duration / 60) > 0 ? "\(Int(duration / 60)) min" : "<1 min")
+                                                            .font(.caption2).foregroundStyle(PoddyTheme.secondaryInk)
+                                                    }
                                                 }
                                             }
                                             .frame(maxWidth: .infinity, alignment: .leading)
