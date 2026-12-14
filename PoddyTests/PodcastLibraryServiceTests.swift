@@ -598,12 +598,14 @@ final class PodcastLibraryServiceTests: XCTestCase {
             episodes: [oldEpisode]
         )
 
-        // The first subscription establishes a baseline, not a backlog of inbox items.
+        // The first subscription seeds Inbox with the full unplayed back catalogue.
         try await PodcastLibraryService.save(initialFeed, in: context)
         let initialEpisode = try XCTUnwrap(
             context.fetch(FetchDescriptor<StoredEpisode>()).first
         )
-        XCTAssertFalse(initialEpisode.isInInbox)
+        XCTAssertTrue(initialEpisode.isInInbox)
+        XCTAssertTrue(initialEpisode.isInCurrent)
+        XCTAssertTrue(initialEpisode.isAutomaticInboxEpisode)
 
         let newEpisode = ParsedPodcastEpisode(
             id: "new-episode",
@@ -672,7 +674,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertTrue(stored.isInCurrent)
     }
 
-    func testInitialImportKeepsEntireBackCatalogueOutOfInbox() async throws {
+    func testInitialImportPutsEntireBackCatalogueInInbox() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/archive.xml"
         let episodes = (1...427).map { index in
@@ -694,8 +696,9 @@ final class PodcastLibraryServiceTests: XCTestCase {
 
         let stored = try context.fetch(FetchDescriptor<StoredEpisode>())
         XCTAssertEqual(stored.count, 427)
-        XCTAssertTrue(stored.allSatisfy { !$0.isInInbox })
-        XCTAssertTrue(stored.allSatisfy { !$0.isAutomaticInboxEpisode })
+        XCTAssertTrue(stored.allSatisfy { $0.isInInbox })
+        XCTAssertTrue(stored.allSatisfy { $0.isInCurrent })
+        XCTAssertTrue(stored.allSatisfy { $0.isAutomaticInboxEpisode })
     }
 
     func testNewReleasesEnterInboxAndCurrentAutomatically() async throws {
