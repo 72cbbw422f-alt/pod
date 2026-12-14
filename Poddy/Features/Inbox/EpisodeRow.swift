@@ -35,7 +35,7 @@ struct EpisodeRow: View {
               episode.progress < 0.995 else { return nil }
         let remainingSeconds = episode.duration * (1 - min(max(episode.progress, 0), 1))
         let remainingMinutes = max(1, Int(ceil(remainingSeconds / 60)))
-        return "\(remainingMinutes) min kvar"
+        return String.localizedStringWithFormat(NSLocalizedString("%d min kvar", comment: "Remaining listening time in an episode row"), remainingMinutes)
     }
 
     var body: some View {
