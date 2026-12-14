@@ -520,7 +520,13 @@ final class AudioPlaybackController: ObservableObject {
                     guard let self else { return }
                     self.shouldResumeAfterInterruption = self.wantsPlayback
                     if self.shouldResumeAfterInterruption {
+                        // Freeze AVPlayer's transport state while retaining listener intent.
+                        // Calling pause() here deliberately avoids the public pause() method,
+                        // which clears the pending automatic-resume decision.
+                        self.player.pause()
+                        self.isPlaying = false
                         self.errorMessage = "iOS avbröt ljudsessionen. Poddy inväntar besked om automatisk återstart."
+                        self.updatePlaybackState()
                     }
                 }
             }
