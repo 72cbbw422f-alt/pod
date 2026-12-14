@@ -31,6 +31,7 @@ final class AudioPlaybackController: ObservableObject {
     private var isRecoveringFromStall = false
     private var itemNotificationObservers: [NSObjectProtocol] = []
     private var interruptionObserver: NSObjectProtocol?
+    private var lifecycleObservers: [NSObjectProtocol] = []
     private var routeChangeObserver: NSObjectProtocol?
     private var shouldResumeAfterInterruption = false
     // Tracks listener intent separately from AVPlayer transport state. iOS may
@@ -501,30 +502,83 @@ final class AudioPlaybackController: ObservableObject {
 
     private func observeAudioSessionEvents() {
         let center = NotificationCenter.default
-        interruptionObserver = center.addObserver(
-            forName: AVAudioSession.interruptionNotification,
-            object: AVAudioSession.sharedInstance(),
-            queue: .main
-        ) { [weak self] notification in
-            guard let rawValue = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-                  let type = AVAudioSession.InterruptionType(rawValue: rawValue) else { return }
-            Task { @MainActor in
-                guard let self else { return }
-                if type == .began {
+        let session = AVAudioSession.sharedInstance()
+
+        if #available(iOS 27.0, *) {
+            // iOS 27 models interruptions as session deactivation followed by
+            // an explicit resumption recommendation. This avoids depending on
+            // a legacy "ended" notification that may not arrive.
+            let inactive = center.addObserver(
+                forName: AVAudioSession.didBecomeInactiveNotification,
+                object: session,
+                queue: .main
+            ) { [weak self] notification in
+                guard let context = notification.userInfo?[AVAudioSession.deactivationContextKey]
+                        as? AVAudioSession.DeactivationContext,
+                      context.source == .system else { return }
+                Task { @MainActor in
+                    guard let self else { return }
                     self.shouldResumeAfterInterruption = self.wantsPlayback
-                    self.errorMessage = "iOS avbröt ljudsessionen. Poddy inväntar besked om automatisk återstart."
-                    // AVPlayer/iOS handles the interruption pause. Do not call
-                    // pause() here: doing so can turn a system interruption into
-                    // an explicit user pause and interfere with resumption.
-                } else if type == .ended {
-                    let optionsRaw = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
-                    let options = AVAudioSession.InterruptionOptions(rawValue: optionsRaw)
-                    let shouldResume = self.shouldResumeAfterInterruption && options.contains(.shouldResume)
-                    self.shouldResumeAfterInterruption = false
-                    if shouldResume {
-                        self.play()
-                    } else {
-                        self.errorMessage = "Ljudavbrottet är över. Tryck på play för att fortsätta."
+                    if self.shouldResumeAfterInterruption {
+                        self.errorMessage = "iOS avbröt ljudsessionen. Poddy inväntar besked om automatisk återstart."
+                    }
+                }
+            }
+
+            let recommendation = center.addObserver(
+                forName: AVAudioSession.resumptionRecommendationNotification,
+                object: session,
+                queue: .main
+            ) { [weak self] notification in
+                guard let context = notification.userInfo?[AVAudioSession.resumptionContextKey]
+                        as? AVAudioSession.ResumptionContext else { return }
+                Task { @MainActor in
+                    guard let self else { return }
+                    switch context.recommendation {
+                    case .shouldResume:
+                        guard self.shouldResumeAfterInterruption,
+                              self.wantsPlayback,
+                              let interruptedItem = self.player.currentItem else {
+                            self.shouldResumeAfterInterruption = false
+                            return
+                        }
+                        self.shouldResumeAfterInterruption = false
+                        await self.resumeAfterSystemInterruption(expectedItem: interruptedItem)
+                    case .shouldNotResume:
+                        self.shouldResumeAfterInterruption = false
+                        if self.wantsPlayback {
+                            self.errorMessage = "Ljudavbrottet är över. Tryck på play för att fortsätta."
+                        }
+                    @unknown default:
+                        self.shouldResumeAfterInterruption = false
+                    }
+                }
+            }
+            lifecycleObservers = [inactive, recommendation]
+        } else {
+            // iOS 17–26 use the legacy interruption begin/end notifications.
+            interruptionObserver = center.addObserver(
+                forName: AVAudioSession.interruptionNotification,
+                object: session,
+                queue: .main
+            ) { [weak self] notification in
+                guard let rawValue = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                      let type = AVAudioSession.InterruptionType(rawValue: rawValue) else { return }
+                Task { @MainActor in
+                    guard let self else { return }
+                    if type == .began {
+                        self.shouldResumeAfterInterruption = self.wantsPlayback
+                        self.errorMessage = "iOS avbröt ljudsessionen. Poddy inväntar besked om automatisk återstart."
+                    } else if type == .ended {
+                        let optionsRaw = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+                        let options = AVAudioSession.InterruptionOptions(rawValue: optionsRaw)
+                        let shouldResume = self.shouldResumeAfterInterruption && options.contains(.shouldResume)
+                        self.shouldResumeAfterInterruption = false
+                        if shouldResume {
+                            self.play()
+                        } else {
+                            self.errorMessage = "Ljudavbrottet är över. Tryck på play för att fortsätta."
+                        }
                     }
                 }
             }
@@ -532,7 +586,7 @@ final class AudioPlaybackController: ObservableObject {
 
         routeChangeObserver = center.addObserver(
             forName: AVAudioSession.routeChangeNotification,
-            object: AVAudioSession.sharedInstance(),
+            object: session,
             queue: .main
         ) { [weak self] notification in
             guard let rawValue = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
@@ -544,6 +598,29 @@ final class AudioPlaybackController: ObservableObject {
                     self.pause()
                 }
             }
+        }
+    }
+
+    @available(iOS 27.0, *)
+    private func resumeAfterSystemInterruption(expectedItem: AVPlayerItem) async {
+        // Keep the interrupted episode and exact playback position. Activation
+        // can suspend while iOS negotiates audio ownership, so re-check listener
+        // intent and item identity after the await before starting AVPlayer.
+        do {
+            _ = try await AVAudioSession.sharedInstance().activate()
+            guard wantsPlayback,
+                  player.currentItem === expectedItem,
+                  expectedItem.status == .readyToPlay else { return }
+            player.playImmediately(atRate: playbackRate)
+            isPlaying = true
+            errorMessage = nil
+            updatePlaybackState()
+        } catch {
+            guard wantsPlayback, player.currentItem === expectedItem else { return }
+            wantsPlayback = false
+            isPlaying = false
+            errorMessage = "Poddy kunde inte återuppta ljudet: \\(error.localizedDescription)"
+            updatePlaybackState()
         }
     }
 
