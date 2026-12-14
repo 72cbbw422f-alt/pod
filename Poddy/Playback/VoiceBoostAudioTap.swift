@@ -128,21 +128,22 @@ final class VoiceBoostAudioTap {
             }
         )
 
-        var unmanagedTap: Unmanaged<MTAudioProcessingTap>?
+        // Newer Apple SDKs import the Create API as a retained Swift
+        // reference instead of Unmanaged<MTAudioProcessingTap>. Keep the
+        // managed optional so this compiles with the current SDK ownership
+        // annotations and lets Swift balance the tap's lifetime.
+        var tap: MTAudioProcessingTap?
         let creationStatus = MTAudioProcessingTapCreate(
             kCFAllocatorDefault,
             &callbacks,
             kMTAudioProcessingTapCreationFlag_PostEffects,
-            &unmanagedTap
+            &tap
         )
-        guard creationStatus == noErr, let unmanagedTap else {
-            // MTAudioProcessingTapCreate did not take ownership: balance the
-            // retain because finalize will not run for a tap that was not made.
+        guard creationStatus == noErr, let tap else {
+            // The tap was not created, so its finalize callback will not run.
             retainedState.release()
             return nil
         }
-
-        let tap = unmanagedTap.takeRetainedValue()
         let inputParameters = AVMutableAudioMixInputParameters(track: track)
         inputParameters.audioTapProcessor = tap
 
