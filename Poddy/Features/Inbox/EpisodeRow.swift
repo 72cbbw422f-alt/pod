@@ -27,6 +27,17 @@ struct EpisodeRow: View {
     var canRemove: Bool = true
     let onRemove: () -> Void
 
+    private var remainingLabel: String? {
+        guard episode.duration.isFinite,
+              episode.duration > 0,
+              episode.progress.isFinite,
+              episode.progress > 0.01,
+              episode.progress < 0.995 else { return nil }
+        let remainingSeconds = episode.duration * (1 - min(max(episode.progress, 0), 1))
+        let remainingMinutes = max(1, Int(ceil(remainingSeconds / 60)))
+        return "\(remainingMinutes) min kvar"
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
@@ -58,7 +69,10 @@ struct EpisodeRow: View {
                             .lineLimit(1)
                         HStack(spacing: 5) {
                             Text(episode.subtitle)
-                            if episode.duration > 0 {
+                            if let remainingLabel {
+                                Text("·")
+                                Text(remainingLabel)
+                            } else if episode.duration > 0 {
                                 Text("·")
                                 Text(episode.durationLabel)
                             }
