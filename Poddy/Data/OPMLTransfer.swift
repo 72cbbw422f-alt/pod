@@ -32,7 +32,7 @@ final class OPMLParser: NSObject, XMLParserDelegate {
             throw delegate.parseError ?? OPMLTransferError.invalidDocument
         }
         let unique = Dictionary(
-            delegate.subscriptions.map { ($0.feedURL.absoluteString.lowercased(), $0) },
+            delegate.subscriptions.map { (deduplicationKey(for: $0.feedURL), $0) },
             uniquingKeysWith: { first, _ in first }
         )
         let result = unique.values.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
@@ -48,6 +48,15 @@ final class OPMLParser: NSObject, XMLParserDelegate {
               url.host != nil else { return }
         let title = attributeDict["title"] ?? attributeDict["text"] ?? url.host ?? "Podcast"
         subscriptions.append(OPMLSubscription(title: title, feedURL: url))
+    }
+
+    private static func deduplicationKey(for url: URL) -> String {
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return url.absoluteString
+        }
+        components.scheme = components.scheme?.lowercased()
+        components.host = components.host?.lowercased()
+        return components.string ?? url.absoluteString
     }
 
     func parser(_ parser: XMLParser, parseErrorOccurred parseError: Error) {
