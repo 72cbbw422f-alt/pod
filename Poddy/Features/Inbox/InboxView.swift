@@ -66,7 +66,7 @@ struct InboxView: View {
     private var allEpisodes: [StoredEpisode]
 
     private var downloadPathsSignature: String {
-        allEpisodes.compactMap(\\.downloadedAudioPath).joined(separator: "|")
+        allEpisodes.compactMap(\.downloadedAudioPath).joined(separator: "|")
     }
 
     private func cachedDownloadExists(for stored: StoredEpisode) -> Bool {
@@ -113,7 +113,7 @@ struct InboxView: View {
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
             .task(id: downloadPathsSignature) {
-                let paths = allEpisodes.compactMap(\\.downloadedAudioPath)
+                let paths = allEpisodes.compactMap(\.downloadedAudioPath)
                 let stats = await Task.detached(priority: .utility) {
                     Dictionary(uniqueKeysWithValues: paths.map { path in
                         (path, InboxDownloadFileStats(
