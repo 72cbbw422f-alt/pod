@@ -91,6 +91,14 @@ struct DownloadsView: View {
     var body: some View {
         let failureMessages = automaticDownloadFailures
         let failedEpisodes = failedAutomaticEpisodes(using: failureMessages)
+        let downloadedEpisodes = episodes
+        var downloadSummary = (totalBytes: Int64(0), missingCount: 0)
+        for episode in downloadedEpisodes {
+            guard let path = episode.downloadedAudioPath,
+                  let stats = fileStatsByPath[path] else { continue }
+            downloadSummary.totalBytes += stats.size
+            if !stats.exists { downloadSummary.missingCount += 1 }
+        }
 
         List {
             if !failedEpisodes.isEmpty {
@@ -140,7 +148,7 @@ struct DownloadsView: View {
                 }
             }
 
-            if !episodes.isEmpty {
+            if !downloadedEpisodes.isEmpty {
                 Section {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("OFFLINE PÅ ENHETEN")
@@ -151,14 +159,14 @@ struct DownloadsView: View {
                             Text("Använt utrymme")
                                 .font(.subheadline.weight(.medium))
                             Spacer()
-                            Text(ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file))
+                            Text(ByteCountFormatter.string(fromByteCount: downloadSummary.totalBytes, countStyle: .file))
                                 .font(.title3.weight(.semibold).monospacedDigit())
                         }
                         HStack {
-                            Label("\(episodes.count) avsnitt", systemImage: "arrow.down.circle")
+                            Label("\(downloadedEpisodes.count) avsnitt", systemImage: "arrow.down.circle")
                             Spacer()
-                            if missingCount > 0 {
-                                Text("\(missingCount) saknas")
+                            if downloadSummary.missingCount > 0 {
+                                Text("\(downloadSummary.missingCount) saknas")
                                     .foregroundStyle(.orange)
                             }
                         }
@@ -172,7 +180,8 @@ struct DownloadsView: View {
                 }
 
                 Section {
-                    ForEach(episodes) { episode in
+                    ForEach(downloadedEpisodes) { episode in
+                        let fileStats = cachedFileStats(for: episode)
                         HStack(spacing: 12) {
                             PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: episode.artworkURL, size: 58)
                             VStack(alignment: .leading, spacing: 4) {
@@ -185,8 +194,8 @@ struct DownloadsView: View {
                                     .foregroundStyle(PoddyTheme.secondaryInk)
                                     .lineLimit(1)
                                 HStack(spacing: 7) {
-                                    Text(cachedFileExists(for: episode) ? ByteCountFormatter.string(fromByteCount: cachedFileSize(for: episode), countStyle: .file) : "Saknad fil")
-                                        .foregroundStyle(cachedFileExists(for: episode) ? PoddyTheme.secondaryInk : .orange)
+                                    Text(fileStats?.exists == true ? ByteCountFormatter.string(fromByteCount: fileStats?.size ?? 0, countStyle: .file) : "Saknad fil")
+                                        .foregroundStyle(fileStats?.exists == true ? PoddyTheme.secondaryInk : .orange)
                                     if let date = episode.downloadedAt {
                                         Text("·")
                                         Text(date.formatted(date: .abbreviated, time: .omitted))
@@ -204,7 +213,7 @@ struct DownloadsView: View {
                                     .background(PoddyTheme.accent, in: Circle())
                             }
                             .buttonStyle(.plain)
-                            .disabled(!cachedFileExists(for: episode))
+                            .disabled(fileStats?.exists != true)
                             .accessibilityLabel("Spela nedladdat avsnitt")
                         }
                         .padding(.vertical, 11)
@@ -233,7 +242,7 @@ struct DownloadsView: View {
                 }
 
                 Section {
-                    if missingCount > 0 {
+                    if downloadSummary.missingCount > 0 {
                         Button {
                             removeMissingFiles()
                         } label: {
@@ -258,7 +267,7 @@ struct DownloadsView: View {
             }
         }
         .task(id: downloadPathsSignature) {
-            let paths = Array(Set(episodes.compactMap(\.downloadedAudioPath)))
+            let paths = Array(Set(downloadedEpisodes.compactMap(\.downloadedAudioPath)))
             let snapshot = await Task.detached(priority: .utility) {
                 let manager = FileManager.default
                 var stats: [String: DownloadFileStats] = [:]
