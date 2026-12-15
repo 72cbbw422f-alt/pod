@@ -26,6 +26,20 @@ final class OPMLTransferTests: XCTestCase {
         ])
     }
 
+    func testDeduplicationPreservesCaseSensitiveFeedPathsAndNormalizesHostCase() throws {
+        let xml = """
+        <opml version="2.0"><head/><body>
+          <outline text="Upper path" type="rss" xmlUrl="https://EXAMPLE.com/Feed.xml"/>
+          <outline text="Duplicate host case" type="rss" xmlUrl="https://example.COM/Feed.xml"/>
+          <outline text="Lower path" type="rss" xmlUrl="https://example.com/feed.xml"/>
+        </body></opml>
+        """
+
+        let subscriptions = try OPMLParser.parse(data: Data(xml.utf8))
+        XCTAssertEqual(subscriptions.count, 2)
+        XCTAssertEqual(Set(subscriptions.map { $0.feedURL.path }), Set(["/Feed.xml", "/feed.xml"]))
+    }
+
     func testRejectsOPMLWithoutPodcastFeeds() {
         let xml = """
         <opml version="2.0"><head/><body><outline text="Folder"/></body></opml>
