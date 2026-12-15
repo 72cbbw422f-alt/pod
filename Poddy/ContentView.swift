@@ -86,7 +86,7 @@ struct ContentView: View {
                 InboxView(
                     onPlay: play,
                     isCurrentEpisode: { selectedEpisode?.persistentID == $0.persistentID },
-                    isPlayingEpisode: { selectedEpisode?.persistentID == $0.persistentID && playback.isPlaying },
+                    isPlayingEpisode: { selectedEpisode?.persistentID == $0.persistentID && playback.isPlaybackRequested },
                     onTogglePlayback: { episode in
                         if selectedEpisode?.persistentID == episode.persistentID {
                             // Re-selecting the active episode from a list must
@@ -121,7 +121,7 @@ struct ContentView: View {
                     LibraryView(
                         onPlay: play,
                         isPlayingEpisode: { episode in
-                            selectedEpisode?.persistentID == episode.persistentID && playback.isPlaying
+                            selectedEpisode?.persistentID == episode.persistentID && playback.isPlaybackRequested
                         },
                         onTogglePlayback: { episode in
                             if selectedEpisode?.persistentID == episode.persistentID {
