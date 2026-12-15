@@ -1818,7 +1818,7 @@ private struct DiscoverView: View {
                         "Svenskspråkiga poddar",
                         subtitle: "Topp 10 – sammanvägd lista över poddar på svenska från flera topplistor",
                         podcasts: combinedTopPodcasts,
-                        style: .ranked
+                        style: .languageRanked
                     )
                 } else if isLoadingCombinedTopChart {
                     ProgressView("Hämtar svenska topplistan…")
@@ -2194,6 +2194,7 @@ private struct DiscoverView: View {
 
     private enum DiscoverChartStyle {
         case ranked
+        case languageRanked
         case new
     }
 
@@ -2311,7 +2312,7 @@ private struct DiscoverView: View {
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(PoddyTheme.secondaryInk)
                         .lineLimit(1)
-                    Text(style == .ranked ? "Plats #\(index + 1) i Sverige" : "Nyligen tillagd")
+                    Text(rankDescription(for: style, index: index, compact: true))
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(PoddyTheme.accent)
                         .lineLimit(1)
@@ -2344,7 +2345,7 @@ private struct DiscoverView: View {
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(PoddyTheme.secondaryInk)
                             .lineLimit(1)
-                        Text(style == .ranked ? "På topplistan i Sverige · plats #\(index + 1)" : "Nyligen tillagd i katalogen")
+                        Text(rankDescription(for: style, index: index, compact: false))
                             .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(PoddyTheme.accent)
                             .lineLimit(2)
@@ -2369,12 +2370,23 @@ private struct DiscoverView: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Sök efter \(podcast.name), plats \(index + 1)")
+        .accessibilityLabel("Sök efter \(podcast.name)")
+    }
+
+    private func rankDescription(for style: DiscoverChartStyle, index: Int, compact: Bool) -> String {
+        switch style {
+        case .ranked:
+            return compact ? "Plats #\(index + 1) i Sverige" : "På topplistan i Sverige · plats #\(index + 1)"
+        case .languageRanked:
+            return compact ? "Svenskspråkig · #\(index + 1)" : "Svenskspråkig topplista · plats #\(index + 1)"
+        case .new:
+            return compact ? "Nyligen tillagd" : "Nyligen tillagd i katalogen"
+        }
     }
 
     @ViewBuilder
     private func chartRankBadge(index: Int, style: DiscoverChartStyle) -> some View {
-        if style == .ranked {
+        if style != .new {
             Text("#\(index + 1)")
                 .font(.system(size: 11, weight: .heavy, design: .rounded))
                 .monospacedDigit()
