@@ -638,12 +638,8 @@ struct GlobalSettingsView: View {
                             nextIndex += 1
                             let feed = feeds[index]
                             group.addTask {
-                                do {
-                                    let parsed = try await PodcastLibraryService.preview(from: feed.feedURL.absoluteString)
-                                    return (index, parsed, nil)
-                                } catch {
-                                    return (index, nil, error.localizedDescription)
-                                }
+                                let result = await Self.previewImportedFeedWithRetry(feed)
+                                return (index, result.feed, result.error)
                             }
                         }
 
@@ -661,12 +657,8 @@ struct GlobalSettingsView: View {
                                 nextIndex += 1
                                 let feed = feeds[next]
                                 group.addTask {
-                                    do {
-                                        let parsed = try await PodcastLibraryService.preview(from: feed.feedURL.absoluteString)
-                                        return (next, parsed, nil)
-                                    } catch {
-                                        return (next, nil, error.localizedDescription)
-                                    }
+                                    let result = await Self.previewImportedFeedWithRetry(feed)
+                                    return (next, result.feed, result.error)
                                 }
                             }
                         }
@@ -699,6 +691,35 @@ struct GlobalSettingsView: View {
         case .failure(let error):
             showStatus(error.localizedDescription, isError: true)
         }
+    }
+
+    /// Retry a failed feed preview once for transient publisher/network errors.
+    /// Cancellation is never retried, and failures remain isolated to that feed.
+    private static func previewImportedFeedWithRetry(
+        _ feed: OPMLSubscription
+    ) async -> (feed: ParsedPodcastFeed?, error: String?) {
+        for attempt in 0..<2 {
+            do {
+                try Task.checkCancellation()
+                let parsed = try await PodcastLibraryService.preview(
+                    from: feed.feedURL.absoluteString
+                )
+                try Task.checkCancellation()
+                return (parsed, nil)
+            } catch is CancellationError {
+                return (nil, "Importen avbröts.")
+            } catch {
+                guard attempt == 0 else {
+                    return (nil, error.localizedDescription)
+                }
+                do {
+                    try await Task.sleep(nanoseconds: 600_000_000)
+                } catch {
+                    return (nil, "Importen avbröts.")
+                }
+            }
+        }
+        return (nil, "Podcastflödet kunde inte hämtas.")
     }
 
     private static func readImportedFile(at url: URL) throws -> Data {
