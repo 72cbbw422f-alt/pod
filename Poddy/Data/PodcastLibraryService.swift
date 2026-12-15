@@ -668,8 +668,15 @@ enum PodcastLibraryService {
         // MainActor-isolated service made large feeds monopolize the UI executor.
         // That delayed both OPML progress and the directory preview spinner.
         let (data, response) = try await feedSession.data(for: request)
-        guard let httpResponse = response as? HTTPURLResponse,
-              (200..<300).contains(httpResponse.statusCode) else {
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw RSSFeedError.invalidResponse
+        }
+        guard (200..<300).contains(httpResponse.statusCode) else {
+            // Server-side failures are transient candidates for a bounded retry
+            // during OPML import; client errors and malformed responses are not.
+            if (500..<600).contains(httpResponse.statusCode) {
+                throw URLError(.badServerResponse)
+            }
             throw RSSFeedError.invalidResponse
         }
 
