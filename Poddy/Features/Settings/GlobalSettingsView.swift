@@ -729,6 +729,7 @@ struct GlobalSettingsView: View {
         guard let urlError = error as? URLError else { return false }
         switch urlError.code {
         case .timedOut,
+             .badServerResponse,
              .cannotFindHost,
              .cannotConnectToHost,
              .networkConnectionLost,
