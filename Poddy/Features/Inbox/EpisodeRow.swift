@@ -13,6 +13,7 @@ struct EpisodeRow: View {
     let isDownloaded: Bool
     let isDownloading: Bool
     @State private var showingInformation = false
+    @State private var informationChapters: [EpisodeInfoChapter] = []
     let onToggle: () -> Void
     let onPlay: () -> Void
     let onQueue: () -> Void
@@ -219,6 +220,32 @@ struct EpisodeRow: View {
                             .foregroundStyle(PoddyTheme.secondaryInk)
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                        if !informationChapters.isEmpty {
+                            Rectangle()
+                                .fill(PoddyTheme.separator)
+                                .frame(height: 1)
+                            HStack {
+                                Text("Kapitel")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(PoddyTheme.ink)
+                                Spacer()
+                                Text("\(informationChapters.count)")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
+                            }
+                            ForEach(Array(informationChapters.enumerated()), id: \.offset) { _, chapter in
+                                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                    Text(infoChapterTime(chapter.start))
+                                        .font(.caption.monospacedDigit())
+                                        .foregroundStyle(PoddyTheme.accent)
+                                        .frame(width: 48, alignment: .leading)
+                                    Text(chapter.title)
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                        }
                     }
                     .padding(22)
                 }
@@ -231,9 +258,34 @@ struct EpisodeRow: View {
                     }
                 }
             }
+            .task(id: episode.chapterURL) { await loadInformationChapters() }
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
+    }
+
+    private func loadInformationChapters() async {
+        informationChapters = []
+        guard let url = episode.chapterURL else { return }
+        do {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 12
+            let (data, response) = try await URLSession.shared.data(for: request)
+            try Task.checkCancellation()
+            guard let http = response as? HTTPURLResponse,
+                  (200..<300).contains(http.statusCode) else { return }
+            let document = try JSONDecoder().decode(EpisodeInfoChapterDocument.self, from: data)
+            informationChapters = document.chapters
+                .filter { $0.start.isFinite && $0.start >= 0 && !$0.title.isEmpty }
+                .sorted { $0.start < $1.start }
+        } catch {
+            if !Task.isCancelled { informationChapters = [] }
+        }
+    }
+
+    private func infoChapterTime(_ value: TimeInterval) -> String {
+        let seconds = max(0, Int(value))
+        return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 
     private func actionButton(_ symbol: String, title: String, action: @escaping () -> Void, destructive: Bool = false) -> some View {
@@ -466,5 +518,36 @@ struct PodcastArtwork: View {
                 .font(.system(size: size * 0.38, weight: .medium))
                 .foregroundStyle(.white.opacity(0.95))
         }
+    }
+}
+
+
+private struct EpisodeInfoChapterDocument: Decodable {
+    let chapters: [EpisodeInfoChapter]
+}
+
+private struct EpisodeInfoChapter: Decodable {
+    let start: TimeInterval
+    let title: String
+
+    private enum CodingKeys: String, CodingKey {
+        case startTime
+        case start
+        case title
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        if let value = try? values.decode(Double.self, forKey: .startTime) {
+            start = value
+        } else if let value = try? values.decode(String.self, forKey: .startTime),
+                  let parsed = Double(value) {
+            start = parsed
+        } else if let value = try? values.decode(Double.self, forKey: .start) {
+            start = value
+        } else {
+            start = 0
+        }
+        title = try values.decode(String.self, forKey: .title)
     }
 }
