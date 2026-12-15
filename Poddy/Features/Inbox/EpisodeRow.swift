@@ -332,9 +332,14 @@ struct PodcastArtwork: View {
 
             do {
                 let data = try await PodcastArtworkDiskCache.shared.data(for: url)
-                guard !Task.isCancelled,
-                      let source = CGImageSourceCreateWithData(data as CFData, nil),
-                      let cgImage = CGImageSourceCreateThumbnailAtIndex(
+                // ImageIO thumbnail creation is CPU-intensive. Decode away from
+                // the main actor so a burst of newly downloaded podcast covers
+                // cannot stall scrolling, tab changes, or episode navigation.
+                let cgImage = await Task.detached(priority: .utility) {
+                    guard let source = CGImageSourceCreateWithData(data as CFData, nil) else {
+                        return nil as CGImage?
+                    }
+                    return CGImageSourceCreateThumbnailAtIndex(
                         source,
                         0,
                         [
@@ -342,7 +347,9 @@ struct PodcastArtwork: View {
                             kCGImageSourceShouldCacheImmediately: true,
                             kCGImageSourceThumbnailMaxPixelSize: 512
                         ] as CFDictionary
-                      ) else { return }
+                    )
+                }.value
+                guard !Task.isCancelled, let cgImage else { return }
                 let image = UIImage(cgImage: cgImage)
                 let cost = cgImage.bytesPerRow * cgImage.height
                 Self.imageCache.setObject(image, forKey: key, cost: cost)
