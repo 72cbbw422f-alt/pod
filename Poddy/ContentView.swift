@@ -2161,7 +2161,8 @@ private struct DiscoverView: View {
                     name: $0.title,
                     artistName: $0.artist,
                     artworkUrl100: $0.artworkURL,
-                    url: nil
+                    url: nil,
+                    feedURL: $0.feedURL.flatMap(URL.init(string:))
                 )
             }
         } catch {
