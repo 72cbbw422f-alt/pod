@@ -44,6 +44,8 @@ struct ApplePodcastChartItem: Codable, Identifiable {
     let artistName: String
     let artworkUrl100: URL?
     let url: URL?
+    var feedURL: URL? = nil
+    var language: String? = nil
     var artworkURL: URL? { artworkUrl100 }
 }
 
