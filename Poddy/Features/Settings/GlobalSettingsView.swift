@@ -621,71 +621,27 @@ struct GlobalSettingsView: View {
                 do {
                     let data = try Self.readImportedFile(at: url)
                     let feeds = try OPMLParser.parse(data: data)
-                    var imported = 0
-                    var failures: [String] = []
-                    var parsedFeeds = Array<ParsedPodcastFeed?>(repeating: nil, count: feeds.count)
-                    var completedFeedCount = 0
                     importProgress = "Kontrollerar podcastflöden 0 av \(feeds.count)…"
                     showStatus(importProgress, isError: false)
 
-                    // Download and parse a small bounded number of feeds at once.
-                    // SwiftData writes remain sequential on this view context.
-                    await withTaskGroup(of: (Int, ParsedPodcastFeed?, String?).self) { group in
-                        var nextIndex = 0
-                        let initialCount = min(3, feeds.count)
-                        for _ in 0..<initialCount {
-                            let index = nextIndex
-                            nextIndex += 1
-                            let feed = feeds[index]
-                            group.addTask {
-                                let result = await Self.previewImportedFeedWithRetry(feed)
-                                return (index, result.feed, result.error)
-                            }
-                        }
-
-                        while let (index, parsed, errorMessage) = await group.next() {
-                            parsedFeeds[index] = parsed
-                            completedFeedCount += 1
-                            let successfulCount = parsedFeeds.compactMap { $0 }.count
-                            importProgress = "Kontrollerar podcastflöden \(completedFeedCount) av \(feeds.count)… \(successfulCount) klara"
-                            showStatus(importProgress, isError: false)
-                            if let errorMessage {
-                                failures.append("\(feeds[index].title): \(errorMessage)")
-                            }
-                            if nextIndex < feeds.count {
-                                let next = nextIndex
-                                nextIndex += 1
-                                let feed = feeds[next]
-                                group.addTask {
-                                    let result = await Self.previewImportedFeedWithRetry(feed)
-                                    return (next, result.feed, result.error)
-                                }
-                            }
-                        }
-                    }
-
-                    // Do not commit a partial import if the parent operation was cancelled.
-                    try Task.checkCancellation()
-
-                    // Use a dedicated context so a failed batch rollback cannot discard
-                    // unrelated pending edits in the settings or playback context.
+                    // Isolate the import transaction from unrelated pending view-context edits.
                     let importContext = ModelContext(modelContext.container)
-                    // Commit the prepared feeds together with one durable save.
-                    let readyFeeds = parsedFeeds.compactMap { $0 }
-                    if !readyFeeds.isEmpty {
-                        importProgress = "Sparar \(readyFeeds.count) poddar i biblioteket…"
+                    let summary = try await OPMLImportService.importSubscriptions(
+                        feeds,
+                        into: importContext,
+                        concurrencyLimit: 3
+                    ) { progress in
+                        importProgress = "Kontrollerar podcastflöden \(progress.completed) av \(progress.total)… \(progress.successful) klara"
                         showStatus(importProgress, isError: false)
-                        do {
-                            try await PodcastLibraryService.saveBatch(readyFeeds, in: importContext)
-                            imported = readyFeeds.count
-                        } catch {
-                            failures.append("Importen kunde inte sparas: \(error.localizedDescription)")
-                        }
                     }
-                    if failures.isEmpty {
-                        showStatus("Klart! \(imported) prenumerationer importerades.", isError: false)
+
+                    if summary.failedTitles.isEmpty {
+                        showStatus("Klart! \(summary.imported) prenumerationer importerades.", isError: false)
                     } else {
-                        showStatus("\(imported) importerades. Misslyckades: \(failures.joined(separator: ", ")).", isError: true)
+                        showStatus(
+                            "\(summary.imported) importerades. Misslyckades: \(summary.failedTitles.joined(separator: ", ")).",
+                            isError: true
+                        )
                     }
                 } catch {
                     showStatus("Importen misslyckades: \(error.localizedDescription)", isError: true)
@@ -693,54 +649,6 @@ struct GlobalSettingsView: View {
             }
         case .failure(let error):
             showStatus(error.localizedDescription, isError: true)
-        }
-    }
-
-    /// Retry a failed feed preview once for transient publisher/network errors.
-    /// Cancellation is never retried, and failures remain isolated to that feed.
-    private static func previewImportedFeedWithRetry(
-        _ feed: OPMLSubscription
-    ) async -> (feed: ParsedPodcastFeed?, error: String?) {
-        for attempt in 0..<2 {
-            do {
-                try Task.checkCancellation()
-                let parsed = try await PodcastLibraryService.preview(
-                    from: feed.feedURL.absoluteString
-                )
-                try Task.checkCancellation()
-                return (parsed, nil)
-            } catch is CancellationError {
-                return (nil, "Importen avbröts.")
-            } catch {
-                guard attempt == 0, isRetryableImportError(error) else {
-                    return (nil, error.localizedDescription)
-                }
-                do {
-                    try await Task.sleep(nanoseconds: 600_000_000)
-                } catch {
-                    return (nil, "Importen avbröts.")
-                }
-            }
-        }
-        return (nil, "Podcastflödet kunde inte hämtas.")
-    }
-
-    private static func isRetryableImportError(_ error: Error) -> Bool {
-        guard let urlError = error as? URLError else { return false }
-        switch urlError.code {
-        case .timedOut,
-             .badServerResponse,
-             .cannotFindHost,
-             .cannotConnectToHost,
-             .networkConnectionLost,
-             .notConnectedToInternet,
-             .dnsLookupFailed,
-             .dataNotAllowed,
-             .internationalRoamingOff,
-             .resourceUnavailable:
-            return true
-        default:
-            return false
         }
     }
 
