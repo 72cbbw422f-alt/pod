@@ -95,7 +95,9 @@ final class ApplePodcastChartCacheTests: XCTestCase {
             name: "Teknikpodden",
             artistName: "Exempelredaktionen",
             artworkUrl100: URL(string: "https://example.com/artwork.jpg"),
-            url: URL(string: "https://example.com/podcast/1")
+            url: URL(string: "https://example.com/podcast/1"),
+            feedURL: URL(string: "https://example.com/feed.xml"),
+            language: "sv-se"
         )
 
         ApplePodcastChartCache.save([item], for: "top", to: defaults)
@@ -105,6 +107,8 @@ final class ApplePodcastChartCacheTests: XCTestCase {
         XCTAssertEqual(restored.first?.id, item.id)
         XCTAssertEqual(restored.first?.name, item.name)
         XCTAssertEqual(restored.first?.artworkUrl100, item.artworkUrl100)
+        XCTAssertEqual(restored.first?.feedURL, item.feedURL)
+        XCTAssertEqual(restored.first?.language, item.language)
     }
 
     func testEmptyRefreshDoesNotOverwriteCachedChart() throws {
