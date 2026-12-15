@@ -212,12 +212,31 @@ private actor PodcastArtworkDiskCache {
         return directory.appendingPathComponent(digest).appendingPathExtension("image")
     }
 
+    /// A source object alone does not prove that the image can be decoded.
+    /// Force thumbnail decoding before accepting bytes into the persistent cache.
+    private static func isDecodableImage(_ data: Data) -> Bool {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              CGImageSourceGetCount(source) > 0,
+              let thumbnail = CGImageSourceCreateThumbnailAtIndex(
+                source,
+                0,
+                [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceShouldCacheImmediately: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 512
+                ] as CFDictionary
+              ) else {
+            return false
+        }
+        return thumbnail.width > 0 && thumbnail.height > 0
+    }
+
     /// Shares one network request between every visible artwork view using the
     /// same URL. Successful responses are persisted for later view recreation.
     func data(for url: URL) async throws -> Data {
         let cachedURL = fileURL(for: url)
         if let cached = try? Data(contentsOf: cachedURL), !cached.isEmpty {
-            if CGImageSourceCreateWithData(cached as CFData, nil) != nil {
+            if Self.isDecodableImage(cached) {
                 return cached
             }
             // Discard damaged cache entries instead of showing a permanent
@@ -246,7 +265,7 @@ private actor PodcastArtworkDiskCache {
                   response.mimeType?.lowercased() != "text/html",
                   !data.isEmpty,
                   data.count <= maximumArtworkSize,
-                  CGImageSourceCreateWithData(data as CFData, nil) != nil else {
+                  Self.isDecodableImage(data) else {
                 throw URLError(.cannotDecodeContentData)
             }
             return data
