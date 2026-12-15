@@ -37,11 +37,10 @@ struct DownloadsView: View {
 
     @Query private var subscriptions: [PodcastSubscription]
 
-    private var failedAutomaticEpisodes: [StoredEpisode] {
-        // Decode persisted failures once and index subscriptions once. The old
-        // per-row lookup decoded the same JSON repeatedly and scanned the full
-        // subscription list for every failed episode.
-        let failures = automaticDownloadFailures
+    private func failedAutomaticEpisodes(using failures: [String: String]) -> [StoredEpisode] {
+        // Decode persisted failures once per render and index subscriptions once.
+        // The old per-row lookup decoded the same JSON repeatedly and scanned
+        // the full subscription list for every failed episode.
         let globalDeleteAfterListening = UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
         let subscriptionsByFeedURL = subscriptions.reduce(into: [String: PodcastSubscription]()) { result, subscription in
             result[subscription.feedURL] = subscription
@@ -90,10 +89,13 @@ struct DownloadsView: View {
     }
 
     var body: some View {
+        let failureMessages = automaticDownloadFailures
+        let failedEpisodes = failedAutomaticEpisodes(using: failureMessages)
+
         List {
-            if !failedAutomaticEpisodes.isEmpty {
+            if !failedEpisodes.isEmpty {
                 Section {
-                    ForEach(failedAutomaticEpisodes) { episode in
+                    ForEach(failedEpisodes) { episode in
                         VStack(alignment: .leading, spacing: 7) {
                             HStack(alignment: .top, spacing: 10) {
                                 PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: episode.artworkURL, size: 44)
@@ -105,7 +107,7 @@ struct DownloadsView: View {
                                     Text(episode.podcastTitle)
                                         .font(.caption)
                                         .foregroundStyle(PoddyTheme.secondaryInk)
-                                    Text(automaticDownloadFailures[episode.stableID] ?? "Nedladdningen misslyckades.")
+                                    Text(failureMessages[episode.stableID] ?? "Nedladdningen misslyckades.")
                                         .font(.caption2)
                                         .foregroundStyle(.orange)
                                         .lineLimit(3)
@@ -244,7 +246,7 @@ struct DownloadsView: View {
                         Label("Radera alla nedladdningar", systemImage: "trash")
                     }
                 }
-            } else if failedAutomaticEpisodes.isEmpty {
+            } else if failedEpisodes.isEmpty {
                 PoddyEmptyState(
                     symbol: "arrow.down.circle",
                     title: "Inga nedladdningar",
