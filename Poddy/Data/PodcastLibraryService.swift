@@ -376,6 +376,12 @@ enum PodcastLibraryService {
             // remain available and the transaction can be retried safely.
             try context.save()
 
+            // Failed-download diagnostics are only actionable while the feed is
+            // subscribed. Clear them after the unsubscribe is durably committed.
+            for stableID in episodeIDs {
+                AutomaticDownloadFailureStore.clear(for: stableID)
+            }
+
             var failedRemovals: [(episode: StoredEpisode, path: String, date: Date?)] = []
             for item in downloadsToRemove {
                 do {
