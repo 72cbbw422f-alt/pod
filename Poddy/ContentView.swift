@@ -2840,7 +2840,7 @@ private struct SettingsView: View {
                                 .foregroundStyle(PoddyTheme.secondaryInk)
                         }
                         Spacer()
-                        Text("VERSION \\(appVersion)")
+                        Text("VERSION \(appVersion)")
                             .font(.system(size: 9, weight: .bold, design: .monospaced))
                             .tracking(0.5)
                             .foregroundStyle(PoddyTheme.secondaryInk)
