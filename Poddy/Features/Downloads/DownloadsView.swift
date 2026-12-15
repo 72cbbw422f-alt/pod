@@ -74,17 +74,20 @@ struct DownloadsView: View {
         return fileStatsByPath[path]
     }
 
+    private func downloadSummary(for episodes: [StoredEpisode]) -> (totalBytes: Int64, missingCount: Int) {
+        episodes.reduce(into: (totalBytes: Int64(0), missingCount: 0)) { summary, episode in
+            guard let path = episode.downloadedAudioPath,
+                  let stats = fileStatsByPath[path] else { return }
+            summary.totalBytes += stats.size
+            if !stats.exists { summary.missingCount += 1 }
+        }
+    }
+
     var body: some View {
         let failureMessages = automaticDownloadFailures
         let failedEpisodes = failedAutomaticEpisodes(using: failureMessages)
         let downloadedEpisodes = episodes
-        var downloadSummary = (totalBytes: Int64(0), missingCount: 0)
-        for episode in downloadedEpisodes {
-            guard let path = episode.downloadedAudioPath,
-                  let stats = fileStatsByPath[path] else { continue }
-            downloadSummary.totalBytes += stats.size
-            if !stats.exists { downloadSummary.missingCount += 1 }
-        }
+        let summary = downloadSummary(for: downloadedEpisodes)
 
         List {
             if !failedEpisodes.isEmpty {
@@ -145,13 +148,13 @@ struct DownloadsView: View {
                             Text("Använt utrymme")
                                 .font(.subheadline.weight(.medium))
                             Spacer()
-                            Text(ByteCountFormatter.string(fromByteCount: downloadSummary.totalBytes, countStyle: .file))
+                            Text(ByteCountFormatter.string(fromByteCount: summary.totalBytes, countStyle: .file))
                                 .font(.title3.weight(.semibold).monospacedDigit())
                         }
                         HStack {
                             Label("\(downloadedEpisodes.count) avsnitt", systemImage: "arrow.down.circle")
                             Spacer()
-                            if downloadSummary.missingCount > 0 {
+                            if summary.missingCount > 0 {
                                 Text("\(downloadSummary.missingCount) saknas")
                                     .foregroundStyle(.orange)
                             }
