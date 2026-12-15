@@ -496,13 +496,17 @@ private struct PodcastDetailView: View {
         let activeEpisodeCount = allEpisodes.reduce(into: 0) { count, episode in
             if episode.isInCurrent { count += 1 }
         }
+        // Build the filtered/sorted episode snapshot once per body evaluation.
+        // episodeContent uses it for both the empty state and the lazy list;
+        // recomputing orderedEpisodes at each use repeated an O(n log n) sort.
+        let visibleEpisodes = orderedEpisodes
 
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 podcastHeader
                 podcastDescription
                 libraryHeadingAndPicker(activeEpisodeCount: activeEpisodeCount)
-                episodeContent(activeEpisodeCount: activeEpisodeCount)
+                episodeContent(activeEpisodeCount: activeEpisodeCount, episodes: visibleEpisodes)
                 refreshStatus
             }
             .padding(18)
@@ -678,7 +682,7 @@ private struct PodcastDetailView: View {
     }
 
     @ViewBuilder
-    private func episodeContent(activeEpisodeCount: Int) -> some View {
+    private func episodeContent(activeEpisodeCount: Int, episodes: [StoredEpisode]) -> some View {
                         // Index queue membership once instead of scanning the queue per row.
                         let queuedEpisodeIDs = Set(queuedItems.map(\.episodeID))
                         if allEpisodes.isEmpty {
@@ -687,12 +691,12 @@ private struct PodcastDetailView: View {
                         } else if selectedSection == "current" && activeEpisodeCount == 0 {
                             PoddyEmptyState(symbol: "tray", title: "Inga aktiva avsnitt",
                                             message: "Välj ett avsnitt under Alla med plusknappen för att lägga det bland dina aktiva avsnitt och i inkorgen.")
-                        } else if orderedEpisodes.isEmpty {
+                        } else if episodes.isEmpty {
                             PoddyEmptyState(symbol: "magnifyingglass", title: "Inga träffar",
                                             message: "Prova ett annat sökord eller byt till Alla avsnitt.")
                         } else {
                             LazyVStack(spacing: 0) {
-                                ForEach(orderedEpisodes, id: \.stableID) { stored in
+                                ForEach(episodes, id: \.stableID) { stored in
                                     let isEpisodeQueued = queuedEpisodeIDs.contains(stored.stableID)
                                     HStack(spacing: 13) {
                                         episodeArtwork(stored.artworkURL)
