@@ -733,6 +733,7 @@ private struct HomeView: View {
     }
 
     var body: some View {
+        let inProgressEpisodes = inProgress
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 22) {
@@ -740,7 +741,7 @@ private struct HomeView: View {
 
                     featuredSection
 
-                    continueListeningSection
+                    continueListeningSection(episodes: inProgressEpisodes)
 
                     upcomingQueueSection
 
@@ -836,22 +837,22 @@ private struct HomeView: View {
     }
 
     @ViewBuilder
-    private var continueListeningSection: some View {
+    private func continueListeningSection(episodes: [StoredEpisode]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
                                 HStack(alignment: .firstTextBaseline) {
                                     Text("Fortsätt lyssna")
                                         .font(.system(size: 21, weight: .bold, design: .rounded))
                                         .foregroundStyle(PoddyTheme.ink)
                                     Spacer()
-                                    if !inProgress.isEmpty {
-                                        Text("\(inProgress.count) pågående")
+                                    if !episodes.isEmpty {
+                                        Text("\(episodes.count) pågående")
                                             .font(.system(size: 11, weight: .semibold))
                                             .foregroundStyle(PoddyTheme.secondaryInk)
                                             .monospacedDigit()
                                     }
                                 }
         
-                                if inProgress.isEmpty {
+                                if episodes.isEmpty {
                                     HStack(spacing: 12) {
                                         Image(systemName: "headphones")
                                             .font(.system(size: 21, weight: .medium))
@@ -870,7 +871,7 @@ private struct HomeView: View {
                                     }
                                     .padding(.vertical, 5)
                                 } else {
-                                    ForEach(inProgress.prefix(3)) { stored in
+                                    ForEach(episodes.prefix(3)) { stored in
                                     continueListeningRow(stored)
                                 }
                             }
