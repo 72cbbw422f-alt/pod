@@ -126,7 +126,7 @@ enum OPMLImportService {
         return (nil, "Okänt fel")
     }
 
-    private static func isRetryableImportError(_ error: Error) -> Bool {
+    static func isRetryableImportError(_ error: Error) -> Bool {
         guard let urlError = error as? URLError else { return false }
         switch urlError.code {
         case .timedOut, .badServerResponse, .cannotFindHost,
