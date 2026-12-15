@@ -77,13 +77,19 @@ struct InboxView: View {
     var onTogglePlayback: (Episode) -> Void = { _ in }
 
     var body: some View {
+        // Reuse the selected filter snapshot throughout this render. The old
+        // computed property filtered the complete inbox separately in the
+        // header, empty-state check and LazyVStack.
+        let visibleEpisodes = episodes
+        let countSnapshot = counts
+
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    header
-                    filterButtons
+                    header(hasEpisodes: !visibleEpisodes.isEmpty)
+                    filterButtons(counts: countSnapshot)
 
-                    episodeList
+                    episodeList(episodes: visibleEpisodes)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 18)
@@ -127,7 +133,7 @@ struct InboxView: View {
     }
 
     @ViewBuilder
-    private var episodeList: some View {
+    private func episodeList(episodes: [StoredEpisode]) -> some View {
         if episodes.isEmpty {
             emptyState
         } else {
@@ -186,7 +192,7 @@ struct InboxView: View {
         )
     }
 
-    private var header: some View {
+    private func header(hasEpisodes: Bool) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .center, spacing: 12) {
                 Button { showingSettings = true } label: {
@@ -207,7 +213,7 @@ struct InboxView: View {
                     Capsule().fill(PoddyTheme.accent).frame(width: 34, height: 4)
                 }
                 Spacer()
-                if selectedFilter == .new && !episodes.isEmpty {
+                if selectedFilter == .new && hasEpisodes {
                     Menu {
                         Button {
                             markAllAsPlayed()
@@ -232,7 +238,7 @@ struct InboxView: View {
         }
     }
 
-    private var filterButtons: some View {
+    private func filterButtons(counts: InboxCounts) -> some View {
         HStack(spacing: 8) {
             ForEach(InboxFilter.allCases, id: \.self) { filter in
                 Button {
