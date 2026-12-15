@@ -1816,7 +1816,7 @@ private struct DiscoverView: View {
                 if !combinedTopPodcasts.isEmpty {
                     chartSection(
                         "Svenskspråkiga poddar",
-                        subtitle: "Sammanvägd lista över poddar på svenska från flera topplistor",
+                        subtitle: "Topp 10 – sammanvägd lista över poddar på svenska från flera topplistor",
                         podcasts: combinedTopPodcasts,
                         style: .ranked
                     )
@@ -1882,7 +1882,7 @@ private struct DiscoverView: View {
         combinedTopChartError = nil
         defer { isLoadingCombinedTopChart = false }
 
-        guard let url = URL(string: "https://api.chart.haus/language-charts/sv?limit=25") else {
+        guard let url = URL(string: "https://api.chart.haus/language-charts/sv?limit=10") else {
             combinedTopChartError = "Ogiltig adress till topplistan."
             return
         }
@@ -1924,7 +1924,7 @@ private struct DiscoverView: View {
                 combinedTopChartError = "Topplistan hämtades, men formatet kunde inte läsas."
                 return
             }
-            combinedTopPodcasts = Array(unique.prefix(25))
+            combinedTopPodcasts = Array(unique.prefix(10))
         } catch {
             combinedTopChartError = "Kunde inte hämta topplistan. Kontrollera anslutningen och försök igen."
         }
