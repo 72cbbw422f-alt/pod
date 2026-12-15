@@ -1,12 +1,18 @@
 import SwiftUI
 import SwiftData
 
+private struct DownloadFileStats: Sendable {
+    let exists: Bool
+    let size: Int64
+}
+
 struct DownloadsView: View {
     let onPlay: (Episode) -> Void
     @Environment(\.modelContext) private var modelContext
     @State private var showingDeleteAllConfirmation = false
     @State private var downloadSaveError: String?
     @State private var retryingDownloadIDs: Set<String> = []
+    @State private var fileStatsByPath: [String: DownloadFileStats] = [:]
     @AppStorage("poddy.automaticDownloadFailures") private var automaticDownloadFailuresJSON = "{}"
 
     @Query(
@@ -49,12 +55,30 @@ struct DownloadsView: View {
         }
     }
 
+    // File attributes are disk I/O. Never walk every downloaded file from the
+    // SwiftUI body: the view can be recomputed frequently while the listener
+    // scrolls elsewhere in the app. A background snapshot keeps rendering cheap.
+    private var downloadPathsSignature: String {
+        episodes.compactMap(\\.downloadedAudioPath).joined(separator: "|")
+    }
+
     private var totalBytes: Int64 {
-        episodes.reduce(Int64(0)) { $0 + fileSize(for: $1) }
+        episodes.reduce(Int64(0)) { total, episode in
+            guard let path = episode.downloadedAudioPath else { return total }
+            return total + (fileStatsByPath[path]?.size ?? 0)
+        }
     }
 
     private var missingCount: Int {
-        episodes.filter { !fileExists(for: $0) }.count
+        episodes.reduce(0) { count, episode in
+            guard let path = episode.downloadedAudioPath else { return count }
+            return count + (fileStatsByPath[path]?.exists == false ? 1 : 0)
+        }
+    }
+
+    private func cachedFileExists(for episode: StoredEpisode) -> Bool {
+        guard let path = episode.downloadedAudioPath else { return false }
+        return fileStatsByPath[path]?.exists == true
     }
 
     var body: some View {
@@ -170,7 +194,7 @@ struct DownloadsView: View {
                                     .background(PoddyTheme.accent, in: Circle())
                             }
                             .buttonStyle(.plain)
-                            .disabled(!fileExists(for: episode))
+                            .disabled(!cachedFileExists(for: episode))
                             .accessibilityLabel("Spela nedladdat avsnitt")
                         }
                         .padding(.vertical, 11)
@@ -222,6 +246,25 @@ struct DownloadsView: View {
                 .listRowBackground(PoddyTheme.canvas)
                 .listRowSeparator(.hidden)
             }
+        }
+        .task(id: downloadPathsSignature) {
+            let paths = Array(Set(episodes.compactMap(\\.downloadedAudioPath)))
+            let snapshot = await Task.detached(priority: .utility) {
+                let manager = FileManager.default
+                var stats: [String: DownloadFileStats] = [:]
+                stats.reserveCapacity(paths.count)
+                for path in paths {
+                    guard let attributes = try? manager.attributesOfItem(atPath: path),
+                          let size = (attributes[.size] as? NSNumber)?.int64Value else {
+                        stats[path] = DownloadFileStats(exists: false, size: 0)
+                        continue
+                    }
+                    stats[path] = DownloadFileStats(exists: true, size: size)
+                }
+                return stats
+            }.value
+            guard !Task.isCancelled else { return }
+            fileStatsByPath = snapshot
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
