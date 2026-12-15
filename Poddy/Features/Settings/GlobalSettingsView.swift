@@ -664,6 +664,9 @@ struct GlobalSettingsView: View {
                         }
                     }
 
+                    // Do not commit a partial import if the parent operation was cancelled.
+                    try Task.checkCancellation()
+
                     // Use a dedicated context so a failed batch rollback cannot discard
                     // unrelated pending edits in the settings or playback context.
                     let importContext = ModelContext(modelContext.container)
