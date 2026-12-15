@@ -1821,7 +1821,7 @@ private struct DiscoverView: View {
                         style: .languageRanked
                     )
                 } else if isLoadingCombinedTopChart {
-                    ProgressView("Hämtar svenska topplistan…")
+                    ProgressView("Hämtar topplistan över svenskspråkiga poddar…")
                         .tint(PoddyTheme.accent)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
