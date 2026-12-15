@@ -58,4 +58,17 @@ final class OPMLTransferTests: XCTestCase {
         XCTAssertEqual(imported.first?.feedURL.absoluteString, feedURL)
     }
 
+    func testOPMLImportRetriesTransientNetworkErrors() {
+        XCTAssertTrue(OPMLImportService.isRetryableImportError(URLError(.timedOut)))
+        XCTAssertTrue(OPMLImportService.isRetryableImportError(URLError(.networkConnectionLost)))
+        XCTAssertTrue(OPMLImportService.isRetryableImportError(URLError(.cannotConnectToHost)))
+    }
+
+    func testOPMLImportDoesNotRetryPermanentOrUnrelatedErrors() {
+        XCTAssertFalse(OPMLImportService.isRetryableImportError(URLError(.cancelled)))
+        XCTAssertFalse(OPMLImportService.isRetryableImportError(URLError(.badURL)))
+        XCTAssertFalse(OPMLImportService.isRetryableImportError(URLError(.unsupportedURL)))
+        XCTAssertFalse(OPMLImportService.isRetryableImportError( CocoaError(.fileReadNoSuchFile) ))
+    }
+
 }
