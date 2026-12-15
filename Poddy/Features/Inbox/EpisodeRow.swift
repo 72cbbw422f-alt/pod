@@ -57,10 +57,10 @@ struct EpisodeRow: View {
                                 .lineLimit(2)
                                 .multilineTextAlignment(.leading)
                             if isCurrentEpisode {
-                                Image(systemName: isPlaying ? "waveform" : "pause.fill")
+                                Image(systemName: isPlaying ? "waveform" : "play.fill")
                                     .font(.system(size: 11, weight: .bold))
                                     .foregroundStyle(PoddyTheme.accent)
-                                    .accessibilityLabel(Text(LocalizedStringKey(isPlaying ? "Spelas nu" : "Nuvarande avsnitt")))
+                                    .accessibilityLabel(Text(LocalizedStringKey(isPlaying ? "Spelas nu" : "Pausat avsnitt")))
                             }
                         }
                         Text(episode.podcast)
