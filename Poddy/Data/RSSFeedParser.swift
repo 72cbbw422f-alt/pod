@@ -17,6 +17,24 @@ struct ParsedPodcastFeed: Identifiable, Hashable, Sendable {
     let artworkURL: URL?
     let language: String?
     let episodes: [ParsedPodcastEpisode]
+
+    // Keep existing call sites source-compatible; feeds without declared
+    // language remain unknown rather than being assigned a guessed locale.
+    init(
+        id: String,
+        title: String,
+        summary: String,
+        artworkURL: URL?,
+        language: String? = nil,
+        episodes: [ParsedPodcastEpisode]
+    ) {
+        self.id = id
+        self.title = title
+        self.summary = summary
+        self.artworkURL = artworkURL
+        self.language = language
+        self.episodes = episodes
+    }
 }
 
 enum RSSFeedError: LocalizedError {
