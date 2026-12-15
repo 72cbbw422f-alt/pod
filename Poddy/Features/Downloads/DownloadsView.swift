@@ -38,11 +38,19 @@ struct DownloadsView: View {
     @Query private var subscriptions: [PodcastSubscription]
 
     private var failedAutomaticEpisodes: [StoredEpisode] {
+        // Decode persisted failures once and index subscriptions once. The old
+        // per-row lookup decoded the same JSON repeatedly and scanned the full
+        // subscription list for every failed episode.
+        let failures = automaticDownloadFailures
         let globalDeleteAfterListening = UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
+        let subscriptionsByFeedURL = subscriptions.reduce(into: [String: PodcastSubscription]()) { result, subscription in
+            result[subscription.feedURL] = subscription
+        }
+
         return automaticInboxEpisodes.filter { episode in
             guard episode.downloadedAudioPath == nil,
-                  automaticDownloadFailures[episode.stableID] != nil,
-                  let subscription = subscriptions.first(where: { $0.feedURL == episode.podcastFeedURL }) else {
+                  failures[episode.stableID] != nil,
+                  let subscription = subscriptionsByFeedURL[episode.podcastFeedURL] else {
                 return false
             }
             let deleteAfterListening = subscription.effectiveDeleteAfterListening(
