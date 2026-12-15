@@ -59,7 +59,7 @@ struct DownloadsView: View {
     // SwiftUI body: the view can be recomputed frequently while the listener
     // scrolls elsewhere in the app. A background snapshot keeps rendering cheap.
     private var downloadPathsSignature: String {
-        episodes.compactMap(\\.downloadedAudioPath).joined(separator: "|")
+        episodes.compactMap(\.downloadedAudioPath).joined(separator: "|")
     }
 
     private var totalBytes: Int64 {
@@ -248,7 +248,7 @@ struct DownloadsView: View {
             }
         }
         .task(id: downloadPathsSignature) {
-            let paths = Array(Set(episodes.compactMap(\\.downloadedAudioPath)))
+            let paths = Array(Set(episodes.compactMap(\.downloadedAudioPath)))
             let snapshot = await Task.detached(priority: .utility) {
                 let manager = FileManager.default
                 var stats: [String: DownloadFileStats] = [:]
