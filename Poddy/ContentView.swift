@@ -1316,13 +1316,20 @@ private struct DiscoverView: View {
             ("Hälsa", "hälsa", "hälsa, träning och välmående", ["hälsa", "träning", "meditation", "välmående", "kost", "relationer"])
         ]
 
+        // Normalize each episode once. Previously the same title/summary was
+        // folded again for every topic candidate, multiplying text work during
+        // SwiftUI body updates.
+        let searchableEpisodes = listened.map { episode in
+            let text = "\(episode.podcastTitle) \(episode.title) \(episode.summary)"
+                .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            return (episode: episode, searchableText: text)
+        }
         let scored = candidates.compactMap { candidate -> (title: String, query: String, detail: String, podcastCount: Int, episodeCount: Int)? in
-            let matchingEpisodes = listened.filter { episode in
-                let searchableText = "\(episode.podcastTitle) \(episode.title) \(episode.summary)"
-                    .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-                return candidate.3.contains { keyword in
-                    searchableText.contains(keyword.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current))
-                }
+            let keywords = candidate.3.map {
+                $0.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            }
+            let matchingEpisodes = searchableEpisodes.compactMap { item in
+                keywords.contains(where: item.searchableText.contains) ? item.episode : nil
             }
             guard !matchingEpisodes.isEmpty else { return nil }
 
@@ -1981,7 +1988,9 @@ private struct DiscoverView: View {
             .map { episode in
                 let duration = max(episode.duration ?? 0, 1)
                 let progress = min(4, max(0, Int((episode.playbackPosition / duration * 4).rounded(.down))))
-                return "\(episode.stableID):\(episode.isPlayed ? 1 : 0):\(progress):\(episode.podcastTitle):\(episode.title):\(episode.summary)"
+                // Identity and progress determine when recommendations need a
+                // refresh; podcast titles and summaries do not.
+                return "\(episode.stableID):\(episode.isPlayed ? 1 : 0):\(progress)"
             }
             .joined(separator: "|")
     }
