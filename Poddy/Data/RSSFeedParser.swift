@@ -119,6 +119,14 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
             currentEpisode = DraftEpisode()
         }
 
+        // Atom commonly declares its language on the root <feed> element
+        // rather than as an RSS <language> child.
+        if currentEpisode == nil, feedLanguage == nil,
+           let declaredLanguage = attributes["xml:lang"] ?? attributes["lang"],
+           !declaredLanguage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            feedLanguage = declaredLanguage.lowercased()
+        }
+
         if currentEpisode != nil {
             if name == "chapters", let rawURL = attributes["url"] {
                 currentEpisode?.chapterURL = resolvedURL(rawURL)
