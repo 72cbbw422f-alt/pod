@@ -351,7 +351,8 @@ enum PodcastStoreBackup {
         defer { sqlite3_finalize(statement) }
         guard sqlite3_step(statement) == SQLITE_ROW,
               let value = sqlite3_column_text(statement, 0),
-              String(cString: value) == "ok" else {
+              String(cString: value) == "ok",
+              sqlite3_step(statement) == SQLITE_DONE else {
             try? manager.removeItem(at: destination)
             throw BackupError.integrity
         }
