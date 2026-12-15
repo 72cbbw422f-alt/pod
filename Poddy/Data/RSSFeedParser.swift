@@ -15,6 +15,7 @@ struct ParsedPodcastFeed: Identifiable, Hashable, Sendable {
     let title: String
     let summary: String
     let artworkURL: URL?
+    let language: String?
     let episodes: [ParsedPodcastEpisode]
 }
 
@@ -72,6 +73,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
     private var feedTitle = ""
     private var feedSummary = ""
     private var artworkURL: URL?
+    private var feedLanguage: String?
     private var episodes: [ParsedPodcastEpisode] = []
     private var seenEpisodeIDs: Set<String> = []
     private var currentEpisode: DraftEpisode?
@@ -85,6 +87,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
         feedTitle = ""
         feedSummary = ""
         artworkURL = nil
+        feedLanguage = nil
         episodes = []
         seenEpisodeIDs = []
         currentEpisode = nil
@@ -103,6 +106,7 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
             title: feedTitle,
             summary: Self.cleanHTML(feedSummary),
             artworkURL: artworkURL,
+            language: feedLanguage,
             episodes: episodes
         )
     }
@@ -181,6 +185,8 @@ final class RSSFeedParser: NSObject, XMLParserDelegate {
                 if feedTitle.isEmpty { feedTitle = value }
             case "description", "subtitle":
                 if feedSummary.isEmpty { feedSummary = value }
+            case "language":
+                if feedLanguage == nil, !value.isEmpty { feedLanguage = value.lowercased() }
             case "url", "logo":
                 if artworkURL == nil, !value.isEmpty { artworkURL = resolvedURL(value) }
             case "icon":
