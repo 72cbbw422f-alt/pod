@@ -706,8 +706,10 @@ private struct HomeView: View {
         inbox.filter { !$0.isNotificationRead }.count
     }
     private var inProgress: [StoredEpisode] {
+        // currentEpisodes is already fetched in descending firstSeenAt order.
+        // Filtering preserves that order, so sorting the full result again on
+        // every SwiftUI body evaluation only adds avoidable main-thread work.
         currentEpisodes.filter { !$0.isPlayed && $0.playbackPosition > 5 }
-            .sorted { $0.firstSeenAt > $1.firstSeenAt }
     }
     private var featured: StoredEpisode? {
         inbox.first ?? inProgress.first ?? currentEpisodes.first(where: { !$0.isPlayed })
