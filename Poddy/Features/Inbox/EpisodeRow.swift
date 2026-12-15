@@ -12,6 +12,7 @@ struct EpisodeRow: View {
     let isSaved: Bool
     let isDownloaded: Bool
     let isDownloading: Bool
+    @State private var showingInformation = false
     let onToggle: () -> Void
     let onPlay: () -> Void
     let onQueue: () -> Void
@@ -85,6 +86,19 @@ struct EpisodeRow: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+
+                Button {
+                    showingInformation = true
+                } label: {
+                    Image(systemName: "info.circle")
+                        .font(.system(size: 18, weight: .regular))
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                        .frame(width: 30, height: 40)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Avsnittsinformation för \\(episode.title)")
+                .accessibilityHint("Visar avsnittets beskrivning och detaljer")
 
                 Button(action: onPlay) {
                     Image(systemName: isCurrentEpisode && isPlaying ? "pause.fill" : "play.fill")
@@ -173,6 +187,53 @@ struct EpisodeRow: View {
                 }
         )
         .animation(.easeInOut(duration: 0.18), value: isExpanded)
+        .sheet(isPresented: $showingInformation) {
+            NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text(episode.title)
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundStyle(PoddyTheme.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(episode.podcast)
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                        HStack(spacing: 12) {
+                            Label(episode.subtitle, systemImage: "calendar")
+                            if episode.duration > 0 {
+                                Label(episode.durationLabel, systemImage: "clock")
+                            }
+                        }
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                        Rectangle()
+                            .fill(PoddyTheme.separator)
+                            .frame(height: 1)
+                        Text("Beskrivning")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(PoddyTheme.ink)
+                        Text(episode.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                             ? "Ingen beskrivning finns tillgänglig för det här avsnittet."
+                             : episode.description)
+                            .font(.system(size: 15))
+                            .foregroundStyle(PoddyTheme.secondaryInk)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(22)
+                }
+                .background(PoddyTheme.canvas.ignoresSafeArea())
+                .navigationTitle("Avsnittsinformation")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Klart") { showingInformation = false }
+                    }
+                }
+            }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
     }
 
     private func actionButton(_ symbol: String, title: String, action: @escaping () -> Void, destructive: Bool = false) -> some View {
