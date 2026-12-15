@@ -633,13 +633,16 @@ struct GlobalSettingsView: View {
                     ) { progress in
                         importProgress = "Kontrollerar podcastflöden \(progress.completed) av \(progress.total)… \(progress.successful) klara"
                         showStatus(importProgress, isError: false)
+                    } onWillSave: { count in
+                        importProgress = "Sparar \(count) prenumerationer i biblioteket…"
+                        showStatus(importProgress, isError: false)
                     }
 
                     if summary.failedTitles.isEmpty {
                         showStatus("Klart! \(summary.imported) prenumerationer importerades.", isError: false)
                     } else {
                         showStatus(
-                            "\(summary.imported) importerades. Misslyckades: \(summary.failedTitles.joined(separator: ", ")).",
+                            "\(summary.imported) importerades. Misslyckades:\n\(summary.failureDetails.joined(separator: "\n")).",
                             isError: true
                         )
                     }
