@@ -1584,8 +1584,8 @@ private struct DiscoverView: View {
                         }
                     } else if results.isEmpty {
                         chartSection("Populära poddar", subtitle: "Sveriges topplista just nu", podcasts: popularPodcasts, style: .ranked, layout: .horizontal)
-                        chartSection("Nya svenska poddar", subtitle: "Nyligen uppdaterade poddar i svenska katalogen", podcasts: newPodcasts, style: .new, layout: .horizontal)
-                        chartSection("Nya engelskspråkiga poddar", subtitle: "Nyligen uppdaterade poddar i den amerikanska katalogen", podcasts: englishNewPodcasts, style: .new, layout: .horizontal)
+                        chartSection("Nya poddar i svenska katalogen", subtitle: "Nyligen uppdaterade poddar i svenska App Store-katalogen", podcasts: newPodcasts, style: .new, layout: .horizontal)
+                        chartSection("Nya poddar i amerikanska katalogen", subtitle: "Nyligen uppdaterade poddar i amerikanska App Store-katalogen", podcasts: englishNewPodcasts, style: .new, layout: .horizontal)
 
                     } else {
                         VStack(alignment: .leading, spacing: 14) {
