@@ -940,7 +940,7 @@ private struct HomeView: View {
                                             .padding(.vertical, 7)
                                             if expandedHomeEpisodeID == stored.stableID {
                                                 HStack(spacing: 0) {
-                                                    homeEpisodeAction(isPlayingEpisode(makeEpisode(stored)) ? "pause.fill" : "play.fill", isPlayingEpisode(makeEpisode(stored)) ? "Pausa" : "Spela") { onTogglePlayback(makeEpisode(stored)) }
+                                                    homeEpisodeAction(rowIsPlaying ? "pause.fill" : "play.fill", rowIsPlaying ? "Pausa" : "Spela") { onTogglePlayback(rowEpisode) }
                                                     homeEpisodeAction("text.line.first.and.arrowtriangle.forward", "Kö") { addToQueue(stored) }
                                                     homeEpisodeAction(stored.isSaved ? "bookmark.fill" : "bookmark", stored.isSaved ? "Sparat" : "Spara") { toggleSaved(stored) }
                                                     homeEpisodeAction(stored.isPlayed ? "arrow.uturn.backward.circle" : "checkmark.circle", stored.isPlayed ? "Ospelat" : "Spelad") {
@@ -1015,7 +1015,8 @@ private struct HomeView: View {
                                         }
                                     }
                                     ForEach(inbox.prefix(3)) { stored in
-                                        Button { onPlay(makeEpisode(stored)) } label: {
+                                        let rowEpisode = makeEpisode(stored)
+                                        Button { onPlay(rowEpisode) } label: {
                                             HStack(spacing: 11) {
                                                 PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: stored.artworkURL, size: 48)
                                                 VStack(alignment: .leading, spacing: 3) {
@@ -1024,7 +1025,7 @@ private struct HomeView: View {
                                                 }
                                                 Spacer(minLength: 4)
                                                 Menu {
-                                                    Button { onPlay(makeEpisode(stored)) } label: {
+                                                    Button { onPlay(rowEpisode) } label: {
                                                         Label("Spela", systemImage: "play.fill")
                                                     }
                                                     Button { addToQueue(stored) } label: {
@@ -1044,7 +1045,7 @@ private struct HomeView: View {
                                                         .contentShape(Rectangle())
                                                 }
                                                 .accessibilityLabel("Fler alternativ för \(stored.title)")
-                                                Button { onPlay(makeEpisode(stored)) } label: {
+                                                Button { onPlay(rowEpisode) } label: {
                                                     Image(systemName: "play.circle.fill")
                                                         .font(.system(size: 25))
                                                         .foregroundStyle(PoddyTheme.accent)
