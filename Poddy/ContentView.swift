@@ -880,6 +880,8 @@ private struct HomeView: View {
 
     /// Keep each listening row's SwiftUI type-checking scope small without changing its actions or layout.
     private func continueListeningRow(_ stored: StoredEpisode) -> some View {
+        let rowEpisode = makeEpisode(stored)
+        let rowIsPlaying = isPlayingEpisode(rowEpisode)
         return VStack(spacing: 0) {
                                             HStack(spacing: 12) {
                                                 PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: stored.artworkURL, size: 58)
@@ -916,8 +918,6 @@ private struct HomeView: View {
                                                     .contentShape(Rectangle())
                                                 }
                                                 .buttonStyle(.plain)
-                                                let rowEpisode = makeEpisode(stored)
-                                                let rowIsPlaying = isPlayingEpisode(rowEpisode)
                                                 Button { onTogglePlayback(rowEpisode) } label: {
                                                     Image(systemName: rowIsPlaying ? "pause.circle.fill" : "play.circle.fill")
                                                         .font(.system(size: 28))
