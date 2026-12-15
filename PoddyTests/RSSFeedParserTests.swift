@@ -214,6 +214,18 @@ final class RSSFeedParserTests: XCTestCase {
         XCTAssertEqual(feed.language, "sv-se")
     }
 
+    func testParsesAtomRootLanguageAttribute() throws {
+        let feedURL = URL(string: "https://example.com/atom-language.xml")!
+        let xml = """
+        <feed xmlns="http://www.w3.org/2005/Atom" xml:lang="sv-SE">
+          <title>Atom på svenska</title>
+          <entry><title>Avsnitt</title><id>atom-language-1</id></entry>
+        </feed>
+        """
+        let feed = try RSSFeedParser(feedURL: feedURL).parse(data: Data(xml.utf8))
+        XCTAssertEqual(feed.language, "sv-se")
+    }
+
     func testMissingRSSChannelLanguageRemainsUnknown() throws {
         let feedURL = URL(string: "https://example.com/unknown.xml")!
         let xml = """
