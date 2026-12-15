@@ -4,6 +4,24 @@ import SwiftData
 
 @MainActor
 final class PodcastLibraryServiceTests: XCTestCase {
+    private enum SynchronizationTimeout: Error {
+        case conditionNotMet
+    }
+
+    /// Bound synchronization waits so a broken gate cannot hang CI forever.
+    private func waitForCondition(
+        timeout: TimeInterval = 2,
+        condition: () -> Bool
+    ) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() {
+            guard Date() < deadline else {
+                throw SynchronizationTimeout.conditionNotMet
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
     func testFeedOperationGateSerializesWorkAndReleasesAfterFailure() async throws {
         enum ExpectedFailure: Error { case deliberate }
 
@@ -23,9 +41,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
             }
         }
 
-        while !firstOperationStarted {
-            await Task.yield()
-        }
+        try await waitForCondition { firstOperationStarted }
 
         let second = Task { @MainActor in
             try await gate.withLock {
@@ -56,16 +72,12 @@ final class PodcastLibraryServiceTests: XCTestCase {
                 try await Task.sleep(for: .milliseconds(40))
             }
         }
-        while !firstStarted {
-            await Task.yield()
-        }
+        try await waitForCondition { firstStarted }
 
         let waiting = Task { @MainActor in
             try await gate.withLock {}
         }
-        while gate.pendingWaiterCount == 0 {
-            await Task.yield()
-        }
+        try await waitForCondition { gate.pendingWaiterCount > 0 }
 
         XCTAssertFalse(gate.isIdle)
         try await releaseFirst.value
@@ -85,9 +97,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
             }
         }
 
-        while !firstOperationStarted {
-            await Task.yield()
-        }
+        try await waitForCondition { firstOperationStarted }
 
         let waiting = Task { @MainActor in
             try await gate.withLock {
@@ -95,9 +105,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
             }
         }
 
-        while gate.pendingWaiterCount == 0 {
-            await Task.yield()
-        }
+        try await waitForCondition { gate.pendingWaiterCount > 0 }
 
         waiting.cancel()
         do {
