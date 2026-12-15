@@ -231,9 +231,12 @@ private actor PodcastArtworkDiskCache {
         }
 
         var request = URLRequest(url: url)
-        request.cachePolicy = .returnCacheDataElseLoad
+        // The validated disk cache above is the source of truth. Bypass URLCache
+        // here so a previously cached error or partial CDN response cannot keep
+        // a missing cover stuck on its placeholder after a retry.
+        request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = 30
-        request.setValue("image/avif,image/webp,image/apng,image/*,*/*;q=0.8", forHTTPHeaderField: "Accept")
+        request.setValue("image/*", forHTTPHeaderField: "Accept")
 
         let task = Task.detached(priority: .utility) {
             let (data, response) = try await URLSession.shared.data(for: request)
@@ -242,7 +245,8 @@ private actor PodcastArtworkDiskCache {
                   (200...299).contains(http.statusCode),
                   response.mimeType?.lowercased() != "text/html",
                   !data.isEmpty,
-                  data.count <= maximumArtworkSize else {
+                  data.count <= maximumArtworkSize,
+                  CGImageSourceCreateWithData(data as CFData, nil) != nil else {
                 throw URLError(.cannotDecodeContentData)
             }
             return data
