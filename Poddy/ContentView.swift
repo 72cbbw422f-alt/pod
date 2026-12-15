@@ -2743,6 +2743,10 @@ private struct SettingsView: View {
     @State private var shareURL: URL?
     @AppStorage("poddy.downloadsOverCellular") private var downloadsOverCellular = false
 
+    private var appVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -2836,7 +2840,7 @@ private struct SettingsView: View {
                                 .foregroundStyle(PoddyTheme.secondaryInk)
                         }
                         Spacer()
-                        Text("VERSION 0.1.0")
+                        Text("VERSION \\(appVersion)")
                             .font(.system(size: 9, weight: .bold, design: .monospaced))
                             .tracking(0.5)
                             .foregroundStyle(PoddyTheme.secondaryInk)
