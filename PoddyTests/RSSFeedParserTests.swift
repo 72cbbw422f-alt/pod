@@ -201,4 +201,29 @@ final class RSSFeedParserTests: XCTestCase {
 
         XCTAssertThrowsError(try RSSFeedParser(feedURL: feedURL).parse(data: Data(xml.utf8)))
     }
+    func testParsesRSSChannelLanguageMetadata() throws {
+        let feedURL = URL(string: "https://example.com/swedish.xml")!
+        let xml = """
+        <rss version="2.0"><channel>
+          <title>Svenska podden</title>
+          <language>sv-SE</language>
+          <item><title>Avsnitt</title><guid>language-1</guid></item>
+        </channel></rss>
+        """
+        let feed = try RSSFeedParser(feedURL: feedURL).parse(data: Data(xml.utf8))
+        XCTAssertEqual(feed.language, "sv-se")
+    }
+
+    func testMissingRSSChannelLanguageRemainsUnknown() throws {
+        let feedURL = URL(string: "https://example.com/unknown.xml")!
+        let xml = """
+        <rss version="2.0"><channel>
+          <title>Okänd podd</title>
+          <item><title>Avsnitt</title><guid>language-2</guid></item>
+        </channel></rss>
+        """
+        let feed = try RSSFeedParser(feedURL: feedURL).parse(data: Data(xml.utf8))
+        XCTAssertNil(feed.language)
+    }
+
 }
