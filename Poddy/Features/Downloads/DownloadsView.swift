@@ -69,23 +69,9 @@ struct DownloadsView: View {
         episodes.compactMap(\.downloadedAudioPath).joined(separator: "|")
     }
 
-    private var totalBytes: Int64 {
-        episodes.reduce(Int64(0)) { total, episode in
-            guard let path = episode.downloadedAudioPath else { return total }
-            return total + (fileStatsByPath[path]?.size ?? 0)
-        }
-    }
-
-    private var missingCount: Int {
-        episodes.reduce(0) { count, episode in
-            guard let path = episode.downloadedAudioPath else { return count }
-            return count + (fileStatsByPath[path]?.exists == false ? 1 : 0)
-        }
-    }
-
-    private func cachedFileExists(for episode: StoredEpisode) -> Bool {
-        guard let path = episode.downloadedAudioPath else { return false }
-        return fileStatsByPath[path]?.exists == true
+    private func cachedFileStats(for episode: StoredEpisode) -> DownloadFileStats? {
+        guard let path = episode.downloadedAudioPath else { return nil }
+        return fileStatsByPath[path]
     }
 
     var body: some View {
