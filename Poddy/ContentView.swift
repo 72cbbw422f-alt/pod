@@ -880,7 +880,7 @@ private struct HomeView: View {
 
     /// Keep each listening row's SwiftUI type-checking scope small without changing its actions or layout.
     private func continueListeningRow(_ stored: StoredEpisode) -> some View {
-                                        VStack(spacing: 0) {
+        return VStack(spacing: 0) {
                                             HStack(spacing: 12) {
                                                 PodcastArtwork(symbol: "waveform", tint: "orange", artworkURL: stored.artworkURL, size: 58)
                                                 Button {
