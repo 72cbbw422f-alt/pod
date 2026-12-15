@@ -15,6 +15,10 @@ private enum InboxFilter: String, CaseIterable {
     }
 }
 
+private struct InboxDownloadFileStats: Sendable {
+    let exists: Bool
+}
+
 private struct InboxCounts {
     var new = 0
     var saved = 0
@@ -45,6 +49,7 @@ struct InboxView: View {
     @State private var expandedEpisodeID: String?
     @State private var playlistEpisodeID: String?
     @State private var showingSettings = false
+    @State private var downloadFileStats: [String: InboxDownloadFileStats] = [:]
     @Query(sort: \PodcastPlaylist.sortOrder) private var playlists: [PodcastPlaylist]
     @Query private var subscriptions: [PodcastSubscription]
 
@@ -59,6 +64,15 @@ struct InboxView: View {
         order: .reverse
     )
     private var allEpisodes: [StoredEpisode]
+
+    private var downloadPathsSignature: String {
+        allEpisodes.compactMap(\\.downloadedAudioPath).joined(separator: "|")
+    }
+
+    private func cachedDownloadExists(for stored: StoredEpisode) -> Bool {
+        guard let path = stored.downloadedAudioPath else { return false }
+        return downloadFileStats[path]?.exists ?? false
+    }
 
     private var episodes: [StoredEpisode] {
         switch selectedFilter {
@@ -98,6 +112,18 @@ struct InboxView: View {
                 .frame(maxWidth: .infinity)
             }
             .background(PoddyTheme.canvas.ignoresSafeArea())
+            .task(id: downloadPathsSignature) {
+                let paths = allEpisodes.compactMap(\\.downloadedAudioPath)
+                let stats = await Task.detached(priority: .utility) {
+                    Dictionary(uniqueKeysWithValues: paths.map { path in
+                        (path, InboxDownloadFileStats(
+                            exists: FileManager.default.fileExists(atPath: path)
+                        ))
+                    })
+                }.value
+                guard !Task.isCancelled else { return }
+                downloadFileStats = stats
+            }
             .toolbar(.hidden, for: .navigationBar)
             .confirmationDialog("Lägg avsnitt i lista", isPresented: Binding(
                 get: { playlistEpisodeID != nil },
@@ -146,7 +172,8 @@ struct InboxView: View {
     }
 
     private func inboxRow(for stored: StoredEpisode) -> some View {
-        let episode = makeEpisode(stored)
+        let hasLocalDownload = cachedDownloadExists(for: stored)
+        let episode = makeEpisode(stored, downloadedFileExists: hasLocalDownload)
         let isCurrent = isCurrentEpisode(episode)
         return EpisodeRow(
             episode: episode,
@@ -154,7 +181,7 @@ struct InboxView: View {
             isCurrentEpisode: isCurrent,
             isPlaying: isCurrent && isPlayingEpisode(episode),
             isSaved: stored.isSaved,
-            isDownloaded: hasDownload(stored),
+            isDownloaded: hasLocalDownload,
             isDownloading: downloadingEpisodeIDs.contains(stored.stableID),
             onToggle: {
                 withAnimation(.snappy(duration: 0.2)) {
@@ -524,13 +551,7 @@ struct InboxView: View {
         }
     }
 
-    private func localAudioURL(for stored: StoredEpisode) -> URL? {
-        guard let path = stored.downloadedAudioPath,
-              FileManager.default.fileExists(atPath: path) else { return nil }
-        return URL(fileURLWithPath: path)
-    }
-
-    private func makeEpisode(_ stored: StoredEpisode) -> Episode {
+    private func makeEpisode(_ stored: StoredEpisode, downloadedFileExists: Bool) -> Episode {
         Episode(
             persistentID: stored.stableID,
             podcast: stored.podcastTitle,
@@ -540,7 +561,8 @@ struct InboxView: View {
             artworkSymbol: "waveform",
             artworkTint: "orange",
             artworkURL: stored.artworkURL,
-            audioURL: localAudioURL(for: stored) ?? stored.audioURL.flatMap(URL.init(string:)),
+            audioURL: (downloadedFileExists ? stored.downloadedAudioPath.map(URL.init(fileURLWithPath:)) : nil)
+                ?? stored.audioURL.flatMap(URL.init(string:)),
             chapterURL: stored.chapterURL.flatMap(URL.init(string:)),
             isPlayed: stored.isPlayed,
             isSaved: stored.isSaved,
