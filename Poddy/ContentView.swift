@@ -1800,14 +1800,14 @@ private struct DiscoverView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Öppna Poddy topplistor")
-        .accessibilityHint("Visar svenska poddtopplistor från tillgängliga listkällor")
+        .accessibilityHint("Visar topplistor över svenskspråkiga poddar och Apples svenska topplista")
     }
 
     private var topChartsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    topChartSourceButton("Sverige totalt", id: "combined", symbol: "chart.bar.fill")
+                    topChartSourceButton("Svenska poddar", id: "combined", symbol: "chart.bar.fill")
                     topChartSourceButton("Apple Podcasts", id: "apple", symbol: "apple.logo")
                 }
             }
@@ -1815,8 +1815,8 @@ private struct DiscoverView: View {
             if selectedTopChartSource == "combined" {
                 if !combinedTopPodcasts.isEmpty {
                     chartSection(
-                        "Sverige totalt",
-                        subtitle: "Sammanvägd lista från Apple, Spotify och svenska mätkällor",
+                        "Svenskspråkiga poddar",
+                        subtitle: "Sammanvägd lista över poddar på svenska från flera topplistor",
                         podcasts: combinedTopPodcasts,
                         style: .ranked
                     )
