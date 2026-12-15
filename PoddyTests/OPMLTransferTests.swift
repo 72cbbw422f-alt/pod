@@ -20,7 +20,7 @@ final class OPMLTransferTests: XCTestCase {
 
         let subscriptions = try OPMLParser.parse(data: Data(xml.utf8))
         XCTAssertEqual(subscriptions.count, 2)
-        XCTAssertEqual(Set(subscriptions.map(\.feedURL.absoluteString)), [
+        XCTAssertEqual(Set(subscriptions.map(\\.feedURL.absoluteString)), [
             "https://example.com/p1.xml",
             "https://example.com/tech.xml"
         ])
@@ -41,13 +41,14 @@ final class OPMLTransferTests: XCTestCase {
         """
         XCTAssertThrowsError(try OPMLParser.parse(data: Data(xml.utf8)))
     }
+
     func testExporterRoundTripsEscapedTitlesAndFeedURLs() throws {
         let schema = Schema([PodcastSubscription.self])
         let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
         let container = try ModelContainer(for: schema, configurations: [configuration])
         let context = ModelContext(container)
         let feedURL = "https://example.com/feed.xml?one=1&two=2"
-        let title = "Podd & <nyheter> \"special\""
+        let title = "Podd & <nyheter> \\"special\\""
         context.insert(PodcastSubscription(feedURL: feedURL, title: title))
 
         let exported = try OPMLExporter.data(from: context.fetch(FetchDescriptor<PodcastSubscription>()))
@@ -58,17 +59,18 @@ final class OPMLTransferTests: XCTestCase {
         XCTAssertEqual(imported.first?.feedURL.absoluteString, feedURL)
     }
 
+    @MainActor
     func testOPMLImportRetriesTransientNetworkErrors() {
         XCTAssertTrue(OPMLImportService.isRetryableImportError(URLError(.timedOut)))
         XCTAssertTrue(OPMLImportService.isRetryableImportError(URLError(.networkConnectionLost)))
         XCTAssertTrue(OPMLImportService.isRetryableImportError(URLError(.cannotConnectToHost)))
     }
 
+    @MainActor
     func testOPMLImportDoesNotRetryPermanentOrUnrelatedErrors() {
         XCTAssertFalse(OPMLImportService.isRetryableImportError(URLError(.cancelled)))
         XCTAssertFalse(OPMLImportService.isRetryableImportError(URLError(.badURL)))
         XCTAssertFalse(OPMLImportService.isRetryableImportError(URLError(.unsupportedURL)))
-        XCTAssertFalse(OPMLImportService.isRetryableImportError( CocoaError(.fileReadNoSuchFile) ))
+        XCTAssertFalse(OPMLImportService.isRetryableImportError(CocoaError(.fileReadNoSuchFile)))
     }
-
 }
