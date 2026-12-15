@@ -155,7 +155,7 @@ struct DownloadsView: View {
                             Label("\(downloadedEpisodes.count) avsnitt", systemImage: "arrow.down.circle")
                             Spacer()
                             if summary.missingCount > 0 {
-                                Text("\(downloadSummary.missingCount) saknas")
+                                Text("\(summary.missingCount) saknas")
                                     .foregroundStyle(.orange)
                             }
                         }
@@ -231,7 +231,7 @@ struct DownloadsView: View {
                 }
 
                 Section {
-                    if downloadSummary.missingCount > 0 {
+                    if summary.missingCount > 0 {
                         Button {
                             removeMissingFiles()
                         } label: {
