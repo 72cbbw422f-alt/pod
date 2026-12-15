@@ -146,9 +146,8 @@ final class AudioPlaybackController: ObservableObject {
                             toleranceBefore: .zero,
                             toleranceAfter: .zero
                         ) { _ in
-                            Task { @MainActor [weak self] in
-                                guard let self,
-                                      self.player.currentItem === item,
+                            Task { @MainActor in
+                                guard self.player.currentItem === item,
                                       self.shouldAutoplayWhenReady else { return }
                                 self.shouldAutoplayWhenReady = false
                                 self.play()
