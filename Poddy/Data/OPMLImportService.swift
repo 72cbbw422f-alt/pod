@@ -6,25 +6,32 @@ import SwiftData
 /// until the fetch phase has finished.
 @MainActor
 enum OPMLImportService {
+    struct Progress {
+        let completed: Int
+        let total: Int
+        let successful: Int
+    }
+
     struct ResultSummary {
         let imported: Int
         let failedTitles: [String]
+        let failureDetails: [String]
     }
 
     /// Progress is reported on the main actor after each feed finishes.
-    /// The callback receives completed feeds, total feeds, and successful previews.
     static func importSubscriptions(
         _ entries: [OPMLSubscription],
         into context: ModelContext,
         concurrencyLimit: Int = 3,
-        onProgress: ((completed: Int, total: Int, successful: Int) -> Void)? = nil
+        onProgress: ((Progress) -> Void)? = nil,
+        onWillSave: ((Int) -> Void)? = nil
     ) async throws -> ResultSummary {
         guard !entries.isEmpty else { throw OPMLTransferError.noFeeds }
 
         let workerCount = max(1, min(concurrencyLimit, 4))
         var completedCount = 0
         var successfulCount = 0
-        var results = await withTaskGroup(of: (Int, String, ParsedPodcastFeed?).self) { group in
+        let results = await withTaskGroup(of: (Int, String, ParsedPodcastFeed?, String?).self) { group in
             var nextIndex = 0
             let initialCount = min(workerCount, entries.count)
 
@@ -33,24 +40,28 @@ enum OPMLImportService {
                 nextIndex += 1
                 let entry = entries[index]
                 group.addTask {
-                    let feed = await preview(entry)
-                    return (index, entry.title, feed)
+                    let result = await preview(entry)
+                    return (index, entry.title, result.feed, result.error)
                 }
             }
 
-            var completed: [(Int, String, ParsedPodcastFeed?)] = []
+            var completed: [(Int, String, ParsedPodcastFeed?, String?)] = []
             while let result = await group.next() {
                 completed.append(result)
                 completedCount += 1
                 if result.2 != nil { successfulCount += 1 }
-                onProgress?((completed: completedCount, total: entries.count, successful: successfulCount))
+                onProgress?(Progress(
+                    completed: completedCount,
+                    total: entries.count,
+                    successful: successfulCount
+                ))
                 if nextIndex < entries.count {
                     let index = nextIndex
                     nextIndex += 1
                     let entry = entries[index]
                     group.addTask {
-                        let feed = await preview(entry)
-                        return (index, entry.title, feed)
+                        let result = await preview(entry)
+                        return (index, entry.title, result.feed, result.error)
                     }
                 }
             }
@@ -63,26 +74,34 @@ enum OPMLImportService {
         var parsedFeeds: [ParsedPodcastFeed] = []
         parsedFeeds.reserveCapacity(results.count)
         var failures: [String] = []
-        for (_, title, feed) in results {
+        var failureDetails: [String] = []
+        for (_, title, feed, message) in results {
             if let feed {
                 parsedFeeds.append(feed)
             } else {
                 failures.append(title)
+                failureDetails.append("\(title): \(message ?? "Okänt fel")")
             }
         }
 
         try Task.checkCancellation()
         guard !parsedFeeds.isEmpty else {
-            return ResultSummary(imported: 0, failedTitles: failures)
+            return ResultSummary(imported: 0, failedTitles: failures, failureDetails: failureDetails)
         }
 
+        onWillSave?(parsedFeeds.count)
+        try Task.checkCancellation()
         // saveBatch performs one durable save and rolls back on persistence failure.
         try await PodcastLibraryService.saveBatch(parsedFeeds, in: context)
-        return ResultSummary(imported: parsedFeeds.count, failedTitles: failures)
+        return ResultSummary(
+            imported: parsedFeeds.count,
+            failedTitles: failures,
+            failureDetails: failureDetails
+        )
     }
 
     /// Retry only transient network/server failures once. Cancellation is never retried.
-    private static func preview(_ entry: OPMLSubscription) async -> ParsedPodcastFeed? {
+    private static func preview(_ entry: OPMLSubscription) async -> (feed: ParsedPodcastFeed?, error: String?) {
         for attempt in 0..<2 {
             do {
                 try Task.checkCancellation()
@@ -90,19 +109,21 @@ enum OPMLImportService {
                     from: entry.feedURL.absoluteString
                 )
                 try Task.checkCancellation()
-                return feed
+                return (feed, nil)
             } catch is CancellationError {
-                return nil
+                return (nil, "Importen avbröts")
             } catch {
-                guard attempt == 0, isRetryableImportError(error) else { return nil }
+                guard attempt == 0, isRetryableImportError(error) else {
+                    return (nil, error.localizedDescription)
+                }
                 do {
                     try await Task.sleep(nanoseconds: 600_000_000)
                 } catch {
-                    return nil
+                    return (nil, "Importen avbröts")
                 }
             }
         }
-        return nil
+        return (nil, "Okänt fel")
     }
 
     private static func isRetryableImportError(_ error: Error) -> Bool {
