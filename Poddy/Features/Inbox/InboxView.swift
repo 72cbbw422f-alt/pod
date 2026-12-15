@@ -564,6 +564,7 @@ struct InboxView: View {
             audioURL: (downloadedFileExists ? stored.downloadedAudioPath.map(URL.init(fileURLWithPath:)) : nil)
                 ?? stored.audioURL.flatMap(URL.init(string:)),
             chapterURL: stored.chapterURL.flatMap(URL.init(string:)),
+            description: stored.summary,
             isPlayed: stored.isPlayed,
             isSaved: stored.isSaved,
             isInInbox: stored.isInInbox,
