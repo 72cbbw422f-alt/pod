@@ -37,7 +37,7 @@ enum EpisodeDownloadService {
 
         var request = URLRequest(url: remoteURL)
         request.timeoutInterval = 60
-        request.setValue("Poddy/1.2 (iOS; podcast app)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Poddy/1.3 (iOS; podcast app)", forHTTPHeaderField: "User-Agent")
         request.setValue("audio/*, application/octet-stream;q=0.9, */*;q=0.8", forHTTPHeaderField: "Accept")
         let (temporaryURL, response) = try await session.download(for: request)
         defer {
