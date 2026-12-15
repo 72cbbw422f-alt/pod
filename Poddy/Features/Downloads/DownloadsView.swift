@@ -175,8 +175,8 @@ struct DownloadsView: View {
                                     .foregroundStyle(PoddyTheme.secondaryInk)
                                     .lineLimit(1)
                                 HStack(spacing: 7) {
-                                    Text(fileExists(for: episode) ? ByteCountFormatter.string(fromByteCount: fileSize(for: episode), countStyle: .file) : "Saknad fil")
-                                        .foregroundStyle(fileExists(for: episode) ? PoddyTheme.secondaryInk : .orange)
+                                    Text(cachedFileExists(for: episode) ? ByteCountFormatter.string(fromByteCount: cachedFileSize(for: episode), countStyle: .file) : "Saknad fil")
+                                        .foregroundStyle(cachedFileExists(for: episode) ? PoddyTheme.secondaryInk : .orange)
                                     if let date = episode.downloadedAt {
                                         Text("·")
                                         Text(date.formatted(date: .abbreviated, time: .omitted))
@@ -382,11 +382,9 @@ struct DownloadsView: View {
         return FileManager.default.fileExists(atPath: path)
     }
 
-    private func fileSize(for episode: StoredEpisode) -> Int64 {
-        guard let path = episode.downloadedAudioPath,
-              let attributes = try? FileManager.default.attributesOfItem(atPath: path),
-              let size = attributes[.size] as? NSNumber else { return 0 }
-        return size.int64Value
+    private func cachedFileSize(for episode: StoredEpisode) -> Int64 {
+        guard let path = episode.downloadedAudioPath else { return 0 }
+        return fileStatsByPath[path]?.size ?? 0
     }
 
     private func deleteDownload(for episode: StoredEpisode) {
