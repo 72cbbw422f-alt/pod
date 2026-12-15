@@ -22,7 +22,9 @@ enum OPMLImportService {
         guard !entries.isEmpty else { throw OPMLTransferError.noFeeds }
 
         let workerCount = max(1, min(concurrencyLimit, 4))
-        let results = await withTaskGroup(of: (Int, String, ParsedPodcastFeed?).self) { group in
+        var completedCount = 0
+        var successfulCount = 0
+        var results = await withTaskGroup(of: (Int, String, ParsedPodcastFeed?).self) { group in
             var nextIndex = 0
             let initialCount = min(workerCount, entries.count)
 
@@ -39,6 +41,9 @@ enum OPMLImportService {
             var completed: [(Int, String, ParsedPodcastFeed?)] = []
             while let result = await group.next() {
                 completed.append(result)
+                completedCount += 1
+                if result.2 != nil { successfulCount += 1 }
+                onProgress?((completed: completedCount, total: entries.count, successful: successfulCount))
                 if nextIndex < entries.count {
                     let index = nextIndex
                     nextIndex += 1
@@ -64,9 +69,6 @@ enum OPMLImportService {
             } else {
                 failures.append(title)
             }
-            onProgress?((completed: parsedFeeds.count + failures.count,
-                         total: entries.count,
-                         successful: parsedFeeds.count))
         }
 
         try Task.checkCancellation()
