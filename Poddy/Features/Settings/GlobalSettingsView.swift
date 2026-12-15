@@ -709,7 +709,7 @@ struct GlobalSettingsView: View {
             } catch is CancellationError {
                 return (nil, "Importen avbröts.")
             } catch {
-                guard attempt == 0 else {
+                guard attempt == 0, isRetryableImportError(error) else {
                     return (nil, error.localizedDescription)
                 }
                 do {
@@ -720,6 +720,24 @@ struct GlobalSettingsView: View {
             }
         }
         return (nil, "Podcastflödet kunde inte hämtas.")
+    }
+
+    private static func isRetryableImportError(_ error: Error) -> Bool {
+        guard let urlError = error as? URLError else { return false }
+        switch urlError.code {
+        case .timedOut,
+             .cannotFindHost,
+             .cannotConnectToHost,
+             .networkConnectionLost,
+             .notConnectedToInternet,
+             .dnsLookupFailed,
+             .dataNotAllowed,
+             .internationalRoamingOff,
+             .resourceUnavailable:
+            return true
+        default:
+            return false
+        }
     }
 
     private static func readImportedFile(at url: URL) throws -> Data {
