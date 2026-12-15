@@ -1834,10 +1834,18 @@ private struct DiscoverView: View {
                             .foregroundStyle(PoddyTheme.accent)
                     }
                 }
-                Text("Data: Charthaus, chart.haus. Listan sammanväger offentliga topplistor från bland annat Apple Podcasts, Spotify och Poddindex.")
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 3) {
+                        Text("Datakälla:")
+                        Link("Charthaus (chart.haus)", destination: URL(string: "https://chart.haus")!)
+                    }
                     .font(.system(size: 9, weight: .medium))
                     .foregroundStyle(PoddyTheme.secondaryInk)
-                    .fixedSize(horizontal: false, vertical: true)
+                    Text("Listan sammanväger offentliga topplistor från bland annat Apple Podcasts, Spotify och Poddindex.")
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(PoddyTheme.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             } else {
                 chartSection(
                     "Apple Podcasts Sverige",
