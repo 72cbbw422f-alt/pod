@@ -20,7 +20,7 @@ final class OPMLTransferTests: XCTestCase {
 
         let subscriptions = try OPMLParser.parse(data: Data(xml.utf8))
         XCTAssertEqual(subscriptions.count, 2)
-        XCTAssertEqual(Set(subscriptions.map(\\.feedURL.absoluteString)), [
+        XCTAssertEqual(Set(subscriptions.map(\.feedURL.absoluteString)), [
             "https://example.com/p1.xml",
             "https://example.com/tech.xml"
         ])
