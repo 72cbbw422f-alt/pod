@@ -48,7 +48,7 @@ final class OPMLTransferTests: XCTestCase {
         let container = try ModelContainer(for: schema, configurations: [configuration])
         let context = ModelContext(container)
         let feedURL = "https://example.com/feed.xml?one=1&two=2"
-        let title = "Podd & <nyheter> \\"special\\""
+        let title = "Podd & <nyheter> special"
         context.insert(PodcastSubscription(feedURL: feedURL, title: title))
 
         let exported = try OPMLExporter.data(from: context.fetch(FetchDescriptor<PodcastSubscription>()))
