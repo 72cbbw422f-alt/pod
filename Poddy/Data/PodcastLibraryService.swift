@@ -187,14 +187,14 @@ enum PodcastLibraryService {
             return feed.id
         }
         if performAutomaticDownloads {
-            try await performAutomaticDownloads(for: savedFeedURL, in: context)
+            try await runAutomaticDownloads(for: savedFeedURL, in: context)
         }
         return savedFeedURL
     }
 
     /// Audio transfers intentionally run outside the feed lock so unsubscribe
     /// stays responsive while a large back catalogue is downloading.
-    private static func performAutomaticDownloads(for feedURL: String, in context: ModelContext) async throws {
+    private static func runAutomaticDownloads(for feedURL: String, in context: ModelContext) async throws {
         let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
         guard let subscription = try context.fetch(subscriptionDescriptor).first else { return }
         guard subscription.effectiveAutomaticDownloadsEnabled(globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")) else { return }
