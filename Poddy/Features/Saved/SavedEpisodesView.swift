@@ -204,7 +204,7 @@ struct SavedEpisodesView: View {
 
     private func localAudioURL(for stored: StoredEpisode) -> URL? {
         guard let path = stored.downloadedAudioPath,
-              FileManager.default.fileExists(atPath: path) else { return nil }
+              EpisodeDownloadService.hasUsableLocalFile(at: path) else { return nil }
         return URL(fileURLWithPath: path)
     }
 
