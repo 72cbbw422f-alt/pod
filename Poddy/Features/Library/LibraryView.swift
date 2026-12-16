@@ -940,8 +940,9 @@ private struct PodcastDetailView: View {
                 refreshMessage = "Tillagt bland aktiva, men saknar ljudadress"
                 return
             }
-            guard await EpisodeDownloadService.beginDownload(for: stored.stableID) else { return }
-            defer { Task { await EpisodeDownloadService.finishDownload(for: stored.stableID) } }
+            let episodeID = stored.stableID
+            guard await EpisodeDownloadService.beginDownload(for: episodeID) else { return }
+            defer { Task { await EpisodeDownloadService.finishDownload(for: episodeID) } }
             let localURL = try await EpisodeDownloadService.download(from: url)
             // The user may remove the episode from Aktiva or unsubscribe while
             // the network request is running. Do not attach an orphaned download.
