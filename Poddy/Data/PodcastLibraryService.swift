@@ -317,7 +317,10 @@ enum PodcastLibraryService {
             !hasExistingLocalFile(episode) &&
                 episode.audioURL.flatMap(URL.init(string:)) != nil
         }
-        let remainingSlots = limit > 0 ? max(0, limit - activeDownloadCount) : eligible.count
+        // Zero explicitly disables automatic downloads. It must never mean unlimited,
+        // otherwise a podcast with a large RSS archive can download every episode.
+        guard limit > 0 else { return [] }
+        let remainingSlots = max(0, limit - activeDownloadCount)
         return Array(eligible.prefix(remainingSlots))
     }
 
