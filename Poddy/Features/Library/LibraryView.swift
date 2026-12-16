@@ -961,7 +961,7 @@ private struct PodcastDetailView: View {
         downloadingIDs.insert(stored.stableID)
         defer { downloadingIDs.remove(stored.stableID) }
         do {
-            let localURL = try await EpisodeDownloadService.download(from: url)
+            guard let localURL = try await EpisodeDownloadService.downloadIfNotInProgress(from: url, episodeID: stored.stableID) else { return }
             guard stored.isInCurrent,
                   isStillSubscribed(to: stored) else {
                 try? FileManager.default.removeItem(at: localURL)
