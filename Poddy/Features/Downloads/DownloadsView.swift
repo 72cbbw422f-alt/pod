@@ -341,10 +341,22 @@ struct DownloadsView: View {
         retryingDownloadIDs.insert(stableID)
         Task { @MainActor in
             defer { retryingDownloadIDs.remove(stableID) }
+            var downloadedFileURL: URL?
+            var didPersistDownload = false
+            // Every exit path after the transfer must either commit the file's
+            // metadata or remove the newly downloaded file. This also covers
+            // SwiftData fetch errors and eligibility changes after the transfer.
+            defer {
+                if !didPersistDownload, let downloadedFileURL {
+                    try? FileManager.default.removeItem(at: downloadedFileURL)
+                }
+            }
+
             do {
                 guard EpisodeDownloadService.beginDownload(for: stableID) else { return }
                 defer { EpisodeDownloadService.finishDownload(for: stableID) }
                 let localURL = try await EpisodeDownloadService.download(from: audioURL)
+                downloadedFileURL = localURL
 
                 // Re-fetch the record after the transfer. Manual downloads may
                 // belong to archived episodes and must remain recoverable even
@@ -353,7 +365,6 @@ struct DownloadsView: View {
                     predicate: #Predicate { $0.stableID == stableID }
                 )
                 guard let currentEpisode = try modelContext.fetch(episodeDescriptor).first else {
-                    try? FileManager.default.removeItem(at: localURL)
                     AutomaticDownloadFailureStore.clear(for: stableID)
                     return
                 }
@@ -372,7 +383,6 @@ struct DownloadsView: View {
                             currentEpisode,
                             deleteAfterListening: deleteAfterListening
                           ) else {
-                        try? FileManager.default.removeItem(at: localURL)
                         AutomaticDownloadFailureStore.clear(for: stableID)
                         return
                     }
@@ -384,11 +394,11 @@ struct DownloadsView: View {
                 currentEpisode.downloadedAt = .now
                 do {
                     try modelContext.save()
+                    didPersistDownload = true
                     AutomaticDownloadFailureStore.clear(for: stableID)
                 } catch {
                     currentEpisode.downloadedAudioPath = previousPath
                     currentEpisode.downloadedAt = previousDate
-                    try? FileManager.default.removeItem(at: localURL)
                     throw error
                 }
             } catch {
