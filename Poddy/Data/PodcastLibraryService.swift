@@ -210,8 +210,18 @@ enum PodcastLibraryService {
         for episode in candidates {
             try Task.checkCancellation()
             guard let audioURL = episode.audioURL.flatMap(URL.init(string:)),
-                  episode.isInInbox, episode.isAutomaticInboxEpisode,
-                  try context.fetch(subscriptionDescriptor).first != nil else { continue }
+                  let currentSubscription = try context.fetch(subscriptionDescriptor).first,
+                  currentSubscription.effectiveAutomaticDownloadsEnabled(
+                    globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")
+                  ) else { continue }
+            let currentDeleteAfterListening = currentSubscription.effectiveDeleteAfterListening(
+                globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
+            )
+            guard isEligibleForAutomaticDownload(
+                episode,
+                deleteAfterListening: currentDeleteAfterListening
+            ) else { continue }
+
             do {
                 let episodeID = episode.stableID
                 guard EpisodeDownloadService.beginDownload(for: episodeID) else { continue }
@@ -221,11 +231,26 @@ enum PodcastLibraryService {
                     try? FileManager.default.removeItem(at: localURL)
                     throw error
                 }
-                guard episode.isInInbox, episode.isAutomaticInboxEpisode,
-                      try context.fetch(subscriptionDescriptor).first != nil else {
+
+                // Re-read subscription preferences after the network suspension.
+                // The listener may have archived/saved the episode, disabled
+                // automatic downloads, changed delete-after-listening, or unsubscribed.
+                let latestSubscription = try context.fetch(subscriptionDescriptor).first
+                let latestDeleteAfterListening = latestSubscription?.effectiveDeleteAfterListening(
+                    globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
+                ) ?? UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
+                guard let latestSubscription,
+                      latestSubscription.effectiveAutomaticDownloadsEnabled(
+                        globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")
+                      ),
+                      isEligibleForAutomaticDownload(
+                        episode,
+                        deleteAfterListening: latestDeleteAfterListening
+                      ) else {
                     try? FileManager.default.removeItem(at: localURL)
                     continue
                 }
+
                 let previousPath = episode.downloadedAudioPath
                 let previousDate = episode.downloadedAt
                 episode.downloadedAudioPath = localURL.path
