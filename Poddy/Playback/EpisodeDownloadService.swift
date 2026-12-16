@@ -17,19 +17,16 @@ actor EpisodeDownloadGate {
 enum EpisodeDownloadService {
     private static let downloadGate = EpisodeDownloadGate()
 
-    /// Allows only one active transfer for a persisted episode across automatic
-    /// refresh, manual download, retry, and recovery entry points.
-    /// Returns nil when another part of the app already owns this episode.
-    static func downloadIfNotInProgress(from remoteURL: URL, episodeID: String) async throws -> URL? {
-        guard await downloadGate.begin(episodeID) else { return nil }
-        do {
-            let localURL = try await download(from: remoteURL)
-            await downloadGate.finish(episodeID)
-            return localURL
-        } catch {
-            await downloadGate.finish(episodeID)
-            throw error
-        }
+    /// Acquire a per-episode lock before starting a transfer. Callers hold it
+    /// through the SwiftData commit so another entry point cannot start a second
+    /// transfer in the gap between the file move and metadata persistence.
+    static func beginDownload(for episodeID: String) async -> Bool {
+        await downloadGate.begin(episodeID)
+    }
+
+    /// Release the per-episode lock after the file and its metadata are settled.
+    static func finishDownload(for episodeID: String) async {
+        await downloadGate.finish(episodeID)
     }
 
     /// A persisted download path is valid only when it points to a non-empty

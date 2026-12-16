@@ -342,7 +342,9 @@ struct DownloadsView: View {
         Task { @MainActor in
             defer { retryingDownloadIDs.remove(stableID) }
             do {
-                guard let localURL = try await EpisodeDownloadService.downloadIfNotInProgress(from: audioURL, episodeID: stableID) else { return }
+                guard await EpisodeDownloadService.beginDownload(for: stableID) else { return }
+                defer { Task { await EpisodeDownloadService.finishDownload(for: stableID) } }
+                let localURL = try await EpisodeDownloadService.download(from: audioURL)
 
                 // Re-fetch the record after the transfer. Manual downloads may
                 // belong to archived episodes and must remain recoverable even
