@@ -340,37 +340,48 @@ struct DownloadsView: View {
             do {
                 let localURL = try await EpisodeDownloadService.download(from: audioURL)
 
-                // The listener may archive or unsubscribe while the network
-                // request is running. Do not attach a completed file to an
-                // episode that is no longer eligible for automatic downloads.
-                let feedURL = episode.podcastFeedURL
-                let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(
-                    predicate: #Predicate { $0.feedURL == feedURL }
+                // Re-fetch the record after the transfer. Manual downloads may
+                // belong to archived episodes and must remain recoverable even
+                // when automatic downloads are disabled for that podcast.
+                let episodeDescriptor = FetchDescriptor<StoredEpisode>(
+                    predicate: #Predicate { $0.stableID == stableID }
                 )
-                let subscription = (try? modelContext.fetch(subscriptionDescriptor))?.first
-                let deleteAfterListening = subscription?.effectiveDeleteAfterListening(
-                    globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
-                ) ?? UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
-                guard subscription != nil,
-                      PodcastLibraryService.isEligibleForAutomaticDownload(
-                        episode,
-                        deleteAfterListening: deleteAfterListening
-                      ) else {
+                guard let currentEpisode = try modelContext.fetch(episodeDescriptor).first else {
                     try? FileManager.default.removeItem(at: localURL)
                     AutomaticDownloadFailureStore.clear(for: stableID)
                     return
                 }
 
-                let previousPath = episode.downloadedAudioPath
-                let previousDate = episode.downloadedAt
-                episode.downloadedAudioPath = localURL.path
-                episode.downloadedAt = .now
+                if currentEpisode.isAutomaticInboxEpisode {
+                    let feedURL = currentEpisode.podcastFeedURL
+                    let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(
+                        predicate: #Predicate { $0.feedURL == feedURL }
+                    )
+                    let subscription = try modelContext.fetch(subscriptionDescriptor).first
+                    let deleteAfterListening = subscription?.effectiveDeleteAfterListening(
+                        globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
+                    ) ?? UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
+                    guard subscription != nil,
+                          PodcastLibraryService.isEligibleForAutomaticDownload(
+                            currentEpisode,
+                            deleteAfterListening: deleteAfterListening
+                          ) else {
+                        try? FileManager.default.removeItem(at: localURL)
+                        AutomaticDownloadFailureStore.clear(for: stableID)
+                        return
+                    }
+                }
+
+                let previousPath = currentEpisode.downloadedAudioPath
+                let previousDate = currentEpisode.downloadedAt
+                currentEpisode.downloadedAudioPath = localURL.path
+                currentEpisode.downloadedAt = .now
                 do {
                     try modelContext.save()
                     AutomaticDownloadFailureStore.clear(for: stableID)
                 } catch {
-                    episode.downloadedAudioPath = previousPath
-                    episode.downloadedAt = previousDate
+                    currentEpisode.downloadedAudioPath = previousPath
+                    currentEpisode.downloadedAt = previousDate
                     try? FileManager.default.removeItem(at: localURL)
                     throw error
                 }
