@@ -172,13 +172,17 @@ struct PodcastSettingsView: View {
                                 HStack {
                                     settingsLabel(symbol: "number", title: "Avsnittsgräns", subtitle: subscription.usesGlobalEpisodeLimit ? "Följer gemensam standard" : "Egen inställning för denna podd")
                                     Spacer()
-                                    Picker("Avsnittsgräns", selection: episodeLimitBinding) {
-                                        Text("Obegränsat").tag(0)
-                                        ForEach([5, 10, 20, 50], id: \.self) { count in Text("\(count)").tag(count) }
-                                    }
-                                    .labelsHidden()
-                                    .pickerStyle(.menu)
-                                    .tint(PoddyTheme.accent)
+                                    TextField("0", value: episodeLimitBinding, format: .number)
+                                        .keyboardType(.numberPad)
+                                        .multilineTextAlignment(.trailing)
+                                        .frame(width: 76)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 8)
+                                        .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 10))
+                                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(PoddyTheme.separator, lineWidth: 0.8))
+                                    Text("0 = obegränsat")
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(PoddyTheme.secondaryInk)
                                 }
                                 .padding(.vertical, 12)
                                 inheritanceButton(isGlobal: subscription.usesGlobalEpisodeLimit) {

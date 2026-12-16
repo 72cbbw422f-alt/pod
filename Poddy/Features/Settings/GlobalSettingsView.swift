@@ -380,13 +380,19 @@ struct GlobalSettingsView: View {
                                     .foregroundStyle(PoddyTheme.secondaryInk)
                             }
                             Spacer(minLength: 4)
-                            Picker("Avsnittsgräns", selection: $defaultEpisodeLimit) {
-                                Text("Obegränsat").tag(0)
-                                ForEach([5, 10, 20, 50], id: \.self) { count in Text("\(count)").tag(count) }
+                            VStack(alignment: .trailing, spacing: 4) {
+                                TextField("0", value: $defaultEpisodeLimit, format: .number)
+                                    .keyboardType(.numberPad)
+                                    .multilineTextAlignment(.trailing)
+                                    .frame(width: 76)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 8)
+                                    .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 10))
+                                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(PoddyTheme.separator, lineWidth: 0.8))
+                                Text("0 = obegränsat")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(PoddyTheme.secondaryInk)
                             }
-                            .labelsHidden()
-                            .pickerStyle(.menu)
-                            .tint(PoddyTheme.accent)
                         }
                         .padding(15)
 
