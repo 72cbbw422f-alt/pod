@@ -180,7 +180,7 @@ struct PodcastSettingsView: View {
                                         .padding(.vertical, 8)
                                         .background(PoddyTheme.surface, in: RoundedRectangle(cornerRadius: 10))
                                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(PoddyTheme.separator, lineWidth: 0.8))
-                                    Text("0 = obegränsat")
+                                    Text("0 = avstängt")
                                         .font(.system(size: 10))
                                         .foregroundStyle(PoddyTheme.secondaryInk)
                                 }
