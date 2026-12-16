@@ -181,7 +181,7 @@ enum PodcastLibraryService {
                 let newEpisodes = newReleaseIDs.compactMap { episodesByID[$0] }
                 let notificationsEnabled = subscription.effectiveNotificationsEnabled(globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultNotificationsEnabled"))
                 if notificationsEnabled {
-                    await notifyNewEpisodes(podcastTitle: subscription.title, feedURL: subscription.feedURL, episodeTitles: newEpisodes.map(\\.title))
+                    await notifyNewEpisodes(podcastTitle: subscription.title, feedURL: subscription.feedURL, episodeTitles: newEpisodes.map(\.title))
                 }
             }
             return feed.id
@@ -201,7 +201,7 @@ enum PodcastLibraryService {
         let downloadLimit = subscription.effectiveEpisodeLimit(globalDefault: UserDefaults.standard.integer(forKey: "poddy.defaultEpisodeLimit"))
         let automaticInboxDescriptor = FetchDescriptor<StoredEpisode>(
             predicate: #Predicate { $0.podcastFeedURL == feedURL && $0.isAutomaticInboxEpisode },
-            sortBy: [SortDescriptor(\\.publishedAt, order: .reverse)]
+            sortBy: [SortDescriptor(\.publishedAt, order: .reverse)]
         )
         let episodes = try context.fetch(automaticInboxDescriptor)
         let deleteAfterListening = subscription.effectiveDeleteAfterListening(globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening"))
