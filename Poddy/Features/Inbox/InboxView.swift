@@ -117,7 +117,7 @@ struct InboxView: View {
                 let stats = await Task.detached(priority: .utility) {
                     Dictionary(paths.map { path in
                         (path, InboxDownloadFileStats(
-                            exists: FileManager.default.fileExists(atPath: path)
+                            exists: EpisodeDownloadService.hasUsableLocalFile(at: path)
                         ))
                     }, uniquingKeysWith: { first, _ in first })
                 }.value
