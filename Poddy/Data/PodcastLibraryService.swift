@@ -311,10 +311,9 @@ enum PodcastLibraryService {
         limit: Int,
         deleteAfterListening: Bool
     ) -> [StoredEpisode] {
-        let fileManager = FileManager.default
         func hasExistingLocalFile(_ episode: StoredEpisode) -> Bool {
             guard let path = episode.downloadedAudioPath else { return false }
-            return fileManager.fileExists(atPath: path)
+            return EpisodeDownloadService.hasUsableLocalFile(at: path)
         }
 
         let activeEpisodes = episodes.filter {
