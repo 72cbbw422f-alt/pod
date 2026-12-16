@@ -84,7 +84,7 @@ struct ContentView: View {
                 // lists on every switch loses scroll state and adds avoidable
                 // layout/database work to the interaction.
                 InboxView(
-                    onPlay: play,
+                    onPlay: { play($0) },
                     isCurrentEpisode: { selectedEpisode?.persistentID == $0.persistentID },
                     isPlayingEpisode: { selectedEpisode?.persistentID == $0.persistentID && playback.isPlaybackRequested },
                     onTogglePlayback: { episode in
@@ -114,7 +114,7 @@ struct ContentView: View {
                 if hasVisitedDiscover {
                     DiscoverView(
                         onAddPodcast: addPodcastFromDirectory,
-                        onPlay: play,
+                        onPlay: { play($0) },
                         resetToken: discoverResetToken,
                         listeningHistorySignature: discoverListeningHistorySignature
                     )
@@ -126,7 +126,7 @@ struct ContentView: View {
 
                 if hasVisitedLibrary {
                     LibraryView(
-                        onPlay: play,
+                        onPlay: { play($0) },
                         isPlayingEpisode: { episode in
                             selectedEpisode?.persistentID == episode.persistentID && playback.isPlaybackRequested
                         },
@@ -159,7 +159,7 @@ struct ContentView: View {
                 }
 
                 if hasVisitedQueue {
-                    QueueView(onPlay: play)
+                    QueueView(onPlay: { play($0) })
                         .environment(\.podcastArtworkLoadingEnabled, selectedTab == 3)
                         .opacity(selectedTab == 3 ? 1 : 0)
                         .allowsHitTesting(selectedTab == 3)
