@@ -483,7 +483,7 @@ struct InboxView: View {
 
     private func hasDownload(_ stored: StoredEpisode) -> Bool {
         guard let path = stored.downloadedAudioPath else { return false }
-        return FileManager.default.fileExists(atPath: path)
+        return EpisodeDownloadService.hasUsableLocalFile(at: path)
     }
 
     private func download(_ stored: StoredEpisode) {
