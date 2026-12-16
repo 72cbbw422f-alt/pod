@@ -9,6 +9,7 @@ private struct DownloadFileStats: Sendable {
 struct DownloadsView: View {
     let onPlay: (Episode) -> Void
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showingDeleteAllConfirmation = false
     @State private var downloadSaveError: String?
     @State private var retryingDownloadIDs: Set<String> = []
@@ -274,7 +275,7 @@ struct DownloadsView: View {
                 .listRowSeparator(.hidden)
             }
         }
-        .task(id: downloadPathsSignature) {
+        .task(id: "\(downloadPathsSignature)|\(scenePhase)") {
             let paths = Array(Set(downloadedEpisodes.compactMap(\.downloadedAudioPath)))
             let snapshot = await Task.detached(priority: .utility) {
                 let manager = FileManager.default
