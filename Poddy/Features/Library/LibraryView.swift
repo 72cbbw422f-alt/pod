@@ -19,6 +19,7 @@ struct LibraryView: View {
     let onPlay: (Episode) -> Void
     var isPlayingEpisode: (Episode) -> Bool = { _ in false }
     var onTogglePlayback: (Episode) -> Void = { _ in }
+    var onSeekChapter: (Episode, TimeInterval) -> Void = { _, _ in }
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \PodcastSubscription.addedAt, order: .reverse) private var subscriptions: [PodcastSubscription]
     // Exclude the untouched back catalogue from the overview query. The archive
@@ -225,7 +226,8 @@ struct LibraryView: View {
                         onPlay: onPlay,
                         isCurrentEpisode: isPlayingEpisode,
                         isPlayingEpisode: isPlayingEpisode,
-                        onTogglePlayback: onTogglePlayback
+                        onTogglePlayback: onTogglePlayback,
+                        onSeekChapter: onSeekChapter
                     )
                 case .inProgress:
                     StartedEpisodesView(onPlay: onPlay, isPlayingEpisode: isPlayingEpisode, onTogglePlayback: onTogglePlayback)

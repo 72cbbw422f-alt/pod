@@ -96,6 +96,13 @@ struct ContentView: View {
                         } else {
                             play(episode)
                         }
+                    },
+                    onSeekChapter: { episode, seconds in
+                        if selectedEpisode?.persistentID == episode.persistentID {
+                            playback.seek(to: seconds)
+                        } else {
+                            play(episode, startingAt: seconds)
+                        }
                     }
                 )
                     .environment(\.podcastArtworkLoadingEnabled, selectedTab == 0)
@@ -329,7 +336,7 @@ struct ContentView: View {
         _ = try await PodcastLibraryService.addOrRefresh(from: feedURL, in: modelContext)
     }
 
-    private func play(_ episode: Episode) {
+    private func play(_ episode: Episode, startingAt requestedStart: TimeInterval? = nil) {
         guard let url = episode.audioURL else { return }
 
         // Save the outgoing episode before changing selectedEpisode. Otherwise
@@ -368,7 +375,7 @@ struct ContentView: View {
             }
         }
         let stored = storedEpisode(for: episode)
-        let startAt = stored?.playbackPosition ?? 0
+        let startAt = requestedStart.map { $0.isFinite ? max(0, $0) : 0 } ?? (stored?.playbackPosition ?? 0)
         lastSavedPosition = startAt
         let feedURL = stored?.podcastFeedURL
         let subscription: PodcastSubscription? = {

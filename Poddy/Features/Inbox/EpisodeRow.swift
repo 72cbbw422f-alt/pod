@@ -16,6 +16,7 @@ struct EpisodeRow: View {
     @State private var informationChapters: [PodcastChapter] = []
     let onToggle: () -> Void
     let onPlay: () -> Void
+    var onSeekChapter: (TimeInterval) -> Void = { _ in }
     let onQueue: () -> Void
     let onDownload: () -> Void
     let onMarkPlayed: () -> Void
@@ -234,16 +235,29 @@ struct EpisodeRow: View {
                                     .foregroundStyle(PoddyTheme.secondaryInk)
                             }
                             ForEach(Array(informationChapters.enumerated()), id: \.offset) { _, chapter in
-                                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                    Text(infoChapterTime(chapter.start))
-                                        .font(.caption.monospacedDigit())
-                                        .foregroundStyle(PoddyTheme.accent)
-                                        .frame(width: 48, alignment: .leading)
-                                    Text(chapter.title)
-                                        .font(.system(size: 14, weight: .medium))
-                                        .foregroundStyle(PoddyTheme.secondaryInk)
-                                        .fixedSize(horizontal: false, vertical: true)
+                                Button {
+                                    onSeekChapter(chapter.start)
+                                    showingInformation = false
+                                } label: {
+                                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                        Text(infoChapterTime(chapter.start))
+                                            .font(.caption.monospacedDigit())
+                                            .foregroundStyle(PoddyTheme.accent)
+                                            .frame(width: 48, alignment: .leading)
+                                        Text(chapter.title)
+                                            .font(.system(size: 14, weight: .medium))
+                                            .foregroundStyle(PoddyTheme.secondaryInk)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                        Spacer(minLength: 0)
+                                        Image(systemName: "play.circle")
+                                            .font(.system(size: 16))
+                                            .foregroundStyle(PoddyTheme.accent)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
                                 }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Spela kapitel: \(chapter.title), \(infoChapterTime(chapter.start))")
                             }
                         }
                     }

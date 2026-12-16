@@ -89,6 +89,7 @@ struct InboxView: View {
     var isCurrentEpisode: (Episode) -> Bool = { _ in false }
     var isPlayingEpisode: (Episode) -> Bool = { _ in false }
     var onTogglePlayback: (Episode) -> Void = { _ in }
+    var onSeekChapter: (Episode, TimeInterval) -> Void = { _, _ in }
 
     var body: some View {
         // Reuse the selected filter snapshot throughout this render. The old
@@ -192,6 +193,7 @@ struct InboxView: View {
                 if isCurrent { onTogglePlayback(episode) }
                 else { onPlay(episode) }
             },
+            onSeekChapter: { seconds in onSeekChapter(episode, seconds) },
             onQueue: { addToQueue(stored) },
             onDownload: { download(stored) },
             onMarkPlayed: { markPlayed(stored) },
