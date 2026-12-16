@@ -406,27 +406,45 @@ final class PodcastLibraryServiceTests: XCTestCase {
         let context = try makeContext()
         let feedURL = "https://example.com/in-flight-unsubscribe.xml"
         let episodeID = "\(feedURL)#episode-1"
-        context.insert(PodcastSubscription(feedURL: feedURL, title: "Pågående hämtning"))
+        let subscription = PodcastSubscription(feedURL: feedURL, title: "Pågående hämtning")
+        subscription.automaticDownloadsEnabled = true
+        context.insert(subscription)
         let episode = StoredEpisode(
             stableID: episodeID,
             podcastFeedURL: feedURL,
             podcastTitle: "Pågående hämtning",
             title: "Avsnitt under hämtning",
+            audioURL: "https://example.com/audio/episode-1.mp3",
             isInInbox: true,
             isAutomaticInboxEpisode: true
         )
         context.insert(episode)
         try context.save()
 
-        // Model the network suspension in runAutomaticDownloads. The transfer
-        // is deliberately not holding the per-feed operation gate.
-        var transferContinuation: CheckedContinuation<Void, Never>?
+        var transferContinuation: CheckedContinuation<URL, Never>?
+        var transferStarted = false
+        let lateFile = FileManager.default.temporaryDirectory
+            .appendingPathComponent("poddy-late-unsubscribe-\(UUID().uuidString).mp3")
+        defer {
+            transferContinuation?.resume(returning: lateFile)
+            try? FileManager.default.removeItem(at: lateFile)
+        }
+
+        // Exercise the real automatic-download operation. Only the network
+        // transport is replaced, allowing the test to pause at the exact
+        // suspension point without depending on an external audio host.
         let transfer = Task { @MainActor in
-            await withCheckedContinuation { continuation in
-                transferContinuation = continuation
+            try await PodcastLibraryService.runAutomaticDownloads(
+                for: feedURL,
+                in: context
+            ) { _ in
+                await withCheckedContinuation { continuation in
+                    transferContinuation = continuation
+                    transferStarted = true
+                }
             }
         }
-        try await waitForCondition { transferContinuation != nil }
+        try await waitForCondition { transferStarted }
 
         // This must finish without waiting for the suspended audio transfer.
         try await PodcastLibraryService.unsubscribe(feedURL: feedURL, in: context)
@@ -434,33 +452,17 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertFalse(episode.isAutomaticInboxEpisode)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<PodcastSubscription>()), 0)
 
-        // Simulate the transfer finishing after unsubscribe. The post-transfer
-        // eligibility check must reject the file rather than persist it.
-        let lateFile = FileManager.default.temporaryDirectory
-            .appendingPathComponent("poddy-late-unsubscribe-\(UUID().uuidString).mp3")
-        XCTAssertTrue(FileManager.default.createFile(atPath: lateFile.path, contents: Data([1, 2, 3])))
-        defer { try? FileManager.default.removeItem(at: lateFile) }
-
-        transferContinuation?.resume()
+        XCTAssertTrue(FileManager.default.createFile(
+            atPath: lateFile.path,
+            contents: Data([1, 2, 3])
+        ))
+        transferContinuation?.resume(returning: lateFile)
         transferContinuation = nil
-        await transfer.value
+        try await transfer.value
 
-        let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(
-            predicate: #Predicate { $0.feedURL == feedURL }
-        )
-        let latestSubscription = try context.fetch(subscriptionDescriptor).first
-        guard let latestSubscription,
-              latestSubscription.effectiveAutomaticDownloadsEnabled(globalDefault: false),
-              PodcastLibraryService.isEligibleForAutomaticDownload(
-                episode,
-                deleteAfterListening: false
-              ) else {
-            try FileManager.default.removeItem(at: lateFile)
-            XCTAssertFalse(FileManager.default.fileExists(atPath: lateFile.path))
-            XCTAssertNil(episode.downloadedAudioPath)
-            return
-        }
-        XCTFail("An unsubscribed episode must never retain a late automatic download")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: lateFile.path))
+        XCTAssertNil(episode.downloadedAudioPath)
+        XCTAssertNil(episode.downloadedAt)
     }
 
     func testUnsubscribeRemovesFeedStateAndNormalizesRemainingQueue() async throws {

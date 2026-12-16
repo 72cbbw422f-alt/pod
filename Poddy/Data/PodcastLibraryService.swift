@@ -195,6 +195,18 @@ enum PodcastLibraryService {
     /// Audio transfers intentionally run outside the feed lock so unsubscribe
     /// stays responsive while a large back catalogue is downloading.
     private static func runAutomaticDownloads(for feedURL: String, in context: ModelContext) async throws {
+        try await runAutomaticDownloads(for: feedURL, in: context) { audioURL in
+            try await EpisodeDownloadService.download(from: audioURL)
+        }
+    }
+
+    /// Injects the transport so tests can suspend a real automatic-download
+    /// operation while exercising the same post-transfer persistence checks.
+    static func runAutomaticDownloads(
+        for feedURL: String,
+        in context: ModelContext,
+        download: (URL) async throws -> URL
+    ) async throws {
         let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
         guard let subscription = try context.fetch(subscriptionDescriptor).first else { return }
         guard subscription.effectiveAutomaticDownloadsEnabled(globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")) else { return }
@@ -226,7 +238,7 @@ enum PodcastLibraryService {
                 let episodeID = episode.stableID
                 guard EpisodeDownloadService.beginDownload(for: episodeID) else { continue }
                 defer { EpisodeDownloadService.finishDownload(for: episodeID) }
-                let localURL = try await EpisodeDownloadService.download(from: audioURL)
+                let localURL = try await download(audioURL)
                 do { try Task.checkCancellation() } catch {
                     try? FileManager.default.removeItem(at: localURL)
                     throw error
