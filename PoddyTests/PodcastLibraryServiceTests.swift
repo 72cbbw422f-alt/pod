@@ -188,6 +188,36 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertFalse(EpisodeDownloadService.hasUsableLocalFile(at: root.appendingPathComponent("missing.mp3").path))
     }
 
+    func testAutomaticDownloadCandidatesSupportsLargeCustomLimits() throws {
+        let episodes = (1...75).map { index in
+            StoredEpisode(
+                stableID: "large-limit-\(index)",
+                podcastFeedURL: "https://example.com/large-limit.xml",
+                podcastTitle: "Stor katalog",
+                title: "Avsnitt \(index)",
+                audioURL: "https://example.com/audio-\(index).mp3",
+                isInInbox: true,
+                isAutomaticInboxEpisode: true
+            )
+        }
+
+        let cappedAt51 = PodcastLibraryService.automaticDownloadCandidates(
+            from: episodes,
+            limit: 51,
+            deleteAfterListening: false
+        )
+        let cappedAt75 = PodcastLibraryService.automaticDownloadCandidates(
+            from: episodes,
+            limit: 75,
+            deleteAfterListening: false
+        )
+
+        XCTAssertEqual(cappedAt51.count, 51)
+        XCTAssertEqual(cappedAt75.count, 75)
+        XCTAssertEqual(cappedAt51.first?.stableID, "large-limit-1")
+        XCTAssertEqual(cappedAt51.last?.stableID, "large-limit-51")
+    }
+
     func testAutomaticDownloadLimitCountsExistingAutomaticDownloads() throws {
         let eligibleOne = StoredEpisode(
             stableID: "one", podcastFeedURL: "feed", podcastTitle: "Test",
