@@ -139,6 +139,13 @@ struct ContentView: View {
                             } else {
                                 play(episode)
                             }
+                        },
+                        onSeekChapter: { episode, seconds in
+                            if selectedEpisode?.persistentID == episode.persistentID {
+                                playback.seek(to: seconds)
+                            } else {
+                                play(episode, startingAt: seconds)
+                            }
                         }
                     )
                     .environment(\.podcastArtworkLoadingEnabled, selectedTab == 2)
