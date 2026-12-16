@@ -8,7 +8,7 @@ struct NowPlayingView: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var allStoredEpisodes: [StoredEpisode]
     @Query private var queuedEpisodes: [QueuedEpisode]
-    @State private var chapters: [PlayerChapter] = []
+    @State private var chapters: [PodcastChapter] = []
     @AppStorage("poddy.skipBackwardSeconds") private var skipBackwardSeconds = 15
     @AppStorage("poddy.skipForwardSeconds") private var skipForwardSeconds = 30
 
@@ -264,10 +264,7 @@ struct NowPlayingView: View {
             try Task.checkCancellation()
             guard let http = response as? HTTPURLResponse,
                   (200..<300).contains(http.statusCode) else { return }
-            let document = try JSONDecoder().decode(ChapterDocument.self, from: data)
-            let parsedChapters = document.chapters
-                .filter { $0.start.isFinite && $0.start >= 0 && !$0.title.isEmpty }
-                .sorted { $0.start < $1.start }
+            let parsedChapters = try PodcastChapter.decode(data: data)
             try Task.checkCancellation()
             chapters = parsedChapters
         } catch is CancellationError {
@@ -333,36 +330,5 @@ struct NowPlayingView: View {
         guard time.isFinite else { return "0:00" }
         let total = max(0, Int(time))
         return String(format: "%d:%02d", total / 60, total % 60)
-    }
-}
-
-
-private struct ChapterDocument: Decodable {
-    let chapters: [PlayerChapter]
-}
-
-private struct PlayerChapter: Decodable {
-    let start: TimeInterval
-    let title: String
-
-    private enum CodingKeys: String, CodingKey {
-        case startTime
-        case start
-        case title
-    }
-
-    init(from decoder: Decoder) throws {
-        let values = try decoder.container(keyedBy: CodingKeys.self)
-        if let value = try? values.decode(Double.self, forKey: .startTime) {
-            start = value
-        } else if let value = try? values.decode(String.self, forKey: .startTime),
-                  let parsed = Double(value) {
-            start = parsed
-        } else if let value = try? values.decode(Double.self, forKey: .start) {
-            start = value
-        } else {
-            start = 0
-        }
-        title = try values.decode(String.self, forKey: .title)
     }
 }

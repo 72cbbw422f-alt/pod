@@ -13,7 +13,7 @@ struct EpisodeRow: View {
     let isDownloaded: Bool
     let isDownloading: Bool
     @State private var showingInformation = false
-    @State private var informationChapters: [EpisodeInfoChapter] = []
+    @State private var informationChapters: [PodcastChapter] = []
     let onToggle: () -> Void
     let onPlay: () -> Void
     let onQueue: () -> Void
@@ -274,10 +274,7 @@ struct EpisodeRow: View {
             try Task.checkCancellation()
             guard let http = response as? HTTPURLResponse,
                   (200..<300).contains(http.statusCode) else { return }
-            let document = try JSONDecoder().decode(EpisodeInfoChapterDocument.self, from: data)
-            informationChapters = document.chapters
-                .filter { $0.start.isFinite && $0.start >= 0 && !$0.title.isEmpty }
-                .sorted { $0.start < $1.start }
+            informationChapters = try PodcastChapter.decode(data: data)
         } catch {
             if !Task.isCancelled { informationChapters = [] }
         }
@@ -518,36 +515,5 @@ struct PodcastArtwork: View {
                 .font(.system(size: size * 0.38, weight: .medium))
                 .foregroundStyle(.white.opacity(0.95))
         }
-    }
-}
-
-
-private struct EpisodeInfoChapterDocument: Decodable {
-    let chapters: [EpisodeInfoChapter]
-}
-
-private struct EpisodeInfoChapter: Decodable {
-    let start: TimeInterval
-    let title: String
-
-    private enum CodingKeys: String, CodingKey {
-        case startTime
-        case start
-        case title
-    }
-
-    init(from decoder: Decoder) throws {
-        let values = try decoder.container(keyedBy: CodingKeys.self)
-        if let value = try? values.decode(Double.self, forKey: .startTime) {
-            start = value
-        } else if let value = try? values.decode(String.self, forKey: .startTime),
-                  let parsed = Double(value) {
-            start = parsed
-        } else if let value = try? values.decode(Double.self, forKey: .start) {
-            start = value
-        } else {
-            start = 0
-        }
-        title = try values.decode(String.self, forKey: .title)
     }
 }
