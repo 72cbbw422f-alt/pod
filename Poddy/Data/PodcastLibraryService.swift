@@ -171,123 +171,76 @@ enum PodcastLibraryService {
 
     static func addOrRefresh(from rawValue: String, in context: ModelContext, performAutomaticDownloads: Bool = true) async throws -> String {
         let feedURL = try validatedFeedURL(from: rawValue)
-        return try await withFeedGate(for: feedURL) {
-            // Acquire the feed gate before the network request. Otherwise an
-            // unsubscribe could complete while this refresh is downloading,
-            // only for the older refresh to recreate the subscription afterward.
+        let savedFeedURL = try await withFeedGate(for: feedURL) {
             let feed = try await cachedOrLoadFeed(from: feedURL)
             let newReleaseIDs = try await saveUnlocked(feed, in: context)
             let descriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
-            if let subscription = try context.fetch(descriptor).first {
-                let archiveDescriptor = FetchDescriptor<StoredEpisode>(
-                    predicate: #Predicate { $0.podcastFeedURL == feedURL }
-                )
-                let episodesByID = Dictionary(
-                    try context.fetch(archiveDescriptor).map { ($0.stableID, $0) },
-                    uniquingKeysWith: { first, _ in first }
-                )
+            if let subscription = try context.fetch(descriptor).first, !newReleaseIDs.isEmpty {
+                let archiveDescriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.podcastFeedURL == feedURL })
+                let episodesByID = Dictionary(try context.fetch(archiveDescriptor).map { ($0.stableID, $0) }, uniquingKeysWith: { first, _ in first })
                 let newEpisodes = newReleaseIDs.compactMap { episodesByID[$0] }
-
-                if !newReleaseIDs.isEmpty {
-                    let notificationsEnabled = subscription.effectiveNotificationsEnabled(
-                        globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultNotificationsEnabled")
-                    )
-                    if notificationsEnabled {
-                        let podcastTitle = subscription.title
-                        let notificationFeedURL = subscription.feedURL
-                        let episodeTitles = newEpisodes.map(\.title)
-                        // Await scheduling before the refresh returns. Background
-                        // refresh tasks may be marked complete immediately afterward;
-                        // an unstructured Task here could be suspended before the
-                        // notification is handed to UserNotifications.
-                        await notifyNewEpisodes(
-                            podcastTitle: podcastTitle,
-                            feedURL: notificationFeedURL,
-                            episodeTitles: episodeTitles
-                        )
-                    }
-    
-                }
-                let automaticDownloadsEnabled = subscription.effectiveAutomaticDownloadsEnabled(
-                    globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")
-                )
-                // Background app refresh has a short, system-controlled execution window.
-                // Prioritize discovering and notifying about new episodes; defer audio
-                // downloads to a foreground/manual refresh where they can finish reliably.
-                if performAutomaticDownloads && automaticDownloadsEnabled {
-                    let downloadLimit = subscription.effectiveEpisodeLimit(
-                        globalDefault: UserDefaults.standard.integer(forKey: "poddy.defaultEpisodeLimit")
-                    )
-                    // Retry every unread automatic inbox episode, not only episodes
-                    // first discovered in this refresh. Background execution can expire
-                    // before a large audio file finishes; the next refresh must resume
-                    // with any episode that still has no valid local file.
-                    let automaticInboxDescriptor = FetchDescriptor<StoredEpisode>(
-                        predicate: #Predicate {
-                            $0.podcastFeedURL == feedURL &&
-                            $0.isAutomaticInboxEpisode
-                        },
-                        sortBy: [SortDescriptor(\.publishedAt, order: .reverse)]
-                    )
-                    let automaticInboxEpisodes = try context.fetch(automaticInboxDescriptor)
-                    let deleteAfterListening = subscription.effectiveDeleteAfterListening(
-                        globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
-                    )
-                    let candidates = automaticDownloadCandidates(
-                        from: automaticInboxEpisodes,
-                        limit: downloadLimit,
-                        deleteAfterListening: deleteAfterListening
-                    )
-                    for episode in candidates {
-                        guard let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
-                        do {
-                            let episodeID = episode.stableID
-                        guard EpisodeDownloadService.beginDownload(for: episodeID) else { continue }
-                        defer { EpisodeDownloadService.finishDownload(for: episodeID) }
-                        let localURL = try await EpisodeDownloadService.download(from: audioURL)
-                            do {
-                                try Task.checkCancellation()
-                            } catch {
-                                try? FileManager.default.removeItem(at: localURL)
-                                throw error
-                            }
-
-                            // The listener can change an episode's inbox or download
-                            // status while the audio transfer is suspended. Re-check
-                            // eligibility before attaching the completed file.
-                            guard isEligibleForAutomaticDownload(
-                                episode,
-                                deleteAfterListening: deleteAfterListening
-                            ) else {
-                                try? FileManager.default.removeItem(at: localURL)
-                                continue
-                            }
-
-                            let previousPath = episode.downloadedAudioPath
-                            let previousDate = episode.downloadedAt
-                            episode.downloadedAudioPath = localURL.path
-                            episode.downloadedAt = .now
-                            do {
-                                try context.save()
-                            } catch {
-                                // Do not roll back a shared context: that could discard
-                                // unrelated pending library or playback changes. Restore
-                                // only the metadata changed by this download.
-                                episode.downloadedAudioPath = previousPath
-                                episode.downloadedAt = previousDate
-                                try? FileManager.default.removeItem(at: localURL)
-                                throw error
-                            }
-                            AutomaticDownloadFailureStore.clear(for: episode.stableID)
-                        } catch {
-                            if Task.isCancelled { throw CancellationError() }
-                            AutomaticDownloadFailureStore.record(error, for: episode.stableID)
-                            continue
-                        }
-                    }
+                let notificationsEnabled = subscription.effectiveNotificationsEnabled(globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultNotificationsEnabled"))
+                if notificationsEnabled {
+                    await notifyNewEpisodes(podcastTitle: subscription.title, feedURL: subscription.feedURL, episodeTitles: newEpisodes.map(\\.title))
                 }
             }
             return feed.id
+        }
+        if performAutomaticDownloads {
+            try await performAutomaticDownloads(for: savedFeedURL, in: context)
+        }
+        return savedFeedURL
+    }
+
+    /// Audio transfers intentionally run outside the feed lock so unsubscribe
+    /// stays responsive while a large back catalogue is downloading.
+    private static func performAutomaticDownloads(for feedURL: String, in context: ModelContext) async throws {
+        let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
+        guard let subscription = try context.fetch(subscriptionDescriptor).first else { return }
+        guard subscription.effectiveAutomaticDownloadsEnabled(globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")) else { return }
+        let downloadLimit = subscription.effectiveEpisodeLimit(globalDefault: UserDefaults.standard.integer(forKey: "poddy.defaultEpisodeLimit"))
+        let automaticInboxDescriptor = FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.podcastFeedURL == feedURL && $0.isAutomaticInboxEpisode },
+            sortBy: [SortDescriptor(\\.publishedAt, order: .reverse)]
+        )
+        let episodes = try context.fetch(automaticInboxDescriptor)
+        let deleteAfterListening = subscription.effectiveDeleteAfterListening(globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening"))
+        let candidates = automaticDownloadCandidates(from: episodes, limit: downloadLimit, deleteAfterListening: deleteAfterListening)
+
+        for episode in candidates {
+            try Task.checkCancellation()
+            guard let audioURL = episode.audioURL.flatMap(URL.init(string:)),
+                  episode.isInInbox, episode.isAutomaticInboxEpisode,
+                  try context.fetch(subscriptionDescriptor).first != nil else { continue }
+            do {
+                let episodeID = episode.stableID
+                guard EpisodeDownloadService.beginDownload(for: episodeID) else { continue }
+                defer { EpisodeDownloadService.finishDownload(for: episodeID) }
+                let localURL = try await EpisodeDownloadService.download(from: audioURL)
+                do { try Task.checkCancellation() } catch {
+                    try? FileManager.default.removeItem(at: localURL)
+                    throw error
+                }
+                guard episode.isInInbox, episode.isAutomaticInboxEpisode,
+                      try context.fetch(subscriptionDescriptor).first != nil else {
+                    try? FileManager.default.removeItem(at: localURL)
+                    continue
+                }
+                let previousPath = episode.downloadedAudioPath
+                let previousDate = episode.downloadedAt
+                episode.downloadedAudioPath = localURL.path
+                episode.downloadedAt = .now
+                do { try context.save() } catch {
+                    episode.downloadedAudioPath = previousPath
+                    episode.downloadedAt = previousDate
+                    try? FileManager.default.removeItem(at: localURL)
+                    throw error
+                }
+                AutomaticDownloadFailureStore.clear(for: episode.stableID)
+            } catch {
+                if Task.isCancelled { throw CancellationError() }
+                AutomaticDownloadFailureStore.record(error, for: episode.stableID)
+            }
         }
     }
 
