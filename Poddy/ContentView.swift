@@ -568,7 +568,7 @@ struct ContentView: View {
     }
 
     private func localAudioURL(for stored: StoredEpisode) -> URL? {
-        guard let path = stored.downloadedAudioPath, FileManager.default.fileExists(atPath: path) else { return nil }
+        guard let path = stored.downloadedAudioPath, EpisodeDownloadService.hasUsableLocalFile(at: path) else { return nil }
         return URL(fileURLWithPath: path)
     }
 
@@ -637,7 +637,7 @@ struct ContentView: View {
         // Local downloads must still exist; remote feed URLs are valid playback
         // sources even though FileManager.fileExists(atPath:) is false for them.
         let hasPlayableSource = url.isFileURL
-            ? FileManager.default.fileExists(atPath: url.path)
+            ? EpisodeDownloadService.hasUsableLocalFile(at: url.path)
             : (url.scheme == "https" || url.scheme == "http")
         guard hasPlayableSource else {
             persistedActiveEpisodeID = ""
@@ -1242,7 +1242,7 @@ private struct HomeView: View {
     }
 
     private func localAudioURL(for stored: StoredEpisode) -> URL? {
-        guard let path = stored.downloadedAudioPath, FileManager.default.fileExists(atPath: path) else { return nil }
+        guard let path = stored.downloadedAudioPath, EpisodeDownloadService.hasUsableLocalFile(at: path) else { return nil }
         return URL(fileURLWithPath: path)
     }
 
