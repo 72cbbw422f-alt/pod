@@ -1,15 +1,19 @@
 import Foundation
 import Network
 
-actor EpisodeDownloadGate {
+final class EpisodeDownloadGate: @unchecked Sendable {
+    private let lock = NSLock()
     private var inFlightEpisodeIDs: Set<String> = []
 
     func begin(_ episodeID: String) -> Bool {
-        guard inFlightEpisodeIDs.insert(episodeID).inserted else { return false }
-        return true
+        lock.lock()
+        defer { lock.unlock() }
+        return inFlightEpisodeIDs.insert(episodeID).inserted
     }
 
     func finish(_ episodeID: String) {
+        lock.lock()
+        defer { lock.unlock() }
         inFlightEpisodeIDs.remove(episodeID)
     }
 }
@@ -20,13 +24,13 @@ enum EpisodeDownloadService {
     /// Acquire a per-episode lock before starting a transfer. Callers hold it
     /// through the SwiftData commit so another entry point cannot start a second
     /// transfer in the gap between the file move and metadata persistence.
-    static func beginDownload(for episodeID: String) async -> Bool {
-        await downloadGate.begin(episodeID)
+    static func beginDownload(for episodeID: String) -> Bool {
+        downloadGate.begin(episodeID)
     }
 
     /// Release the per-episode lock after the file and its metadata are settled.
-    static func finishDownload(for episodeID: String) async {
-        await downloadGate.finish(episodeID)
+    static func finishDownload(for episodeID: String) {
+        downloadGate.finish(episodeID)
     }
 
     /// A persisted download path is valid only when it points to a non-empty

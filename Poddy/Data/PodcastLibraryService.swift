@@ -242,8 +242,8 @@ enum PodcastLibraryService {
                         guard let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
                         do {
                             let episodeID = episode.stableID
-                        guard await EpisodeDownloadService.beginDownload(for: episodeID) else { continue }
-                        defer { Task { await EpisodeDownloadService.finishDownload(for: episodeID) } }
+                        guard EpisodeDownloadService.beginDownload(for: episodeID) else { continue }
+                        defer { EpisodeDownloadService.finishDownload(for: episodeID) }
                         let localURL = try await EpisodeDownloadService.download(from: audioURL)
                             do {
                                 try Task.checkCancellation()

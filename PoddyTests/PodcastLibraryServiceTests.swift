@@ -156,17 +156,17 @@ final class PodcastLibraryServiceTests: XCTestCase {
 
     func testEpisodeDownloadGateAllowsOnlyOneTransferPerEpisode() async {
         let gate = EpisodeDownloadGate()
-        let firstEpisodeStarted = await gate.begin("episode-1")
-        let duplicateEpisodeStarted = await gate.begin("episode-1")
-        let secondEpisodeStarted = await gate.begin("episode-2")
+        let firstEpisodeStarted = gate.begin("episode-1")
+        let duplicateEpisodeStarted = gate.begin("episode-1")
+        let secondEpisodeStarted = gate.begin("episode-2")
         XCTAssertTrue(firstEpisodeStarted)
         XCTAssertFalse(duplicateEpisodeStarted)
         XCTAssertTrue(secondEpisodeStarted)
-        await gate.finish("episode-1")
-        let firstEpisodeRestarted = await gate.begin("episode-1")
+        gate.finish("episode-1")
+        let firstEpisodeRestarted = gate.begin("episode-1")
         XCTAssertTrue(firstEpisodeRestarted)
-        await gate.finish("episode-1")
-        await gate.finish("episode-2")
+        gate.finish("episode-1")
+        gate.finish("episode-2")
     }
 
     func testDownloadFileValidationRejectsMissingEmptyAndDirectoryPaths() throws {

@@ -941,8 +941,8 @@ private struct PodcastDetailView: View {
                 return
             }
             let episodeID = stored.stableID
-            guard await EpisodeDownloadService.beginDownload(for: episodeID) else { return }
-            defer { Task { await EpisodeDownloadService.finishDownload(for: episodeID) } }
+            guard EpisodeDownloadService.beginDownload(for: episodeID) else { return }
+            defer { EpisodeDownloadService.finishDownload(for: episodeID) }
             let localURL = try await EpisodeDownloadService.download(from: url)
             // The user may remove the episode from Aktiva or unsubscribe while
             // the network request is running. Do not attach an orphaned download.
@@ -964,8 +964,8 @@ private struct PodcastDetailView: View {
         downloadingIDs.insert(stored.stableID)
         defer { downloadingIDs.remove(stored.stableID) }
         do {
-            guard await EpisodeDownloadService.beginDownload(for: stored.stableID) else { return }
-            defer { Task { await EpisodeDownloadService.finishDownload(for: stored.stableID) } }
+            guard EpisodeDownloadService.beginDownload(for: stored.stableID) else { return }
+            defer { EpisodeDownloadService.finishDownload(for: stored.stableID) }
             let localURL = try await EpisodeDownloadService.download(from: url)
             guard stored.isInCurrent,
                   isStillSubscribed(to: stored) else {
