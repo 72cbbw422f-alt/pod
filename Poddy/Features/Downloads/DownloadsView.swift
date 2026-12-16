@@ -194,6 +194,25 @@ struct DownloadsView: View {
                                 .font(.caption)
                             }
                             Spacer(minLength: 4)
+                            if fileStats?.exists != true {
+                                Button {
+                                    retryAutomaticDownload(for: episode)
+                                } label: {
+                                    if retryingDownloadIDs.contains(episode.stableID) {
+                                        ProgressView()
+                                            .frame(width: 36, height: 36)
+                                    } else {
+                                        Image(systemName: "arrow.clockwise")
+                                            .font(.system(size: 14, weight: .semibold))
+                                            .foregroundStyle(PoddyTheme.accent)
+                                            .frame(width: 36, height: 36)
+                                            .background(PoddyTheme.accent.opacity(0.12), in: Circle())
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(retryingDownloadIDs.contains(episode.stableID))
+                                .accessibilityLabel("Återställ saknad nedladdning")
+                            }
                             Button { onPlay(makeEpisode(episode)) } label: {
                                 Image(systemName: "play.fill")
                                     .font(.system(size: 13, weight: .semibold))
