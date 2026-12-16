@@ -377,6 +377,13 @@ final class PodcastLibraryServiceTests: XCTestCase {
         let feedURL = "https://example.com/unsubscribe.xml"
         let otherFeedURL = "https://example.com/other.xml"
         let episodeID = "\(feedURL)#episode-1"
+        let audioFile = FileManager.default.temporaryDirectory
+            .appendingPathComponent("poddy-unsubscribe-\(UUID().uuidString).mp3")
+        XCTAssertTrue(FileManager.default.createFile(
+            atPath: audioFile.path,
+            contents: Data([1, 2, 3])
+        ))
+        defer { try? FileManager.default.removeItem(at: audioFile) }
 
         context.insert(PodcastSubscription(feedURL: feedURL, title: "Ta bort"))
         let episode = StoredEpisode(
@@ -386,7 +393,9 @@ final class PodcastLibraryServiceTests: XCTestCase {
             title: "Avsnitt",
             isInInbox: true,
             isInCurrent: true,
-            isAutomaticInboxEpisode: true
+            isAutomaticInboxEpisode: true,
+            downloadedAudioPath: audioFile.path,
+            downloadedAt: .now
         )
         context.insert(episode)
         context.insert(QueuedEpisode(episodeID: episodeID, position: 0))
@@ -399,6 +408,9 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertFalse(episode.isInInbox)
         XCTAssertFalse(episode.isInCurrent)
         XCTAssertFalse(episode.isAutomaticInboxEpisode)
+        XCTAssertNil(episode.downloadedAudioPath)
+        XCTAssertNil(episode.downloadedAt)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: audioFile.path))
 
         let remainingQueue = try context.fetch(
             FetchDescriptor<QueuedEpisode>(sortBy: [SortDescriptor(\.position, order: .forward)])
