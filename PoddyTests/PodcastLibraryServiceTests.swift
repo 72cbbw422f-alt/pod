@@ -154,6 +154,17 @@ final class PodcastLibraryServiceTests: XCTestCase {
         ))
     }
 
+    func testEpisodeDownloadGateAllowsOnlyOneTransferPerEpisode() async {
+        let gate = EpisodeDownloadGate()
+        XCTAssertTrue(await gate.begin("episode-1"))
+        XCTAssertFalse(await gate.begin("episode-1"))
+        XCTAssertTrue(await gate.begin("episode-2"))
+        await gate.finish("episode-1")
+        XCTAssertTrue(await gate.begin("episode-1"))
+        await gate.finish("episode-1")
+        await gate.finish("episode-2")
+    }
+
     func testDownloadFileValidationRejectsMissingEmptyAndDirectoryPaths() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("PoddyDownloadFileValidation-\(UUID().uuidString)", isDirectory: true)

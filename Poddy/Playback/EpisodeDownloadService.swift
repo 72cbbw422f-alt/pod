@@ -1,7 +1,37 @@
 import Foundation
 import Network
 
+actor EpisodeDownloadGate {
+    private var inFlightEpisodeIDs: Set<String> = []
+
+    func begin(_ episodeID: String) -> Bool {
+        guard inFlightEpisodeIDs.insert(episodeID).inserted else { return false }
+        return true
+    }
+
+    func finish(_ episodeID: String) {
+        inFlightEpisodeIDs.remove(episodeID)
+    }
+}
+
 enum EpisodeDownloadService {
+    private static let downloadGate = EpisodeDownloadGate()
+
+    /// Allows only one active transfer for a persisted episode across automatic
+    /// refresh, manual download, retry, and recovery entry points.
+    /// Returns nil when another part of the app already owns this episode.
+    static func downloadIfNotInProgress(from remoteURL: URL, episodeID: String) async throws -> URL? {
+        guard await downloadGate.begin(episodeID) else { return nil }
+        do {
+            let localURL = try await download(from: remoteURL)
+            await downloadGate.finish(episodeID)
+            return localURL
+        } catch {
+            await downloadGate.finish(episodeID)
+            throw error
+        }
+    }
+
     /// A persisted download path is valid only when it points to a non-empty
     /// regular file. Directories and zero-byte placeholders must be recoverable.
     static func hasUsableLocalFile(at path: String) -> Bool {

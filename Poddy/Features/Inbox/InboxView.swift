@@ -496,7 +496,7 @@ struct InboxView: View {
         Task {
             defer { downloadingEpisodeIDs.remove(episodeID) }
             do {
-                let localURL = try await EpisodeDownloadService.download(from: url)
+                guard let localURL = try await EpisodeDownloadService.downloadIfNotInProgress(from: url, episodeID: episodeID) else { return }
                 let descriptor = FetchDescriptor<StoredEpisode>(predicate: #Predicate { $0.stableID == episodeID })
                 let refreshed: StoredEpisode
                 do {
