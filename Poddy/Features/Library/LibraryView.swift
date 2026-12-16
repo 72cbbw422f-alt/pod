@@ -928,7 +928,7 @@ private struct PodcastDetailView: View {
         defer { downloadingIDs.remove(stored.stableID) }
         do {
             try PodcastLibraryService.addToCurrent(stored, in: modelContext)
-            if let path = stored.downloadedAudioPath, FileManager.default.fileExists(atPath: path) {
+            if let path = stored.downloadedAudioPath, EpisodeDownloadService.hasUsableLocalFile(at: path) {
                 refreshMessage = "Tillagt bland aktiva – redan nedladdat"
                 return
             }
