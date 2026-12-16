@@ -291,7 +291,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         let limitedToFour = PodcastLibraryService.automaticDownloadCandidates(
             from: episodes, limit: 4, deleteAfterListening: false
         )
-        let unlimited = PodcastLibraryService.automaticDownloadCandidates(
+        let disabled = PodcastLibraryService.automaticDownloadCandidates(
             from: episodes, limit: 0, deleteAfterListening: false
         )
 
@@ -299,8 +299,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         // The manually saved file is deliberately excluded from the quota.
         XCTAssertEqual(limited.map(\.stableID), ["one"])
         XCTAssertEqual(limitedToFour.map(\.stableID), ["one", "stale"])
-        XCTAssertEqual(unlimited.map(\.stableID), ["one", "stale", "two"])
-        XCTAssertFalse(unlimited.contains { $0.stableID == "archived-auto" })
+        XCTAssertTrue(disabled.isEmpty, "A limit of zero must disable automatic downloads.")
     }
 
     func testPlayedAutomaticEpisodesFollowDeleteAfterListeningSetting() throws {
