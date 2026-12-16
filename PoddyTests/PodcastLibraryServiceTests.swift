@@ -154,6 +154,25 @@ final class PodcastLibraryServiceTests: XCTestCase {
         ))
     }
 
+    func testDownloadFileValidationRejectsMissingEmptyAndDirectoryPaths() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PoddyDownloadFileValidation-\\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let validFile = root.appendingPathComponent("valid.mp3")
+        let emptyFile = root.appendingPathComponent("empty.mp3")
+        let directory = root.appendingPathComponent("folder", isDirectory: true)
+        XCTAssertTrue(FileManager.default.createFile(atPath: validFile.path, contents: Data([1, 2, 3])))
+        XCTAssertTrue(FileManager.default.createFile(atPath: emptyFile.path, contents: Data()))
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+
+        XCTAssertTrue(EpisodeDownloadService.hasUsableLocalFile(at: validFile.path))
+        XCTAssertFalse(EpisodeDownloadService.hasUsableLocalFile(at: emptyFile.path))
+        XCTAssertFalse(EpisodeDownloadService.hasUsableLocalFile(at: directory.path))
+        XCTAssertFalse(EpisodeDownloadService.hasUsableLocalFile(at: root.appendingPathComponent("missing.mp3").path))
+    }
+
     func testAutomaticDownloadLimitCountsExistingAutomaticDownloads() throws {
         let eligibleOne = StoredEpisode(
             stableID: "one", podcastFeedURL: "feed", podcastTitle: "Test",
