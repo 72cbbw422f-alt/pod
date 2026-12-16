@@ -53,7 +53,7 @@ struct SavedEpisodesView: View {
                                 episode: makeEpisode(stored),
                                 isExpanded: expandedEpisodeID == stored.stableID,
                                 isSaved: stored.isSaved,
-                                isDownloaded: stored.downloadedAudioPath.map { FileManager.default.fileExists(atPath: $0) } ?? false,
+                                isDownloaded: stored.downloadedAudioPath.map { EpisodeDownloadService.hasUsableLocalFile(at: $0) } ?? false,
                                 isDownloading: false,
                                 onToggle: { expandedEpisodeID = expandedEpisodeID == stored.stableID ? nil : stored.stableID },
                                 onPlay: { onPlay(makeEpisode(stored)) },
