@@ -112,7 +112,7 @@ struct StartedEpisodesView: View {
 
     private func makeEpisode(_ stored: StoredEpisode) -> Episode {
         let localURL = stored.downloadedAudioPath.flatMap { path -> URL? in
-            FileManager.default.fileExists(atPath: path) ? URL(fileURLWithPath: path) : nil
+            EpisodeDownloadService.hasUsableLocalFile(at: path) ? URL(fileURLWithPath: path) : nil
         }
         return Episode(
             persistentID: stored.stableID,
