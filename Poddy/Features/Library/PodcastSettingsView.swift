@@ -74,7 +74,7 @@ struct PodcastSettingsView: View {
             get: { subscription.effectiveEpisodeLimit(globalDefault: defaultEpisodeLimit) },
             set: { value in
                 subscription.usesGlobalEpisodeLimit = false
-                subscription.episodeLimit = value
+                subscription.episodeLimit = max(0, value)
                 saveChanges()
             }
         )

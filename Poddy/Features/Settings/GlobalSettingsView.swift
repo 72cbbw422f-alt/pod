@@ -381,7 +381,7 @@ struct GlobalSettingsView: View {
                             }
                             Spacer(minLength: 4)
                             VStack(alignment: .trailing, spacing: 4) {
-                                TextField("0", value: $defaultEpisodeLimit, format: .number)
+                                TextField("0", value: Binding(get: { defaultEpisodeLimit }, set: { defaultEpisodeLimit = max(0, $0) }), format: .number)
                                     .keyboardType(.numberPad)
                                     .multilineTextAlignment(.trailing)
                                     .frame(width: 76)
