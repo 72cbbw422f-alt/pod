@@ -2,6 +2,18 @@ import Foundation
 import Network
 
 enum EpisodeDownloadService {
+    /// A persisted download path is valid only when it points to a non-empty
+    /// regular file. Directories and zero-byte placeholders must be recoverable.
+    static func hasUsableLocalFile(at path: String) -> Bool {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: path),
+              let type = attributes[.type] as? FileAttributeType,
+              type == .typeRegular,
+              let size = (attributes[.size] as? NSNumber)?.int64Value else {
+            return false
+        }
+        return size > 0
+    }
+
     private enum DownloadPolicyError: LocalizedError {
         case wifiRequired
 
