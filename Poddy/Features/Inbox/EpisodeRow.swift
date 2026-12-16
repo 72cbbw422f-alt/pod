@@ -98,7 +98,7 @@ struct EpisodeRow: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Avsnittsinformation för \\(episode.title)")
+                .accessibilityLabel("Avsnittsinformation för \(episode.title)")
                 .accessibilityHint("Visar avsnittets beskrivning och detaljer")
 
                 Button(action: onPlay) {
