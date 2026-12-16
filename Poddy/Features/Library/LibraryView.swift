@@ -1115,7 +1115,7 @@ private struct PodcastDetailView: View {
 
     private func hasValidDownload(_ stored: StoredEpisode) -> Bool {
         guard let path = stored.downloadedAudioPath else { return false }
-        return FileManager.default.fileExists(atPath: path)
+        return EpisodeDownloadService.hasUsableLocalFile(at: path)
     }
 
     private func normalizeQueuePositions() {
@@ -1148,7 +1148,7 @@ private struct PodcastDetailView: View {
 
     private func makeEpisode(_ stored: StoredEpisode) -> Episode {
         let localURL: URL? = stored.downloadedAudioPath.flatMap { path in
-            FileManager.default.fileExists(atPath: path) ? URL(fileURLWithPath: path) : nil
+            EpisodeDownloadService.hasUsableLocalFile(at: path) ? URL(fileURLWithPath: path) : nil
         }
         return Episode(
             persistentID: stored.stableID, podcast: stored.podcastTitle, title: stored.title,
