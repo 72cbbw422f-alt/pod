@@ -283,7 +283,10 @@ struct DownloadsView: View {
                 stats.reserveCapacity(paths.count)
                 for path in paths {
                     guard let attributes = try? manager.attributesOfItem(atPath: path),
-                          let size = (attributes[.size] as? NSNumber)?.int64Value else {
+                          let type = attributes[.type] as? FileAttributeType,
+                          type == .typeRegular,
+                          let size = (attributes[.size] as? NSNumber)?.int64Value,
+                          size > 0 else {
                         stats[path] = DownloadFileStats(exists: false, size: 0)
                         continue
                     }
@@ -395,7 +398,7 @@ struct DownloadsView: View {
 
     private func makeEpisode(_ stored: StoredEpisode) -> Episode {
         let localURL = stored.downloadedAudioPath.flatMap { path -> URL? in
-            guard FileManager.default.fileExists(atPath: path) else { return nil }
+            guard EpisodeDownloadService.hasUsableLocalFile(at: path) else { return nil }
             return URL(fileURLWithPath: path)
         }
         return Episode(
@@ -418,7 +421,7 @@ struct DownloadsView: View {
 
     private func fileExists(for episode: StoredEpisode) -> Bool {
         guard let path = episode.downloadedAudioPath else { return false }
-        return FileManager.default.fileExists(atPath: path)
+        return EpisodeDownloadService.hasUsableLocalFile(at: path)
     }
 
     private func cachedFileSize(for episode: StoredEpisode) -> Int64 {
