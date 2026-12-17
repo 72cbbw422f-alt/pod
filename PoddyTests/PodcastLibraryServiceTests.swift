@@ -401,6 +401,57 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertTrue(subscription.podcastVoiceBoostEnabled)
     }
 
+    func testAutomaticDownloadReservationsEnforcePerPodcastCap() {
+        let feedURL = "https://example.com/reservation-cap.xml"
+
+        XCTAssertTrue(PodcastLibraryService.reserveAutomaticDownloadSlot(
+            feedURL: feedURL,
+            episodeID: "episode-1",
+            limit: 1,
+            activeDownloadCount: 0
+        ))
+        XCTAssertFalse(PodcastLibraryService.reserveAutomaticDownloadSlot(
+            feedURL: feedURL,
+            episodeID: "episode-2",
+            limit: 1,
+            activeDownloadCount: 0
+        ))
+        XCTAssertFalse(PodcastLibraryService.reserveAutomaticDownloadSlot(
+            feedURL: feedURL,
+            episodeID: "episode-1",
+            limit: 1,
+            activeDownloadCount: 0
+        ))
+
+        PodcastLibraryService.releaseAutomaticDownloadSlot(
+            feedURL: feedURL,
+            episodeID: "episode-1"
+        )
+        XCTAssertTrue(PodcastLibraryService.reserveAutomaticDownloadSlot(
+            feedURL: feedURL,
+            episodeID: "episode-2",
+            limit: 1,
+            activeDownloadCount: 0
+        ))
+
+        // Limits are per podcast, not shared across the whole library.
+        XCTAssertTrue(PodcastLibraryService.reserveAutomaticDownloadSlot(
+            feedURL: "https://example.com/another-podcast.xml",
+            episodeID: "episode-1",
+            limit: 1,
+            activeDownloadCount: 0
+        ))
+
+        PodcastLibraryService.releaseAutomaticDownloadSlot(
+            feedURL: feedURL,
+            episodeID: "episode-2"
+        )
+        PodcastLibraryService.releaseAutomaticDownloadSlot(
+            feedURL: "https://example.com/another-podcast.xml",
+            episodeID: "episode-1"
+        )
+    }
+
     func testChangingAutomaticDownloadLimitToZeroStopsSuspendedQueue() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/change-limit-in-flight.xml"
