@@ -353,39 +353,24 @@ struct DownloadsView: View {
             }
 
             do {
+                // Automatic retries must obey the same toggle and live episode
+                // cap as the background queue. Manual recovery of archived
+                // episodes remains available independently of those settings.
+                guard try automaticRetryIsAllowed(for: stableID) else { return }
                 guard EpisodeDownloadService.beginDownload(for: stableID) else { return }
                 defer { EpisodeDownloadService.finishDownload(for: stableID) }
                 let localURL = try await EpisodeDownloadService.download(from: audioURL)
                 downloadedFileURL = localURL
 
-                // Re-fetch the record after the transfer. Manual downloads may
-                // belong to archived episodes and must remain recoverable even
-                // when automatic downloads are disabled for that podcast.
+                // Re-check after the transfer: settings, Inbox membership or
+                // the available cap may have changed while the file downloaded.
+                guard try automaticRetryIsAllowed(for: stableID) else { return }
                 let episodeDescriptor = FetchDescriptor<StoredEpisode>(
                     predicate: #Predicate { $0.stableID == stableID }
                 )
                 guard let currentEpisode = try modelContext.fetch(episodeDescriptor).first else {
                     AutomaticDownloadFailureStore.clear(for: stableID)
                     return
-                }
-
-                if currentEpisode.isAutomaticInboxEpisode {
-                    let feedURL = currentEpisode.podcastFeedURL
-                    let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(
-                        predicate: #Predicate { $0.feedURL == feedURL }
-                    )
-                    let subscription = try modelContext.fetch(subscriptionDescriptor).first
-                    let deleteAfterListening = subscription?.effectiveDeleteAfterListening(
-                        globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
-                    ) ?? UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
-                    guard subscription != nil,
-                          PodcastLibraryService.isEligibleForAutomaticDownload(
-                            currentEpisode,
-                            deleteAfterListening: deleteAfterListening
-                          ) else {
-                        AutomaticDownloadFailureStore.clear(for: stableID)
-                        return
-                    }
                 }
 
                 let previousPath = currentEpisode.downloadedAudioPath
@@ -406,6 +391,45 @@ struct DownloadsView: View {
                 downloadSaveError = "Kunde inte ladda ned avsnittet: \\(error.localizedDescription)"
             }
         }
+    }
+
+    /// Automatic retries share the same live policy as the automatic queue.
+    /// Non-automatic/manual downloads are intentionally not constrained by it.
+    private func automaticRetryIsAllowed(for stableID: String) throws -> Bool {
+        let episodeDescriptor = FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.stableID == stableID }
+        )
+        guard let episode = try modelContext.fetch(episodeDescriptor).first else {
+            return false
+        }
+        guard episode.isAutomaticInboxEpisode else { return true }
+
+        let feedURL = episode.podcastFeedURL
+        let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(
+            predicate: #Predicate { $0.feedURL == feedURL }
+        )
+        guard let subscription = try modelContext.fetch(subscriptionDescriptor).first,
+              subscription.effectiveAutomaticDownloadsEnabled(
+                globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")
+              ) else {
+            return false
+        }
+
+        let globalLimit = UserDefaults.standard.integer(forKey: "poddy.defaultEpisodeLimit")
+        let limit = subscription.effectiveEpisodeLimit(globalDefault: globalLimit)
+        let deleteAfterListening = subscription.effectiveDeleteAfterListening(
+            globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
+        )
+        let automaticInboxDescriptor = FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.podcastFeedURL == feedURL && $0.isAutomaticInboxEpisode },
+            sortBy: [SortDescriptor(\\.publishedAt, order: .reverse)]
+        )
+        let candidates = PodcastLibraryService.automaticDownloadCandidates(
+            from: try modelContext.fetch(automaticInboxDescriptor),
+            limit: limit,
+            deleteAfterListening: deleteAfterListening
+        )
+        return candidates.contains(where: { $0.stableID == stableID })
     }
 
     private func makeEpisode(_ stored: StoredEpisode) -> Episode {
