@@ -457,7 +457,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertEqual(transferCount, 1, "A second queue must not consume a slot already reserved by the first.")
         XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data([1, 2, 3])))
         transferContinuation?.resume(returning: file)
-        continuation = nil
+        transferContinuation = nil
         try await firstQueue.value
 
         XCTAssertEqual(episodes.filter { $0.downloadedAudioPath != nil }.count, 1)
