@@ -847,6 +847,91 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertTrue(stored.allSatisfy { $0.isAutomaticInboxEpisode })
     }
 
+    func testInitialArchiveAutomaticDownloadsRespectCustomLimitAndZero() async throws {
+        let context = try makeContext()
+
+        func makeFeed(_ feedURL: String) -> ParsedPodcastFeed {
+            let episodes = (1...8).map { index in
+                ParsedPodcastEpisode(
+                    id: "episode-\\(index)",
+                    title: "Avsnitt \\(index)",
+                    summary: "",
+                    audioURL: URL(string: "https://example.com/\\(index).mp3"),
+                    chapterURL: nil,
+                    publishedAt: Date(timeIntervalSince1970: TimeInterval(index * 86_400)),
+                    duration: nil
+                )
+            }
+            return ParsedPodcastFeed(
+                id: feedURL, title: "Arkivpodden", summary: "", artworkURL: nil, episodes: episodes
+            )
+        }
+
+        let limitedFeedURL = "https://example.com/archive-limit-three.xml"
+        try await PodcastLibraryService.save(makeFeed(limitedFeedURL), in: context)
+        let limitedSubscription = try XCTUnwrap(
+            context.fetch(FetchDescriptor<PodcastSubscription>(
+                predicate: #Predicate { $0.feedURL == limitedFeedURL }
+            )).first
+        )
+        limitedSubscription.usesGlobalAutomaticDownloads = false
+        limitedSubscription.automaticDownloadsEnabled = true
+        limitedSubscription.usesGlobalEpisodeLimit = false
+        limitedSubscription.episodeLimit = 3
+        try context.save()
+
+        var limitedTransferCount = 0
+        var downloadedFiles: [URL] = []
+        try await PodcastLibraryService.runAutomaticDownloads(for: limitedFeedURL, in: context) { _ in
+            limitedTransferCount += 1
+            let file = FileManager.default.temporaryDirectory
+                .appendingPathComponent("poddy-limit-test-\\(UUID().uuidString).mp3")
+            XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data([1, 2, 3])))
+            downloadedFiles.append(file)
+            return file
+        }
+        defer {
+            for file in downloadedFiles {
+                try? FileManager.default.removeItem(at: file)
+            }
+        }
+
+        XCTAssertEqual(limitedTransferCount, 3, "A custom limit of three must cap the initial archive downloads.")
+        let limitedEpisodes = try context.fetch(FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.podcastFeedURL == limitedFeedURL }
+        ))
+        XCTAssertEqual(limitedEpisodes.filter { $0.downloadedAudioPath != nil }.count, 3)
+
+        let disabledFeedURL = "https://example.com/archive-limit-zero.xml"
+        try await PodcastLibraryService.save(makeFeed(disabledFeedURL), in: context)
+        let disabledSubscription = try XCTUnwrap(
+            context.fetch(FetchDescriptor<PodcastSubscription>(
+                predicate: #Predicate { $0.feedURL == disabledFeedURL }
+            )).first
+        )
+        disabledSubscription.usesGlobalAutomaticDownloads = false
+        disabledSubscription.automaticDownloadsEnabled = true
+        disabledSubscription.usesGlobalEpisodeLimit = false
+        disabledSubscription.episodeLimit = 0
+        try context.save()
+
+        var disabledTransferCount = 0
+        try await PodcastLibraryService.runAutomaticDownloads(for: disabledFeedURL, in: context) { _ in
+            disabledTransferCount += 1
+            let file = FileManager.default.temporaryDirectory
+                .appendingPathComponent("poddy-zero-test-\\(UUID().uuidString).mp3")
+            XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data([1, 2, 3])))
+            downloadedFiles.append(file)
+            return file
+        }
+
+        XCTAssertEqual(disabledTransferCount, 0, "A custom limit of zero must prevent the transport from starting.")
+        let disabledEpisodes = try context.fetch(FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.podcastFeedURL == disabledFeedURL }
+        ))
+        XCTAssertTrue(disabledEpisodes.allSatisfy { $0.downloadedAudioPath == nil })
+    }
+
     func testNewReleasesEnterInboxAndCurrentAutomatically() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/archive-selection.xml"
