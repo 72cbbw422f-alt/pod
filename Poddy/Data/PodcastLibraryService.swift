@@ -63,6 +63,38 @@ final class PodcastFeedOperationGate {
 enum PodcastLibraryService {
     private static var operationGates: [String: PodcastFeedOperationGate] = [:]
 
+    // MainActor isolation makes the check-and-reserve operation atomic across
+    // automatic queue runs and retry actions. Reservations are scoped per feed,
+    // matching the existing per-podcast episode limit.
+    private static var automaticDownloadReservations: [String: Set<String>] = [:]
+
+    static func reserveAutomaticDownloadSlot(
+        feedURL: String,
+        episodeID: String,
+        limit: Int,
+        activeDownloadCount: Int
+    ) -> Bool {
+        guard limit > 0 else { return false }
+        var reservations = automaticDownloadReservations[feedURL, default: []]
+        guard !reservations.contains(episodeID),
+              activeDownloadCount + reservations.count < limit else {
+            return false
+        }
+        reservations.insert(episodeID)
+        automaticDownloadReservations[feedURL] = reservations
+        return true
+    }
+
+    static func releaseAutomaticDownloadSlot(feedURL: String, episodeID: String) {
+        guard var reservations = automaticDownloadReservations[feedURL] else { return }
+        reservations.remove(episodeID)
+        if reservations.isEmpty {
+            automaticDownloadReservations.removeValue(forKey: feedURL)
+        } else {
+            automaticDownloadReservations[feedURL] = reservations
+        }
+    }
+
     private static func withFeedGate<T>(
         for feedURL: String,
         operation: () async throws -> T
@@ -240,8 +272,20 @@ enum PodcastLibraryService {
             guard currentCandidates.contains(where: { $0.stableID == episode.stableID }),
                   let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
 
+            let activeDownloadCount = currentEpisodes.filter {
+                isEligibleForAutomaticDownload($0, deleteAfterListening: currentDeleteAfterListening) &&
+                $0.downloadedAudioPath.map(EpisodeDownloadService.hasUsableLocalFile(at:)) == true
+            }.count
+            let episodeID = episode.stableID
+            guard reserveAutomaticDownloadSlot(
+                feedURL: feedURL,
+                episodeID: episodeID,
+                limit: currentLimit,
+                activeDownloadCount: activeDownloadCount
+            ) else { continue }
+
             do {
-                let episodeID = episode.stableID
+                defer { releaseAutomaticDownloadSlot(feedURL: feedURL, episodeID: episodeID) }
                 guard EpisodeDownloadService.beginDownload(for: episodeID) else { continue }
                 defer { EpisodeDownloadService.finishDownload(for: episodeID) }
                 let localURL = try await download(audioURL)
