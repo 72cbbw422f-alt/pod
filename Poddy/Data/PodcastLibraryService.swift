@@ -341,6 +341,12 @@ enum PodcastLibraryService {
         }
     }
 
+    /// Only episodes currently in the automatic Inbox are governed by automatic-download settings.
+    /// Archived episodes may retain their historical automatic marker, but restoring their files is a manual action.
+    static func requiresAutomaticDownloadPolicy(for episode: StoredEpisode) -> Bool {
+        episode.isInInbox && episode.isAutomaticInboxEpisode
+    }
+
     /// Returns whether an episode is still eligible for an automatic download.
     /// Keep this check shared by candidate selection and post-transfer validation.
     static func isEligibleForAutomaticDownload(
