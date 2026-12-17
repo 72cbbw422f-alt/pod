@@ -433,7 +433,7 @@ struct DownloadsView: View {
         )
         let inboxDescriptor = FetchDescriptor<StoredEpisode>(
             predicate: #Predicate { $0.podcastFeedURL == feedURL && $0.isAutomaticInboxEpisode },
-            sortBy: [SortDescriptor(\\.publishedAt, order: .reverse)]
+            sortBy: [SortDescriptor(\.publishedAt, order: .reverse)]
         )
         let episodes = try modelContext.fetch(inboxDescriptor)
         let candidates = PodcastLibraryService.automaticDownloadCandidates(
