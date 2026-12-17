@@ -357,6 +357,16 @@ struct DownloadsView: View {
                 // cap as the background queue. Manual recovery of archived
                 // episodes remains available independently of those settings.
                 guard try automaticRetryIsAllowed(for: stableID) else { return }
+                let reservation = try reserveAutomaticRetrySlot(for: stableID)
+                guard reservation.allowed else { return }
+                defer {
+                    if let feedURL = reservation.feedURL {
+                        PodcastLibraryService.releaseAutomaticDownloadSlot(
+                            feedURL: feedURL,
+                            episodeID: stableID
+                        )
+                    }
+                }
                 guard EpisodeDownloadService.beginDownload(for: stableID) else { return }
                 defer { EpisodeDownloadService.finishDownload(for: stableID) }
                 let localURL = try await EpisodeDownloadService.download(from: audioURL)
@@ -391,6 +401,62 @@ struct DownloadsView: View {
                 downloadSaveError = "Kunde inte ladda ned avsnittet: \\(error.localizedDescription)"
             }
         }
+    }
+
+    /// Atomically reserves a per-podcast automatic-download slot before retrying.
+    /// Manual/archived recovery remains outside the automatic cap.
+    private func reserveAutomaticRetrySlot(for stableID: String) throws -> (allowed: Bool, feedURL: String?) {
+        let episodeDescriptor = FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.stableID == stableID }
+        )
+        guard let episode = try modelContext.fetch(episodeDescriptor).first else {
+            return (false, nil)
+        }
+        guard episode.isAutomaticInboxEpisode else { return (true, nil) }
+
+        let feedURL = episode.podcastFeedURL
+        let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(
+            predicate: #Predicate { $0.feedURL == feedURL }
+        )
+        guard let subscription = try modelContext.fetch(subscriptionDescriptor).first,
+              subscription.effectiveAutomaticDownloadsEnabled(
+                globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")
+              ) else {
+            return (false, nil)
+        }
+
+        let limit = subscription.effectiveEpisodeLimit(
+            globalDefault: UserDefaults.standard.integer(forKey: "poddy.defaultEpisodeLimit")
+        )
+        let deleteAfterListening = subscription.effectiveDeleteAfterListening(
+            globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
+        )
+        let inboxDescriptor = FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.podcastFeedURL == feedURL && $0.isAutomaticInboxEpisode },
+            sortBy: [SortDescriptor(\\.publishedAt, order: .reverse)]
+        )
+        let episodes = try modelContext.fetch(inboxDescriptor)
+        let candidates = PodcastLibraryService.automaticDownloadCandidates(
+            from: episodes,
+            limit: limit,
+            deleteAfterListening: deleteAfterListening
+        )
+        guard candidates.contains(where: { $0.stableID == stableID }) else {
+            return (false, nil)
+        }
+        let activeDownloadCount = episodes.filter {
+            PodcastLibraryService.isEligibleForAutomaticDownload(
+                $0,
+                deleteAfterListening: deleteAfterListening
+            ) && $0.downloadedAudioPath.map(EpisodeDownloadService.hasUsableLocalFile(at:)) == true
+        }.count
+        let reserved = PodcastLibraryService.reserveAutomaticDownloadSlot(
+            feedURL: feedURL,
+            episodeID: stableID,
+            limit: limit,
+            activeDownloadCount: activeDownloadCount
+        )
+        return (reserved, reserved ? feedURL : nil)
     }
 
     /// Automatic retries share the same live policy as the automatic queue.
