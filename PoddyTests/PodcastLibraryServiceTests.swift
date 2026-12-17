@@ -401,6 +401,75 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertTrue(subscription.podcastVoiceBoostEnabled)
     }
 
+    func testChangingAutomaticDownloadLimitToZeroStopsSuspendedQueue() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/change-limit-in-flight.xml"
+        let subscription = PodcastSubscription(feedURL: feedURL, title: "Ändrad gräns")
+        subscription.usesGlobalAutomaticDownloads = false
+        subscription.automaticDownloadsEnabled = true
+        subscription.usesGlobalEpisodeLimit = false
+        subscription.episodeLimit = 3
+        context.insert(subscription)
+
+        let episodes = (1...3).map { index in
+            StoredEpisode(
+                stableID: "\(feedURL)#episode-\(index)",
+                podcastFeedURL: feedURL,
+                podcastTitle: "Ändrad gräns",
+                title: "Avsnitt \(index)",
+                audioURL: "https://example.com/audio/episode-\(index).mp3",
+                publishedAt: Date(timeIntervalSince1970: TimeInterval(10_000 - index)),
+                isInInbox: true,
+                isAutomaticInboxEpisode: true
+            )
+        }
+        episodes.forEach(context.insert)
+        try context.save()
+
+        var transferContinuation: CheckedContinuation<URL, Never>?
+        var transferStarted = false
+        var transferCount = 0
+        let lateDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("poddy-change-limit-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: lateDirectory, withIntermediateDirectories: true)
+        let lateFile = lateDirectory.appendingPathComponent("late.mp3")
+        defer {
+            transferContinuation?.resume(returning: lateFile)
+            try? FileManager.default.removeItem(at: lateDirectory)
+        }
+
+        let transfer = Task { @MainActor in
+            try await PodcastLibraryService.runAutomaticDownloads(
+                for: feedURL,
+                in: context
+            ) { _ in
+                transferCount += 1
+                await withCheckedContinuation { continuation in
+                    transferContinuation = continuation
+                    transferStarted = true
+                }
+            }
+        }
+        try await waitForCondition { transferStarted }
+
+        // A setting change during a suspended network request must take effect
+        // before the returned file is persisted or another candidate is started.
+        subscription.episodeLimit = 0
+        try context.save()
+        XCTAssertTrue(FileManager.default.createFile(
+            atPath: lateFile.path,
+            contents: Data([1, 2, 3])
+        ))
+        transferContinuation?.resume(returning: lateFile)
+        transferContinuation = nil
+        try await transfer.value
+
+        XCTAssertEqual(transferCount, 1, "No subsequent transfer may start after the cap is changed to zero.")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: lateFile.path))
+        XCTAssertTrue(episodes.allSatisfy { $0.downloadedAudioPath == nil })
+        XCTAssertTrue(episodes.allSatisfy { $0.downloadedAt == nil })
+    }
+
     func testUnsubscribeCompletesWhileAutomaticTransferIsSuspended() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/in-flight-unsubscribe.xml"
