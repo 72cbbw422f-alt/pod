@@ -853,10 +853,10 @@ final class PodcastLibraryServiceTests: XCTestCase {
         func makeFeed(_ feedURL: String) -> ParsedPodcastFeed {
             let episodes = (1...8).map { index in
                 ParsedPodcastEpisode(
-                    id: "episode-\\(index)",
-                    title: "Avsnitt \\(index)",
+                    id: "episode-\(index)",
+                    title: "Avsnitt \(index)",
                     summary: "",
-                    audioURL: URL(string: "https://example.com/\\(index).mp3"),
+                    audioURL: URL(string: "https://example.com/\(index).mp3"),
                     chapterURL: nil,
                     publishedAt: Date(timeIntervalSince1970: TimeInterval(index * 86_400)),
                     duration: nil
@@ -885,7 +885,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         try await PodcastLibraryService.runAutomaticDownloads(for: limitedFeedURL, in: context) { _ in
             limitedTransferCount += 1
             let file = FileManager.default.temporaryDirectory
-                .appendingPathComponent("poddy-limit-test-\\(UUID().uuidString).mp3")
+                .appendingPathComponent("poddy-limit-test-\(UUID().uuidString).mp3")
             XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data([1, 2, 3])))
             downloadedFiles.append(file)
             return file
@@ -919,7 +919,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         try await PodcastLibraryService.runAutomaticDownloads(for: disabledFeedURL, in: context) { _ in
             disabledTransferCount += 1
             let file = FileManager.default.temporaryDirectory
-                .appendingPathComponent("poddy-zero-test-\\(UUID().uuidString).mp3")
+                .appendingPathComponent("poddy-zero-test-\(UUID().uuidString).mp3")
             XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data([1, 2, 3])))
             downloadedFiles.append(file)
             return file
