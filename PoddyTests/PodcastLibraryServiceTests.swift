@@ -1739,4 +1739,22 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertFalse(subscription.effectiveDeleteAfterListening(globalDefault: true))
     }
 
+    func testArchivedAutomaticEpisodeUsesManualRecoveryPolicy() {
+        let archivedAutomatic = StoredEpisode(
+            stableID: "https://example.com/archive-recovery.xml#episode",
+            podcastFeedURL: "https://example.com/archive-recovery.xml",
+            podcastTitle: "Arkivpodden",
+            title: "Arkiverat avsnitt",
+            isInInbox: false,
+            isAutomaticInboxEpisode: true
+        )
+        XCTAssertFalse(PodcastLibraryService.requiresAutomaticDownloadPolicy(for: archivedAutomatic))
+
+        archivedAutomatic.isInInbox = true
+        XCTAssertTrue(PodcastLibraryService.requiresAutomaticDownloadPolicy(for: archivedAutomatic))
+
+        archivedAutomatic.isAutomaticInboxEpisode = false
+        XCTAssertFalse(PodcastLibraryService.requiresAutomaticDownloadPolicy(for: archivedAutomatic))
+    }
+
 }
