@@ -407,6 +407,10 @@ final class PodcastLibraryServiceTests: XCTestCase {
         let episodeID = "\(feedURL)#episode-1"
         let subscription = PodcastSubscription(feedURL: feedURL, title: "Pågående hämtning")
         subscription.automaticDownloadsEnabled = true
+        // This test must reach the suspended transport after zero was redefined
+        // as disabled; give the podcast an explicit positive automatic-download cap.
+        subscription.usesGlobalEpisodeLimit = false
+        subscription.episodeLimit = 1
         context.insert(subscription)
         let episode = StoredEpisode(
             stableID: episodeID,
