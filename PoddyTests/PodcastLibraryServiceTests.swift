@@ -401,6 +401,68 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertTrue(subscription.podcastVoiceBoostEnabled)
     }
 
+    func testConcurrentAutomaticQueuesRespectSinglePodcastSlot() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/concurrent-queues.xml"
+        let subscription = PodcastSubscription(feedURL: feedURL, title: "Samtidiga köer")
+        subscription.usesGlobalAutomaticDownloads = false
+        subscription.automaticDownloadsEnabled = true
+        subscription.usesGlobalEpisodeLimit = false
+        subscription.episodeLimit = 1
+        context.insert(subscription)
+
+        let episodes = (1...2).map { index in
+            StoredEpisode(
+                stableID: "\(feedURL)#episode-\(index)",
+                podcastFeedURL: feedURL,
+                podcastTitle: "Samtidiga köer",
+                title: "Avsnitt \(index)",
+                audioURL: "https://example.com/audio/concurrent-\(index).mp3",
+                publishedAt: Date(timeIntervalSince1970: TimeInterval(20_000 - index)),
+                isInInbox: true,
+                isAutomaticInboxEpisode: true
+            )
+        }
+        episodes.forEach(context.insert)
+        try context.save()
+
+        var continuation: CheckedContinuation<URL, Never>?
+        var firstTransferStarted = false
+        var transferCount = 0
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("poddy-concurrent-queues-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appendingPathComponent("episode.mp3")
+        defer {
+            continuation?.resume(returning: file)
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        let firstQueue = Task { @MainActor in
+            try await PodcastLibraryService.runAutomaticDownloads(for: feedURL, in: context) { _ in
+                transferCount += 1
+                return await withCheckedContinuation { continuation in
+                    continuation = continuation
+                    firstTransferStarted = true
+                }
+            }
+        }
+        try await waitForCondition { firstTransferStarted }
+
+        try await PodcastLibraryService.runAutomaticDownloads(for: feedURL, in: context) { _ in
+            transferCount += 1
+            return file
+        }
+
+        XCTAssertEqual(transferCount, 1, "A second queue must not consume a slot already reserved by the first.")
+        XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data([1, 2, 3])))
+        continuation?.resume(returning: file)
+        continuation = nil
+        try await firstQueue.value
+
+        XCTAssertEqual(episodes.filter { $0.downloadedAudioPath != nil }.count, 1)
+    }
+
     func testAutomaticDownloadReservationsEnforcePerPodcastCap() {
         let feedURL = "https://example.com/reservation-cap.xml"
 
