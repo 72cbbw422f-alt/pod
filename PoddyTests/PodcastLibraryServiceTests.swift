@@ -470,6 +470,75 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertTrue(episodes.allSatisfy { $0.downloadedAt == nil })
     }
 
+    func testReducingAutomaticDownloadLimitToOneStopsRemainingSuspendedQueue() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/reduce-limit-in-flight.xml"
+        let subscription = PodcastSubscription(feedURL: feedURL, title: "Sänkt gräns")
+        subscription.usesGlobalAutomaticDownloads = false
+        subscription.automaticDownloadsEnabled = true
+        subscription.usesGlobalEpisodeLimit = false
+        subscription.episodeLimit = 3
+        context.insert(subscription)
+
+        let episodes = (1...3).map { index in
+            StoredEpisode(
+                stableID: "\(feedURL)#episode-\(index)",
+                podcastFeedURL: feedURL,
+                podcastTitle: "Sänkt gräns",
+                title: "Avsnitt \(index)",
+                audioURL: "https://example.com/audio/episode-\(index).mp3",
+                publishedAt: Date(timeIntervalSince1970: TimeInterval(10_000 - index)),
+                isInInbox: true,
+                isAutomaticInboxEpisode: true
+            )
+        }
+        episodes.forEach(context.insert)
+        try context.save()
+
+        var transferContinuation: CheckedContinuation<URL, Never>?
+        var transferStarted = false
+        var transferCount = 0
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("poddy-reduce-limit-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let downloadedFile = directory.appendingPathComponent("episode.mp3")
+        defer {
+            transferContinuation?.resume(returning: downloadedFile)
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        let transfer = Task { @MainActor in
+            try await PodcastLibraryService.runAutomaticDownloads(
+                for: feedURL,
+                in: context
+            ) { _ in
+                transferCount += 1
+                return await withCheckedContinuation { continuation in
+                    transferContinuation = continuation
+                    transferStarted = true
+                }
+            }
+        }
+        try await waitForCondition { transferStarted }
+
+        // The in-flight episode may complete as the single permitted download,
+        // but the remaining queued episodes must not start.
+        subscription.episodeLimit = 1
+        try context.save()
+        XCTAssertTrue(FileManager.default.createFile(
+            atPath: downloadedFile.path,
+            contents: Data([1, 2, 3])
+        ))
+        transferContinuation?.resume(returning: downloadedFile)
+        transferContinuation = nil
+        try await transfer.value
+
+        XCTAssertEqual(transferCount, 1, "The reduced cap must prevent any subsequent transfer.")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: downloadedFile.path))
+        XCTAssertEqual(episodes.filter { $0.downloadedAudioPath != nil }.count, 1)
+        XCTAssertEqual(episodes.filter { $0.downloadedAt != nil }.count, 1)
+    }
+
     func testUnsubscribeCompletesWhileAutomaticTransferIsSuspended() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/in-flight-unsubscribe.xml"
