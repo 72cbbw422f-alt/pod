@@ -210,29 +210,35 @@ enum PodcastLibraryService {
         let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
         guard let subscription = try context.fetch(subscriptionDescriptor).first else { return }
         guard subscription.effectiveAutomaticDownloadsEnabled(globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")) else { return }
-        let downloadLimit = subscription.effectiveEpisodeLimit(globalDefault: UserDefaults.standard.integer(forKey: "poddy.defaultEpisodeLimit"))
         let automaticInboxDescriptor = FetchDescriptor<StoredEpisode>(
             predicate: #Predicate { $0.podcastFeedURL == feedURL && $0.isAutomaticInboxEpisode },
             sortBy: [SortDescriptor(\.publishedAt, order: .reverse)]
         )
         let episodes = try context.fetch(automaticInboxDescriptor)
-        let deleteAfterListening = subscription.effectiveDeleteAfterListening(globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening"))
-        let candidates = automaticDownloadCandidates(from: episodes, limit: downloadLimit, deleteAfterListening: deleteAfterListening)
 
-        for episode in candidates {
+        // The queue is only a snapshot of potential work. Preferences can change
+        // while a transfer is suspended, so re-evaluate the cap before every
+        // transfer and again before persisting a completed file.
+        for episode in episodes {
             try Task.checkCancellation()
-            guard let audioURL = episode.audioURL.flatMap(URL.init(string:)),
-                  let currentSubscription = try context.fetch(subscriptionDescriptor).first,
+            guard let currentSubscription = try context.fetch(subscriptionDescriptor).first,
                   currentSubscription.effectiveAutomaticDownloadsEnabled(
                     globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")
-                  ) else { continue }
+                  ) else { return }
+            let currentLimit = currentSubscription.effectiveEpisodeLimit(
+                globalDefault: UserDefaults.standard.integer(forKey: "poddy.defaultEpisodeLimit")
+            )
             let currentDeleteAfterListening = currentSubscription.effectiveDeleteAfterListening(
                 globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
             )
-            guard isEligibleForAutomaticDownload(
-                episode,
+            let currentEpisodes = try context.fetch(automaticInboxDescriptor)
+            let currentCandidates = automaticDownloadCandidates(
+                from: currentEpisodes,
+                limit: currentLimit,
                 deleteAfterListening: currentDeleteAfterListening
-            ) else { continue }
+            )
+            guard currentCandidates.contains(where: { $0.stableID == episode.stableID }),
+                  let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
 
             do {
                 let episodeID = episode.stableID
@@ -251,10 +257,20 @@ enum PodcastLibraryService {
                 let latestDeleteAfterListening = latestSubscription?.effectiveDeleteAfterListening(
                     globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
                 ) ?? UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
+                let latestLimit = latestSubscription?.effectiveEpisodeLimit(
+                    globalDefault: UserDefaults.standard.integer(forKey: "poddy.defaultEpisodeLimit")
+                ) ?? 0
+                let latestEpisodes = try context.fetch(automaticInboxDescriptor)
+                let latestCandidates = automaticDownloadCandidates(
+                    from: latestEpisodes,
+                    limit: latestLimit,
+                    deleteAfterListening: latestDeleteAfterListening
+                )
                 guard let latestSubscription,
                       latestSubscription.effectiveAutomaticDownloadsEnabled(
                         globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")
                       ),
+                      latestCandidates.contains(where: { $0.stableID == episode.stableID }),
                       isEligibleForAutomaticDownload(
                         episode,
                         deleteAfterListening: latestDeleteAfterListening
