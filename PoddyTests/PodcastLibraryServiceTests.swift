@@ -422,11 +422,16 @@ final class PodcastLibraryServiceTests: XCTestCase {
 
         var transferContinuation: CheckedContinuation<URL, Never>?
         var transferStarted = false
-        let lateFile = FileManager.default.temporaryDirectory
-            .appendingPathComponent("poddy-late-unsubscribe-\(UUID().uuidString).mp3")
+        let lateDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("poddy-late-unsubscribe-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: lateDirectory, withIntermediateDirectories: true)
+        let lateFile = lateDirectory.appendingPathComponent("late.mp3")
         defer {
             transferContinuation?.resume(returning: lateFile)
-            try? FileManager.default.removeItem(at: lateFile)
+            // The service owns and removes the returned file after unsubscribe.
+            // The test owns only this unique directory, avoiding a second removal
+            // of the same file during XCTest teardown.
+            try? FileManager.default.removeItem(at: lateDirectory)
         }
 
         // Exercise the real automatic-download operation. Only the network
