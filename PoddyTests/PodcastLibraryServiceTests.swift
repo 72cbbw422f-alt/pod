@@ -426,7 +426,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         episodes.forEach(context.insert)
         try context.save()
 
-        var continuation: CheckedContinuation<URL, Never>?
+        var transferContinuation: CheckedContinuation<URL, Never>?
         var firstTransferStarted = false
         var transferCount = 0
         let directory = FileManager.default.temporaryDirectory
@@ -434,7 +434,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let file = directory.appendingPathComponent("episode.mp3")
         defer {
-            continuation?.resume(returning: file)
+            transferContinuation?.resume(returning: file)
             try? FileManager.default.removeItem(at: directory)
         }
 
@@ -442,7 +442,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
             try await PodcastLibraryService.runAutomaticDownloads(for: feedURL, in: context) { _ in
                 transferCount += 1
                 return await withCheckedContinuation { continuation in
-                    continuation = continuation
+                    transferContinuation = continuation
                     firstTransferStarted = true
                 }
             }
@@ -456,7 +456,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
 
         XCTAssertEqual(transferCount, 1, "A second queue must not consume a slot already reserved by the first.")
         XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data([1, 2, 3])))
-        continuation?.resume(returning: file)
+        transferContinuation?.resume(returning: file)
         continuation = nil
         try await firstQueue.value
 
