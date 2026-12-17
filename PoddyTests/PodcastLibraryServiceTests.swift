@@ -444,7 +444,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
                 in: context
             ) { _ in
                 transferCount += 1
-                await withCheckedContinuation { continuation in
+                return await withCheckedContinuation { continuation in
                     transferContinuation = continuation
                     transferStarted = true
                 }
