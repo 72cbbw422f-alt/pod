@@ -356,8 +356,22 @@ struct DownloadsView: View {
                 // Automatic retries must obey the same toggle and live episode
                 // cap as the background queue. Manual recovery of archived
                 // episodes remains available independently of those settings.
-                guard try automaticRetryIsAllowed(for: stableID) else { return }
-                let reservation = try reserveAutomaticRetrySlot(for: stableID)
+                let retryDescriptor = FetchDescriptor<StoredEpisode>(
+                    predicate: #Predicate { $0.stableID == stableID }
+                )
+                guard let initialEpisode = try modelContext.fetch(retryDescriptor).first else { return }
+                // Capture the retry's policy at launch. An archived automatic episode
+                // is a manual recovery, while an Inbox retry must remain subject to
+                // automatic rules even if it is archived during the network transfer.
+                let requiresAutomaticPolicy = PodcastLibraryService.requiresAutomaticDownloadPolicy(for: initialEpisode)
+                guard try automaticRetryIsAllowed(
+                    for: stableID,
+                    requiresAutomaticPolicy: requiresAutomaticPolicy
+                ) else { return }
+                let reservation = try reserveAutomaticRetrySlot(
+                    for: stableID,
+                    requiresAutomaticPolicy: requiresAutomaticPolicy
+                )
                 guard reservation.allowed else { return }
                 defer {
                     if let feedURL = reservation.feedURL {
@@ -374,7 +388,10 @@ struct DownloadsView: View {
 
                 // Re-check after the transfer: settings, Inbox membership or
                 // the available cap may have changed while the file downloaded.
-                guard try automaticRetryIsAllowed(for: stableID) else { return }
+                guard try automaticRetryIsAllowed(
+                    for: stableID,
+                    requiresAutomaticPolicy: requiresAutomaticPolicy
+                ) else { return }
                 let episodeDescriptor = FetchDescriptor<StoredEpisode>(
                     predicate: #Predicate { $0.stableID == stableID }
                 )
@@ -405,14 +422,17 @@ struct DownloadsView: View {
 
     /// Atomically reserves a per-podcast automatic-download slot before retrying.
     /// Manual/archived recovery remains outside the automatic cap.
-    private func reserveAutomaticRetrySlot(for stableID: String) throws -> (allowed: Bool, feedURL: String?) {
+    private func reserveAutomaticRetrySlot(
+        for stableID: String,
+        requiresAutomaticPolicy: Bool
+    ) throws -> (allowed: Bool, feedURL: String?) {
         let episodeDescriptor = FetchDescriptor<StoredEpisode>(
             predicate: #Predicate { $0.stableID == stableID }
         )
         guard let episode = try modelContext.fetch(episodeDescriptor).first else {
             return (false, nil)
         }
-        guard episode.isAutomaticInboxEpisode else { return (true, nil) }
+        guard requiresAutomaticPolicy else { return (true, nil) }
 
         let feedURL = episode.podcastFeedURL
         let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(
@@ -461,14 +481,17 @@ struct DownloadsView: View {
 
     /// Automatic retries share the same live policy as the automatic queue.
     /// Non-automatic/manual downloads are intentionally not constrained by it.
-    private func automaticRetryIsAllowed(for stableID: String) throws -> Bool {
+    private func automaticRetryIsAllowed(
+        for stableID: String,
+        requiresAutomaticPolicy: Bool
+    ) throws -> Bool {
         let episodeDescriptor = FetchDescriptor<StoredEpisode>(
             predicate: #Predicate { $0.stableID == stableID }
         )
         guard let episode = try modelContext.fetch(episodeDescriptor).first else {
             return false
         }
-        guard episode.isAutomaticInboxEpisode else { return true }
+        guard requiresAutomaticPolicy else { return true }
 
         let feedURL = episode.podcastFeedURL
         let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(
