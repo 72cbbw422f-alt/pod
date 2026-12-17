@@ -1079,6 +1079,77 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertTrue(disabledEpisodes.allSatisfy { $0.downloadedAudioPath == nil })
     }
 
+    func testInitialArchiveAutomaticDownloadsRespectGlobalLimit() async throws {
+        let defaults = UserDefaults.standard
+        let keys = [
+            "poddy.defaultAutomaticDownloadsEnabled",
+            "poddy.defaultEpisodeLimit",
+            "poddy.defaultDeleteAfterListening"
+        ]
+        let previousValues = Dictionary(uniqueKeysWithValues: keys.map { ($0, defaults.object(forKey: $0)) })
+        defer {
+            for (key, value) in previousValues {
+                if let value {
+                    defaults.set(value, forKey: key)
+                } else {
+                    defaults.removeObject(forKey: key)
+                }
+            }
+        }
+
+        defaults.set(true, forKey: "poddy.defaultAutomaticDownloadsEnabled")
+        defaults.set(2, forKey: "poddy.defaultEpisodeLimit")
+        defaults.set(false, forKey: "poddy.defaultDeleteAfterListening")
+
+        let context = try makeContext()
+        let feedURL = "https://example.com/archive-global-limit.xml"
+        let episodes = (1...6).map { index in
+            ParsedPodcastEpisode(
+                id: "episode-\(index)",
+                title: "Avsnitt \(index)",
+                summary: "",
+                audioURL: URL(string: "https://example.com/global/\(index).mp3"),
+                chapterURL: nil,
+                publishedAt: Date(timeIntervalSince1970: TimeInterval(index * 86_400)),
+                duration: nil
+            )
+        }
+        try await PodcastLibraryService.save(
+            ParsedPodcastFeed(id: feedURL, title: "Globalgräns", summary: "", artworkURL: nil, episodes: episodes),
+            in: context
+        )
+
+        let subscription = try XCTUnwrap(
+            context.fetch(FetchDescriptor<PodcastSubscription>(
+                predicate: #Predicate { $0.feedURL == feedURL }
+            )).first
+        )
+        XCTAssertTrue(subscription.usesGlobalAutomaticDownloads)
+        XCTAssertTrue(subscription.usesGlobalEpisodeLimit)
+
+        var transferCount = 0
+        var downloadedFiles: [URL] = []
+        defer {
+            for file in downloadedFiles {
+                try? FileManager.default.removeItem(at: file)
+            }
+        }
+        try await PodcastLibraryService.runAutomaticDownloads(for: feedURL, in: context) { _ in
+            transferCount += 1
+            let file = FileManager.default.temporaryDirectory
+                .appendingPathComponent("poddy-global-limit-\(UUID().uuidString).mp3")
+            XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data([1, 2, 3])))
+            downloadedFiles.append(file)
+            return file
+        }
+
+        XCTAssertEqual(transferCount, 2, "A new subscription must obey the global numeric cap.")
+        let stored = try context.fetch(FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.podcastFeedURL == feedURL }
+        ))
+        XCTAssertEqual(stored.filter { $0.downloadedAudioPath != nil }.count, 2)
+    }
+
     func testNewReleasesEnterInboxAndCurrentAutomatically() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/archive-selection.xml"
