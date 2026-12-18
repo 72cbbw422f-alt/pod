@@ -1382,10 +1382,10 @@ final class PodcastLibraryServiceTests: XCTestCase {
         let feedURL = "https://example.com/archive-global-zero.xml"
         let episodes = (1...5).map { index in
             ParsedPodcastEpisode(
-                id: "episode-\\(index)",
-                title: "Avsnitt \\(index)",
+                id: "episode-\(index)",
+                title: "Avsnitt \(index)",
                 summary: "",
-                audioURL: URL(string: "https://example.com/global-zero/\\(index).mp3"),
+                audioURL: URL(string: "https://example.com/global-zero/\(index).mp3"),
                 chapterURL: nil,
                 publishedAt: Date(timeIntervalSince1970: TimeInterval(index * 86_400)),
                 duration: nil
@@ -1408,7 +1408,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         try await PodcastLibraryService.runAutomaticDownloads(for: feedURL, in: context) { _ in
             transferCount += 1
             let file = FileManager.default.temporaryDirectory
-                .appendingPathComponent("poddy-global-zero-\\(UUID().uuidString).mp3")
+                .appendingPathComponent("poddy-global-zero-\(UUID().uuidString).mp3")
             XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data([1, 2, 3])))
             return file
         }
