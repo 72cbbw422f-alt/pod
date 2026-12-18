@@ -2,11 +2,14 @@ import AVFoundation
 import AudioToolbox
 import MediaToolbox
 import Darwin
+import os
 
 /// Owns the processing tap for one AVPlayerItem. The tap is intentionally
 /// installed on a concrete audio track; HLS mix-wide installation is a
 /// separate compatibility path and is not enabled by this iOS 17 prototype.
 final class VoiceBoostAudioTap {
+    private static let logger = Logger(subsystem: "se.poddy.app", category: "VoiceBoostAudioTap")
+
     private final class State {
         var dsp: VoiceBoostDSP?
         private var enabled: Int32
@@ -48,10 +51,18 @@ final class VoiceBoostAudioTap {
         enabled: Bool,
         onFormatPrepared: ((Bool) -> Void)? = nil
     ) async -> VoiceBoostAudioTap? {
-        guard let tracks = try? await item.asset.loadTracks(withMediaType: .audio),
-              let track = tracks.first else {
+        let tracks: [AVAssetTrack]
+        do {
+            tracks = try await item.asset.loadTracks(withMediaType: .audio)
+        } catch {
+            logger.error("Install failed: loading audio tracks failed: \\(error.localizedDescription, privacy: .public)")
             return nil
         }
+        guard let track = tracks.first else {
+            logger.error("Install failed: asset contains no audio track")
+            return nil
+        }
+        logger.info("Installing tap; enabled=\\(enabled, privacy: .public), audioTrackCount=\\(tracks.count, privacy: .public)")
 
         let state = State(enabled: enabled, onFormatPrepared: onFormatPrepared)
         let retainedState = Unmanaged.passRetained(state)
@@ -83,6 +94,7 @@ final class VoiceBoostAudioTap {
                 } else {
                     state.dsp = nil
                 }
+                Self.logger.info("Tap prepared; supported=\\(isSupported, privacy: .public), sampleRate=\\(format.mSampleRate, privacy: .public), channels=\\(channels, privacy: .public), bits=\\(format.mBitsPerChannel, privacy: .public), flags=\\(format.mFormatFlags, privacy: .public)")
                 state.onFormatPrepared?(isSupported)
             },
             unprepare: { tap in
@@ -91,6 +103,7 @@ final class VoiceBoostAudioTap {
                 state.dsp?.reset()
                 state.dsp = nil
                 state.channelCount = 0
+                Self.logger.notice("Tap unprepared by media pipeline")
             },
             process: { tap, numberFrames, _, bufferListInOut, numberFramesOut, flagsOut in
                 let status = MTAudioProcessingTapGetSourceAudio(
@@ -101,7 +114,10 @@ final class VoiceBoostAudioTap {
                     nil,
                     numberFramesOut
                 )
-                guard status == noErr else { return }
+                guard status == noErr else {
+                    Self.logger.error("Source audio callback failed with status=\\(status, privacy: .public)")
+                    return
+                }
 
                 let storage = MTAudioProcessingTapGetStorage(tap)
                 let state = Unmanaged<State>.fromOpaque(storage).takeUnretainedValue()
@@ -141,6 +157,7 @@ final class VoiceBoostAudioTap {
         )
         guard creationStatus == noErr, let tap else {
             // The tap was not created, so its finalize callback will not run.
+            logger.error("MTAudioProcessingTapCreate failed with status=\\(creationStatus, privacy: .public)")
             retainedState.release()
             return nil
         }
@@ -149,6 +166,7 @@ final class VoiceBoostAudioTap {
 
         let mix = AVMutableAudioMix()
         mix.inputParameters = [inputParameters]
+        logger.info("Tap created successfully")
         return VoiceBoostAudioTap(state: state, audioMix: mix)
     }
 
