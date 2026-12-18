@@ -195,6 +195,7 @@ struct ContentView: View {
                     // playback successfully advanced to another item.
                     if selectedEpisode?.persistentID == finishedEpisodeID {
                         selectedEpisode = nil
+                        EpisodeDownloadService.setActivePlaybackEpisode(nil)
                         playback.clearCompletedItem()
                     }
                 }
@@ -356,7 +357,10 @@ struct ContentView: View {
         }
 
         selectedEpisode = episode
-        if let id = episode.persistentID { persistedActiveEpisodeID = id }
+        if let id = episode.persistentID {
+            persistedActiveEpisodeID = id
+            EpisodeDownloadService.setActivePlaybackEpisode(id)
+        }
         isMiniPlayerHidden = false
         removeFromQueue(episode)
         if let stored = storedEpisode(for: episode) {
@@ -474,7 +478,8 @@ struct ContentView: View {
         stored.isPlayed = true
         stored.isInInbox = false
         stored.playbackPosition = 0
-        if shouldDeleteDownload {
+        if shouldDeleteDownload,
+           !EpisodeDownloadService.isActivePlaybackEpisode(stored.stableID) {
             // Persist the played state and cleared download metadata before
             // touching the file. A failed save must leave offline audio intact.
             stored.downloadedAudioPath = nil
@@ -640,6 +645,7 @@ struct ContentView: View {
         guard let stored = try? modelContext.fetch(descriptor).first else {
             persistedActiveEpisodeID = ""
             persistedPlaybackPosition = 0
+            EpisodeDownloadService.setActivePlaybackEpisode(nil)
             return
         }
         let episode = makeEpisode(stored)
@@ -659,6 +665,7 @@ struct ContentView: View {
             return
         }
         selectedEpisode = episode
+        EpisodeDownloadService.setActivePlaybackEpisode(id)
         isMiniPlayerHidden = false
         lastSavedPosition = max(0, persistedPlaybackPosition)
         let feedURL = stored.podcastFeedURL
@@ -1197,7 +1204,8 @@ private struct HomeView: View {
             stored.isInCurrent = false
             stored.isInInbox = false
             stored.playbackPosition = 0
-            if shouldDeleteDownload {
+            if shouldDeleteDownload,
+               !EpisodeDownloadService.isActivePlaybackEpisode(stored.stableID) {
                 stored.downloadedAudioPath = nil
                 stored.downloadedAt = nil
             }
