@@ -556,6 +556,10 @@ struct DownloadsView: View {
 
     private func deleteDownload(for episode: StoredEpisode) {
         guard let originalPath = episode.downloadedAudioPath else { return }
+        guard !EpisodeDownloadService.isActivePlaybackEpisode(episode.stableID) else {
+            downloadSaveError = "Nedladdningen kan inte raderas medan avsnittet är valt i spelaren. Byt avsnitt först."
+            return
+        }
         let originalDate = episode.downloadedAt
 
         // Commit the metadata change before deleting the file. If SwiftData
@@ -605,10 +609,19 @@ struct DownloadsView: View {
 
     private func deleteAllDownloads() {
         let downloads = episodes.compactMap { episode -> (episode: StoredEpisode, path: String, date: Date?)? in
-            guard let path = episode.downloadedAudioPath else { return nil }
+            guard let path = episode.downloadedAudioPath,
+                  !EpisodeDownloadService.isActivePlaybackEpisode(episode.stableID) else { return nil }
             return (episode, path, episode.downloadedAt)
         }
-        guard !downloads.isEmpty else { return }
+        let protectedCount = episodes.filter {
+            $0.downloadedAudioPath != nil && EpisodeDownloadService.isActivePlaybackEpisode($0.stableID)
+        }.count
+        guard !downloads.isEmpty else {
+            if protectedCount > 0 {
+                downloadSaveError = "Den aktiva ljudfilen behölls eftersom avsnittet fortfarande är valt i spelaren."
+            }
+            return
+        }
 
         // Persist the cleared metadata first. Never remove audio while the
         // database can still roll back to a path that no longer exists.
@@ -633,7 +646,12 @@ struct DownloadsView: View {
             }
         }
 
-        guard !failedRemovals.isEmpty else { return }
+        guard !failedRemovals.isEmpty else {
+            if protectedCount > 0 {
+                downloadSaveError = "Övriga nedladdningar raderades. Den aktiva ljudfilen behölls eftersom avsnittet fortfarande är valt i spelaren."
+            }
+            return
+        }
         for item in failedRemovals {
             item.episode.downloadedAudioPath = item.path
             item.episode.downloadedAt = item.date
