@@ -3,9 +3,11 @@ import MediaPlayer
 import Combine
 import Foundation
 import UIKit
+import os
 
 @MainActor
 final class AudioPlaybackController: ObservableObject {
+    private let playbackLogger = Logger(subsystem: "se.poddy.app", category: "AudioPlayback")
     @Published private(set) var player = AVPlayer()
     @Published private(set) var isPlaying = false
     @Published private(set) var currentTime: TimeInterval = 0
@@ -517,6 +519,7 @@ final class AudioPlaybackController: ObservableObject {
                       context.source == .system else { return }
                 Task { @MainActor in
                     guard let self else { return }
+                    self.playbackLogger.notice("Audio session became inactive; source=system, wantsPlayback=\(self.wantsPlayback, privacy: .public), voiceBoost=\(self.voiceBoostEnabled, privacy: .public)")
                     self.shouldResumeAfterInterruption = self.wantsPlayback
                     if self.shouldResumeAfterInterruption {
                         // Freeze AVPlayer's transport state while retaining listener intent.
@@ -539,6 +542,7 @@ final class AudioPlaybackController: ObservableObject {
                         as? AVAudioSession.ResumptionContext else { return }
                 Task { @MainActor in
                     guard let self else { return }
+                    self.playbackLogger.notice("Audio session resumption recommendation received; recommendation=\(String(describing: context.recommendation), privacy: .public), wantsPlayback=\(self.wantsPlayback, privacy: .public)")
                     switch context.recommendation {
                     case .shouldResume:
                         guard self.shouldResumeAfterInterruption,
@@ -572,9 +576,11 @@ final class AudioPlaybackController: ObservableObject {
                 Task { @MainActor in
                     guard let self else { return }
                     if type == .began {
+                        self.playbackLogger.notice("Audio interruption began; wantsPlayback=\(self.wantsPlayback, privacy: .public), voiceBoost=\(self.voiceBoostEnabled, privacy: .public)")
                         self.shouldResumeAfterInterruption = self.wantsPlayback
                         self.errorMessage = "iOS avbröt ljudsessionen. Poddy inväntar besked om automatisk återstart."
                     } else if type == .ended {
+                        self.playbackLogger.notice("Audio interruption ended")
                         let optionsRaw = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
                         let options = AVAudioSession.InterruptionOptions(rawValue: optionsRaw)
                         let shouldResume = self.shouldResumeAfterInterruption && options.contains(.shouldResume)
@@ -653,18 +659,22 @@ final class AudioPlaybackController: ObservableObject {
                 guard let self else { return }
                 switch player.timeControlStatus {
                 case .playing:
+                    self.playbackLogger.debug("AVPlayer timeControlStatus=playing; voiceBoost=\(self.voiceBoostEnabled, privacy: .public)")
                     self.isPlaying = true
                     // A confirmed playing state means any earlier waiting,
                     // interruption, or transient playback error has recovered.
                     self.isRecoveringFromStall = false
                     self.errorMessage = nil
                 case .waitingToPlayAtSpecifiedRate:
+                    let waitingReason = player.reasonForWaitingToPlay.map { String(describing: $0) } ?? "unknown"
+                    self.playbackLogger.notice("AVPlayer waiting; reason=\(waitingReason, privacy: .public), voiceBoost=\(self.voiceBoostEnabled, privacy: .public)")
                     self.isPlaying = false
                     self.isRecoveringFromStall = true
                     let reason = player.reasonForWaitingToPlay.map { String(describing: $0) }
                     self.errorMessage = reason.map { "Poddy väntar på ljudet (\($0))." }
                         ?? "Poddy väntar på att ljuduppspelningen ska fortsätta."
                 case .paused:
+                    self.playbackLogger.debug("AVPlayer timeControlStatus=paused; wantsPlayback=\(self.wantsPlayback, privacy: .public)")
                     self.isPlaying = false
                 @unknown default:
                     self.isPlaying = false

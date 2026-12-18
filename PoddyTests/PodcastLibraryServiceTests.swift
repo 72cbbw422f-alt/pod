@@ -169,6 +169,50 @@ final class PodcastLibraryServiceTests: XCTestCase {
         gate.finish("episode-2")
     }
 
+    func testActivePlaybackEpisodeRemainsProtectedUntilSelectionChanges() {
+        EpisodeDownloadService.setActivePlaybackEpisode("episode-paused")
+        XCTAssertTrue(EpisodeDownloadService.isActivePlaybackEpisode("episode-paused"))
+        XCTAssertFalse(EpisodeDownloadService.isActivePlaybackEpisode("another-episode"))
+
+        // Pausing playback does not clear the selected episode registry.
+        XCTAssertTrue(EpisodeDownloadService.isActivePlaybackEpisode("episode-paused"))
+
+        EpisodeDownloadService.setActivePlaybackEpisode("next-episode")
+        XCTAssertFalse(EpisodeDownloadService.isActivePlaybackEpisode("episode-paused"))
+        XCTAssertTrue(EpisodeDownloadService.isActivePlaybackEpisode("next-episode"))
+
+        EpisodeDownloadService.setActivePlaybackEpisode(nil)
+        XCTAssertFalse(EpisodeDownloadService.isActivePlaybackEpisode("next-episode"))
+    }
+
+    func testSharedDownloadRemovalPreservesActivePlaybackFileAndMetadata() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PoddyActiveDownload-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer {
+            EpisodeDownloadService.setActivePlaybackEpisode(nil)
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        let file = directory.appendingPathComponent("active.mp3")
+        XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data([1, 2, 3])))
+        let episode = StoredEpisode(
+            stableID: "active-download-episode",
+            podcastFeedURL: "https://example.com/feed.xml",
+            podcastTitle: "Testpodden",
+            title: "Aktivt avsnitt",
+            downloadedAudioPath: file.path,
+            downloadedAt: Date()
+        )
+
+        EpisodeDownloadService.setActivePlaybackEpisode(episode.stableID)
+        EpisodeDownloadService.removeDownload(for: episode)
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+        XCTAssertEqual(episode.downloadedAudioPath, file.path)
+        XCTAssertNotNil(episode.downloadedAt)
+    }
+
     func testDownloadFileValidationRejectsMissingEmptyAndDirectoryPaths() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("PoddyDownloadFileValidation-\(UUID().uuidString)", isDirectory: true)
@@ -291,7 +335,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         let limitedToFour = PodcastLibraryService.automaticDownloadCandidates(
             from: episodes, limit: 4, deleteAfterListening: false
         )
-        let unlimited = PodcastLibraryService.automaticDownloadCandidates(
+        let disabled = PodcastLibraryService.automaticDownloadCandidates(
             from: episodes, limit: 0, deleteAfterListening: false
         )
 
@@ -299,8 +343,7 @@ final class PodcastLibraryServiceTests: XCTestCase {
         // The manually saved file is deliberately excluded from the quota.
         XCTAssertEqual(limited.map(\.stableID), ["one"])
         XCTAssertEqual(limitedToFour.map(\.stableID), ["one", "stale"])
-        XCTAssertEqual(unlimited.map(\.stableID), ["one", "stale", "two"])
-        XCTAssertFalse(unlimited.contains { $0.stableID == "archived-auto" })
+        XCTAssertTrue(disabled.isEmpty, "A limit of zero must disable automatic downloads.")
     }
 
     func testPlayedAutomaticEpisodesFollowDeleteAfterListeningSetting() throws {
@@ -402,12 +445,267 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertTrue(subscription.podcastVoiceBoostEnabled)
     }
 
+    func testConcurrentAutomaticQueuesRespectSinglePodcastSlot() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/concurrent-queues.xml"
+        let subscription = PodcastSubscription(feedURL: feedURL, title: "Samtidiga köer")
+        subscription.usesGlobalAutomaticDownloads = false
+        subscription.automaticDownloadsEnabled = true
+        subscription.usesGlobalEpisodeLimit = false
+        subscription.episodeLimit = 1
+        context.insert(subscription)
+
+        let episodes = (1...2).map { index in
+            StoredEpisode(
+                stableID: "\(feedURL)#episode-\(index)",
+                podcastFeedURL: feedURL,
+                podcastTitle: "Samtidiga köer",
+                title: "Avsnitt \(index)",
+                audioURL: "https://example.com/audio/concurrent-\(index).mp3",
+                publishedAt: Date(timeIntervalSince1970: TimeInterval(20_000 - index)),
+                isInInbox: true,
+                isAutomaticInboxEpisode: true
+            )
+        }
+        episodes.forEach(context.insert)
+        try context.save()
+
+        var transferContinuation: CheckedContinuation<URL, Never>?
+        var firstTransferStarted = false
+        var transferCount = 0
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("poddy-concurrent-queues-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appendingPathComponent("episode.mp3")
+        defer {
+            transferContinuation?.resume(returning: file)
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        let firstQueue = Task { @MainActor in
+            try await PodcastLibraryService.runAutomaticDownloads(for: feedURL, in: context) { _ in
+                transferCount += 1
+                return await withCheckedContinuation { continuation in
+                    transferContinuation = continuation
+                    firstTransferStarted = true
+                }
+            }
+        }
+        try await waitForCondition { firstTransferStarted }
+
+        try await PodcastLibraryService.runAutomaticDownloads(for: feedURL, in: context) { _ in
+            transferCount += 1
+            return file
+        }
+
+        XCTAssertEqual(transferCount, 1, "A second queue must not consume a slot already reserved by the first.")
+        XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data([1, 2, 3])))
+        transferContinuation?.resume(returning: file)
+        transferContinuation = nil
+        try await firstQueue.value
+
+        XCTAssertEqual(episodes.filter { $0.downloadedAudioPath != nil }.count, 1)
+    }
+
+    func testAutomaticDownloadReservationsEnforcePerPodcastCap() {
+        let feedURL = "https://example.com/reservation-cap.xml"
+
+        XCTAssertTrue(PodcastLibraryService.reserveAutomaticDownloadSlot(
+            feedURL: feedURL,
+            episodeID: "episode-1",
+            limit: 1,
+            activeDownloadCount: 0
+        ))
+        XCTAssertFalse(PodcastLibraryService.reserveAutomaticDownloadSlot(
+            feedURL: feedURL,
+            episodeID: "episode-2",
+            limit: 1,
+            activeDownloadCount: 0
+        ))
+        XCTAssertFalse(PodcastLibraryService.reserveAutomaticDownloadSlot(
+            feedURL: feedURL,
+            episodeID: "episode-1",
+            limit: 1,
+            activeDownloadCount: 0
+        ))
+
+        PodcastLibraryService.releaseAutomaticDownloadSlot(
+            feedURL: feedURL,
+            episodeID: "episode-1"
+        )
+        XCTAssertTrue(PodcastLibraryService.reserveAutomaticDownloadSlot(
+            feedURL: feedURL,
+            episodeID: "episode-2",
+            limit: 1,
+            activeDownloadCount: 0
+        ))
+
+        // Limits are per podcast, not shared across the whole library.
+        XCTAssertTrue(PodcastLibraryService.reserveAutomaticDownloadSlot(
+            feedURL: "https://example.com/another-podcast.xml",
+            episodeID: "episode-1",
+            limit: 1,
+            activeDownloadCount: 0
+        ))
+
+        PodcastLibraryService.releaseAutomaticDownloadSlot(
+            feedURL: feedURL,
+            episodeID: "episode-2"
+        )
+        PodcastLibraryService.releaseAutomaticDownloadSlot(
+            feedURL: "https://example.com/another-podcast.xml",
+            episodeID: "episode-1"
+        )
+    }
+
+    func testChangingAutomaticDownloadLimitToZeroStopsSuspendedQueue() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/change-limit-in-flight.xml"
+        let subscription = PodcastSubscription(feedURL: feedURL, title: "Ändrad gräns")
+        subscription.usesGlobalAutomaticDownloads = false
+        subscription.automaticDownloadsEnabled = true
+        subscription.usesGlobalEpisodeLimit = false
+        subscription.episodeLimit = 3
+        context.insert(subscription)
+
+        let episodes = (1...3).map { index in
+            StoredEpisode(
+                stableID: "\(feedURL)#episode-\(index)",
+                podcastFeedURL: feedURL,
+                podcastTitle: "Ändrad gräns",
+                title: "Avsnitt \(index)",
+                audioURL: "https://example.com/audio/episode-\(index).mp3",
+                publishedAt: Date(timeIntervalSince1970: TimeInterval(10_000 - index)),
+                isInInbox: true,
+                isAutomaticInboxEpisode: true
+            )
+        }
+        episodes.forEach(context.insert)
+        try context.save()
+
+        var transferContinuation: CheckedContinuation<URL, Never>?
+        var transferStarted = false
+        var transferCount = 0
+        let lateDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("poddy-change-limit-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: lateDirectory, withIntermediateDirectories: true)
+        let lateFile = lateDirectory.appendingPathComponent("late.mp3")
+        defer {
+            transferContinuation?.resume(returning: lateFile)
+            try? FileManager.default.removeItem(at: lateDirectory)
+        }
+
+        let transfer = Task { @MainActor in
+            try await PodcastLibraryService.runAutomaticDownloads(
+                for: feedURL,
+                in: context
+            ) { _ in
+                transferCount += 1
+                return await withCheckedContinuation { continuation in
+                    transferContinuation = continuation
+                    transferStarted = true
+                }
+            }
+        }
+        try await waitForCondition { transferStarted }
+
+        // A setting change during a suspended network request must take effect
+        // before the returned file is persisted or another candidate is started.
+        subscription.episodeLimit = 0
+        try context.save()
+        XCTAssertTrue(FileManager.default.createFile(
+            atPath: lateFile.path,
+            contents: Data([1, 2, 3])
+        ))
+        transferContinuation?.resume(returning: lateFile)
+        transferContinuation = nil
+        try await transfer.value
+
+        XCTAssertEqual(transferCount, 1, "No subsequent transfer may start after the cap is changed to zero.")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: lateFile.path))
+        XCTAssertTrue(episodes.allSatisfy { $0.downloadedAudioPath == nil })
+        XCTAssertTrue(episodes.allSatisfy { $0.downloadedAt == nil })
+    }
+
+    func testReducingAutomaticDownloadLimitToOneStopsRemainingSuspendedQueue() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/reduce-limit-in-flight.xml"
+        let subscription = PodcastSubscription(feedURL: feedURL, title: "Sänkt gräns")
+        subscription.usesGlobalAutomaticDownloads = false
+        subscription.automaticDownloadsEnabled = true
+        subscription.usesGlobalEpisodeLimit = false
+        subscription.episodeLimit = 3
+        context.insert(subscription)
+
+        let episodes = (1...3).map { index in
+            StoredEpisode(
+                stableID: "\(feedURL)#episode-\(index)",
+                podcastFeedURL: feedURL,
+                podcastTitle: "Sänkt gräns",
+                title: "Avsnitt \(index)",
+                audioURL: "https://example.com/audio/episode-\(index).mp3",
+                publishedAt: Date(timeIntervalSince1970: TimeInterval(10_000 - index)),
+                isInInbox: true,
+                isAutomaticInboxEpisode: true
+            )
+        }
+        episodes.forEach(context.insert)
+        try context.save()
+
+        var transferContinuation: CheckedContinuation<URL, Never>?
+        var transferStarted = false
+        var transferCount = 0
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("poddy-reduce-limit-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let downloadedFile = directory.appendingPathComponent("episode.mp3")
+        defer {
+            transferContinuation?.resume(returning: downloadedFile)
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        let transfer = Task { @MainActor in
+            try await PodcastLibraryService.runAutomaticDownloads(
+                for: feedURL,
+                in: context
+            ) { _ in
+                transferCount += 1
+                return await withCheckedContinuation { continuation in
+                    transferContinuation = continuation
+                    transferStarted = true
+                }
+            }
+        }
+        try await waitForCondition { transferStarted }
+
+        // The in-flight episode may complete as the single permitted download,
+        // but the remaining queued episodes must not start.
+        subscription.episodeLimit = 1
+        try context.save()
+        XCTAssertTrue(FileManager.default.createFile(
+            atPath: downloadedFile.path,
+            contents: Data([1, 2, 3])
+        ))
+        transferContinuation?.resume(returning: downloadedFile)
+        transferContinuation = nil
+        try await transfer.value
+
+        XCTAssertEqual(transferCount, 1, "The reduced cap must prevent any subsequent transfer.")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: downloadedFile.path))
+        XCTAssertEqual(episodes.filter { $0.downloadedAudioPath != nil }.count, 1)
+        XCTAssertEqual(episodes.filter { $0.downloadedAt != nil }.count, 1)
+    }
+
     func testUnsubscribeCompletesWhileAutomaticTransferIsSuspended() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/in-flight-unsubscribe.xml"
         let episodeID = "\(feedURL)#episode-1"
         let subscription = PodcastSubscription(feedURL: feedURL, title: "Pågående hämtning")
         subscription.automaticDownloadsEnabled = true
+        // This test must reach the suspended transport after zero was redefined
+        // as disabled; give the podcast an explicit positive automatic-download cap.
+        subscription.usesGlobalEpisodeLimit = false
+        subscription.episodeLimit = 1
         context.insert(subscription)
         let episode = StoredEpisode(
             stableID: episodeID,
@@ -423,11 +721,16 @@ final class PodcastLibraryServiceTests: XCTestCase {
 
         var transferContinuation: CheckedContinuation<URL, Never>?
         var transferStarted = false
-        let lateFile = FileManager.default.temporaryDirectory
-            .appendingPathComponent("poddy-late-unsubscribe-\(UUID().uuidString).mp3")
+        let lateDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("poddy-late-unsubscribe-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: lateDirectory, withIntermediateDirectories: true)
+        let lateFile = lateDirectory.appendingPathComponent("late.mp3")
         defer {
             transferContinuation?.resume(returning: lateFile)
-            try? FileManager.default.removeItem(at: lateFile)
+            // The service owns and removes the returned file after unsubscribe.
+            // The test owns only this unique directory, avoiding a second removal
+            // of the same file during XCTest teardown.
+            try? FileManager.default.removeItem(at: lateDirectory)
         }
 
         // Exercise the real automatic-download operation. Only the network
@@ -463,6 +766,55 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: lateFile.path))
         XCTAssertNil(episode.downloadedAudioPath)
         XCTAssertNil(episode.downloadedAt)
+    }
+
+    func testUnsubscribePreservesActivePlaybackDownloadUntilPlaybackMovesOn() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/active-unsubscribe.xml"
+        let episodeID = "\(feedURL)#episode-1"
+        let audioFile = FileManager.default.temporaryDirectory
+            .appendingPathComponent("poddy-active-unsubscribe-\(UUID().uuidString).mp3")
+        XCTAssertTrue(FileManager.default.createFile(
+            atPath: audioFile.path,
+            contents: Data([1, 2, 3])
+        ))
+        defer {
+            EpisodeDownloadService.setActivePlaybackEpisode(nil)
+            try? FileManager.default.removeItem(at: audioFile)
+        }
+
+        context.insert(PodcastSubscription(feedURL: feedURL, title: "Aktiv uppspelning"))
+        let episode = StoredEpisode(
+            stableID: episodeID,
+            podcastFeedURL: feedURL,
+            podcastTitle: "Aktiv uppspelning",
+            title: "Spelas fortfarande",
+            isInInbox: true,
+            isInCurrent: true,
+            isAutomaticInboxEpisode: true,
+            downloadedAudioPath: audioFile.path,
+            downloadedAt: .now
+        )
+        context.insert(episode)
+        try context.save()
+
+        EpisodeDownloadService.setActivePlaybackEpisode(episodeID)
+        try await PodcastLibraryService.unsubscribe(feedURL: feedURL, in: context)
+
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<PodcastSubscription>()), 0)
+        XCTAssertFalse(episode.isInInbox)
+        XCTAssertFalse(episode.isInCurrent)
+        XCTAssertFalse(episode.isAutomaticInboxEpisode)
+        XCTAssertEqual(episode.downloadedAudioPath, audioFile.path)
+        XCTAssertNotNil(episode.downloadedAt)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: audioFile.path))
+
+        // Once playback selects another episode, the retained file can be removed normally.
+        EpisodeDownloadService.setActivePlaybackEpisode("next-episode")
+        EpisodeDownloadService.removeDownload(for: episode)
+        XCTAssertNil(episode.downloadedAudioPath)
+        XCTAssertNil(episode.downloadedAt)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: audioFile.path))
     }
 
     func testUnsubscribeRemovesFeedStateAndNormalizesRemainingQueue() async throws {
@@ -846,6 +1198,227 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertTrue(stored.allSatisfy { $0.isInInbox })
         XCTAssertTrue(stored.allSatisfy { $0.isInCurrent })
         XCTAssertTrue(stored.allSatisfy { $0.isAutomaticInboxEpisode })
+    }
+
+    func testInitialArchiveAutomaticDownloadsRespectCustomLimitAndZero() async throws {
+        let context = try makeContext()
+
+        func makeFeed(_ feedURL: String) -> ParsedPodcastFeed {
+            let episodes = (1...8).map { index in
+                ParsedPodcastEpisode(
+                    id: "episode-\(index)",
+                    title: "Avsnitt \(index)",
+                    summary: "",
+                    audioURL: URL(string: "https://example.com/\(index).mp3"),
+                    chapterURL: nil,
+                    publishedAt: Date(timeIntervalSince1970: TimeInterval(index * 86_400)),
+                    duration: nil
+                )
+            }
+            return ParsedPodcastFeed(
+                id: feedURL, title: "Arkivpodden", summary: "", artworkURL: nil, episodes: episodes
+            )
+        }
+
+        let limitedFeedURL = "https://example.com/archive-limit-three.xml"
+        try await PodcastLibraryService.save(makeFeed(limitedFeedURL), in: context)
+        let limitedSubscription = try XCTUnwrap(
+            context.fetch(FetchDescriptor<PodcastSubscription>(
+                predicate: #Predicate { $0.feedURL == limitedFeedURL }
+            )).first
+        )
+        limitedSubscription.usesGlobalAutomaticDownloads = false
+        limitedSubscription.automaticDownloadsEnabled = true
+        limitedSubscription.usesGlobalEpisodeLimit = false
+        limitedSubscription.episodeLimit = 3
+        try context.save()
+
+        var limitedTransferCount = 0
+        var downloadedFiles: [URL] = []
+        try await PodcastLibraryService.runAutomaticDownloads(for: limitedFeedURL, in: context) { _ in
+            limitedTransferCount += 1
+            let file = FileManager.default.temporaryDirectory
+                .appendingPathComponent("poddy-limit-test-\(UUID().uuidString).mp3")
+            XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data([1, 2, 3])))
+            downloadedFiles.append(file)
+            return file
+        }
+        defer {
+            for file in downloadedFiles {
+                try? FileManager.default.removeItem(at: file)
+            }
+        }
+
+        XCTAssertEqual(limitedTransferCount, 3, "A custom limit of three must cap the initial archive downloads.")
+        let limitedEpisodes = try context.fetch(FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.podcastFeedURL == limitedFeedURL }
+        ))
+        XCTAssertEqual(limitedEpisodes.filter { $0.downloadedAudioPath != nil }.count, 3)
+
+        let disabledFeedURL = "https://example.com/archive-limit-zero.xml"
+        try await PodcastLibraryService.save(makeFeed(disabledFeedURL), in: context)
+        let disabledSubscription = try XCTUnwrap(
+            context.fetch(FetchDescriptor<PodcastSubscription>(
+                predicate: #Predicate { $0.feedURL == disabledFeedURL }
+            )).first
+        )
+        disabledSubscription.usesGlobalAutomaticDownloads = false
+        disabledSubscription.automaticDownloadsEnabled = true
+        disabledSubscription.usesGlobalEpisodeLimit = false
+        disabledSubscription.episodeLimit = 0
+        try context.save()
+
+        var disabledTransferCount = 0
+        try await PodcastLibraryService.runAutomaticDownloads(for: disabledFeedURL, in: context) { _ in
+            disabledTransferCount += 1
+            let file = FileManager.default.temporaryDirectory
+                .appendingPathComponent("poddy-zero-test-\(UUID().uuidString).mp3")
+            XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data([1, 2, 3])))
+            downloadedFiles.append(file)
+            return file
+        }
+
+        XCTAssertEqual(disabledTransferCount, 0, "A custom limit of zero must prevent the transport from starting.")
+        let disabledEpisodes = try context.fetch(FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.podcastFeedURL == disabledFeedURL }
+        ))
+        XCTAssertTrue(disabledEpisodes.allSatisfy { $0.downloadedAudioPath == nil })
+    }
+
+    func testInitialArchiveAutomaticDownloadsRespectGlobalLimit() async throws {
+        let defaults = UserDefaults.standard
+        let keys = [
+            "poddy.defaultAutomaticDownloadsEnabled",
+            "poddy.defaultEpisodeLimit",
+            "poddy.defaultDeleteAfterListening"
+        ]
+        let previousValues = Dictionary(uniqueKeysWithValues: keys.map { ($0, defaults.object(forKey: $0)) })
+        defer {
+            for (key, value) in previousValues {
+                if let value {
+                    defaults.set(value, forKey: key)
+                } else {
+                    defaults.removeObject(forKey: key)
+                }
+            }
+        }
+
+        defaults.set(true, forKey: "poddy.defaultAutomaticDownloadsEnabled")
+        defaults.set(2, forKey: "poddy.defaultEpisodeLimit")
+        defaults.set(false, forKey: "poddy.defaultDeleteAfterListening")
+
+        let context = try makeContext()
+        let feedURL = "https://example.com/archive-global-limit.xml"
+        let episodes = (1...6).map { index in
+            ParsedPodcastEpisode(
+                id: "episode-\(index)",
+                title: "Avsnitt \(index)",
+                summary: "",
+                audioURL: URL(string: "https://example.com/global/\(index).mp3"),
+                chapterURL: nil,
+                publishedAt: Date(timeIntervalSince1970: TimeInterval(index * 86_400)),
+                duration: nil
+            )
+        }
+        try await PodcastLibraryService.save(
+            ParsedPodcastFeed(id: feedURL, title: "Globalgräns", summary: "", artworkURL: nil, episodes: episodes),
+            in: context
+        )
+
+        let subscription = try XCTUnwrap(
+            context.fetch(FetchDescriptor<PodcastSubscription>(
+                predicate: #Predicate { $0.feedURL == feedURL }
+            )).first
+        )
+        XCTAssertTrue(subscription.usesGlobalAutomaticDownloads)
+        XCTAssertTrue(subscription.usesGlobalEpisodeLimit)
+
+        var transferCount = 0
+        var downloadedFiles: [URL] = []
+        defer {
+            for file in downloadedFiles {
+                try? FileManager.default.removeItem(at: file)
+            }
+        }
+        try await PodcastLibraryService.runAutomaticDownloads(for: feedURL, in: context) { _ in
+            transferCount += 1
+            let file = FileManager.default.temporaryDirectory
+                .appendingPathComponent("poddy-global-limit-\(UUID().uuidString).mp3")
+            XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data([1, 2, 3])))
+            downloadedFiles.append(file)
+            return file
+        }
+
+        XCTAssertEqual(transferCount, 2, "A new subscription must obey the global numeric cap.")
+        let stored = try context.fetch(FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.podcastFeedURL == feedURL }
+        ))
+        XCTAssertEqual(stored.filter { $0.downloadedAudioPath != nil }.count, 2)
+    }
+
+    func testInitialArchiveAutomaticDownloadsRespectGlobalZeroLimit() async throws {
+        let defaults = UserDefaults.standard
+        let keys = [
+            "poddy.defaultAutomaticDownloadsEnabled",
+            "poddy.defaultEpisodeLimit",
+            "poddy.defaultDeleteAfterListening"
+        ]
+        let previousValues = Dictionary(uniqueKeysWithValues: keys.map { ($0, defaults.object(forKey: $0)) })
+        defer {
+            for (key, value) in previousValues {
+                if let value {
+                    defaults.set(value, forKey: key)
+                } else {
+                    defaults.removeObject(forKey: key)
+                }
+            }
+        }
+
+        defaults.set(true, forKey: "poddy.defaultAutomaticDownloadsEnabled")
+        defaults.set(0, forKey: "poddy.defaultEpisodeLimit")
+        defaults.set(false, forKey: "poddy.defaultDeleteAfterListening")
+
+        let context = try makeContext()
+        let feedURL = "https://example.com/archive-global-zero.xml"
+        let episodes = (1...5).map { index in
+            ParsedPodcastEpisode(
+                id: "episode-\(index)",
+                title: "Avsnitt \(index)",
+                summary: "",
+                audioURL: URL(string: "https://example.com/global-zero/\(index).mp3"),
+                chapterURL: nil,
+                publishedAt: Date(timeIntervalSince1970: TimeInterval(index * 86_400)),
+                duration: nil
+            )
+        }
+        try await PodcastLibraryService.save(
+            ParsedPodcastFeed(id: feedURL, title: "Global nollgräns", summary: "", artworkURL: nil, episodes: episodes),
+            in: context
+        )
+
+        let subscription = try XCTUnwrap(
+            context.fetch(FetchDescriptor<PodcastSubscription>(
+                predicate: #Predicate { $0.feedURL == feedURL }
+            )).first
+        )
+        XCTAssertTrue(subscription.usesGlobalAutomaticDownloads)
+        XCTAssertTrue(subscription.usesGlobalEpisodeLimit)
+
+        var transferCount = 0
+        try await PodcastLibraryService.runAutomaticDownloads(for: feedURL, in: context) { _ in
+            transferCount += 1
+            let file = FileManager.default.temporaryDirectory
+                .appendingPathComponent("poddy-global-zero-\(UUID().uuidString).mp3")
+            XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data([1, 2, 3])))
+            return file
+        }
+
+        XCTAssertEqual(transferCount, 0, "A global limit of zero must prevent automatic transfers.")
+        let stored = try context.fetch(FetchDescriptor<StoredEpisode>(
+            predicate: #Predicate { $0.podcastFeedURL == feedURL }
+        ))
+        XCTAssertTrue(stored.allSatisfy { $0.downloadedAudioPath == nil })
+        XCTAssertTrue(stored.allSatisfy { $0.downloadedAt == nil })
     }
 
     func testNewReleasesEnterInboxAndCurrentAutomatically() async throws {
@@ -1322,6 +1895,24 @@ final class PodcastLibraryServiceTests: XCTestCase {
 
         subscription.deleteAfterListening = false
         XCTAssertFalse(subscription.effectiveDeleteAfterListening(globalDefault: true))
+    }
+
+    func testArchivedAutomaticEpisodeUsesManualRecoveryPolicy() {
+        let archivedAutomatic = StoredEpisode(
+            stableID: "https://example.com/archive-recovery.xml#episode",
+            podcastFeedURL: "https://example.com/archive-recovery.xml",
+            podcastTitle: "Arkivpodden",
+            title: "Arkiverat avsnitt",
+            isInInbox: false,
+            isAutomaticInboxEpisode: true
+        )
+        XCTAssertFalse(PodcastLibraryService.requiresAutomaticDownloadPolicy(for: archivedAutomatic))
+
+        archivedAutomatic.isInInbox = true
+        XCTAssertTrue(PodcastLibraryService.requiresAutomaticDownloadPolicy(for: archivedAutomatic))
+
+        archivedAutomatic.isAutomaticInboxEpisode = false
+        XCTAssertFalse(PodcastLibraryService.requiresAutomaticDownloadPolicy(for: archivedAutomatic))
     }
 
 }
