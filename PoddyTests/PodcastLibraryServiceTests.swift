@@ -185,6 +185,34 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertFalse(EpisodeDownloadService.isActivePlaybackEpisode("next-episode"))
     }
 
+    func testSharedDownloadRemovalPreservesActivePlaybackFileAndMetadata() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PoddyActiveDownload-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer {
+            EpisodeDownloadService.setActivePlaybackEpisode(nil)
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        let file = directory.appendingPathComponent("active.mp3")
+        XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data([1, 2, 3])))
+        let episode = StoredEpisode(
+            stableID: "active-download-episode",
+            podcastFeedURL: "https://example.com/feed.xml",
+            podcastTitle: "Testpodden",
+            title: "Aktivt avsnitt",
+            downloadedAudioPath: file.path,
+            downloadedAt: Date()
+        )
+
+        EpisodeDownloadService.setActivePlaybackEpisode(episode.stableID)
+        EpisodeDownloadService.removeDownload(for: episode)
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+        XCTAssertEqual(episode.downloadedAudioPath, file.path)
+        XCTAssertNotNil(episode.downloadedAt)
+    }
+
     func testDownloadFileValidationRejectsMissingEmptyAndDirectoryPaths() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("PoddyDownloadFileValidation-\(UUID().uuidString)", isDirectory: true)
