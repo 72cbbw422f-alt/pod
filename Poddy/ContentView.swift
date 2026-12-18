@@ -464,7 +464,8 @@ struct ContentView: View {
             globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
         ) ?? false
         let shouldDeleteDownload = deleteAfterListening && !stored.isSaved
-        let originalDownloadPath = shouldDeleteDownload ? stored.downloadedAudioPath : nil
+        let originalDownloadPath = shouldDeleteDownload && !EpisodeDownloadService.isActivePlaybackEpisode(stored.stableID)
+            ? stored.downloadedAudioPath : nil
         let originalDownloadDate = shouldDeleteDownload ? stored.downloadedAt : nil
         let previousPlayed = stored.isPlayed
         let previousInbox = stored.isInInbox
@@ -1227,7 +1228,9 @@ private struct HomeView: View {
             return
         }
 
-        guard shouldDeleteDownload, let path = previousPath else { return }
+        guard shouldDeleteDownload,
+              !EpisodeDownloadService.isActivePlaybackEpisode(stored.stableID),
+              let path = previousPath else { return }
         do {
             if FileManager.default.fileExists(atPath: path) {
                 try FileManager.default.removeItem(at: URL(fileURLWithPath: path))
