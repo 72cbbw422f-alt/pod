@@ -55,14 +55,14 @@ final class VoiceBoostAudioTap {
         do {
             tracks = try await item.asset.loadTracks(withMediaType: .audio)
         } catch {
-            logger.error("Install failed: loading audio tracks failed: \\(error.localizedDescription, privacy: .public)")
+            logger.error("Install failed: loading audio tracks failed: \(error.localizedDescription, privacy: .public)")
             return nil
         }
         guard let track = tracks.first else {
             logger.error("Install failed: asset contains no audio track")
             return nil
         }
-        logger.info("Installing tap; enabled=\\(enabled, privacy: .public), audioTrackCount=\\(tracks.count, privacy: .public)")
+        logger.info("Installing tap; enabled=\(enabled, privacy: .public), audioTrackCount=\(tracks.count, privacy: .public)")
 
         let state = State(enabled: enabled, onFormatPrepared: onFormatPrepared)
         let retainedState = Unmanaged.passRetained(state)
@@ -94,7 +94,7 @@ final class VoiceBoostAudioTap {
                 } else {
                     state.dsp = nil
                 }
-                Self.logger.info("Tap prepared; supported=\\(isSupported, privacy: .public), sampleRate=\\(format.mSampleRate, privacy: .public), channels=\\(channels, privacy: .public), bits=\\(format.mBitsPerChannel, privacy: .public), flags=\\(format.mFormatFlags, privacy: .public)")
+                Self.logger.info("Tap prepared; supported=\(isSupported, privacy: .public), sampleRate=\(format.mSampleRate, privacy: .public), channels=\(channels, privacy: .public), bits=\(format.mBitsPerChannel, privacy: .public), flags=\(format.mFormatFlags, privacy: .public)")
                 state.onFormatPrepared?(isSupported)
             },
             unprepare: { tap in
@@ -115,7 +115,7 @@ final class VoiceBoostAudioTap {
                     numberFramesOut
                 )
                 guard status == noErr else {
-                    Self.logger.error("Source audio callback failed with status=\\(status, privacy: .public)")
+                    Self.logger.error("Source audio callback failed with status=\(status, privacy: .public)")
                     return
                 }
 
@@ -157,7 +157,7 @@ final class VoiceBoostAudioTap {
         )
         guard creationStatus == noErr, let tap else {
             // The tap was not created, so its finalize callback will not run.
-            logger.error("MTAudioProcessingTapCreate failed with status=\\(creationStatus, privacy: .public)")
+            logger.error("MTAudioProcessingTapCreate failed with status=\(creationStatus, privacy: .public)")
             retainedState.release()
             return nil
         }
