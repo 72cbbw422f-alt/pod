@@ -1,6 +1,23 @@
 import Foundation
 import Network
 
+final class ActiveEpisodeRegistry: @unchecked Sendable {
+    private let lock = NSLock()
+    private var activeEpisodeID: String?
+
+    func set(_ episodeID: String?) {
+        lock.lock()
+        defer { lock.unlock() }
+        activeEpisodeID = episodeID
+    }
+
+    func contains(_ episodeID: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return activeEpisodeID == episodeID
+    }
+}
+
 final class EpisodeDownloadGate: @unchecked Sendable {
     private let lock = NSLock()
     private var inFlightEpisodeIDs: Set<String> = []
@@ -20,6 +37,17 @@ final class EpisodeDownloadGate: @unchecked Sendable {
 
 enum EpisodeDownloadService {
     private static let downloadGate = EpisodeDownloadGate()
+    private static let playbackRegistry = ActiveEpisodeRegistry()
+
+    /// Tracks the selected player item, including while paused. A process-local
+    /// registry avoids deleting a file that AVPlayer may still need to read.
+    static func setActivePlaybackEpisode(_ episodeID: String?) {
+        playbackRegistry.set(episodeID)
+    }
+
+    static func isActivePlaybackEpisode(_ episodeID: String) -> Bool {
+        playbackRegistry.contains(episodeID)
+    }
 
     /// Acquire a per-episode lock before starting a transfer. Callers hold it
     /// through the SwiftData commit so another entry point cannot start a second
