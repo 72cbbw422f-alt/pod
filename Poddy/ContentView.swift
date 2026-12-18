@@ -184,6 +184,9 @@ struct ContentView: View {
                 onFinished: {
                     persistPlaybackPosition(playback.currentTime, force: true)
                     let finishedEpisodeID = selectedEpisode?.persistentID
+                    // The item has completed; it is now safe for the played
+                    // policy to remove its local file before queue advancement.
+                    EpisodeDownloadService.setActivePlaybackEpisode(nil)
                     markCurrentEpisodePlayed()
                     persistedActiveEpisodeID = ""
                     persistedPlaybackPosition = 0
@@ -653,6 +656,7 @@ struct ContentView: View {
         guard let url = episode.audioURL else {
             persistedActiveEpisodeID = ""
             persistedPlaybackPosition = 0
+            EpisodeDownloadService.setActivePlaybackEpisode(nil)
             return
         }
         // Local downloads must still exist; remote feed URLs are valid playback
@@ -663,6 +667,7 @@ struct ContentView: View {
         guard hasPlayableSource else {
             persistedActiveEpisodeID = ""
             persistedPlaybackPosition = 0
+            EpisodeDownloadService.setActivePlaybackEpisode(nil)
             return
         }
         selectedEpisode = episode
