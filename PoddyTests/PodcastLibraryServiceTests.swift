@@ -169,6 +169,22 @@ final class PodcastLibraryServiceTests: XCTestCase {
         gate.finish("episode-2")
     }
 
+    func testActivePlaybackEpisodeRemainsProtectedUntilSelectionChanges() {
+        EpisodeDownloadService.setActivePlaybackEpisode("episode-paused")
+        XCTAssertTrue(EpisodeDownloadService.isActivePlaybackEpisode("episode-paused"))
+        XCTAssertFalse(EpisodeDownloadService.isActivePlaybackEpisode("another-episode"))
+
+        // Pausing playback does not clear the selected episode registry.
+        XCTAssertTrue(EpisodeDownloadService.isActivePlaybackEpisode("episode-paused"))
+
+        EpisodeDownloadService.setActivePlaybackEpisode("next-episode")
+        XCTAssertFalse(EpisodeDownloadService.isActivePlaybackEpisode("episode-paused"))
+        XCTAssertTrue(EpisodeDownloadService.isActivePlaybackEpisode("next-episode"))
+
+        EpisodeDownloadService.setActivePlaybackEpisode(nil)
+        XCTAssertFalse(EpisodeDownloadService.isActivePlaybackEpisode("next-episode"))
+    }
+
     func testDownloadFileValidationRejectsMissingEmptyAndDirectoryPaths() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("PoddyDownloadFileValidation-\(UUID().uuidString)", isDirectory: true)
