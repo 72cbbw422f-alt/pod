@@ -213,6 +213,7 @@ enum EpisodeDownloadService {
     /// Removes the local audio file and clears its persisted download metadata.
     /// The episode itself remains in the library and listening history.
     static func removeDownload(for episode: StoredEpisode) {
+        guard !isActivePlaybackEpisode(episode.stableID) else { return }
         if let path = episode.downloadedAudioPath {
             let fileURL = URL(fileURLWithPath: path)
             if FileManager.default.fileExists(atPath: path) {
