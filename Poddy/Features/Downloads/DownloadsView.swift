@@ -328,7 +328,7 @@ struct DownloadsView: View {
             }
             Button("Avbryt", role: .cancel) {}
         } message: {
-            Text("Ljudfilerna tas bort från enheten. Avsnitten finns kvar i poddbiblioteket.")
+            Text("Ljudfilerna tas bort från enheten. Avsnitten finns kvar i poddbiblioteket. Ett avsnitt som är valt i spelaren behålls.")
         }
     }
 
