@@ -404,8 +404,12 @@ enum PodcastLibraryService {
             let episodes = try context.fetch(episodeDescriptor)
             let episodeIDs = Set(episodes.map(\.stableID))
 
+            // Unsubscribing removes offline copies except the item still owned by
+            // the player. AVPlayer may continue reading that file while paused or
+            // playing, so keep its durable path/date metadata until playback moves on.
             let downloadsToRemove = episodes.compactMap { episode -> (episode: StoredEpisode, path: String, date: Date?)? in
-                guard let path = episode.downloadedAudioPath else { return nil }
+                guard let path = episode.downloadedAudioPath,
+                      !EpisodeDownloadService.isActivePlaybackEpisode(episode.stableID) else { return nil }
                 return (episode, path, episode.downloadedAt)
             }
 
@@ -413,6 +417,9 @@ enum PodcastLibraryService {
                 episode.isInInbox = false
                 episode.isInCurrent = false
                 episode.isAutomaticInboxEpisode = false
+                guard !EpisodeDownloadService.isActivePlaybackEpisode(episode.stableID) else {
+                    continue
+                }
                 episode.downloadedAudioPath = nil
                 episode.downloadedAt = nil
             }
