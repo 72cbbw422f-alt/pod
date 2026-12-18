@@ -1036,13 +1036,16 @@ private struct PodcastDetailView: View {
 
     /// Save library and queue changes before deleting the offline audio file.
     private func removeFromCurrentAndDeleteDownload(_ stored: StoredEpisode) {
+        let preserveActiveDownload = EpisodeDownloadService.isActivePlaybackEpisode(stored.stableID)
         let path = stored.downloadedAudioPath
         let date = stored.downloadedAt
         stored.isInInbox = false
         stored.isInCurrent = false
         stored.isAutomaticInboxEpisode = false
-        stored.downloadedAudioPath = nil
-        stored.downloadedAt = nil
+        if !preserveActiveDownload {
+            stored.downloadedAudioPath = nil
+            stored.downloadedAt = nil
+        }
         for item in queuedItems where item.episodeID == stored.stableID {
             modelContext.delete(item)
         }
@@ -1056,6 +1059,10 @@ private struct PodcastDetailView: View {
             return
         }
 
+        if preserveActiveDownload {
+            refreshMessage = "Avsnittet togs bort från Aktiva. Ljudfilen behölls eftersom den fortfarande är vald i spelaren."
+            return
+        }
         guard let path else { return }
         do {
             if FileManager.default.fileExists(atPath: path) {
@@ -1076,10 +1083,13 @@ private struct PodcastDetailView: View {
 
     /// Apply delete-after-listening only after the played state is safely stored.
     private func markPlayedAndDeleteDownload(_ stored: StoredEpisode) {
+        let preserveActiveDownload = EpisodeDownloadService.isActivePlaybackEpisode(stored.stableID)
         let path = stored.downloadedAudioPath
         let date = stored.downloadedAt
-        stored.downloadedAudioPath = nil
-        stored.downloadedAt = nil
+        if !preserveActiveDownload {
+            stored.downloadedAudioPath = nil
+            stored.downloadedAt = nil
+        }
         for item in queuedItems where item.episodeID == stored.stableID {
             modelContext.delete(item)
         }
@@ -1093,6 +1103,10 @@ private struct PodcastDetailView: View {
             return
         }
 
+        if preserveActiveDownload {
+            refreshMessage = "Avsnittet markerades som lyssnat. Ljudfilen behölls eftersom den fortfarande är vald i spelaren."
+            return
+        }
         guard let path else { return }
         do {
             if FileManager.default.fileExists(atPath: path) {
