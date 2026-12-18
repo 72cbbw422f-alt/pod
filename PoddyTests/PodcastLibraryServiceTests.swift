@@ -768,6 +768,55 @@ final class PodcastLibraryServiceTests: XCTestCase {
         XCTAssertNil(episode.downloadedAt)
     }
 
+    func testUnsubscribePreservesActivePlaybackDownloadUntilPlaybackMovesOn() async throws {
+        let context = try makeContext()
+        let feedURL = "https://example.com/active-unsubscribe.xml"
+        let episodeID = "\(feedURL)#episode-1"
+        let audioFile = FileManager.default.temporaryDirectory
+            .appendingPathComponent("poddy-active-unsubscribe-\(UUID().uuidString).mp3")
+        XCTAssertTrue(FileManager.default.createFile(
+            atPath: audioFile.path,
+            contents: Data([1, 2, 3])
+        ))
+        defer {
+            EpisodeDownloadService.setActivePlaybackEpisode(nil)
+            try? FileManager.default.removeItem(at: audioFile)
+        }
+
+        context.insert(PodcastSubscription(feedURL: feedURL, title: "Aktiv uppspelning"))
+        let episode = StoredEpisode(
+            stableID: episodeID,
+            podcastFeedURL: feedURL,
+            podcastTitle: "Aktiv uppspelning",
+            title: "Spelas fortfarande",
+            isInInbox: true,
+            isInCurrent: true,
+            isAutomaticInboxEpisode: true,
+            downloadedAudioPath: audioFile.path,
+            downloadedAt: .now
+        )
+        context.insert(episode)
+        try context.save()
+
+        EpisodeDownloadService.setActivePlaybackEpisode(episodeID)
+        try await PodcastLibraryService.unsubscribe(feedURL: feedURL, in: context)
+
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<PodcastSubscription>()), 0)
+        XCTAssertFalse(episode.isInInbox)
+        XCTAssertFalse(episode.isInCurrent)
+        XCTAssertFalse(episode.isAutomaticInboxEpisode)
+        XCTAssertEqual(episode.downloadedAudioPath, audioFile.path)
+        XCTAssertNotNil(episode.downloadedAt)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: audioFile.path))
+
+        // Once playback selects another episode, the retained file can be removed normally.
+        EpisodeDownloadService.setActivePlaybackEpisode("next-episode")
+        EpisodeDownloadService.removeDownload(for: episode)
+        XCTAssertNil(episode.downloadedAudioPath)
+        XCTAssertNil(episode.downloadedAt)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: audioFile.path))
+    }
+
     func testUnsubscribeRemovesFeedStateAndNormalizesRemainingQueue() async throws {
         let context = try makeContext()
         let feedURL = "https://example.com/unsubscribe.xml"
