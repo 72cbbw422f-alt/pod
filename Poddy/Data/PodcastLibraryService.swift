@@ -63,6 +63,38 @@ final class PodcastFeedOperationGate {
 enum PodcastLibraryService {
     private static var operationGates: [String: PodcastFeedOperationGate] = [:]
 
+    // MainActor isolation makes the check-and-reserve operation atomic across
+    // automatic queue runs and retry actions. Reservations are scoped per feed,
+    // matching the existing per-podcast episode limit.
+    private static var automaticDownloadReservations: [String: Set<String>] = [:]
+
+    static func reserveAutomaticDownloadSlot(
+        feedURL: String,
+        episodeID: String,
+        limit: Int,
+        activeDownloadCount: Int
+    ) -> Bool {
+        guard limit > 0 else { return false }
+        var reservations = automaticDownloadReservations[feedURL, default: []]
+        guard !reservations.contains(episodeID),
+              activeDownloadCount + reservations.count < limit else {
+            return false
+        }
+        reservations.insert(episodeID)
+        automaticDownloadReservations[feedURL] = reservations
+        return true
+    }
+
+    static func releaseAutomaticDownloadSlot(feedURL: String, episodeID: String) {
+        guard var reservations = automaticDownloadReservations[feedURL] else { return }
+        reservations.remove(episodeID)
+        if reservations.isEmpty {
+            automaticDownloadReservations.removeValue(forKey: feedURL)
+        } else {
+            automaticDownloadReservations[feedURL] = reservations
+        }
+    }
+
     private static func withFeedGate<T>(
         for feedURL: String,
         operation: () async throws -> T
@@ -210,32 +242,50 @@ enum PodcastLibraryService {
         let subscriptionDescriptor = FetchDescriptor<PodcastSubscription>(predicate: #Predicate { $0.feedURL == feedURL })
         guard let subscription = try context.fetch(subscriptionDescriptor).first else { return }
         guard subscription.effectiveAutomaticDownloadsEnabled(globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")) else { return }
-        let downloadLimit = subscription.effectiveEpisodeLimit(globalDefault: UserDefaults.standard.integer(forKey: "poddy.defaultEpisodeLimit"))
         let automaticInboxDescriptor = FetchDescriptor<StoredEpisode>(
             predicate: #Predicate { $0.podcastFeedURL == feedURL && $0.isAutomaticInboxEpisode },
             sortBy: [SortDescriptor(\.publishedAt, order: .reverse)]
         )
         let episodes = try context.fetch(automaticInboxDescriptor)
-        let deleteAfterListening = subscription.effectiveDeleteAfterListening(globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening"))
-        let candidates = automaticDownloadCandidates(from: episodes, limit: downloadLimit, deleteAfterListening: deleteAfterListening)
 
-        for episode in candidates {
+        // The queue is only a snapshot of potential work. Preferences can change
+        // while a transfer is suspended, so re-evaluate the cap before every
+        // transfer and again before persisting a completed file.
+        for episode in episodes {
             try Task.checkCancellation()
-            guard let audioURL = episode.audioURL.flatMap(URL.init(string:)),
-                  let currentSubscription = try context.fetch(subscriptionDescriptor).first,
+            guard let currentSubscription = try context.fetch(subscriptionDescriptor).first,
                   currentSubscription.effectiveAutomaticDownloadsEnabled(
                     globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")
-                  ) else { continue }
+                  ) else { return }
+            let currentLimit = currentSubscription.effectiveEpisodeLimit(
+                globalDefault: UserDefaults.standard.integer(forKey: "poddy.defaultEpisodeLimit")
+            )
             let currentDeleteAfterListening = currentSubscription.effectiveDeleteAfterListening(
                 globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
             )
-            guard isEligibleForAutomaticDownload(
-                episode,
+            let currentEpisodes = try context.fetch(automaticInboxDescriptor)
+            let currentCandidates = automaticDownloadCandidates(
+                from: currentEpisodes,
+                limit: currentLimit,
                 deleteAfterListening: currentDeleteAfterListening
+            )
+            guard currentCandidates.contains(where: { $0.stableID == episode.stableID }),
+                  let audioURL = episode.audioURL.flatMap(URL.init(string:)) else { continue }
+
+            let activeDownloadCount = currentEpisodes.filter {
+                isEligibleForAutomaticDownload($0, deleteAfterListening: currentDeleteAfterListening) &&
+                $0.downloadedAudioPath.map(EpisodeDownloadService.hasUsableLocalFile(at:)) == true
+            }.count
+            let episodeID = episode.stableID
+            guard reserveAutomaticDownloadSlot(
+                feedURL: feedURL,
+                episodeID: episodeID,
+                limit: currentLimit,
+                activeDownloadCount: activeDownloadCount
             ) else { continue }
 
             do {
-                let episodeID = episode.stableID
+                defer { releaseAutomaticDownloadSlot(feedURL: feedURL, episodeID: episodeID) }
                 guard EpisodeDownloadService.beginDownload(for: episodeID) else { continue }
                 defer { EpisodeDownloadService.finishDownload(for: episodeID) }
                 let localURL = try await download(audioURL)
@@ -251,10 +301,20 @@ enum PodcastLibraryService {
                 let latestDeleteAfterListening = latestSubscription?.effectiveDeleteAfterListening(
                     globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
                 ) ?? UserDefaults.standard.bool(forKey: "poddy.defaultDeleteAfterListening")
+                let latestLimit = latestSubscription?.effectiveEpisodeLimit(
+                    globalDefault: UserDefaults.standard.integer(forKey: "poddy.defaultEpisodeLimit")
+                ) ?? 0
+                let latestEpisodes = try context.fetch(automaticInboxDescriptor)
+                let latestCandidates = automaticDownloadCandidates(
+                    from: latestEpisodes,
+                    limit: latestLimit,
+                    deleteAfterListening: latestDeleteAfterListening
+                )
                 guard let latestSubscription,
                       latestSubscription.effectiveAutomaticDownloadsEnabled(
                         globalDefault: UserDefaults.standard.bool(forKey: "poddy.defaultAutomaticDownloadsEnabled")
                       ),
+                      latestCandidates.contains(where: { $0.stableID == episode.stableID }),
                       isEligibleForAutomaticDownload(
                         episode,
                         deleteAfterListening: latestDeleteAfterListening
@@ -279,6 +339,12 @@ enum PodcastLibraryService {
                 AutomaticDownloadFailureStore.record(error, for: episode.stableID)
             }
         }
+    }
+
+    /// Only episodes currently in the automatic Inbox are governed by automatic-download settings.
+    /// Archived episodes may retain their historical automatic marker, but restoring their files is a manual action.
+    static func requiresAutomaticDownloadPolicy(for episode: StoredEpisode) -> Bool {
+        episode.isInInbox && episode.isAutomaticInboxEpisode
     }
 
     /// Returns whether an episode is still eligible for an automatic download.
@@ -317,7 +383,10 @@ enum PodcastLibraryService {
             !hasExistingLocalFile(episode) &&
                 episode.audioURL.flatMap(URL.init(string:)) != nil
         }
-        let remainingSlots = limit > 0 ? max(0, limit - activeDownloadCount) : eligible.count
+        // Zero explicitly disables automatic downloads. It must never mean unlimited,
+        // otherwise a podcast with a large RSS archive can download every episode.
+        guard limit > 0 else { return [] }
+        let remainingSlots = max(0, limit - activeDownloadCount)
         return Array(eligible.prefix(remainingSlots))
     }
 
@@ -335,8 +404,12 @@ enum PodcastLibraryService {
             let episodes = try context.fetch(episodeDescriptor)
             let episodeIDs = Set(episodes.map(\.stableID))
 
+            // Unsubscribing removes offline copies except the item still owned by
+            // the player. AVPlayer may continue reading that file while paused or
+            // playing, so keep its durable path/date metadata until playback moves on.
             let downloadsToRemove = episodes.compactMap { episode -> (episode: StoredEpisode, path: String, date: Date?)? in
-                guard let path = episode.downloadedAudioPath else { return nil }
+                guard let path = episode.downloadedAudioPath,
+                      !EpisodeDownloadService.isActivePlaybackEpisode(episode.stableID) else { return nil }
                 return (episode, path, episode.downloadedAt)
             }
 
@@ -344,6 +417,9 @@ enum PodcastLibraryService {
                 episode.isInInbox = false
                 episode.isInCurrent = false
                 episode.isAutomaticInboxEpisode = false
+                guard !EpisodeDownloadService.isActivePlaybackEpisode(episode.stableID) else {
+                    continue
+                }
                 episode.downloadedAudioPath = nil
                 episode.downloadedAt = nil
             }
